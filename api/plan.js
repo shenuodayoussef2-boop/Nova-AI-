@@ -1,6 +1,9 @@
-// api/plan.js — باقة المستخدم: GET يرجّع الباقة الحالية، POST يفعّل كود (يترفع جوه فولدر api)
+// api/plan.js — نسخة التفعيل بالتحويل: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام
+// بيشتغل مكان plan.js القديم (امسح القديم وحط ده بنفس الاسم plan.js جوه فولدر api)
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
+const TG_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const TG_CHAT = process.env.TELEGRAM_CHAT_ID;
 
 async function getUser(req) {
   const auth = req.headers.authorization || '';
@@ -31,8 +34,20 @@ async function sbRest(path, options) {
   return { ok: res.ok, status: res.status, data: data };
 }
 
-async function handleGet(req, res) {
-  const user = await getUser(req);
+async function tgApi(method, payload) {
+  if (!TG_TOKEN) return null;
+  try {
+    const r = await fetch('https://api.telegram.org/bot' + TG_TOKEN + '/' + method, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const d = await r.json().catch(() => null);
+    return d && d.ok ? (d.result || true) : null;
+  } catch (e) { return null; }
+}
+
+async function handleGet(req, res, user) {
   if (!user) return res.status(200).json({ plan: 'FREE' });
   const r = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(user.id) + '&select=plan,expires_at');
   const row = Array.isArray(r.data) ? r.data[0] : null;
@@ -43,8 +58,8 @@ async function handleGet(req, res) {
   return res.status(200).json({ plan: row.plan, expires_at: row.expires_at });
 }
 
-async function handlePost(req, res) {
-  const user = await getUser(req);
+// التفعيل بالكود (زي ما هو)
+async function handlePost(req, res, user) {
   if (!user) return res.status(401).json({ error: 'سجّل دخولك الأول عشان تفعّل الباقة' });
 
   const code = String((req.body && req.body.code) || '').trim().toUpperCase();
@@ -61,28 +76,173 @@ async function handlePost(req, res) {
   });
   if (!claimed.ok || !claimed.data || !claimed.data[0]) return res.status(409).json({ error: 'الكود ده اتستخدم قبل كده' });
 
+  const ok = await activatePlan(user.id, row.plan, row.days);
+  if (!ok) return res.status(500).json({ error: 'حصل خطأ أثناء التفعيل، جرب تاني' });
+
+  const expires = new Date(Date.now() + row.days * 86400000);
+  return res.status(200).json({ plan: row.plan, expires_at: expires.toISOString() });
+}
+
+async function activatePlan(userId, plan, days) {
   const now = new Date();
-  const expires = new Date(now.getTime() + row.days * 86400000);
+  const expires = new Date(now.getTime() + (days || 30) * 86400000);
   const up = await sbRest('/yovia_subscriptions', {
     method: 'POST',
     headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
     body: JSON.stringify({
-      user_id: user.id,
-      plan: row.plan,
+      user_id: userId,
+      plan: plan,
       activated_at: now.toISOString(),
       expires_at: expires.toISOString()
     })
   });
-  if (!up.ok) return res.status(500).json({ error: 'حصل خطأ أثناء التفعيل، جرب تاني' });
+  return up.ok;
+}
 
-  return res.status(200).json({ plan: row.plan, expires_at: expires.toISOString() });
+// المستخدم بيبعت طلب تفعيل بعد ما حوّل الفلوس
+async function handleRequest(req, res, user) {
+  if (!user) return res.status(401).json({ error: 'سجّل دخولك الأول عشان تفعّل الباقة' });
+
+  const plan = String((req.body && req.body.plan) || '').toUpperCase();
+  if (['GO', 'PRO', 'ULTRA'].indexOf(plan) === -1) return res.status(400).json({ error: 'اختار باقة صحيحة' });
+
+  const wallet = String((req.body && req.body.wallet_number) || '').replace(/\s/g, '');
+  if (!/^01\d{9}$/.test(wallet)) return res.status(400).json({ error: 'اكتب رقم المحفظة اللي حوّلت منها (11 رقم يبدأ بـ 01)' });
+
+  let days = parseInt(req.body && req.body.days, 10);
+  if (days !== 365) days = 30;
+
+  const pending = await sbRest('/yovia_activation_requests?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.pending&select=id');
+  if (pending.data && pending.data[0]) return res.status(409).json({ error: 'عندك طلب مستني المراجعة بالفعل، استنى شوية' });
+
+  const cfg = await sbRest('/yovia_plans_cfg?id=eq.' + plan + '&select=monthly_price,yearly_price');
+  const cfgRow = cfg.data && cfg.data[0];
+  const amount = cfgRow ? (days === 365 ? cfgRow.yearly_price : cfgRow.monthly_price) : null;
+
+  const ins = await sbRest('/yovia_activation_requests', {
+    method: 'POST',
+    body: JSON.stringify({ user_id: user.id, plan: plan, wallet_number: wallet, days: days, amount: amount })
+  });
+  const reqRow = ins.data && ins.data[0];
+  if (!ins.ok || !reqRow) return res.status(500).json({ error: 'حصل خطأ، جرب تاني' });
+
+  const text = '🛎️ طلب تفعيل جديد في يوفيا\n'
+    + 'الباقة: ' + plan + ' (' + (days === 365 ? 'سنة' : 'شهر') + ')\n'
+    + 'المبلغ المفروض يكون اتحوّل: ' + (amount != null ? amount + ' جنيه' : 'غير معروف') + '\n'
+    + 'رقم المحفظة المحوّل منها: ' + wallet + '\n'
+    + 'الإيميل: ' + (user.email || 'مش معروف');
+  const sent = await tgApi('sendMessage', {
+    chat_id: TG_CHAT,
+    text: text,
+    reply_markup: { inline_keyboard: [[
+      { text: '✅ قبول', callback_data: 'a:' + reqRow.id },
+      { text: '❌ رفض', callback_data: 'r:' + reqRow.id }
+    ]] }
+  });
+  if (!sent) {
+    await sbRest('/yovia_activation_requests?id=eq.' + reqRow.id, { method: 'DELETE' });
+    return res.status(500).json({ error: 'مش قادر أوصل الطلب دلوقتي، جرب بعد شوية' });
+  }
+
+  return res.status(200).json({ id: reqRow.id, status: 'pending' });
+}
+
+// المستخدم بيسأل عن حالة طلبه (الواجهة بتنده كل كام ثانية)
+async function handleRequestStatus(req, res, user) {
+  if (!user) return res.status(401).json({ error: 'سجّل دخولك الأول' });
+  const id = String((req.query && req.query.id) || '');
+  if (!id) return res.status(400).json({ error: 'id ناقص' });
+  const r = await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id) + '&user_id=eq.' + encodeURIComponent(user.id) + '&select=status,plan');
+  const row = r.data && r.data[0];
+  if (!row) return res.status(404).json({ error: 'الطلب مش موجود' });
+  return res.status(200).json({ status: row.status, plan: row.plan });
+}
+
+// ردود تليجرام (زرار قبول/رفض)
+async function handleTelegram(req, res) {
+  const cq = req.body && req.body.callback_query;
+  if (!cq) return res.status(200).json({ ok: true });
+
+  if (String(cq.from && cq.from.id) !== String(TG_CHAT)) {
+    await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: 'الزرار ده مش ليك' });
+    return res.status(200).json({ ok: true });
+  }
+
+  const m = /^([ar]):([0-9a-fA-F-]{36})$/.exec(cq.data || '');
+  if (!m) {
+    await tgApi('answerCallbackQuery', { callback_query_id: cq.id });
+    return res.status(200).json({ ok: true });
+  }
+  const approve = m[1] === 'a';
+  const id = m[2];
+
+  const got = await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id) + '&select=id,user_id,plan,days,status');
+  const row = got.data && got.data[0];
+  if (!row) {
+    await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: 'الطلب مش موجود' });
+    return res.status(200).json({ ok: true });
+  }
+  if (row.status !== 'pending') {
+    await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: 'الطلب ده اتعامل معاه قبل كده' });
+    return res.status(200).json({ ok: true });
+  }
+
+  let note;
+  if (approve) {
+    const ok = await activatePlan(row.user_id, row.plan, row.days);
+    if (!ok) {
+      await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: 'حصل خطأ أثناء التفعيل، دوس قبول تاني' });
+      return res.status(200).json({ ok: true });
+    }
+    await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id), {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'approved', decided_at: new Date().toISOString() })
+    });
+    note = '✅ اتفعلت باقة ' + row.plan;
+  } else {
+    await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id), {
+      method: 'PATCH',
+      body: JSON.stringify({ status: 'rejected', decided_at: new Date().toISOString() })
+    });
+    note = '❌ الطلب اترفض';
+  }
+
+  await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: note });
+  if (cq.message) {
+    await tgApi('editMessageText', {
+      chat_id: cq.message.chat.id,
+      message_id: cq.message.message_id,
+      text: (cq.message.text || '') + '\n\n' + note
+    });
+  }
+  return res.status(200).json({ ok: true });
+}
+
+// ربط تليجرام بالسيرفر: تتفتح مرة واحدة من المتصفح بعد ما تحط متغيرات البيئة
+async function handleSetup(req, res) {
+  if (!TG_TOKEN) return res.status(500).send('TELEGRAM_BOT_TOKEN مش متظبط في Vercel');
+  if (!TG_CHAT) return res.status(500).send('TELEGRAM_CHAT_ID مش متظبط في Vercel');
+  const url = 'https://' + req.headers.host + '/api/plan';
+  const ok = await tgApi('setWebhook', { url: url });
+  if (!ok) return res.status(500).send('setWebhook فشل، تأكد إن التوكن صح');
+  return res.status(200).send('تمام ✅ تليجرام اتربط بالسيرفر: ' + url);
 }
 
 module.exports = async function handler(req, res) {
   try {
     if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
-    if (req.method === 'GET') return await handleGet(req, res);
-    if (req.method === 'POST') return await handlePost(req, res);
+
+    if (req.method === 'POST' && req.body && req.body.callback_query) return await handleTelegram(req, res);
+    if (req.method === 'GET' && req.query && req.query.action === 'setup') return await handleSetup(req, res);
+
+    const user = await getUser(req);
+
+    if (req.method === 'GET' && req.query && req.query.action === 'request_status') return await handleRequestStatus(req, res, user);
+    if (req.method === 'GET') return await handleGet(req, res, user);
+    if (req.method === 'POST') {
+      if (req.body && req.body.action === 'request') return await handleRequest(req, res, user);
+      return await handlePost(req, res, user);
+    }
     return res.status(405).json({ error: 'Method not allowed' });
   } catch (e) {
     return res.status(500).json({ error: 'حصل خطأ، جرب تاني' });
