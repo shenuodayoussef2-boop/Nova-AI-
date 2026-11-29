@@ -34,8 +34,11 @@ async function sbRest(path, options) {
   return { ok: res.ok, status: res.status, data: data };
 }
 
+let tgLastError = '';
+
 async function tgApi(method, payload) {
-  if (!TG_TOKEN) return null;
+  tgLastError = '';
+  if (!TG_TOKEN) { tgLastError = 'NO_TOKEN'; return null; }
   try {
     const r = await fetch('https://api.telegram.org/bot' + TG_TOKEN + '/' + method, {
       method: 'POST',
@@ -43,8 +46,21 @@ async function tgApi(method, payload) {
       body: JSON.stringify(payload)
     });
     const d = await r.json().catch(() => null);
-    return d && d.ok ? (d.result || true) : null;
-  } catch (e) { return null; }
+    if (d && d.ok) return d.result || true;
+    tgLastError = 'TG_' + (d && d.error_code || 'UNKNOWN') + (d && d.description ? ' ' + d.description : '');
+    return null;
+  } catch (e) { tgLastError = 'TG_NETWORK'; return null; }
+}
+
+// فحص إعدادات تليجرام: يتفتح من المتصفح ويقول فين المشكلة بالظبط
+async function handleTgCheck(req, res) {
+  if (!TG_TOKEN) return res.status(200).json({ ok: false, step: 'token', code: 'NO_TOKEN', hint: 'TELEGRAM_BOT_TOKEN مش موجود في Vercel، أو اتضاف بعد آخر deploy — اعمل Redeploy' });
+  const me = await tgApi('getMe', {});
+  if (!me) return res.status(200).json({ ok: false, step: 'getMe', code: tgLastError, hint: 'التوكن نفسه غلط أو اتلغى' });
+  if (!TG_CHAT) return res.status(200).json({ ok: false, step: 'chat_id', code: 'NO_CHAT_ID', bot: me.username, hint: 'TELEGRAM_CHAT_ID مش موجود في Vercel، أو اتضاف بعد آخر deploy — اعمل Redeploy' });
+  const sent = await tgApi('sendMessage', { chat_id: TG_CHAT, text: 'فحص يوفيا: إعدادات تليجرام سليمة ✅' });
+  if (!sent) return res.status(200).json({ ok: false, step: 'sendMessage', code: tgLastError, bot: me.username });
+  return res.status(200).json({ ok: true, bot: me.username });
 }
 
 async function handleGet(req, res, user) {
@@ -141,7 +157,7 @@ async function handleRequest(req, res, user) {
   });
   if (!sent) {
     await sbRest('/yovia_activation_requests?id=eq.' + reqRow.id, { method: 'DELETE' });
-    return res.status(500).json({ error: 'مش قادر أوصل الطلب دلوقتي، جرب بعد شوية' });
+    return res.status(500).json({ error: 'مش قادر أوصل الطلب دلوقتي، جرب بعد شوية', code: tgLastError || 'TG_UNKNOWN' });
   }
 
   return res.status(200).json({ id: reqRow.id, status: 'pending' });
@@ -234,6 +250,7 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'POST' && req.body && req.body.callback_query) return await handleTelegram(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'setup') return await handleSetup(req, res);
+    if (req.method === 'GET' && req.query && req.query.action === 'tgcheck') return await handleTgCheck(req, res);
 
     const user = await getUser(req);
 
