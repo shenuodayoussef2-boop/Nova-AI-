@@ -1,4 +1,4 @@
-// api/plan.js — v3: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن
+// api/plan.js — v4 (v3 + نظام الدعوات): باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن
 // بيشتغل مكان plan.js القديم (امسح القديم وحط ده بنفس الاسم plan.js جوه فولدر api)
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -245,6 +245,32 @@ async function handleTgCheck(req, res) {
   return res.status(200).json({ ok: true, bot: me.username });
 }
 
+// ===== نظام الدعوات =====
+// المستخدم بيجيب كوده وعدد اللي دخلوا بيه
+async function handleRefMe(req, res, user) {
+  if (!user) return res.status(401).json({ error: 'سجّل دخولك الأول' });
+  const r = await sbRest('/rpc/ref_me', { method: 'POST', body: JSON.stringify({ p_user: user.id }) });
+  if (!r.ok || !r.data) return res.status(500).json({ error: 'حصل خطأ، جرب تاني' });
+  return res.status(200).json(r.data);
+}
+
+// صاحب الدعوة الجديد بيستلم الكود بتاعه (بعد ما يسجل)
+async function handleClaimRef(req, res, user) {
+  if (!user) return res.status(401).json({ error: 'سجّل دخولك الأول' });
+  const code = String((req.body && req.body.code) || '').trim().toUpperCase().slice(0, 12);
+  if (!/^[A-Z0-9]{4,12}$/.test(code)) return res.status(400).json({ error: 'كود الدعوة غلط' });
+  const r = await sbRest('/rpc/ref_claim', { method: 'POST', body: JSON.stringify({ p_user: user.id, p_code: code }) });
+  if (!r.ok || !r.data) return res.status(500).json({ error: 'حصل خطأ، جرب تاني' });
+  return res.status(200).json(r.data);
+}
+
+// إحصائيات كل الأكواد: لصاحب التطبيق بس (بنفس سر setup)
+async function handleRefStats(req, res) {
+  const r = await sbRest('/rpc/ref_stats', { method: 'POST', body: JSON.stringify({}) });
+  if (!r.ok) return res.status(500).json({ error: 'حصل خطأ' });
+  return res.status(200).json(r.data);
+}
+
 module.exports = async function handler(req, res) {
   try {
     if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
@@ -258,18 +284,21 @@ module.exports = async function handler(req, res) {
     }
 
     // setup وtgcheck محميين بالسر: لازم ?secret= في اللينك
-    if (req.method === 'GET' && req.query && (req.query.action === 'setup' || req.query.action === 'tgcheck')) {
+    if (req.method === 'GET' && req.query && (req.query.action === 'setup' || req.query.action === 'tgcheck' || req.query.action === 'ref_stats')) {
       if (!setupAuthorized(req)) return res.status(401).send('غير مصرّح');
       if (req.query.action === 'setup') return await handleSetup(req, res);
+      if (req.query.action === 'ref_stats') return await handleRefStats(req, res);
       return await handleTgCheck(req, res);
     }
 
     const user = await getUser(req);
 
+    if (req.method === 'GET' && req.query && req.query.action === 'ref_me') return await handleRefMe(req, res, user);
     if (req.method === 'GET' && req.query && req.query.action === 'request_status') return await handleRequestStatus(req, res, user);
     if (req.method === 'GET') return await handleGet(req, res, user);
     if (req.method === 'POST') {
       if (req.body && req.body.action === 'request') return await handleRequest(req, res, user);
+      if (req.body && req.body.action === 'claim_ref') return await handleClaimRef(req, res, user);
       return await handlePost(req, res, user);
     }
     return res.status(405).json({ error: 'Method not allowed' });
