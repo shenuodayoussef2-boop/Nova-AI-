@@ -596,22 +596,22 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
       </article>
       <article class="subs-card" data-plan="GO">
         <h4>GO</h4><p>استخدام أكثر وذاكرة موسعة</p>
-        <div class="subs-price" data-monthly="29" data-yearly="299">29 <small>جنيه / شهر</small></div>
-        <p>50 رسالة يوميًا</p>
+        <div class="subs-price" data-monthly="29" data-yearly="300">29 <small>جنيه / شهر</small></div>
+        <p class="subs-limit">50 رسالة يوميًا</p>
         <ul class="subs-features"><li>حد رسائل أعلى</li><li>ذاكرة موسعة</li><li>أولوية محسّنة</li></ul>
         <button type="button" class="subs-select">اختيار GO</button>
       </article>
       <article class="subs-card" data-plan="PRO">
         <h4>PRO</h4><p>للمهام والاستخدام المكثف</p>
-        <div class="subs-price" data-monthly="59" data-yearly="599">59 <small>جنيه / شهر</small></div>
-        <p>150 رسالة يوميًا</p>
+        <div class="subs-price" data-monthly="59" data-yearly="600">59 <small>جنيه / شهر</small></div>
+        <p class="subs-limit">150 رسالة يوميًا</p>
         <ul class="subs-features"><li>ذاكرة أكبر</li><li>أولوية أعلى</li><li>مزايا إضافية</li></ul>
         <button type="button" class="subs-select">اختيار PRO</button>
       </article>
       <article class="subs-card" data-plan="ULTRA">
         <h4>ULTRA</h4><p>كل الإمكانيات المتاحة</p>
-        <div class="subs-price" data-monthly="99" data-yearly="999.99">99 <small>جنيه / شهر</small></div>
-        <p>رسائل غير محدودة وفق سياسة الاستخدام العادل</p>
+        <div class="subs-price" data-monthly="100" data-yearly="1000">100 <small>جنيه / شهر</small></div>
+        <p class="subs-limit">400 رسالة يوميًا</p>
         <ul class="subs-features"><li>ذاكرة موسعة</li><li>أعلى أولوية</li><li>كل المزايا المتاحة</li></ul>
         <button type="button" class="subs-select">اختيار ULTRA</button>
       </article>
@@ -630,11 +630,7 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
       <h4>تفعيل الباقة</h4>
       <p class="subs-activate-note" id="payInstructions"></p>
       <div class="subs-code-row">
-        <input type="text" id="activationCodeInput" placeholder="YOVIA-XXXX-XXXX" dir="ltr" autocomplete="off" />
-        <button type="button" class="btn primary" id="redeemCodeBtn">تفعيل</button>
-      </div>
-      <div class="subs-code-row" style="margin-top:8px">
-        <input type="tel" id="walletNumberInput" placeholder="أو اكتب رقم المحفظة اللي حوّلت منها" dir="ltr" maxlength="11" autocomplete="off" />
+        <input type="tel" id="walletNumberInput" placeholder="اكتب رقم المحفظة اللي حوّلت منها" dir="ltr" maxlength="11" autocomplete="off" />
         <button type="button" class="btn primary" id="walletActivateBtn">تفعيل</button>
       </div>
       <p class="subs-activate-note" id="walletWaitMsg" style="display:none">تمام، طلبك وصل ✅ استنى دقائق، بنراجع التحويل والباقة هتتفعل لوحدها.</p>
@@ -1623,9 +1619,17 @@ let selectedSubscriptionMethod='vodafone';
 
 const subscriptionPrices={
   FREE:{monthly:0,yearly:0},
-  GO:{monthly:29,yearly:299},
-  PRO:{monthly:59,yearly:599},
-  ULTRA:{monthly:99,yearly:999.99}
+  GO:{monthly:29,yearly:300},
+  PRO:{monthly:59,yearly:600},
+  ULTRA:{monthly:100,yearly:1000}
+};
+
+/* حدود الرسائل: السنوي غير محدود في ULTRA فقط */
+const subscriptionLimits={
+  FREE:{monthly:'مجانًا دائمًا',yearly:'مجانًا دائمًا'},
+  GO:{monthly:'50 رسالة يوميًا',yearly:'50 رسالة يوميًا'},
+  PRO:{monthly:'150 رسالة يوميًا',yearly:'150 رسالة يوميًا'},
+  ULTRA:{monthly:'400 رسالة يوميًا',yearly:'رسائل غير محدودة'}
 };
 
 /* ←←← حط أرقام محافظك هنا (بدل 01XXXXXXXXXX) */
@@ -1645,6 +1649,8 @@ function updateSubscriptionUI(){
     card.classList.toggle('selected',plan===selectedSubscriptionPlan);
     const priceEl=card.querySelector('.subs-price');
     priceEl.innerHTML=`${price} <small>جنيه${plan==='FREE'?'':selectedSubscriptionPeriod==='monthly'?' / شهر':' / سنة'}</small>`;
+    const limitEl=card.querySelector('.subs-limit');
+    if(limitEl)limitEl.textContent=subscriptionLimits[plan][selectedSubscriptionPeriod];
     const button=card.querySelector('.subs-select');
     button.textContent=plan===(window.yoviaCurrentPlan||'FREE')?'الباقة الحالية':(plan===selectedSubscriptionPlan?'تم الاختيار':`اختيار ${plan}`);
   });
@@ -1676,6 +1682,8 @@ async function refreshCurrentPlan(){
       if(window.yoviaCurrentPlan==='FREE'){cur.style.display='none';}
       else{
         let txt='باقتك الحالية: '+window.yoviaCurrentPlan;
+        if(d.period==='yearly')txt+=' (سنوي)';
+        else if(d.period==='monthly')txt+=' (شهري)';
         if(d.expires_at)txt+=' — بتنتهي في '+new Date(d.expires_at).toLocaleDateString('ar-EG');
         cur.textContent=txt;cur.style.display='block';
       }
@@ -1723,30 +1731,8 @@ function initSubscriptions(){
     if(!num){toast('طريقة الدفع دي مش متاحة حاليًا، اختار محفظة موبايل');return;}
     const total=subscriptionPrices[selectedSubscriptionPlan][selectedSubscriptionPeriod];
     const period=selectedSubscriptionPeriod==='monthly'?'شهر':'سنة';
-    $('#payInstructions').innerHTML=`حوّل <b>${total} جنيه</b> على ${subscriptionMethodNames[selectedSubscriptionMethod]}: <b>${num}</b> (باقة ${selectedSubscriptionPlan} لمدة ${period}). بعد التحويل هيوصلك كود تفعيل، اكتبه تحت واضغط تفعيل.`;
+    $('#payInstructions').innerHTML=`حوّل <b>${total} جنيه</b> على ${subscriptionMethodNames[selectedSubscriptionMethod]}: <b>${num}</b> (باقة ${selectedSubscriptionPlan} لمدة ${period}). بعد التحويل اكتب رقم المحفظة اللي حوّلت منها تحت واضغط تفعيل.`;
     $('#subsActivate').style.display='block';
-  });
-  $('#redeemCodeBtn').addEventListener('click',async()=>{
-    const code=$('#activationCodeInput').value.trim();
-    if(!code){toast('اكتب الكود الأول');return;}
-    const t=await getYoviaAccessToken();
-    if(!t){toast('سجّل دخولك الأول عشان تفعّل الباقة');return;}
-    $('#redeemCodeBtn').disabled=true;
-    try{
-      const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({code:code})});
-      const d=await r.json().catch(()=>({}));
-      if(!r.ok){
-        toast(d.error||'حصل خطأ، جرب تاني');
-      }else{
-        window.yoviaCurrentPlan=d.plan||'FREE';
-        toast('تم تفعيل باقة '+window.yoviaCurrentPlan+' بنجاح');
-        $('#subsActivate').style.display='none';
-        $('#activationCodeInput').value='';
-        closeSubscriptions();
-        await refreshCurrentPlan();
-      }
-    }catch(e){toast('مشكلة في الاتصال، جرب تاني');}
-    $('#redeemCodeBtn').disabled=false;
   });
 }
 
