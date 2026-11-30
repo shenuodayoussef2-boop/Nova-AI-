@@ -1,9 +1,10 @@
-// api/plan.js — نسخة التفعيل بالتحويل: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام
+// api/plan.js — v3: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن
 // بيشتغل مكان plan.js القديم (امسح القديم وحط ده بنفس الاسم plan.js جوه فولدر api)
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
 const TG_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const TG_CHAT = process.env.TELEGRAM_CHAT_ID;
+const TG_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
 
 async function getUser(req) {
   const auth = req.headers.authorization || '';
@@ -50,17 +51,6 @@ async function tgApi(method, payload) {
     tgLastError = 'TG_' + (d && d.error_code || 'UNKNOWN') + (d && d.description ? ' ' + d.description : '');
     return null;
   } catch (e) { tgLastError = 'TG_NETWORK'; return null; }
-}
-
-// فحص إعدادات تليجرام: يتفتح من المتصفح ويقول فين المشكلة بالظبط
-async function handleTgCheck(req, res) {
-  if (!TG_TOKEN) return res.status(200).json({ ok: false, step: 'token', code: 'NO_TOKEN', hint: 'TELEGRAM_BOT_TOKEN مش موجود في Vercel، أو اتضاف بعد آخر deploy — اعمل Redeploy' });
-  const me = await tgApi('getMe', {});
-  if (!me) return res.status(200).json({ ok: false, step: 'getMe', code: tgLastError, hint: 'التوكن نفسه غلط أو اتلغى' });
-  if (!TG_CHAT) return res.status(200).json({ ok: false, step: 'chat_id', code: 'NO_CHAT_ID', bot: me.username, hint: 'TELEGRAM_CHAT_ID مش موجود في Vercel، أو اتضاف بعد آخر deploy — اعمل Redeploy' });
-  const sent = await tgApi('sendMessage', { chat_id: TG_CHAT, text: 'فحص يوفيا: إعدادات تليجرام سليمة ✅' });
-  if (!sent) return res.status(200).json({ ok: false, step: 'sendMessage', code: tgLastError, bot: me.username });
-  return res.status(200).json({ ok: true, bot: me.username });
 }
 
 async function handleGet(req, res, user) {
@@ -174,11 +164,12 @@ async function handleRequestStatus(req, res, user) {
   return res.status(200).json({ status: row.status, plan: row.plan });
 }
 
-// ردود تليجرام (زرار قبول/رفض)
+// ردود تليجرام (زرار قبول/رفض) — وصلت هنا بعد التحقق من سر الويب هوك
 async function handleTelegram(req, res) {
   const cq = req.body && req.body.callback_query;
   if (!cq) return res.status(200).json({ ok: true });
 
+  // زيادة أمان فوق سر الويب هوك: الزرار لازم يتداس من حساب صاحب التطبيق نفسه
   if (String(cq.from && cq.from.id) !== String(TG_CHAT)) {
     await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: 'الزرار ده مش ليك' });
     return res.status(200).json({ ok: true });
@@ -192,34 +183,29 @@ async function handleTelegram(req, res) {
   const approve = m[1] === 'a';
   const id = m[2];
 
-  const got = await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id) + '&select=id,user_id,plan,days,status');
-  const row = got.data && got.data[0];
-  if (!row) {
-    await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: 'الطلب مش موجود' });
-    return res.status(200).json({ ok: true });
-  }
-  if (row.status !== 'pending') {
-    await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: 'الطلب ده اتعامل معاه قبل كده' });
-    return res.status(200).json({ ok: true });
-  }
-
   let note;
   if (approve) {
-    const ok = await activatePlan(row.user_id, row.plan, row.days);
-    if (!ok) {
-      await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: 'حصل خطأ أثناء التفعيل، دوس قبول تاني' });
+    // القبول كله في معاملة واحدة جوه قاعدة البيانات: تحديث الحالة + تفعيل الباقة، وميتحصلش مرتين
+    const r = await sbRest('/rpc/approve_activation_request', {
+      method: 'POST',
+      body: JSON.stringify({ p_id: id })
+    });
+    const out = r.data;
+    if (!r.ok || !out || !out.ok) {
+      const msg = (out && out.error === 'not_pending') ? 'الطلب ده اتعامل معاه قبل كده' : 'حصل خطأ أثناء التفعيل، دوس قبول تاني';
+      await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: msg });
       return res.status(200).json({ ok: true });
     }
-    await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id), {
-      method: 'PATCH',
-      body: JSON.stringify({ status: 'approved', decided_at: new Date().toISOString() })
-    });
-    note = '✅ اتفعلت باقة ' + row.plan;
+    note = '✅ اتفعلت باقة ' + out.plan;
   } else {
-    await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id), {
+    const rej = await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id) + '&status=eq.pending', {
       method: 'PATCH',
       body: JSON.stringify({ status: 'rejected', decided_at: new Date().toISOString() })
     });
+    if (!rej.ok || !rej.data || !rej.data[0]) {
+      await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: 'الطلب ده اتعامل معاه قبل كده' });
+      return res.status(200).json({ ok: true });
+    }
     note = '❌ الطلب اترفض';
   }
 
@@ -234,23 +220,49 @@ async function handleTelegram(req, res) {
   return res.status(200).json({ ok: true });
 }
 
+function setupAuthorized(req) {
+  return !!(TG_SECRET && req.query && req.query.secret === TG_SECRET);
+}
+
 // ربط تليجرام بالسيرفر: تتفتح مرة واحدة من المتصفح بعد ما تحط متغيرات البيئة
 async function handleSetup(req, res) {
   if (!TG_TOKEN) return res.status(500).send('TELEGRAM_BOT_TOKEN مش متظبط في Vercel');
   if (!TG_CHAT) return res.status(500).send('TELEGRAM_CHAT_ID مش متظبط في Vercel');
   const url = 'https://' + req.headers.host + '/api/plan';
-  const ok = await tgApi('setWebhook', { url: url });
-  if (!ok) return res.status(500).send('setWebhook فشل، تأكد إن التوكن صح');
-  return res.status(200).send('تمام ✅ تليجرام اتربط بالسيرفر: ' + url);
+  const ok = await tgApi('setWebhook', { url: url, secret_token: TG_SECRET, drop_pending_updates: true });
+  if (!ok) return res.status(500).send('setWebhook فشل: ' + (tgLastError || 'سبب غير معروف'));
+  return res.status(200).send('تمام ✅ تليجرام اتربط بالسيرفر بشكل مؤمّن: ' + url);
+}
+
+// فحص إعدادات تليجرام: يتفتح من المتصفح ويقول فين المشكلة بالظبط
+async function handleTgCheck(req, res) {
+  if (!TG_TOKEN) return res.status(200).json({ ok: false, step: 'token', code: 'NO_TOKEN', hint: 'TELEGRAM_BOT_TOKEN مش موجود في Vercel، أو اتضاف بعد آخر deploy — اعمل Redeploy' });
+  const me = await tgApi('getMe', {});
+  if (!me) return res.status(200).json({ ok: false, step: 'getMe', code: tgLastError, hint: 'التوكن نفسه غلط أو اتلغى' });
+  if (!TG_CHAT) return res.status(200).json({ ok: false, step: 'chat_id', code: 'NO_CHAT_ID', bot: me.username, hint: 'TELEGRAM_CHAT_ID مش موجود في Vercel، أو اتضاف بعد آخر deploy — اعمل Redeploy' });
+  const sent = await tgApi('sendMessage', { chat_id: TG_CHAT, text: 'فحص يوفيا: إعدادات تليجرام سليمة ✅' });
+  if (!sent) return res.status(200).json({ ok: false, step: 'sendMessage', code: tgLastError, bot: me.username });
+  return res.status(200).json({ ok: true, bot: me.username });
 }
 
 module.exports = async function handler(req, res) {
   try {
     if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
 
-    if (req.method === 'POST' && req.body && req.body.callback_query) return await handleTelegram(req, res);
-    if (req.method === 'GET' && req.query && req.query.action === 'setup') return await handleSetup(req, res);
-    if (req.method === 'GET' && req.query && req.query.action === 'tgcheck') return await handleTgCheck(req, res);
+    // رسائل تليجرام: من غير السر الصح نقفل على طول قبل ما نلمس أي حاجة
+    if (req.method === 'POST' && req.body && req.body.update_id !== undefined) {
+      if (!TG_SECRET || req.headers['x-telegram-bot-api-secret-token'] !== TG_SECRET) {
+        return res.status(401).json({ error: 'unauthorized' });
+      }
+      return await handleTelegram(req, res);
+    }
+
+    // setup وtgcheck محميين بالسر: لازم ?secret= في اللينك
+    if (req.method === 'GET' && req.query && (req.query.action === 'setup' || req.query.action === 'tgcheck')) {
+      if (!setupAuthorized(req)) return res.status(401).send('غير مصرّح');
+      if (req.query.action === 'setup') return await handleSetup(req, res);
+      return await handleTgCheck(req, res);
+    }
 
     const user = await getUser(req);
 
