@@ -1,10 +1,13 @@
-// api/plan.js — v3 + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
+// api/plan.js — v4 + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
 // بيشتغل مكان plan.js القديم (امسح القديم وحط ده بنفس الاسم plan.js جوه فولدر api)
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
 const TG_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const TG_CHAT = process.env.TELEGRAM_CHAT_ID;
 const TG_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
+const GROQ_KEY = process.env.GROQ_API_KEY;
+const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+const crypto = require('crypto');
 
 async function getUser(req) {
   const auth = req.headers.authorization || '';
@@ -393,6 +396,98 @@ async function handleAdmin(req, res) {
   });
 }
 
+// ================= مفاتيح Yovia API =================
+// إدارة المفاتيح (محمية بـ x-admin-key): key_list (GET) / key_create (POST) / key_revoke (POST) / key_limit (POST)
+// الاستخدام للعميل: POST /api/plan?action=v1 مع هيدر Authorization: Bearer yv_...  وبودي {messages:[{role,content}]}
+function sha256(s) { return crypto.createHash('sha256').update(s).digest('hex'); }
+
+function adminOk(req) {
+  const key = req.headers['x-admin-key'] || '';
+  return !!(process.env.ADMIN_PASSWORD && key === process.env.ADMIN_PASSWORD);
+}
+
+async function handleKeyAdmin(req, res, action) {
+  if (!adminOk(req)) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const body = req.body || {};
+
+  if (action === 'key_list') {
+    const k = await sbRest('/yovia_api_keys?select=id,key_prefix,label,daily_limit,revoked,created_at,last_used_at&order=created_at.desc&limit=200');
+    if (!k.ok) return res.status(500).json({ ok: false, error: 'جدول المفاتيح مش موجود، شغّل setup-api-keys.sql' });
+    const today = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10); // تقريب توقيت القاهرة
+    const u = await sbRest('/yovia_api_usage?day=eq.' + today + '&select=key_id,count');
+    const used = {};
+    for (const r of (Array.isArray(u.data) ? u.data : [])) used[r.key_id] = r.count;
+    return res.status(200).json({ ok: true, keys: (k.data || []).map(x => Object.assign({}, x, { used_today: used[x.id] || 0 })) });
+  }
+
+  if (action === 'key_create') {
+    const label = String(body.label || '').trim().slice(0, 80);
+    let limit = parseInt(body.daily_limit, 10);
+    if (!(limit > 0)) limit = 100;
+    if (limit > 100000) limit = 100000;
+    const raw = 'yv_' + crypto.randomBytes(24).toString('hex');
+    const ins = await sbRest('/yovia_api_keys', {
+      method: 'POST',
+      body: JSON.stringify({ key_hash: sha256(raw), key_prefix: raw.slice(0, 9), label: label, daily_limit: limit })
+    });
+    if (!ins.ok || !ins.data || !ins.data[0]) return res.status(500).json({ ok: false, error: 'مقدرتش أعمل المفتاح، اتأكد إنك شغلت setup-api-keys.sql' });
+    // المفتاح الكامل بيظهر مرة واحدة بس، ومش متخزن عندنا (متخزن مشفّر)
+    return res.status(200).json({ ok: true, id: ins.data[0].id, key: raw, label: label, daily_limit: limit, note: 'انسخ المفتاح دلوقتي، مش هيظهر تاني' });
+  }
+
+  if (action === 'key_revoke') {
+    const id = String(body.id || '');
+    if (!/^[0-9a-fA-F-]{36}$/.test(id)) return res.status(400).json({ ok: false, error: 'id غلط' });
+    const r = await sbRest('/yovia_api_keys?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ revoked: body.revoked === false ? false : true }) });
+    if (!r.ok || !r.data || !r.data[0]) return res.status(404).json({ ok: false, error: 'المفتاح مش موجود' });
+    return res.status(200).json({ ok: true, revoked: r.data[0].revoked });
+  }
+
+  if (action === 'key_limit') {
+    const id = String(body.id || '');
+    const limit = parseInt(body.daily_limit, 10);
+    if (!/^[0-9a-fA-F-]{36}$/.test(id) || !(limit > 0 && limit <= 100000)) return res.status(400).json({ ok: false, error: 'بيانات غلط' });
+    const r = await sbRest('/yovia_api_keys?id=eq.' + id, { method: 'PATCH', body: JSON.stringify({ daily_limit: limit }) });
+    if (!r.ok || !r.data || !r.data[0]) return res.status(404).json({ ok: false, error: 'المفتاح مش موجود' });
+    return res.status(200).json({ ok: true, daily_limit: limit });
+  }
+  return res.status(400).json({ ok: false, error: 'action غير معروف' });
+}
+
+async function handleV1(req, res) {
+  const auth = req.headers.authorization || '';
+  const raw = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
+  if (!/^yv_[0-9a-f]{48}$/.test(raw)) return res.status(401).json({ error: 'مفتاح API غلط أو ناقص' });
+  if (!GROQ_KEY) return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
+
+  const msgs = req.body && req.body.messages;
+  if (!Array.isArray(msgs) || !msgs.length || msgs.length > 40) return res.status(400).json({ error: 'messages لازم تكون قايمة من 1 إلى 40 رسالة' });
+  const clean = [];
+  for (const m of msgs) {
+    if (!m || ['user', 'assistant', 'system'].indexOf(m.role) === -1 || typeof m.content !== 'string') return res.status(400).json({ error: 'شكل الرسائل غلط' });
+    clean.push({ role: m.role, content: m.content.slice(0, 8000) });
+  }
+
+  const c = await sbRest('/rpc/consume_api_key', { method: 'POST', body: JSON.stringify({ p_hash: sha256(raw) }) });
+  const out = c.data;
+  if (!c.ok || !out) return res.status(500).json({ error: 'حصل خطأ، جرب تاني' });
+  if (!out.ok) {
+    if (out.error === 'limit') return res.status(429).json({ error: 'خلص الحد اليومي للمفتاح ده (' + out.limit + ' رسالة). يتجدد الساعة 12 بالليل بتوقيت القاهرة' });
+    if (out.error === 'revoked') return res.status(403).json({ error: 'المفتاح ده اتوقف' });
+    return res.status(401).json({ error: 'مفتاح API غلط أو ناقص' });
+  }
+
+  const g = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
+    body: JSON.stringify({ model: GROQ_MODEL, messages: clean, max_tokens: 1024 })
+  });
+  if (g.status === 429) return res.status(503).json({ error: 'الضغط عالي، جرب بعد دقيقة' });
+  const d = await g.json().catch(() => null);
+  if (!g.ok || !d || !d.choices || !d.choices[0]) return res.status(502).json({ error: 'مشكلة مؤقتة في النموذج، جرب تاني' });
+  return res.status(200).json({ reply: d.choices[0].message.content, used_today: out.used, daily_limit: out.limit });
+}
+
 module.exports = async function handler(req, res) {
   try {
     if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
@@ -414,6 +509,14 @@ module.exports = async function handler(req, res) {
 
     // لوحة الأدمن: محمية بباسوردها، ومبتلمسش باقي المسارات
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
+
+    // مفاتيح API: الإدارة بباسورد الأدمن، والاستخدام بالمفتاح نفسه
+    if (req.query && ['key_list', 'key_create', 'key_revoke', 'key_limit'].indexOf(req.query.action) !== -1) {
+      const want = req.query.action === 'key_list' ? 'GET' : 'POST';
+      if (req.method !== want) return res.status(405).json({ error: 'Method not allowed' });
+      return await handleKeyAdmin(req, res, req.query.action);
+    }
+    if (req.method === 'POST' && req.query && req.query.action === 'v1') return await handleV1(req, res);
 
     const user = await getUser(req);
 
