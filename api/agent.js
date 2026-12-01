@@ -13,6 +13,17 @@ const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MAX_STEPS = 4;
 
 const KB_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+// تسجيل أخطاء السيرفر في جدول yovia_server_logs (بيظهر في لوحة الأدمن)
+async function logServerError(source, message) {
+  try {
+    if (!KB_KEY || !SUPABASE_URL) return;
+    await fetch(SUPABASE_URL + '/rest/v1/yovia_server_logs', {
+      method: 'POST',
+      headers: { apikey: KB_KEY, Authorization: 'Bearer ' + KB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ source: source, message: String(message || '').slice(0, 500) })
+    });
+  } catch {}
+}
 async function kbLookup(question) {
   try {
     if (!KB_KEY || !SUPABASE_URL || !question) return '';
@@ -428,6 +439,7 @@ module.exports = async function handler(req, res) {
   } catch (e) {
     console.error('agent error', e && e.message);
     const busy = e && e.status === 429;
+    await logServerError('api/agent', (busy ? '429 ضغط عالي: ' : '') + (e && e.message));
     return res.status(busy ? 429 : 500).json({ error: busy ? 'الضغط عالي، جرب بعد دقيقة.' : 'حصلت مشكلة، جرب تاني.' });
   }
 };
