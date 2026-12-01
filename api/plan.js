@@ -1,4 +1,4 @@
-// api/plan.js — v4 + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
+// api/plan.js — v5 (موديل Yovia-1 لمفتاح الأونر + فولباك Groq) + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
 // بيشتغل مكان plan.js القديم (امسح القديم وحط ده بنفس الاسم plan.js جوه فولدر api)
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -6,7 +6,7 @@ const TG_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const TG_CHAT = process.env.TELEGRAM_CHAT_ID;
 const TG_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
 const GROQ_KEY = process.env.GROQ_API_KEY;
-const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
 const crypto = require('crypto');
 
 async function getUser(req) {
@@ -454,6 +454,72 @@ async function handleKeyAdmin(req, res, action) {
   return res.status(400).json({ ok: false, error: 'action غير معروف' });
 }
 
+// ---- موديل Yovia-1 (Hugging Face Space خاص) لمفتاح الأونر بس، وأي فشل بيرجع لـ Groq ----
+const HF_TOKEN = process.env.HF_TOKEN;
+const HF_SPACE_URL = (process.env.HF_SPACE_URL || 'https://novaaistudio2026-yovia-1-server.hf.space').replace(/\/+$/, '');
+const HF_API_NAME = process.env.HF_API_NAME || 'chat';
+const HF_HISTORY_FORMAT = process.env.HF_HISTORY_FORMAT || 'messages'; // messages أو tuples
+const HF_TIMEOUT_MS = parseInt(process.env.HF_TIMEOUT_MS || '25000', 10);
+const OWNER_KEY_LABEL = (process.env.OWNER_KEY_LABEL || 'owner').toLowerCase();
+
+async function isOwnerKey(hash) {
+  try {
+    const r = await sbRest('/yovia_api_keys?key_hash=eq.' + hash + '&select=label,revoked&limit=1');
+    const row = r && r.ok && Array.isArray(r.data) ? r.data[0] : null;
+    return !!(row && !row.revoked && String(row.label || '').trim().toLowerCase() === OWNER_KEY_LABEL);
+  } catch (e) { return false; }
+}
+
+async function callYovia1(clean) {
+  if (!HF_TOKEN) return null;
+  const conv = clean.filter(m => m.role !== 'system');
+  const last = conv.length ? conv[conv.length - 1] : null;
+  if (!last || last.role !== 'user') return null;
+  const prev = conv.slice(0, -1);
+  let history;
+  if (HF_HISTORY_FORMAT === 'tuples') {
+    history = [];
+    for (let i = 0; i + 1 < prev.length; i++) {
+      if (prev[i].role === 'user' && prev[i + 1].role === 'assistant') { history.push([prev[i].content, prev[i + 1].content]); i++; }
+    }
+  } else {
+    history = prev.map(m => ({ role: m.role, content: m.content }));
+  }
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), HF_TIMEOUT_MS);
+  try {
+    const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + HF_TOKEN };
+    const start = await fetch(HF_SPACE_URL + '/gradio_api/call/' + HF_API_NAME, {
+      method: 'POST', headers, signal: ctrl.signal,
+      body: JSON.stringify({ data: [last.content, history] })
+    });
+    if (!start.ok) return null;
+    const sj = await start.json().catch(() => null);
+    if (!sj || !sj.event_id) return null;
+    const res = await fetch(HF_SPACE_URL + '/gradio_api/call/' + HF_API_NAME + '/' + sj.event_id, { headers, signal: ctrl.signal });
+    if (!res.ok) return null;
+    const txt = await res.text();
+    // SSE: نقرا آخر event
+    const blocks = txt.split(/\n\n+/);
+    let ev = '', data = '';
+    for (const b of blocks) {
+      const e = /^event:\s*(.+)$/m.exec(b), d = /^data:\s*(.*)$/m.exec(b);
+      if (e) { ev = e[1].trim(); data = d ? d[1] : ''; if (ev === 'complete' || ev === 'error') break; }
+    }
+    if (ev !== 'complete') return null;
+    let arr = JSON.parse(data);
+    let out = Array.isArray(arr) ? arr[0] : arr;
+    if (out && typeof out === 'object') out = out.content || out.text || (Array.isArray(out) ? out[out.length - 1] : '');
+    if (Array.isArray(out)) out = String(out[out.length - 1] || '');
+    out = typeof out === 'string' ? out.trim() : '';
+    return out || null;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function handleV1(req, res) {
   const auth = req.headers.authorization || '';
   const raw = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
@@ -477,6 +543,12 @@ async function handleV1(req, res) {
     return res.status(401).json({ error: 'مفتاح API غلط أو ناقص' });
   }
 
+  // مفتاح الأونر بس: جرّب موديل Yovia-1 الأول
+  if (await isOwnerKey(sha256(raw))) {
+    const mine = await callYovia1(clean);
+    if (mine) return res.status(200).json({ reply: mine, used_today: out.used, daily_limit: out.limit, model: 'yovia-1' });
+  }
+
   const g = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
@@ -485,7 +557,7 @@ async function handleV1(req, res) {
   if (g.status === 429) return res.status(503).json({ error: 'الضغط عالي، جرب بعد دقيقة' });
   const d = await g.json().catch(() => null);
   if (!g.ok || !d || !d.choices || !d.choices[0]) return res.status(502).json({ error: 'مشكلة مؤقتة في النموذج، جرب تاني' });
-  return res.status(200).json({ reply: d.choices[0].message.content, used_today: out.used, daily_limit: out.limit });
+  return res.status(200).json({ reply: d.choices[0].message.content, used_today: out.used, daily_limit: out.limit, model: 'groq' });
 }
 
 module.exports = async function handler(req, res) {
