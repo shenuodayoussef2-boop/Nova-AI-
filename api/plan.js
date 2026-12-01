@@ -1,4 +1,4 @@
-// api/plan.js — v3: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن
+// api/plan.js — v3 + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
 // بيشتغل مكان plan.js القديم (امسح القديم وحط ده بنفس الاسم plan.js جوه فولدر api)
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -258,6 +258,141 @@ async function handleTgCheck(req, res) {
   return res.status(200).json({ ok: true, bot: me.username });
 }
 
+
+// ================= مسار لوحة الأدمن (GET /api/plan?action=admin) =================
+// قراءة بس، مفيش أي تعديل. محمي بباسورد الأدمن في هيدر x-admin-key.
+// محتاج متغير بيئة جديد: ADMIN_PASSWORD
+async function handleAdmin(req, res) {
+  const key = req.headers['x-admin-key'] || '';
+  if (!process.env.ADMIN_PASSWORD || key !== process.env.ADMIN_PASSWORD) {
+    return res.status(401).json({ ok: false, error: 'unauthorized' });
+  }
+
+  const notes = [];
+  const now = new Date();
+  const dayAgo = new Date(now.getTime() - 24 * 3600 * 1000).toISOString();
+  const weekAgo = new Date(now.getTime() - 7 * 24 * 3600 * 1000).toISOString();
+  const todayStart = new Date(now); todayStart.setHours(0, 0, 0, 0);
+
+  // 1) المستخدمون المسجلون من Supabase Auth (بيحتاج مفتاح service role)
+  let users = [];
+  {
+    const r = await fetch(SB_URL + '/auth/v1/admin/users?per_page=1000', {
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }
+    });
+    if (r.ok) {
+      const j = await r.json();
+      users = j.users || [];
+    } else {
+      notes.push('مش قادر أقرأ حسابات المشتركين من Supabase Auth. اتأكد إن SUPABASE_SERVICE_KEY هو الـ service role مش الـ anon key.');
+    }
+  }
+  const totalUsers = users.length;
+  const newThisWeek = users.filter(u => u.created_at >= weekAgo).length;
+  const activeToday = users.filter(u => u.last_sign_in_at && u.last_sign_in_at >= todayStart.toISOString()).length;
+
+  // 2) الاشتراكات النشطة -> باقة كل مستخدم + توزيع الباقات
+  let subsRes = await sbRest('/yovia_subscriptions?select=user_id,plan,expires_at,period,activated_at');
+  if (!subsRes.ok) subsRes = await sbRest('/yovia_subscriptions?select=user_id,plan,expires_at');
+  if (!subsRes.ok) notes.push('جدول yovia_subscriptions مش متقري.');
+  const subs = Array.isArray(subsRes.data) ? subsRes.data : [];
+  const activeSubs = subs.filter(s => !s.expires_at || new Date(s.expires_at) >= now);
+  const planByUser = {};
+  for (const s of activeSubs) { if (s.user_id && s.plan) planByUser[s.user_id] = s.plan; }
+  const planDist = { FREE: 0, GO: 0, PRO: 0, ULTRA: 0 };
+  for (const u of users) {
+    const p = (planByUser[u.id] || 'FREE').toUpperCase();
+    planDist[p] = (planDist[p] || 0) + 1;
+  }
+
+  // 3) أحدث المشتركين
+  const subscribers = users.slice()
+    .sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))
+    .slice(0, 10)
+    .map(u => ({
+      email: u.email,
+      plan: planByUser[u.id] || 'FREE',
+      joined: u.created_at,
+      lastSeen: u.last_sign_in_at
+    }));
+
+  // 4) رسايل النهارده: من جدول الاستخدام اليومي لو موجود
+  let messagesToday = null;
+  let usageFound = false;
+  for (const t of ['yovia_daily_usage', 'yovia_usage', 'daily_usage', 'message_usage']) {
+    const r = await sbRest('/' + t + '?select=*');
+    if (!r.ok) continue;
+    usageFound = true;
+    const today = todayStart.toISOString().slice(0, 10);
+    messagesToday = (Array.isArray(r.data) ? r.data : [])
+      .filter(row => String(row.date || row.day || row.created_at || '').slice(0, 10) === today)
+      .reduce((sum, row) => sum + (row.count || row.messages || row.used || 0), 0);
+    break;
+  }
+  if (!usageFound) notes.push('عدد الرسايل اليومي مش ظاهر: ملقيتش جدول استخدام. ابعتلي اسم الجدول اللي api/agent.js بيسجل فيه الحد اليومي وهظبطه.');
+
+  // 5) أخطاء السيرفر من جدول yovia_server_logs (اختياري)
+  let errors = [];
+  let errors24h = null;
+  {
+    const r = await sbRest('/yovia_server_logs?select=*&order=created_at.desc&limit=20');
+    if (!r.ok) {
+      notes.push('قسم أخطاء السيرفر محتاج جدول yovia_server_logs (الـ SQL بتاعه في ملف setup-server-logs.sql). لحد ما يتعمل، القسم هيفضل فاضي.');
+    } else {
+      const rows = Array.isArray(r.data) ? r.data : [];
+      errors = rows.map(e => ({
+        time: String(e.created_at || '').slice(11, 16),
+        text: (e.source ? e.source + ': ' : '') + (e.message || e.error || '')
+      })).filter(e => e.time);
+      errors24h = rows.filter(e => e.created_at >= dayAgo).length;
+    }
+  }
+
+  // 6) آخر النشاط: تسجيلات جديدة + تفعيلات + طلبات مستنية + أكواد
+  const activity = [];
+  for (const u of users.slice().sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || ''))).slice(0, 3)) {
+    activity.push({ ts: u.created_at, text: 'مشترك جديد سجل حساب: ' + (u.email || '') });
+  }
+  for (const s of subs.slice().sort((a, b) => String(b.activated_at || '').localeCompare(String(a.activated_at || ''))).slice(0, 3)) {
+    if (s.activated_at) activity.push({ ts: s.activated_at, text: 'اشتراك ' + (s.plan || '') + ' اتفعل' });
+  }
+  {
+    const r = await sbRest('/yovia_activation_requests?status=eq.pending&select=id,plan,created_at&limit=10');
+    if (r.ok && Array.isArray(r.data)) {
+      for (const p of r.data.slice(0, 3)) {
+        activity.push({ ts: p.created_at, text: 'طلب تفعيل باقة ' + (p.plan || '') + ' مستني المراجعة' });
+      }
+    }
+    const c = await sbRest('/yovia_activation_codes?select=code,plan,uses,max_uses&limit=5');
+    if (c.ok && Array.isArray(c.data)) {
+      for (const code of c.data.slice(0, 2)) {
+        activity.push({ ts: null, text: 'كود تفعيل ' + (code.plan || '') + ' (استخدامات: ' + (code.uses != null ? code.uses : 0) + (code.max_uses ? '/' + code.max_uses : '') + ')' });
+      }
+    }
+  }
+  activity.sort((a, b) => String(b.ts || '').localeCompare(String(a.ts || '')));
+  const activityOut = activity.slice(0, 8).map(a => ({
+    time: a.ts ? String(a.ts).slice(11, 16) : '',
+    text: a.text
+  }));
+
+  return res.status(200).json({
+    ok: true,
+    totals: {
+      users: totalUsers,
+      newThisWeek: newThisWeek,
+      activeToday: activeToday,
+      messagesToday: messagesToday,
+      errors24h: errors24h,
+      plans: planDist
+    },
+    subscribers: subscribers,
+    activity: activityOut,
+    errors: errors,
+    notes: notes
+  });
+}
+
 module.exports = async function handler(req, res) {
   try {
     if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
@@ -276,6 +411,9 @@ module.exports = async function handler(req, res) {
       if (req.query.action === 'setup') return await handleSetup(req, res);
       return await handleTgCheck(req, res);
     }
+
+    // لوحة الأدمن: محمية بباسوردها، ومبتلمسش باقي المسارات
+    if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
 
     const user = await getUser(req);
 
