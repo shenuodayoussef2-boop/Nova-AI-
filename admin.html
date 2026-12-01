@@ -1,864 +1,244 @@
-
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#080b14">
-<title>YOVIA ADMIN — Control Center</title>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>يوفيا أدمن</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-
+<link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap');
-
-:root {
-    --bg: #080b14;
-    --panel: #101625;
-    --panel2: #151e30;
-    --border: #202b40;
-    --blue: #3985ff;
-    --text: #f4f7ff;
-    --muted: #8492a9;
-}
-
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-}
-
-body {
-    background: var(--bg);
-    color: var(--text);
-    font-family: 'Cairo', sans-serif;
-    min-height: 100vh;
-}
-
-button {
-    font: inherit;
-    cursor: pointer;
-}
-
-/* LOGIN SCREEN */
-
-.auth-screen {
-    min-height: 100vh;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    padding: 20px;
-    background:
-        radial-gradient(circle at top, #172b4d, transparent 55%),
-        var(--bg);
-}
-
-.auth-card {
-    width: 100%;
-    max-width: 410px;
-    padding: 32px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    box-shadow: 0 20px 70px #0007;
-}
-
-.auth-logo {
-    width: 58px;
-    height: 58px;
-    display: grid;
-    place-items: center;
-    margin: 0 auto 18px;
-    border-radius: 16px;
-    background: linear-gradient(135deg,#3985ff,#7555ff);
-    font-size: 29px;
-    font-weight: 800;
-}
-
-.auth-card h2 {
-    text-align: center;
-    font-size: 23px;
-    margin-bottom: 8px;
-}
-
-.auth-card > p {
-    color: var(--muted);
-    text-align: center;
-    font-size: 12px;
-    margin-bottom: 27px;
-}
-
-.auth-card label {
-    display: block;
-    font-size: 12px;
-    margin: 15px 0 8px;
-}
-
-.auth-card input {
-    width: 100%;
-    padding: 13px;
-    background: #080e1a;
-    color: white;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    outline: none;
-    font: inherit;
-    direction: ltr;
-    text-align: left;
-}
-
-.auth-card input:focus {
-    border-color: var(--blue);
-}
-
-.auth-submit {
-    width: 100%;
-    padding: 13px;
-    margin-top: 22px;
-    border: 0;
-    border-radius: 10px;
-    background: linear-gradient(135deg,#3985ff,#6555ff);
-    color: white;
-    font-weight: bold;
-    transition: .2s;
-}
-
-.auth-submit:hover {
-    filter: brightness(1.12);
-}
-
-.auth-submit:disabled {
-    opacity: .6;
-    cursor: wait;
-}
-
-.auth-error {
-    display: none;
-    margin-top: 15px;
-    padding: 12px;
-    border-radius: 9px;
-    background: #3b1720;
-    color: #ff9ba8;
-    font-size: 12px;
-    line-height: 1.7;
-    overflow-wrap: anywhere;
-}
-
-/* ADMIN APP */
-
-.app {
-    display: none;
-    min-height: 100vh;
-}
-
-.sidebar {
-    width: 255px;
-    background: #0c1220;
-    border-left: 1px solid var(--border);
-    padding: 25px 17px;
-    position: fixed;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 10;
-    transition: .3s;
-}
-
-.brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 5px 8px 30px;
-}
-
-.logo {
-    width: 43px;
-    height: 43px;
-    display: grid;
-    place-items: center;
-    background: linear-gradient(135deg,#3985ff,#7555ff);
-    border-radius: 13px;
-    font-weight: 800;
-    font-size: 22px;
-}
-
-.brand h2 {
-    font-size: 19px;
-    letter-spacing: 1px;
-}
-
-.brand small {
-    display: block;
-    color: var(--muted);
-    font-size: 10px;
-}
-
-.section-label {
-    color: #61718b;
-    font-size: 11px;
-    margin: 15px 12px 9px;
-}
-
-.nav-item {
-    width: 100%;
-    border: 0;
-    background: transparent;
-    color: #9eabc0;
-    padding: 12px 13px;
-    border-radius: 10px;
-    text-align: right;
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 5px;
-    transition: .2s;
-}
-
-.nav-item:hover,
-.nav-item.active {
-    background: #182744;
-    color: #fff;
-}
-
-.nav-item.active {
-    border-right: 3px solid var(--blue);
-}
-
-.nav-icon {
-    width: 22px;
-    text-align: center;
-    font-size: 17px;
-}
-
-.admin-profile {
-    position: absolute;
-    bottom: 20px;
-    right: 17px;
-    left: 17px;
-    padding: 13px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    overflow: hidden;
-}
-
-.avatar {
-    width: 38px;
-    height: 38px;
-    display: grid;
-    place-items: center;
-    border-radius: 50%;
-    background: #203b69;
-    color: #8bb8ff;
-    font-weight: bold;
-    flex-shrink: 0;
-}
-
-.admin-profile small {
-    color: var(--muted);
-    display: block;
-    font-size: 11px;
-}
-
-.main {
-    margin-right: 255px;
-    width: calc(100% - 255px);
-    padding: 30px;
-}
-
-.topbar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 30px;
-    gap: 15px;
-}
-
-.topbar h1 {
-    font-size: 25px;
-}
-
-.topbar p {
-    color: var(--muted);
-    font-size: 13px;
-    margin-top: 4px;
-}
-
-.status {
-    background: #102c25;
-    color: #4cdaa6;
-    padding: 8px 13px;
-    border-radius: 30px;
-    font-size: 11px;
-    white-space: nowrap;
-}
-
-.welcome {
-    padding: 27px;
-    border: 1px solid #263e67;
-    border-radius: 18px;
-    background: linear-gradient(110deg,#122747,#101b30 65%,#151a35);
-    margin-bottom: 25px;
-    position: relative;
-    overflow: hidden;
-}
-
-.welcome h2 {
-    font-size: 22px;
-    margin-bottom: 8px;
-}
-
-.welcome p {
-    color: #a9bad5;
-    font-size: 13px;
-}
-
-.welcome span {
-    color: #80b3ff;
-}
-
-.stats {
-    display: grid;
-    grid-template-columns: repeat(4,1fr);
-    gap: 15px;
-    margin-bottom: 25px;
-}
-
-.stat-card {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 15px;
-    padding: 19px;
-}
-
-.stat-top {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 16px;
-}
-
-.stat-icon {
-    width: 39px;
-    height: 39px;
-    display: grid;
-    place-items: center;
-    border-radius: 11px;
-    background: #192c4b;
-    font-size: 18px;
-}
-
-.stat-card p {
-    color: var(--muted);
-    font-size: 12px;
-}
-
-.stat-card h2 {
-    font-size: 27px;
-    margin-top: 5px;
-}
-
-.stat-card small {
-    color: #6e9fff;
-    font-size: 11px;
-}
-
-.content-grid {
-    display: grid;
-    grid-template-columns: 1.5fr 1fr;
-    gap: 18px;
-}
-
-.panel {
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-radius: 15px;
-    padding: 20px;
-    min-width: 0;
-}
-
-.panel-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 20px;
-}
-
-.panel-header h3 {
-    font-size: 15px;
-}
-
-.panel-header button {
-    border: 0;
-    background: transparent;
-    color: #77aaff;
-    font-size: 12px;
-}
-
-.empty {
-    padding: 35px 10px;
-    text-align: center;
-    color: var(--muted);
-    font-size: 13px;
-}
-
-.empty-icon {
-    font-size: 30px;
-    margin-bottom: 10px;
-}
-
-.activity {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 13px 0;
-    border-bottom: 1px solid var(--border);
-}
-
-.activity:last-child {
-    border: 0;
-}
-
-.activity-icon {
-    width: 36px;
-    height: 36px;
-    background: #192b48;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-}
-
-.activity p {
-    font-size: 12px;
-}
-
-.activity small {
-    color: var(--muted);
-    font-size: 10px;
-}
-
-.page {
-    display: none;
-}
-
-.page.active {
-    display: block;
-}
-
-.menu-toggle {
-    display: none;
-    background: var(--panel2);
-    border: 1px solid var(--border);
-    color: white;
-    padding: 8px 12px;
-    border-radius: 9px;
-}
-
-.logout-btn {
-    border: 1px solid var(--border);
-    background: var(--panel2);
-    color: #ff9ba8;
-    border-radius: 9px;
-    padding: 8px 12px;
-    font-size: 12px;
-}
-
-@media(max-width:1050px) {
-    .stats {
-        grid-template-columns: repeat(2,1fr);
-    }
-
-    .content-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-@media(max-width:700px) {
-    .sidebar {
-        transform: translateX(100%);
-    }
-
-    .sidebar.open {
-        transform: translateX(0);
-    }
-
-    .main {
-        margin-right: 0;
-        width: 100%;
-        padding: 18px;
-    }
-
-    .menu-toggle {
-        display: block;
-    }
-
-    .topbar h1 {
-        font-size: 19px;
-    }
-
-    .stats {
-        gap: 10px;
-    }
-
-    .stat-card {
-        padding: 13px;
-    }
-
-    .stat-card h2 {
-        font-size: 22px;
-    }
-
-    .status {
-        font-size: 9px;
-        padding: 7px 9px;
-    }
-}
+:root{
+  --bg:#0b1020; --panel:#121a36; --panel2:#0e1530; --border:#1d2748; --border2:#16203f;
+  --text:#e8ecf4; --muted:#7a86ad; --muted2:#9aa5c8; --accent:#6c8cff; --accent-dark:#1a2550;
+  --good:#4ade80; --good-bg:#12351f; --good-border:#1f5233; --bad:#f87171;
+}
+body.light{
+  --bg:#f4f6fa; --panel:#ffffff; --panel2:#ffffff; --border:#e4e8f0; --border2:#eef1f6;
+  --text:#1c2434; --muted:#7b8499; --muted2:#5a6478; --accent:#4f6ef7; --accent-dark:#eef2ff;
+  --good:#189a4c; --good-bg:#e7f8ee; --good-border:#bfe8cf; --bad:#d64545;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Noto Kufi Arabic',Tahoma,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;transition:background .2s,color .2s}
+.sidebar{width:230px;background:var(--panel2);border-left:1px solid var(--border);padding:22px 16px;flex-shrink:0;position:sticky;top:0;height:100vh}
+.logo{font-size:22px;font-weight:700}
+.logo span{color:var(--accent)}
+.sub{font-size:11px;color:var(--muted);margin-bottom:28px}
+.nav a{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;color:var(--muted2);text-decoration:none;font-size:13.5px;margin-bottom:4px}
+.nav a.active{background:var(--accent-dark);color:var(--text);border-right:3px solid var(--accent)}
+.nav a .dot{width:8px;height:8px;border-radius:50%;background:var(--border)}
+.nav a.active .dot{background:var(--accent)}
+.main{flex:1;padding:26px 30px;min-width:0}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:24px;gap:12px;flex-wrap:wrap}
+.topbar h1{font-size:20px}
+.topbar .date{font-size:12px;color:var(--muted)}
+.actions{display:flex;gap:10px;align-items:center}
+.badge{background:var(--good-bg);color:var(--good);font-size:11px;padding:5px 12px;border-radius:20px;border:1px solid var(--good-border)}
+.badge.bad{background:rgba(248,113,113,.1);color:var(--bad);border-color:rgba(248,113,113,.35)}
+.modebtn,button.refresh{background:var(--panel);border:1px solid var(--border);color:var(--muted2);font-family:inherit;font-size:12px;padding:7px 14px;border-radius:10px;cursor:pointer}
+.modebtn:hover,button.refresh:hover{color:var(--text);border-color:var(--accent)}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:22px}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:16px}
+.card .label{font-size:12px;color:var(--muted);margin-bottom:8px}
+.card .num{font-size:26px;font-weight:700}
+.card .trend{font-size:11px;margin-top:6px;color:var(--muted)}
+.up{color:var(--good)}.down{color:var(--bad)}
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin-bottom:14px}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:18px}
+.panel h2{font-size:14px;margin-bottom:14px;color:var(--muted2)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{color:var(--muted);font-weight:400;text-align:right;padding:8px 10px;border-bottom:1px solid var(--border)}
+td{padding:9px 10px;border-bottom:1px solid var(--border2);color:var(--text)}
+tr:last-child td{border-bottom:none}
+.pill{font-size:10.5px;padding:3px 10px;border-radius:12px;white-space:nowrap}
+.p-free{background:var(--accent-dark);color:var(--muted2)}
+.p-go{background:#1a2550;color:#8aa4ff}
+body.light .p-go{background:#eef2ff;color:#4f6ef7}
+.p-pro{background:#2a1a50;color:#c4a0ff}
+body.light .p-pro{background:#f3eaff;color:#8a4fd0}
+.p-ultra{background:#3d2a10;color:#ffcf70}
+body.light .p-ultra{background:#fff4e0;color:#b07800}
+.activity li{list-style:none;display:flex;gap:10px;padding:8px 0;border-bottom:1px solid var(--border2);font-size:12.5px;color:var(--muted2)}
+.activity li:last-child{border:none}
+.time{color:var(--muted);font-size:11px;flex-shrink:0;min-width:44px}
+.err{color:var(--bad)}
+.empty{color:var(--muted);font-size:12.5px;padding:14px 4px;text-align:center}
+.note{background:var(--accent-dark);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-size:12px;color:var(--muted2);margin-bottom:14px;line-height:1.9}
+/* بوابة الباسورد */
+.gate{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:50}
+.gate-box{background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:34px 30px;width:340px;text-align:center}
+.gate-box .logo{margin-bottom:6px}
+.gate-box p{font-size:12px;color:var(--muted);margin-bottom:20px}
+.gate-box input{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:10px;color:var(--text);font-family:inherit;font-size:14px;padding:11px 14px;text-align:center;outline:none}
+.gate-box input:focus{border-color:var(--accent)}
+.gate-box button{width:100%;margin-top:12px;background:var(--accent);color:#fff;border:none;font-family:inherit;font-size:14px;font-weight:700;padding:11px;border-radius:10px;cursor:pointer}
+.gate-err{color:var(--bad);font-size:12px;margin-top:10px;min-height:16px}
+@media(max-width:900px){.sidebar{display:none}.cards{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
 </style>
 </head>
-
 <body>
 
-<!-- LOGIN SCREEN -->
-
-<div class="auth-screen" id="authScreen">
-
-    <form class="auth-card" id="adminLoginForm">
-
-        <div class="auth-logo">Y</div>
-
-        <h2>YOVIA ADMIN</h2>
-
-        <p>سجّل الدخول للوصول إلى مركز التحكم</p>
-
-        <label for="adminEmail">البريد الإلكتروني</label>
-
-        <input
-            type="email"
-            id="adminEmail"
-            placeholder="admin@example.com"
-            autocomplete="username"
-            required
-        >
-
-        <label for="adminPassword">كلمة المرور</label>
-
-        <input
-            type="password"
-            id="adminPassword"
-            placeholder="••••••••"
-            autocomplete="current-password"
-            required
-        >
-
-        <button class="auth-submit" id="adminLoginBtn" type="submit">
-            تسجيل الدخول
-        </button>
-
-        <div class="auth-error" id="authError" role="alert"></div>
-
-    </form>
-
+<div class="gate" id="gate">
+  <div class="gate-box">
+    <div class="logo">يوفيا <span>أدمن</span></div>
+    <p>الصفحة دي خاصة. اكتب باسورد الأدمن عشان تدخل.</p>
+    <input type="password" id="gatePass" placeholder="الباسورد" autocomplete="off">
+    <button id="gateBtn">دخول</button>
+    <div class="gate-err" id="gateErr"></div>
+  </div>
 </div>
 
-<!-- ADMIN APP -->
-
-<div class="app">
-
-    <aside class="sidebar" id="sidebar">
-
-        <div class="brand">
-            <div class="logo">Y</div>
-            <div>
-                <h2>YOVIA ADMIN</h2>
-                <small>CONTROL CENTER</small>
-            </div>
-        </div>
-
-        <p class="section-label">القائمة الرئيسية</p>
-
-        <button class="nav-item active" data-page="dashboard">
-            <span class="nav-icon">◫</span> الرئيسية
-        </button>
-
-        <button class="nav-item" data-page="users">
-            <span class="nav-icon">♙</span> المستخدمون
-        </button>
-
-        <button class="nav-item" data-page="employees">
-            <span class="nav-icon">♧</span> الموظفون
-        </button>
-
-        <button class="nav-item" data-page="upgrades">
-            <span class="nav-icon">♛</span> طلبات الترقية
-        </button>
-
-        <p class="section-label">النظام</p>
-
-        <button class="nav-item" data-page="activity">
-            <span class="nav-icon">◷</span> سجل العمليات
-        </button>
-
-        <button class="nav-item" data-page="settings">
-            <span class="nav-icon">⚙</span> الإعدادات
-        </button>
-
-        <div class="admin-profile">
-            <div class="avatar">YS</div>
-            <div>
-                <strong>YOVIA Owner</strong>
-                <small>مدير النظام</small>
-            </div>
-        </div>
-
-    </aside>
-
-    <main class="main">
-
-        <header class="topbar">
-
-            <div style="display:flex;align-items:center;gap:12px">
-
-                <button class="menu-toggle" id="menuToggle">☰</button>
-
-                <div>
-                    <h1 id="pageTitle">لوحة التحكم</h1>
-                    <p>إدارة ومتابعة منصة YOVIA AI</p>
-                </div>
-
-            </div>
-
-            <div style="display:flex;align-items:center;gap:10px">
-                <div class="status">● الواجهة جاهزة</div>
-                <button class="logout-btn" id="logoutBtn">تسجيل الخروج</button>
-            </div>
-
-        </header>
-
-        <!-- DASHBOARD -->
-
-        <section class="page active" id="dashboard">
-
-            <div class="welcome">
-                <h2>أهلاً بك في <span>YOVIA ADMIN</span> 👋</h2>
-                <p>مركز التحكم الرئيسي لإدارة منصة YOVIA AI.</p>
-            </div>
-
-            <div class="stats">
-
-                <div class="stat-card">
-                    <div class="stat-top">
-                        <p>إجمالي المستخدمين</p>
-                        <div class="stat-icon">♙</div>
-                    </div>
-                    <h2>—</h2>
-                    <small>بانتظار ربط Supabase</small>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-top">
-                        <p>الموظفون</p>
-                        <div class="stat-icon">♧</div>
-                    </div>
-                    <h2>—</h2>
-                    <small>بانتظار ربط Supabase</small>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-top">
-                        <p>طلبات الترقية</p>
-                        <div class="stat-icon">♛</div>
-                    </div>
-                    <h2>—</h2>
-                    <small>بانتظار ربط Supabase</small>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-top">
-                        <p>العمليات المسجلة</p>
-                        <div class="stat-icon">◷</div>
-                    </div>
-                    <h2>—</h2>
-                    <small>بانتظار ربط Supabase</small>
-                </div>
-
-            </div>
-
-            <div class="content-grid">
-
-                <div class="panel">
-
-                    <div class="panel-header">
-                        <h3>آخر المستخدمين</h3>
-                        <button data-go="users">عرض الكل ←</button>
-                    </div>
-
-                    <div class="empty">
-                        <div class="empty-icon">♙</div>
-                        لا توجد بيانات معروضة حتى الآن.
-                        <br>
-                        سيتم تحميلها بعد ربط قاعدة البيانات.
-                    </div>
-
-                </div>
-
-                <div class="panel">
-
-                    <div class="panel-header">
-                        <h3>آخر العمليات</h3>
-                        <button data-go="activity">عرض الكل ←</button>
-                    </div>
-
-                    <div class="empty">
-                        <div class="empty-icon">◷</div>
-                        سجل العمليات سيظهر هنا بعد تفعيله.
-                    </div>
-
-                </div>
-
-            </div>
-
-        </section>
-
-        <!-- USERS -->
-
-        <section class="page" id="users">
-
-            <div class="panel">
-                <div class="panel-header">
-                    <h3>إدارة المستخدمين</h3>
-                </div>
-                <div class="empty">
-                    سيتم ربط قائمة المستخدمين بحسابات Supabase.
-                </div>
-            </div>
-
-        </section>
-
-        <!-- EMPLOYEES -->
-
-        <section class="page" id="employees">
-
-            <div class="panel">
-                <div class="panel-header">
-                    <h3>إدارة الموظفين</h3>
-                </div>
-                <div class="empty">
-                    سيتم تجهيز إدارة الموظفين والصلاحيات.
-                </div>
-            </div>
-
-        </section>
-
-        <!-- UPGRADES -->
-
-        <section class="page" id="upgrades">
-
-            <div class="panel">
-                <div class="panel-header">
-                    <h3>طلبات الترقية</h3>
-                </div>
-                <div class="empty">
-                    طلبات الترقية ستظهر هنا بعد ربط مصدرها.
-                </div>
-            </div>
-
-        </section>
-
-        <!-- ACTIVITY -->
-
-        <section class="page" id="activity">
-
-            <div class="panel">
-                <div class="panel-header">
-                    <h3>سجل العمليات</h3>
-                </div>
-                <div class="empty">
-                    سيتم عرض العمليات الإدارية المسجلة هنا.
-                </div>
-            </div>
-
-        </section>
-
-        <!-- SETTINGS -->
-
-        <section class="page" id="settings">
-
-            <div class="panel">
-                <div class="panel-header">
-                    <h3>إعدادات النظام</h3>
-                </div>
-                <div class="empty">
-                    إعدادات لوحة الإدارة.
-                </div>
-            </div>
-
-        </section>
-
-    </main>
-
+<div class="sidebar">
+  <div class="logo">يوفيا <span>أدمن</span></div>
+  <div class="sub">لوحة التحكم الخاصة</div>
+  <div class="nav">
+    <a href="#overview" class="active"><span class="dot"></span>نظرة عامة</a>
+    <a href="#subs"><span class="dot"></span>المشتركون</a>
+    <a href="#activity"><span class="dot"></span>النشاط اليومي</a>
+    <a href="#errors"><span class="dot"></span>أخطاء السيرفر</a>
+  </div>
 </div>
 
-<!-- NAVIGATION -->
+<div class="main">
+  <div class="topbar" id="overview">
+    <div><h1>نظرة عامة</h1><div class="date" id="todayDate"></div></div>
+    <div class="actions">
+      <div class="badge" id="serverBadge">...</div>
+      <button class="refresh" id="refreshBtn">تحديث</button>
+      <button class="modebtn" id="modeBtn">الوضع الفاتح</button>
+    </div>
+  </div>
+
+  <div class="note" id="setupNote" style="display:none"></div>
+
+  <div class="cards">
+    <div class="card"><div class="label">إجمالي المشتركين</div><div class="num" id="nUsers">-</div><div class="trend" id="tUsers"></div></div>
+    <div class="card"><div class="label">نشطين النهارده</div><div class="num" id="nActive">-</div><div class="trend" id="tActive"></div></div>
+    <div class="card"><div class="label">رسايل النهارده</div><div class="num" id="nMsgs">-</div><div class="trend" id="tMsgs"></div></div>
+    <div class="card"><div class="label">أخطاء السيرفر</div><div class="num" id="nErr">-</div><div class="trend down">آخر 24 ساعة</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="panel" id="subs">
+      <h2>أحدث المشتركين</h2>
+      <table>
+        <thead><tr><th>الإيميل</th><th>الباقة</th><th>سجل امتى</th><th>آخر دخول</th></tr></thead>
+        <tbody id="subsBody"><tr><td colspan="4" class="empty">بيحمل...</td></tr></tbody>
+      </table>
+    </div>
+    <div class="panel" id="activity">
+      <h2>آخر النشاط</h2>
+      <ul class="activity" id="activityList"><li class="empty">بيحمل...</li></ul>
+    </div>
+  </div>
+
+  <div class="panel" id="errors">
+    <h2>أخطاء السيرفر</h2>
+    <ul class="activity" id="errorsList"><li class="empty">بيحمل...</li></ul>
+  </div>
+</div>
 
 <script>
-const navItems = document.querySelectorAll(".nav-item");
-const pages = document.querySelectorAll(".page");
-const pageTitle = document.getElementById("pageTitle");
-const sidebar = document.getElementById("sidebar");
+const $ = id => document.getElementById(id);
+let adminKey = sessionStorage.getItem('yovia_admin_key') || '';
 
-const titles = {
-    dashboard: "لوحة التحكم",
-    users: "إدارة المستخدمين",
-    employees: "إدارة الموظفين",
-    upgrades: "طلبات الترقية",
-    activity: "سجل العمليات",
-    settings: "الإعدادات"
+// الوضع الداكن هو الأساسي، وفيه زرار للفاتح
+if (localStorage.getItem('yovia_admin_mode') === 'light') {
+  document.body.classList.add('light');
+  $('modeBtn').textContent = 'الوضع الداكن';
+}
+$('modeBtn').onclick = () => {
+  document.body.classList.toggle('light');
+  const light = document.body.classList.contains('light');
+  localStorage.setItem('yovia_admin_mode', light ? 'light' : 'dark');
+  $('modeBtn').textContent = light ? 'الوضع الداكن' : 'الوضع الفاتح';
 };
 
-function openPage(page) {
+$('todayDate').textContent = new Date().toLocaleDateString('ar-EG', {weekday:'long', day:'numeric', month:'long', year:'numeric'});
 
-    if (!document.getElementById(page)) return;
+function fmtNum(n){ return (n === null || n === undefined) ? '-' : Number(n).toLocaleString('en-US'); }
+function fmtTime(ts){
+  if (!ts) return '-';
+  const d = new Date(ts);
+  const diff = (Date.now() - d.getTime()) / 60000;
+  if (diff < 1) return 'دلوقتي';
+  if (diff < 60) return 'من ' + Math.round(diff) + ' دقيقة';
+  if (diff < 1440) return 'من ' + Math.round(diff/60) + ' ساعة';
+  return d.toLocaleDateString('ar-EG', {day:'numeric', month:'short'});
+}
+function planPill(plan){
+  const p = (plan || 'FREE').toUpperCase();
+  const cls = p === 'ULTRA' ? 'p-ultra' : p === 'PRO' ? 'p-pro' : p === 'GO' ? 'p-go' : 'p-free';
+  return '<span class="pill ' + cls + '">' + p + '</span>';
+}
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
 
-    pages.forEach(item => item.classList.remove("active"));
-
-    navItems.forEach(item => item.classList.remove("active"));
-
-    document.getElementById(page).classList.add("active");
-
-    document.querySelectorAll(`[data-page="${page}"]`)
-        .forEach(item => item.classList.add("active"));
-
-    pageTitle.textContent = titles[page] || "YOVIA ADMIN";
-
-    sidebar.classList.remove("open");
+async function loadData(){
+  $('refreshBtn').textContent = 'بيحمل...';
+  try {
+    const res = await fetch('/api/plan?action=admin', {headers: {'x-admin-key': adminKey}});
+    if (res.status === 401) {
+      sessionStorage.removeItem('yovia_admin_key');
+      $('gate').style.display = 'flex';
+      $('gateErr').textContent = 'الباسورد غلط، حاول تاني.';
+      return;
+    }
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    render(d);
+    $('gate').style.display = 'none';
+  } catch (e) {
+    $('setupNote').style.display = 'block';
+    $('setupNote').textContent = 'مش قادر أوصل /api/plan?action=admin. اتأكد إن ملف api/plan.js الجديد اترفع وإن ADMIN_PASSWORD متضاف في متغيرات البيئة على Vercel.';
+  } finally {
+    $('refreshBtn').textContent = 'تحديث';
+  }
 }
 
-navItems.forEach(item => {
-    item.addEventListener("click", () => {
-        openPage(item.dataset.page);
-    });
-});
+function render(d){
+  $('nUsers').textContent = fmtNum(d.totals?.users);
+  $('nActive').textContent = fmtNum(d.totals?.activeToday);
+  $('nMsgs').textContent = fmtNum(d.totals?.messagesToday);
+  $('nErr').textContent = fmtNum(d.totals?.errors24h);
+  $('tUsers').innerHTML = d.totals?.newThisWeek != null ? '<span class="up">+' + d.totals.newThisWeek + ' الأسبوع ده</span>' : '';
 
-document.querySelectorAll("[data-go]").forEach(button => {
-    button.addEventListener("click", () => {
-        openPage(button.dataset.go);
-    });
-});
+  const errs = d.totals?.errors24h ?? 0;
+  const badge = $('serverBadge');
+  if (errs > 0) { badge.textContent = 'في أخطاء محتاجة مراجعة'; badge.classList.add('bad'); }
+  else { badge.textContent = 'السيرفر شغال'; badge.classList.remove('bad'); }
 
-document.getElementById("menuToggle").addEventListener("click", () => {
-    sidebar.classList.toggle("open");
-});
+  if (d.notes && d.notes.length){
+    $('setupNote').style.display = 'block';
+    $('setupNote').innerHTML = d.notes.map(esc).join('<br>');
+  }
+
+  const rows = (d.subscribers || []).map(s =>
+    '<tr><td>' + esc(s.email) + '</td><td>' + planPill(s.plan) + '</td><td>' + fmtTime(s.joined) + '</td><td>' + fmtTime(s.lastSeen) + '</td></tr>'
+  ).join('');
+  $('subsBody').innerHTML = rows || '<tr><td colspan="4" class="empty">مفيش مشتركين لسه</td></tr>';
+
+  const acts = (d.activity || []).map(a =>
+    '<li><span class="time">' + esc(a.time) + '</span>' + esc(a.text) + '</li>'
+  ).join('');
+  $('activityList').innerHTML = acts || '<li class="empty">مفيش نشاط مسجل النهارده</li>';
+
+  const elist = (d.errors || []).map(e =>
+    '<li><span class="time">' + esc(e.time) + '</span><span class="err">' + esc(e.text) + '</span></li>'
+  ).join('');
+  $('errorsList').innerHTML = elist || '<li class="empty">مفيش أخطاء مسجلة في آخر 24 ساعة</li>';
+}
+
+$('gateBtn').onclick = () => {
+  adminKey = $('gatePass').value.trim();
+  if (!adminKey) { $('gateErr').textContent = 'اكتب الباسورد الأول.'; return; }
+  $('gateErr').textContent = '';
+  sessionStorage.setItem('yovia_admin_key', adminKey);
+  loadData();
+};
+$('gatePass').addEventListener('keydown', e => { if (e.key === 'Enter') $('gateBtn').click(); });
+$('refreshBtn').onclick = loadData;
+
+if (adminKey) loadData();
 </script>
-
-<!-- SUPABASE -->
-
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="./supabase.js"></script>
-<script src="./admin.js"></script>
-
 </body>
 </html>
