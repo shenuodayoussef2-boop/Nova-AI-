@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>مفاتيح Yovia API</title>
+<style>
+body{background:#0e0f13;color:#eee;font-family:system-ui,sans-serif;margin:0;padding:16px;max-width:760px;margin:auto}
+input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #333;background:#181a20;color:#eee}
+button{cursor:pointer;background:#3b6cff;border:0}button.d{background:#c0392b}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.card{background:#181a20;border-radius:10px;padding:12px;margin:8px 0}
+code{direction:ltr;display:block;word-break:break-all;background:#000;padding:8px;border-radius:6px}.m{color:#9aa}
+</style></head><body>
+<h2>مفاتيح Yovia API</h2>
+<div class="row"><input id="pw" type="password" placeholder="باسورد الأدمن"><button onclick="load()">دخول</button></div>
+<div class="row"><input id="lb" placeholder="اسم العميل"><input id="lm" type="number" value="100" style="width:110px"><button onclick="mk()">عمل مفتاح</button></div>
+<div id="new"></div><div id="list"></div>
+<script>
+const H=()=>({'Content-Type':'application/json','x-admin-key':document.getElementById('pw').value});
+const U=a=>'/api/plan?action='+a;
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function load(){
+  const r=await fetch(U('key_list'),{headers:H()});const j=await r.json();
+  const el=document.getElementById('list');
+  if(!j.ok){el.textContent=j.error||'خطأ';return}
+  el.innerHTML=j.keys.map(k=>'<div class="card"><b>'+esc(k.label||'بدون اسم')+'</b> '+(k.revoked?'(موقوف)':'')+
+  '<div class="m"><span style="direction:ltr;display:inline-block">'+esc(k.key_prefix)+'…</span> | النهارده: '+k.used_today+'/'+k.daily_limit+'</div>'+
+  '<div class="row"><button class="d" onclick="rv(\''+k.id+'\','+(!k.revoked)+')">'+(k.revoked?'تشغيل':'إيقاف')+'</button>'+
+  '<button onclick="lim(\''+k.id+'\')">تغيير الحد</button></div></div>').join('')||'مفيش مفاتيح';
+}
+async function mk(){
+  const r=await fetch(U('key_create'),{method:'POST',headers:H(),body:JSON.stringify({label:lb.value,daily_limit:+lm.value})});
+  const j=await r.json();
+  document.getElementById('new').innerHTML=j.ok?'<div class="card">انسخ المفتاح دلوقتي، مش هيظهر تاني:<code>'+esc(j.key)+'</code></div>':esc(j.error);
+  load();
+}
+async function rv(id,rev){await fetch(U('key_revoke'),{method:'POST',headers:H(),body:JSON.stringify({id:id,revoked:rev})});load()}
+async function lim(id){const v=prompt('الحد اليومي الجديد');if(!v)return;await fetch(U('key_limit'),{method:'POST',headers:H(),body:JSON.stringify({id:id,daily_limit:+v})});load()}
+</script>
+</body>
+</html>
