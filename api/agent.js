@@ -323,4 +323,212 @@ async function searchContext(history) {
     if (!res || typeof res === 'string') return '';
     const lines = [];
     if (res.answer) lines.push('ملخص محرك البحث: ' + String(res.answer).slice(0, 500));
-    (res.results || [
+    (res.results || []).slice(0, 5).forEach((x, n) => {
+      let host = '';
+      try { host = new URL(x.url).hostname.replace(/^www\./, ''); } catch {}
+      lines.push((n + 1) + '. ' + (x.title || '') + (host ? ' (' + host + ')' : '') + (x.date ? ' [' + String(x.date).slice(0, 16) + ']' : '') + ': ' + (x.snippet || ''));
+    });
+    if (!lines.length) return '';
+    return '\n\nنتائج بحث حي من الويب الآن (تاريخ اليوم: ' + cairoToday() + '). ' + (res.note || '') + '\n' + lines.join('\n');
+  } catch { return ''; }
+}
+
+async function exchangeRate(base, target) {
+  const b = String(base || 'USD').toUpperCase().slice(0, 3);
+  const t = String(target || 'EGP').toUpperCase().slice(0, 3);
+  const r = await fetch('https://open.er-api.com/v6/latest/' + b);
+  const j = await r.json().catch(() => ({}));
+  if (!j.rates || !j.rates[t]) return 'rate unavailable';
+  return { base: b, target: t, rate: j.rates[t], updated: j.time_last_update_utc, note: 'global market rate, not the Central Bank of Egypt rate' };
+}
+
+async function readPage(url) {
+  let u;
+  try { u = new URL(url); } catch { return 'invalid url'; }
+  if (!/^https?:$/.test(u.protocol) || isPrivateHost(u.hostname)) return 'blocked url';
+  const r = await fetch(u.href, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; YoviaBot/1.0)' }, redirect: 'follow', signal: AbortSignal.timeout(5000) });
+  const t = strip(await r.text());
+  return t.slice(0, 3500);
+}
+
+function calc(expr) {
+  const e = String(expr || '');
+  if (!/^[0-9+\-*/().\s%]+$/.test(e) || e.length > 200) return 'invalid expression';
+  try { return String(Function('"use strict";return (' + e + ')')()); } catch { return 'invalid expression'; }
+}
+
+async function runTool(name, args, artifacts, userId) {
+  try {
+    if (name === 'web_search') return await webSearch(String(args.query || '').slice(0, 200));
+    if (name === 'read_page') return await readPage(args.url);
+    if (name === 'exchange_rate') return await exchangeRate(args.base, args.target);
+    if (name === 'calculate') return calc(args.expression);
+    if (name === 'generate_image') {
+      const p = String(args.prompt || '').slice(0, 500);
+      const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(p) + '?width=1024&height=1024&nologo=true&seed=' + Math.floor(Math.random() * 1e6);
+      artifacts.push({ type: 'image', url });
+      return 'image created and shown to the user';
+    }
+    if (name === 'build_website') {
+      artifacts.push({ type: 'html', title: String(args.title || 'موقع'), html: String(args.html || '') });
+      return 'website delivered to the user as a live preview';
+    }
+    if (name === 'remember') return userId ? await memSave(userId, args.key, args.value) : 'memory needs login';
+    if (name === 'forget_all_memory') return userId ? await memForget(userId) : 'memory needs login';
+    return 'unknown tool';
+  } catch (e) {
+    return 'tool error: ' + (e && e.message ? e.message : 'failed');
+  }
+}
+
+function modelParams(model) {
+  if (/gpt-oss-120b/.test(model)) return { reasoning_effort: 'medium' };
+  if (/gpt-oss/.test(model)) return { reasoning_effort: 'low' };
+  if (/qwen/.test(model)) return { reasoning_effort: 'default' };
+  return {};
+}
+
+async function groq(messages, allowTools, tools, maxTokens) {
+  let lastErr = null;
+  for (const model of MODEL_CHAIN) {
+    const payload = Object.assign({
+      model,
+      messages,
+      max_completion_tokens: maxTokens || 1500,
+      temperature: 0.5
+    }, modelParams(model));
+    if (allowTools && tools && tools.length) { payload.tools = tools; payload.tool_choice = 'auto'; }
+    try {
+      const r = await fetch(GROQ_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_API_KEY },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(40000)
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        const m = j.choices && j.choices[0] && j.choices[0].message;
+        if (m && (m.content || (m.tool_calls && m.tool_calls.length))) return m;
+        lastErr = new Error('empty reply from ' + model); lastErr.status = 502;
+        continue;
+      }
+      const err = new Error(((j.error && j.error.message) || 'groq failed') + ' [' + model + ']');
+      err.status = r.status;
+      lastErr = err;
+      if (r.status === 401) throw err; // مفتاح غلط: مفيش فايدة من باقي الموديلات
+    } catch (e) {
+      if (e && e.status === 401) throw e;
+      lastErr = lastErr && lastErr.status ? lastErr : e;
+    }
+  }
+  throw lastErr || new Error('groq failed');
+}
+
+// ---------- حدود الباقة اليومية (المستخدمين المسجلين) ----------
+// بيستخدم SUPABASE_SERVICE_KEY الموجود، من غير متغيرات جديدة.
+// لو الفحص نفسه وقع (مشكلة اتصال) بنعدّي الرسالة عادي عشان الخدمة متقفش.
+async function planLimitCheck(userId) {
+  try {
+    if (!KB_KEY || !SUPABASE_URL || !userId) return null;
+    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/check_message_limit', {
+      method: 'POST',
+      headers: { apikey: KB_KEY, Authorization: 'Bearer ' + KB_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_user_id: userId })
+    });
+    if (!r.ok) { console.error('plan limit rpc', r.status); return null; }
+    return await r.json().catch(() => null);
+  } catch (e) { console.error('plan limit', e && e.message); return null; }
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  try {
+    const auth = req.headers.authorization || '';
+    let userId = '';
+    if (auth) {
+      const who = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: { apikey: SUPABASE_KEY, Authorization: auth } });
+      if (!who.ok) return res.status(401).json({ error: 'جلسة غير صالحة. حدّث الصفحة.' });
+      const whoJson = await who.json().catch(() => ({}));
+      userId = (whoJson && whoJson.id) || '';
+    } else {
+      // زائر بدون تسجيل: مسموح بحد يومي بسيط لكل IP (best effort)
+      globalThis.__guestHits = globalThis.__guestHits || new Map();
+      const ip = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || 'x';
+      const day = new Date().toISOString().slice(0, 10);
+      const key = ip + '|' + day;
+      const n = (globalThis.__guestHits.get(key) || 0) + 1;
+      globalThis.__guestHits.set(key, n);
+      if (globalThis.__guestHits.size > 5000) globalThis.__guestHits.clear();
+      if (n > 15) return res.status(429).json({ error: 'خلصت رسايلك المجانية كضيف. سجّل حساب مجاني وكمّل 🚀' });
+    }
+
+    // فحص حد الباقة للمسجلين (الضيوف لهم منطقهم فوق)
+    if (userId) {
+      const lim = await planLimitCheck(userId);
+      if (lim && lim.ok === false) {
+        return res.status(429).json({ error: lim.error || 'وصلت للحد اليومي لباقتك. الحد بيتجدد بكرة.' });
+      }
+    }
+
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+    const history = (Array.isArray(body.messages) ? body.messages : [])
+      .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
+      .slice(-6)
+      .map(m => ({ role: m.role, content: m.content.slice(-1500) }));
+    if (!history.length) return res.status(400).json({ error: 'لا توجد رسالة.' });
+
+    const lastU = [...history].reverse().find(m => m.role === 'user');
+    const [kb, web] = await Promise.all([kbLookup(lastU ? lastU.content : ''), searchContext(history)]);
+    let memBlock = '';
+    let facts = [];
+    MEM_DEBUG.errors = [];
+    if (userId) {
+      facts = await memLoad(userId);
+      memBlock = '\n\nذاكرة طويلة المدى لهذا المستخدم (معلومات حفظتها عنه من محادثات سابقة، استخدمها بشكل طبيعي ولا تذكر أبدًا إنك قريتها من مكان):\n' +
+        (facts.length ? facts.map(f => '- ' + f.key + ': ' + f.value).join('\n') : '(لا توجد معلومات محفوظة بعد)') +
+        '\nقواعد الذاكرة: لو المستخدم ذكر معلومة دائمة عن نفسه (اسمه، شغله، مدينته، سنّه، اهتماماته، تفضيلاته، مشاريعه) احفظها فورًا بأداة remember بمفتاح قصير، وحدّث نفس المفتاح لو المعلومة اتغيرت. لا تحفظ أسئلة أو كلام مؤقت أو أخبار أو طلبات. لو طلب ينسى كل ما تعرفه عنه استخدم forget_all_memory وأكد له أنك نسيت.';
+    }
+    const messages = [{ role: 'system', content: SYSTEM + (/جواز|بطاقة|رقم قومي|شهادة ميلاد|رخصة|ورق|حكوم|passport/i.test(lastU ? lastU.content : '') ? GOV_GUIDE : '') + memBlock + kb + web }, ...history];
+    const artifacts = [];
+    const lq = lastU ? lastU.content : '';
+    const toolIntent = wantsBuild(lq) || /دولار|يورو|ريال|جنيه|عملة|سعر الصرف|exchange|usd|eur|احسب|حساب|calculate|\d\s*[+\-*/×÷^%]\s*\d|انسى|انس كل|forget|افتح (الرابط|الصفحة)|read_page|https?:\/\//i.test(lq);
+    const allTools = userId ? TOOLS.concat(MEMORY_TOOLS) : TOOLS;
+    const tools = toolIntent ? allTools : (web ? [] : allTools.filter(t => t.function.name === 'web_search' || t.function.name === 'calculate'));
+    const maxTok = wantsBuild(lq) ? 3800 : 1800;
+    let reply = '';
+
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const last = step === MAX_STEPS - 1;
+      const msg = await groq(messages, !last, tools, maxTok);
+      if (!msg) break;
+      const calls = msg.tool_calls || [];
+      if (!calls.length) { reply = (msg.content || '').trim(); break; }
+      messages.push({ role: 'assistant', content: msg.content || '', tool_calls: calls });
+      for (const c of calls) {
+        let args = {};
+        try { args = JSON.parse(c.function.arguments || '{}'); } catch {}
+        const result = await runTool(c.function.name, args, artifacts, userId);
+        messages.push({ role: 'tool', tool_call_id: c.id, content: typeof result === 'string' ? result.slice(0, 2500) : JSON.stringify(result).slice(0, 2500) });
+      }
+    }
+    if (!reply && !artifacts.length) {
+      // آخر محاولة: إجابة نهائية بدون أدوات من اللي اتجمع
+      try {
+        const fin = await groq([...messages, { role: 'user', content: 'أجب الآن مباشرة بناءً على نتائج الأدوات فقط، بدون أي أداة جديدة.' }], false, null, maxTok);
+        reply = ((fin && fin.content) || '').trim();
+      } catch {}
+    }
+    if (!reply && artifacts.length) reply = 'تم، دي النتيجة:';
+    if (!reply) reply = 'معرفتش أكمل المهمة، جرب تاني بصياغة أبسط.';
+    let savedKeys = [];
+    if (userId) savedKeys = await memExtract(userId, history, facts);
+    const out = { reply, artifacts };
+    if (userId && body.debug_memory) out.memory_debug = { user: userId.slice(0, 8), loaded: facts.length, saved: savedKeys, errors: MEM_DEBUG.errors };
+    return res.status(200).json(out);
+  } catch (e) {
+    console.error('agent error', e && e.message);
+    const busy = e && e.status === 429;
+    await logServerError('api/agent', (busy ? '429 ضغط عالي: ' : '') + (e && e.message));
+    return res.status(busy ? 429 : 500).json({ error: busy ? 'الضغط عالي، جرب بعد دقيقة.' : 'حصلت مشكلة، جرب تاني.' });
+  }
+};
