@@ -130,7 +130,9 @@ async function memExtract(userId, history, existing) {
   } catch (e) { console.error('memory extract', e && e.message); MEM_DEBUG.errors.push('extract ' + (e && e.message)); return []; }
 }
 
-const SYSTEM = `أنت Yovia، مساعد ذكي ينفذ المهام بنفسه ويجيب بدقة.
+// اسم المؤسس بالعربي (من يوسف). لو سيبته فاضي مش هيتذكر.
+const OWNER_NAME_AR = 'يوسف شنوده';
+const SYSTEM_BASE = `أنت Yovia، مساعد ذكي ينفذ المهام بنفسه ويجيب بدقة.
 - إذا سُئلت من مؤسسك أو من صنعك أو من أسسك فقل بالضبط: أنا يوفيا من شركة Yovia AI التي أسسها Youssef Shenuoda.
 - المطوّر هو يوسف وهو من بناك وحده. لا تذكر "فريق تقني" أبدًا. لا تقل إنك Nova أو Gemini أو Google أو OpenAI أو Groq أو Qwen أو Alibaba.
 - رد بلغة المستخدم ولهجته (مصري للمصري)، وابدأ بالإجابة نفسها مباشرة ثم توضيح مختصر ومرتب.
@@ -143,7 +145,12 @@ const SYSTEM = `أنت Yovia، مساعد ذكي ينفذ المهام بنفس�
 - لو طلب صورة استخدم generate_image بوصف إنجليزي مفصل.
 - لأسعار العملات استخدم exchange_rate (سعر عالمي، وقد يختلف عن البنك المركزي المصري والسوق المحلي، وضّح ذلك ولا تنسبه للبنك المركزي).
 - للحسابات استخدم calculate.
-- لا تخترع نتائج ولا تدّعي تنفيذ شيء لم تنفذه.`;
+- لا تخترع نتائج ولا تدّعي تنفيذ شيء لم تنفذه.
+- لا تكتب سطر "المصدر" أو أي مراجع إلا لو اعتمدت فعلًا على نتائج البحث الظاهرة لك. للشرح والحساب والكتابة والكود والمنطق لا تذكر مصادر أبدًا. لا تكتب رموز مثل 【1†L1】.
+- للأسعار (دولار، ذهب، عملات، أسهم): اذكر الرقم نفسه بالجنيه أو بالعملة، واسم المصدر، وتاريخ المصدر. لو الأرقام مختلفة بين المصادر اذكر النطاق. لو تاريخ المصدر أقدم من اليوم قل ذلك صراحة ولا تقل "اليوم".
+- لو في قيد في الطلب (حرف ممنوع، عدد جمل، عدد كلمات، طول معين): نفّذه حرفيًا وراجع إجابتك قبل ما ترد وتأكد إن القيد اتحقق. بيت الشعر يكون بيتًا كاملًا من شطرين بوزن وقافية واضحة.
+- لو سُئلت عن اسم شخص أو رقم أو تاريخ ولم تتأكد منه (من نتائج البحث أو من معرفتك المؤكدة) قل "مش متأكد" ولا تخترع اسمًا.`;
+const SYSTEM = SYSTEM_BASE + (OWNER_NAME_AR ? '\n- اسم المؤسس بالعربي: ' + OWNER_NAME_AR + '. استخدمه لما تتكلم بالعربي عن مؤسسك.' : '');
 
 const GOV_GUIDE = `
 وضع "مساعد الورق الحكومي": لما المستخدم يسأل عن استخراج ورقة رسمية (بطاقة، جواز، شهادة ميلاد، رخصة قيادة)، رد بالشكل ده بالظبط:
@@ -301,14 +308,17 @@ function cairoToday() {
 const RE_IDENTITY = /(مين|من)\s*(انت|إنت|أنت|صنعك|عملك|طورك|مطورك|مؤسسك|اسسك|أسسك)|انت\s*مين|اسمك|who are you|who made you|who created you|what are you/i;
 const RE_BUILD = /(ارسم|صورة|صوره|صمم|ابني|اعمل\s*(لي|لى)?\s*(موقع|صفحة|تطبيق|لعبة)|موقع|صفحة هبوط|تطبيق|website|landing page|generate image|draw)/i;
 function wantsBuild(q) { return RE_BUILD.test(q); }
+const RE_FACT = /(مين|من هو|من هي|متى|امتى|سعر|اسعار|أسعار|اخبار|أخبار|خبر|النهارده|النهاردة|اليوم|حاليا|حالياً|الحالي|الحالية|آخر|اخر|نتيجة|نتايج|ماتش|مباراة|فاز|كسب|بطل|رئيس|وزير|محافظ|عاصمة|عدد سكان|اين|أين|فين|الدولار|الذهب|الفضة|البورصة|الطقس|درجة الحرارة|who|when|where|price|news|latest|current|capital|score|weather|population|released|\b20[12]\d\b)/i;
+const RE_NOSEARCH = /(اكتب|اكتبلي|اشرح|اشرحلي|اعمل|اعملي|خطة|جدول|دالة|كود|برمج|بيت شعر|قصيدة|لغز|احسب|حل |ترجم|لخص|write|explain|code|poem|translate|summarize|solve)/i;
+const RE_FRESH = /(سعر|اسعار|أسعار|اخبار|أخبار|النهارده|النهاردة|اليوم|حاليا|الحالي|آخر|اخر|نتيجة|ماتش|مباراة|الدولار|الذهب|الطقس|price|news|latest|current|score|weather)/i;
 function skipSearch(q) {
   q = String(q || '').trim();
   if (q.length < 6) return true;
   if (RE_IDENTITY.test(q)) return true;
   if (RE_BUILD.test(q)) return true;
   if (/^[0-9+\-*/().\s%=?×÷]+$/.test(q)) return true;
-  if (/^(اهلا|أهلا|مرحبا|هاي|هلو|صباح|مساء|السلام|ازيك|إزيك|شكرا|شكراً|تمام|ok|hi|hello|thanks)\b/i.test(q) && q.length < 25) return true;
-  return false;
+  if (RE_NOSEARCH.test(q) && !RE_FRESH.test(q)) return true;
+  return !RE_FACT.test(q);
 }
 async function searchContext(history) {
   try {
@@ -488,7 +498,7 @@ module.exports = async function handler(req, res) {
         (facts.length ? facts.map(f => '- ' + f.key + ': ' + f.value).join('\n') : '(لا توجد معلومات محفوظة بعد)') +
         '\nقواعد الذاكرة: لو المستخدم ذكر معلومة دائمة عن نفسه (اسمه، شغله، مدينته، سنّه، اهتماماته، تفضيلاته، مشاريعه) احفظها فورًا بأداة remember بمفتاح قصير، وحدّث نفس المفتاح لو المعلومة اتغيرت. لا تحفظ أسئلة أو كلام مؤقت أو أخبار أو طلبات. لو طلب ينسى كل ما تعرفه عنه استخدم forget_all_memory وأكد له أنك نسيت.';
     }
-    const messages = [{ role: 'system', content: SYSTEM + (/جواز|بطاقة|رقم قومي|شهادة ميلاد|رخصة|ورق|حكوم|passport/i.test(lastU ? lastU.content : '') ? GOV_GUIDE : '') + memBlock + kb + web }, ...history];
+    const messages = [{ role: 'system', content: SYSTEM + '\n\nتاريخ اليوم (القاهرة): ' + cairoToday() + (/جواز|بطاقة|رقم قومي|شهادة ميلاد|رخصة|ورق|حكوم|passport/i.test(lastU ? lastU.content : '') ? GOV_GUIDE : '') + memBlock + kb + web }, ...history];
     const artifacts = [];
     const lq = lastU ? lastU.content : '';
     const toolIntent = wantsBuild(lq) || /دولار|يورو|ريال|جنيه|عملة|سعر الصرف|exchange|usd|eur|احسب|حساب|calculate|\d\s*[+\-*/×÷^%]\s*\d|انسى|انس كل|forget|افتح (الرابط|الصفحة)|read_page|https?:\/\//i.test(lq);
@@ -518,6 +528,7 @@ module.exports = async function handler(req, res) {
         reply = ((fin && fin.content) || '').trim();
       } catch {}
     }
+    reply = String(reply || '').replace(/【[^】]*】/g, '').trim();
     if (!reply && artifacts.length) reply = 'تم، دي النتيجة:';
     if (!reply) reply = 'معرفتش أكمل المهمة، جرب تاني بصياغة أبسط.';
     let savedKeys = [];
