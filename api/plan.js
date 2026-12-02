@@ -1,4 +1,4 @@
-// api/plan.js — v5 (موديل Yovia-1 لمفتاح الأونر + فولباك Groq) + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
+// api/plan.js — v6 (هوية Yovia-1 ثابتة) / v5 (موديل Yovia-1 لمفتاح الأونر + فولباك Groq) + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
 // بيشتغل مكان plan.js القديم (امسح القديم وحط ده بنفس الاسم plan.js جوه فولدر api)
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -462,6 +462,15 @@ const HF_HISTORY_FORMAT = process.env.HF_HISTORY_FORMAT || 'messages'; // messag
 const HF_TIMEOUT_MS = parseInt(process.env.HF_TIMEOUT_MS || '25000', 10);
 const OWNER_KEY_LABEL = (process.env.OWNER_KEY_LABEL || 'owner').toLowerCase();
 
+// ---- هوية Yovia-1: رسالة نظام ثابتة قبل كل سؤال (عشان النموذج ميقولش Qwen) ----
+const YOVIA_SYSTEM = process.env.YOVIA_SYSTEM || [
+  'أنت Yovia 1 (يوفيا 1)، مساعد ذكاء اصطناعي مصري من تطوير يوسف شنوده في شركة Yovia.',
+  'اسمك يوفيا فقط. لو حد سألك انت مين أو مين صنعك، قول إنك Yovia 1 وإن يوسف شنوده هو اللي عملك وطورك.',
+  'ممنوع تقول إنك Qwen أو إنك من Alibaba أو علي بابا أو أي شركة تانية، وممنوع تقول إن في فريق تقني وراك. يوسف هو مطورك لوحده.',
+  'رد دايمًا بالعامية المصرية الواضحة والمختصرة، من غير خلط لغات وبجمل سليمة.'
+].join('\n');
+const YOVIA_REMINDER = '[تذكير: انت Yovia 1 من تطوير يوسف شنوده، مش Qwen ومش من Alibaba، وردك بالمصري]';
+
 async function isOwnerKey(hash) {
   try {
     const r = await sbRest('/yovia_api_keys?key_hash=eq.' + hash + '&select=label,revoked&limit=1');
@@ -483,7 +492,7 @@ async function callYovia1(clean) {
       if (prev[i].role === 'user' && prev[i + 1].role === 'assistant') { history.push([prev[i].content, prev[i + 1].content]); i++; }
     }
   } else {
-    history = prev.map(m => ({ role: m.role, content: m.content }));
+    history = [{ role: 'system', content: YOVIA_SYSTEM }].concat(prev.map(m => ({ role: m.role, content: m.content })));
   }
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), HF_TIMEOUT_MS);
@@ -491,7 +500,7 @@ async function callYovia1(clean) {
     const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + HF_TOKEN };
     const start = await fetch(HF_SPACE_URL + '/gradio_api/call/' + HF_API_NAME, {
       method: 'POST', headers, signal: ctrl.signal,
-      body: JSON.stringify({ data: [last.content, history] })
+      body: JSON.stringify({ data: [YOVIA_REMINDER + '\n' + last.content, history] })
     });
     if (!start.ok) return null;
     const sj = await start.json().catch(() => null);
