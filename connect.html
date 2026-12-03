@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><meta name="referrer" content="no-referrer">
+<title>ربط آمن | يوفيا</title>
+<style>
+body{margin:0;font-family:system-ui,Segoe UI,Tahoma,sans-serif;background:#0b0f17;color:#e8ecf3;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px}
+.card{background:#141a26;border:1px solid #243049;border-radius:16px;padding:24px;max-width:420px;width:100%}
+h1{font-size:20px;margin:0 0 6px}p{color:#9aa7bd;font-size:14px;line-height:1.7;margin:0 0 16px}
+label{display:block;font-size:13px;margin:12px 0 6px}
+input,select{width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #2c3a57;background:#0e1420;color:#fff;font-size:15px}
+button{margin-top:18px;width:100%;padding:13px;border:0;border-radius:10px;background:#4f7cff;color:#fff;font-size:16px;cursor:pointer}
+button:disabled{opacity:.5}#msg{margin-top:14px;font-size:14px;min-height:20px}
+.ok{color:#4ade80}.err{color:#f87171}
+</style></head><body>
+<div class="card">
+<h1>🔒 ربط آمن مع يوفيا</h1>
+<p>اكتب بياناتك هنا بس، مش في الشات. بتتشفر على السيرفر ومحدش بيشوفها، ولا يوفيا نفسها. اللينك ده يتستخدم مرة واحدة وبيخلص بعد ١٠ دقايق.</p>
+<form id="f" autocomplete="off">
+<label>الموقع</label>
+<select id="site"><option value="vercel">Vercel</option><option value="github">GitHub</option><option value="supabase">Supabase</option><option value="facebook">Facebook</option><option value="other">آخر</option></select>
+<label>اسم المستخدم أو الإيميل</label><input id="u" autocomplete="off">
+<label>الباسورد أو التوكن (الأفضل توكن API بصلاحيات محدودة)</label><input id="s" type="password" autocomplete="new-password" required>
+<button id="b">حفظ مشفر</button><div id="msg"></div>
+</form></div>
+<script>
+const t=new URLSearchParams(location.search).get('t');
+history.replaceState(null,'',location.pathname); // hide token from the address bar
+const msg=document.getElementById('msg');
+if(!t){msg.className='err';msg.textContent='اللينك ناقص، اطلب لينك جديد من يوفيا';document.getElementById('b').disabled=true;}
+document.getElementById('f').onsubmit=async e=>{
+  e.preventDefault();const b=document.getElementById('b');b.disabled=true;msg.className='';msg.textContent='جاري الحفظ...';
+  try{
+    const r=await fetch('/api/plan?action=connect_save',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({t,site:site.value,username:u.value,secret:s.value})});
+    const d=await r.json();
+    if(r.ok){s.value='';u.value='';msg.className='ok';msg.textContent='✅ اتحفظ بشكل مشفر. تقدر تقفل الصفحة.';}
+    else{msg.className='err';msg.textContent=d.error||'حصل خطأ';b.disabled=false;}
+  }catch(_){msg.className='err';msg.textContent='مفيش اتصال';b.disabled=false;}
+};
+</script>
+</body>
+</html>
