@@ -1,4 +1,4 @@
-// api/plan.js — v11 (الأدمن بباسورد ADMIN_PASSWORD) / v10 (+ الربط الآمن لكل مستخدم) / v6 (هوية Yovia-1 ثابتة) / v5 (موديل Yovia-1 لمفتاح الأونر + فولباك Groq) + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
+// api/plan.js — v12 (+ إشعار وصول الباسورد) / v11 (الأدمن بباسورد ADMIN_PASSWORD) / v10 (+ الربط الآمن لكل مستخدم) / v6 (هوية Yovia-1 ثابتة) / v5 (موديل Yovia-1 لمفتاح الأونر + فولباك Groq) + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
 // بيشتغل مكان plan.js القديم (امسح القديم وحط ده بنفس الاسم plan.js جوه فولدر api)
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -683,7 +683,7 @@ async function cnHandle(req, res, action) {
       const up = await fetch(SB_URL + '/rest/v1/yovia_connections?on_conflict=user_id,label', { method: 'POST',
         headers: Object.assign({}, CN_H(), { Prefer: 'resolution=merge-duplicates' }),
         body: JSON.stringify({ user_id: rows[0].user_id, site: label, label: label, base_url: base, auth_type: authType, header_name: headerName,
-          username: String(body.username || '').slice(0, 200), secret_enc: cnEncrypt(String(body.secret)) }) });
+          username: String(body.username || '').slice(0, 200), secret_enc: cnEncrypt(String(body.secret)), saved_at: new Date().toISOString(), notified: false }) });
       if (!up.ok) throw new Error(await up.text());
       return res.status(200).json({ ok: true });
     }
@@ -717,6 +717,10 @@ async function cnUserTool(req, res) {
       const kind = body.kind === 'yovia-admin' ? 'yovia-admin' : 'site';
       const token = await cnMintToken(u.id, kind);
       return res.status(200).json({ ok: true, url: 'https://' + host + '/connect.html?t=' + token + '&k=' + kind, expires_in_minutes: 10 });
+    }
+    if (op === 'save_notice') {   // بيرجع الاتصالات المحفوظة جديد مرة واحدة بس (من غير أسرار) وبيعلّمها اتبلّغ بيها
+      const rows = await cnSb('yovia_connections?user_id=eq.' + u.id + '&notified=eq.false', { method: 'PATCH', body: JSON.stringify({ notified: true }) });
+      return res.status(200).json({ ok: true, saved: rows.map(r => ({ label: r.label, kind: r.label === 'yovia-admin' ? 'yovia-admin' : 'site', saved_at: r.saved_at })) });
     }
     if (op === 'list') {
       const list = await cnSb('yovia_connections?user_id=eq.' + u.id + '&select=label,base_url,auth_type,created_at');
