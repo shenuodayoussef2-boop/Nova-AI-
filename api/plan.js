@@ -569,6 +569,86 @@ async function handleV1(req, res) {
   return res.status(200).json({ reply: d.choices[0].message.content, used_today: out.used, daily_limit: out.limit, model: 'groq' });
 }
 
+// ===== الربط الآمن (Yovia Access) مدمج هنا، من غير ملف تاني =====
+const CN_SB = () => process.env.SUPABASE_URL;
+const CN_KEY = () => process.env.SUPABASE_SERVICE_KEY;
+const cnH = () => ({ apikey: CN_KEY(), Authorization: 'Bearer ' + CN_KEY(), 'Content-Type': 'application/json' });
+const cnSha = s => crypto.createHash('sha256').update(s).digest('hex');
+const CN_SITES = ['vercel', 'github', 'supabase', 'facebook', 'other']; // add more later
+function cnEncKey() {
+  const k = Buffer.from(process.env.CONNECT_KEY || '', 'hex');
+  if (k.length !== 32) throw new Error('CONNECT_KEY must be 64 hex chars');
+  return k;
+}
+function cnEncrypt(text) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', cnEncKey(), iv);
+  const d = Buffer.concat([c.update(text, 'utf8'), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), d]).toString('base64');
+}
+// used later by server-side code only. Never send the result to the browser or the model.
+function cnDecrypt(b64) {
+  const b = Buffer.from(b64, 'base64');
+  const d = crypto.createDecipheriv('aes-256-gcm', cnEncKey(), b.subarray(0, 12));
+  d.setAuthTag(b.subarray(12, 28));
+  return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
+}
+async function cnGetUser(req) {
+  const jwt = (req.headers.authorization || '').replace(/^Bearer\s+/i, '');
+  if (!jwt) return null;
+  const r = await fetch(CN_SB() + '/auth/v1/user', { headers: { apikey: CN_KEY(), Authorization: 'Bearer ' + jwt } });
+  if (!r.ok) return null;
+  const u = await r.json();
+  return u && u.id ? u : null;
+}
+async function cnSb(path, opt) {
+  const r = await fetch(CN_SB() + '/rest/v1/' + path, { headers: { ...cnH(), Prefer: 'return=representation' }, ...opt });
+  const t = await r.text();
+  if (!r.ok) throw new Error(t);
+  return t ? JSON.parse(t) : [];
+}
+async function cnHandle(req, res, action) {
+  try {
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    if (action === 'connect_link') {            // called from Yovia chat, user signed in
+      const u = await cnGetUser(req);
+      if (!u) return res.status(401).json({ error: 'سجل دخول الأول' });
+      const token = crypto.randomBytes(32).toString('hex');
+      await cnSb('yovia_connect_tokens', { method: 'POST', body: JSON.stringify({
+        token_hash: cnSha(token), user_id: u.id, expires_at: new Date(Date.now() + 10 * 60000).toISOString() }) });
+      return res.status(200).json({ url: '/connect.html?t=' + token, expires_in_minutes: 10 });
+    }
+    if (action === 'connect_save') {            // called from connect.html
+      const { t, site, username, secret } = body;
+      if (!t || !CN_SITES.includes(site) || !secret || String(secret).length > 2000) return res.status(400).json({ error: 'بيانات ناقصة' });
+      const rows = await cnSb('yovia_connect_tokens?token_hash=eq.' + cnSha(t) + '&used=eq.false&select=user_id,expires_at');
+      if (!rows.length || new Date(rows[0].expires_at) < new Date()) return res.status(410).json({ error: 'اللينك خلص أو اتستخدم، اطلب لينك جديد من يوفيا' });
+      // burn the token first (one use only)
+      const burned = await cnSb('yovia_connect_tokens?token_hash=eq.' + cnSha(t) + '&used=eq.false', { method: 'PATCH', body: JSON.stringify({ used: true }) });
+      if (!burned.length) return res.status(410).json({ error: 'اللينك اتستخدم' });
+      await fetch(CN_SB() + '/rest/v1/yovia_connections?on_conflict=user_id,site', { method: 'POST',
+        headers: { ...cnH(), Prefer: 'resolution=merge-duplicates' },
+        body: JSON.stringify({ user_id: rows[0].user_id, site, username: String(username || '').slice(0, 200), secret_enc: cnEncrypt(String(secret)) }) })
+        .then(async r => { if (!r.ok) throw new Error(await r.text()); });
+      return res.status(200).json({ ok: true });
+    }
+    if (action === 'connect_list' || action === 'connect_delete') {   // never returns secrets
+      const u = await cnGetUser(req);
+      if (!u) return res.status(401).json({ error: 'سجل دخول الأول' });
+      if (action === 'connect_delete') {
+        if (!CN_SITES.includes(body.site)) return res.status(400).json({ error: 'site' });
+        await cnSb('yovia_connections?user_id=eq.' + u.id + '&site=eq.' + body.site, { method: 'DELETE' });
+        return res.status(200).json({ ok: true });
+      }
+      const list = await cnSb('yovia_connections?user_id=eq.' + u.id + '&select=site,username,created_at');
+      return res.status(200).json({ connections: list });
+    }
+    return res.status(400).json({ error: 'unknown action' });
+  } catch (e) {
+    return res.status(500).json({ error: 'خطأ في السيرفر', debug: String(e && e.message || e).slice(0, 300) }); // TODO: شيل debug بعد التجربة
+  }
+}
+
 module.exports = async function handler(req, res) {
   try {
     if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
@@ -593,7 +673,7 @@ module.exports = async function handler(req, res) {
 
     // الربط الآمن (Yovia Access): connect_link / connect_save / connect_list / connect_delete
     if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('connect_') === 0) {
-      return await require('./_connect.cjs').handle(req, res, req.query.action);
+      return await cnHandle(req, res, req.query.action);
     }
 
     // مفاتيح API: الإدارة بباسورد الأدمن، والاستخدام بالمفتاح نفسه
