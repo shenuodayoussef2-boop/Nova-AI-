@@ -15,7 +15,7 @@ button:disabled{opacity:.5}#msg{margin-top:14px;font-size:14px;min-height:20px}
 </style></head><body>
 <div class="card">
 <h1>🔒 ربط آمن مع يوفيا</h1>
-<p>اكتب بياناتك هنا بس، مش في الشات. بتتشفر على السيرفر ومحدش بيشوفها، ولا يوفيا نفسها. اللينك ده يتستخدم مرة واحدة وبيخلص بعد ١٠ دقايق.</p>
+<p>اكتب بياناتك هنا بس، مش في الشات. بتتشفر على السيرفر ومحدش بيشوفها، ولا يوفيا نفسها. اللينك ده يستخدم مرة واحدة وبيخلص بعد ١٠ دقايق.</p>
 <form id="f" autocomplete="off">
 <div id="siteBox">
 <label>اسم للاتصال (مثلا: موقعي)</label><input id="label" maxlength="40" autocomplete="off">
@@ -30,19 +30,19 @@ button:disabled{opacity:.5}#msg{margin-top:14px;font-size:14px;min-height:20px}
 <button id="b">حفظ مشفر</button><div id="msg"></div>
 </form></div>
 <script>
-const qp=new URLSearchParams(location.search);const t=qp.get('t');const kind=qp.get('k')==='yovia-admin'?'yovia-admin':'site';
+const qp=new URLSearchParams(location.search);const t=qp.get('t');const kRaw=qp.get('k');const kind=kRaw==='yovia-admin'?'yovia-admin':'site';
 history.replaceState(null,'',location.pathname);
 const $=id=>document.getElementById(id);const msg=$('msg');
 if(kind==='yovia-admin'){$('siteBox').classList.add('hide');$('slabel').textContent='باسورد لوحة أدمن يوفيا (ADMIN_PASSWORD)';}
 $('auth').onchange=()=>{$('hdrBox').classList.toggle('hide',$('auth').value!=='header');$('userBox').classList.toggle('hide',$('auth').value!=='basic');};
-if(!t){msg.className='err';msg.textContent='اللينك ناقص، اطلب لينك جديد من يوفيا';$('b').disabled=true;}
+if(!t||!kRaw){msg.className='err';msg.textContent='اللينك ناقص أو اتقطع. ارجع لشات يوفيا واطلب لينك جديد، وانسخ اللينك كامل.';$('b').disabled=true;$('f').querySelectorAll('input,select').forEach(x=>x.disabled=true);}
 $('f').onsubmit=async e=>{
   e.preventDefault();const b=$('b');b.disabled=true;msg.className='';msg.textContent='جاري الحفظ...';
   try{
     const r=await fetch('/api/plan?action=connect_save',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({t,label:$('label').value,base_url:$('base').value,auth_type:$('auth').value,header_name:$('hdr').value,username:$('u').value,secret:$('s').value})});
     const d=await r.json();
-    if(r.ok){$('s').value='';msg.className='ok';msg.textContent='✅ اتحفظ بشكل مشفر. تقدر تقفل الصفحة.';}
+    if(r.ok){$('s').value='';msg.className='ok';msg.innerHTML='✅ تم الحفظ ✓<br>ارجع لشات يوفيا وهقولك إنه وصل';}
     else{msg.className='err';msg.textContent=d.error||'حصل خطأ';b.disabled=false;}
   }catch(_){msg.className='err';msg.textContent='مفيش اتصال';b.disabled=false;}
 };
