@@ -1,4 +1,4 @@
-// api/plan.js — v6 (هوية Yovia-1 ثابتة) / v5 (موديل Yovia-1 لمفتاح الأونر + فولباك Groq) + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
+// api/plan.js — v7 (+ الربط الآمن connect_*) / v6 (هوية Yovia-1 ثابتة) / v5 (موديل Yovia-1 لمفتاح الأونر + فولباك Groq) + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
 // بيشتغل مكان plan.js القديم (امسح القديم وحط ده بنفس الاسم plan.js جوه فولدر api)
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -590,6 +590,11 @@ module.exports = async function handler(req, res) {
 
     // لوحة الأدمن: محمية بباسوردها، ومبتلمسش باقي المسارات
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
+
+    // الربط الآمن (Yovia Access): connect_link / connect_save / connect_list / connect_delete
+    if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('connect_') === 0) {
+      return await require('./_connect.cjs').handle(req, res, req.query.action);
+    }
 
     // مفاتيح API: الإدارة بباسورد الأدمن، والاستخدام بالمفتاح نفسه
     if (req.query && ['key_list', 'key_create', 'key_revoke', 'key_limit'].indexOf(req.query.action) !== -1) {
