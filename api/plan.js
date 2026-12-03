@@ -1,4 +1,4 @@
-// api/plan.js — v12 (+ إشعار وصول الباسورد) / v11 (الأدمن بباسورد ADMIN_PASSWORD) / v10 (+ الربط الآمن لكل مستخدم) / v6 (هوية Yovia-1 ثابتة) / v5 (موديل Yovia-1 لمفتاح الأونر + فولباك Groq) + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
+// api/plan.js — v13 (إصلاح التوكن + تشخيص) / v12 (+ إشعار وصول الباسورد) / v11 (الأدمن بباسورد ADMIN_PASSWORD) / v10 (+ الربط الآمن لكل مستخدم) / v6 (هوية Yovia-1 ثابتة) / v5 (موديل Yovia-1 لمفتاح الأونر + فولباك Groq) + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
 // بيشتغل مكان plan.js القديم (امسح القديم وحط ده بنفس الاسم plan.js جوه فولدر api)
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -636,16 +636,39 @@ async function cnParseBase(raw) {
   return u.origin + u.pathname.replace(/\/+$/, '');
 }
 function cnBody(req) { return typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {}); }
+// أخطاء الربط بتتسجل في yovia_server_logs (بتظهر في لوحة الأدمن). مفيش أسرار ولا هاشات.
+async function cnLog(where, err) {
+  try {
+    await fetch(SB_URL + '/rest/v1/yovia_server_logs', { method: 'POST', headers: Object.assign({}, CN_H(), { Prefer: 'return=minimal' }),
+      body: JSON.stringify({ source: 'connect:' + where, message: String(err && err.message || err).replace(/[0-9a-f]{40,}/gi, '[hash]').slice(0, 400) }) });
+  } catch (e) {}
+}
 async function cnMintToken(userId, kind) {
   const token = crypto.randomBytes(32).toString('hex');
-  await cnSb('yovia_connect_tokens', { method: 'POST', body: JSON.stringify({
-    token_hash: cnSha(token), user_id: userId, kind: kind, expires_at: new Date(Date.now() + 10 * 60000).toISOString() }) });
+  try {
+    await cnSb('yovia_connect_tokens', { method: 'POST', body: JSON.stringify({
+      token_hash: cnSha(token), user_id: userId, kind: kind, used: false, attempts: 0,
+      expires_at: new Date(Date.now() + 10 * 60000).toISOString() }) });
+  } catch (e) { await cnLog('mint', e); throw e; }
   return token;
 }
 
 async function cnHandle(req, res, action) {
   try {
     const body = cnBody(req);
+    if (action === 'connect_diag') {            // تشخيص: GET /api/plan?action=connect_diag&secret=TELEGRAM_WEBHOOK_SECRET (من غير أسرار ولا هاشات)
+      if (!setupAuthorized(req)) return res.status(401).json({ error: 'unauthorized' });
+      const out = { admin_password_set: !!process.env.ADMIN_PASSWORD, connect_key_ok: false, tokens: {}, connections: {} };
+      try { cnEncKey(); out.connect_key_ok = true; } catch (e) {}
+      try {
+        const rows = await cnSb('yovia_connect_tokens?select=used,attempts,kind,expires_at,created_at&order=created_at.desc&limit=1');
+        const all = await cnSb('yovia_connect_tokens?select=kind');
+        out.tokens = { reachable: true, total: all.length, newest: rows[0] ? { kind: rows[0].kind, used: rows[0].used, attempts: rows[0].attempts, expires_at: rows[0].expires_at, created_at: rows[0].created_at, expired: new Date(rows[0].expires_at) < new Date() } : null, server_time: new Date().toISOString() };
+      } catch (e) { out.tokens = { reachable: false, error: String(e.message).replace(/[0-9a-f]{40,}/gi, '[hash]').slice(0, 300) }; }
+      try { const c = await cnSb('yovia_connections?select=label,notified'); out.connections = { reachable: true, total: c.length, labels: c.map(x => x.label) }; }
+      catch (e) { out.connections = { reachable: false, error: String(e.message).slice(0, 300) }; }
+      return res.status(200).json(out);
+    }
     if (action === 'connect_link') {            // أي مستخدم مسجل دخول
       const u = await cnGetUser(req);
       if (!u) return res.status(401).json({ error: 'سجل دخول الأول' });
@@ -656,14 +679,22 @@ async function cnHandle(req, res, action) {
     if (action === 'connect_save') {            // من connect.html: التوكن هو التصريح
       const t = body.t;
       if (!t || !body.secret || String(body.secret).length > 2000) return res.status(400).json({ error: 'بيانات ناقصة' });
-      const rows = await cnSb('yovia_connect_tokens?token_hash=eq.' + cnSha(t) + '&used=eq.false&select=user_id,kind,expires_at');
-      if (!rows.length || new Date(rows[0].expires_at) < new Date()) return res.status(410).json({ error: 'اللينك خلص أو اتستخدم، اطلب لينك جديد من يوفيا' });
+      let rows;
+      try { rows = await cnSb('yovia_connect_tokens?token_hash=eq.' + cnSha(t) + '&select=user_id,kind,expires_at,used,attempts'); }
+      catch (e) { await cnLog('select', e); throw e; }
+      if (!rows.length) return res.status(404).json({ error: 'اللينك مش معروف، اطلب لينك جديد من يوفيا' });
+      if (rows[0].used === true) return res.status(410).json({ error: 'اللينك اتستخدم قبل كده، اطلب لينك جديد من يوفيا' });
+      if (new Date(rows[0].expires_at) < new Date()) return res.status(410).json({ error: 'اللينك خلص (١٠ دقايق)، اطلب لينك جديد من يوفيا' });
       let label, base, authType, headerName = null;
       if (rows[0].kind === 'yovia-admin') {
         label = 'yovia-admin'; base = null; authType = 'bearer';
-        // اللينك يتحرق مع أول محاولة عشان محدش يخمن الباسورد
-        await cnSb('yovia_connect_tokens?token_hash=eq.' + cnSha(t), { method: 'PATCH', body: JSON.stringify({ used: true }) });
-        if (!cnIsAdminPw(String(body.secret))) return res.status(403).json({ error: 'الباسورد غلط. اطلب لينك جديد من يوفيا وجرب تاني.' });
+        // ٣ محاولات بس للينك، وبعدها يتحرق عشان محدش يخمن الباسورد
+        if (!process.env.ADMIN_PASSWORD) return res.status(500).json({ error: 'ADMIN_PASSWORD مش متظبط في Vercel' });
+        if (!cnIsAdminPw(String(body.secret))) {
+          const n = (rows[0].attempts || 0) + 1;
+          await cnSb('yovia_connect_tokens?token_hash=eq.' + cnSha(t), { method: 'PATCH', body: JSON.stringify({ attempts: n, used: n >= 3 }) });
+          return res.status(403).json({ error: n >= 3 ? 'الباسورد غلط ٣ مرات واللينك اتقفل. اطلب لينك جديد من يوفيا.' : 'الباسورد غلط، فاضل ' + (3 - n) + ' محاولة. اكتبه زي ما هو ADMIN_PASSWORD في Vercel.' });
+        }
       }
       else {
         label = String(body.label || '').trim();
@@ -676,15 +707,15 @@ async function cnHandle(req, res, action) {
         }
         try { base = await cnParseBase(body.base_url); } catch (e) { return res.status(400).json({ error: e.message }); }
       }
-      if (rows[0].kind !== 'yovia-admin') {
+      {
         const burned = await cnSb('yovia_connect_tokens?token_hash=eq.' + cnSha(t) + '&used=eq.false', { method: 'PATCH', body: JSON.stringify({ used: true }) });
-        if (!burned.length) return res.status(410).json({ error: 'اللينك اتستخدم' });
+        if (!burned.length) return res.status(410).json({ error: 'اللينك اتستخدم قبل كده، اطلب لينك جديد من يوفيا' });
       }
       const up = await fetch(SB_URL + '/rest/v1/yovia_connections?on_conflict=user_id,label', { method: 'POST',
         headers: Object.assign({}, CN_H(), { Prefer: 'resolution=merge-duplicates' }),
         body: JSON.stringify({ user_id: rows[0].user_id, site: label, label: label, base_url: base, auth_type: authType, header_name: headerName,
           username: String(body.username || '').slice(0, 200), secret_enc: cnEncrypt(String(body.secret)), saved_at: new Date().toISOString(), notified: false }) });
-      if (!up.ok) throw new Error(await up.text());
+      if (!up.ok) { const et = await up.text(); await cnLog('save', et); throw new Error(et); }
       return res.status(200).json({ ok: true });
     }
     if (action === 'connect_list' || action === 'connect_delete') {   // بيرجع من غير أسرار، وبس لصاحب الحساب
