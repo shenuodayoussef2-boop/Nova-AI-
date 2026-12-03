@@ -397,7 +397,12 @@ async function runTool(name, args, artifacts, userId, ctx) {
   try {
     if (name === 'connect_site_link' || name === 'list_connections' || name === 'site_get' || name === 'owner_dashboard') {
       if (!ctx || !ctx.auth) return 'سجل دخول الأول';
-      if (name === 'connect_site_link') return await siteCall(ctx, 'connect_link', { kind: args.kind === 'yovia-admin' ? 'yovia-admin' : 'site' });
+      if (name === 'connect_site_link') {
+        const raw = await siteCall(ctx, 'connect_link', { kind: args.kind === 'yovia-admin' ? 'yovia-admin' : 'site' });
+        let j = null; try { j = JSON.parse(raw); } catch (e) {}
+        if (j && j.url && ctx.links) { ctx.links.push(j.url); return 'تم إنشاء الرابط، وهيتضاف تحت ردك تلقائيا. ما تكتبش الرابط ولا أي جزء منه. قول بس إن الرابط تحت، صالح ١٠ دقايق ولمرة واحدة، وإن الباسورد أو التوكن يتكتب جواه مش في الشات.'; }
+        return raw;
+      }
       if (name === 'list_connections') return await siteCall(ctx, 'list');
       if (name === 'site_get') return await siteCall(ctx, 'site_get', { label: String(args.label || ''), path: String(args.path || '/') });
       return await siteCall(ctx, 'admin_overview');
@@ -549,6 +554,17 @@ module.exports = async function handler(req, res) {
     const fileIntent = wantsFile(lq);
     const maxTok = (wantsBuild(lq) || fileIntent) ? 3800 : 1800;
     let reply = '';
+    let savedNotice = '';
+    if (userId && req.headers.authorization) {
+      try {
+        const nr = await fetch('https://' + (req.headers['x-forwarded-host'] || req.headers.host) + '/api/plan?action=user_tool', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: req.headers.authorization }, body: JSON.stringify({ op: 'save_notice' }) });
+        const nj = await nr.json();
+        if (nj && Array.isArray(nj.saved) && nj.saved.length) {
+          savedNotice = nj.saved.map(s => s.kind === 'yovia-admin' ? 'الباسورد بتاع لوحة الأدمن وصل ✓' : 'التوكن بتاع «' + s.label + '» وصل ✓').join('\n');
+        }
+      } catch (e) {}
+    }
+    const toolCtx = { links: [], auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host };
 
     for (let step = 0; step < MAX_STEPS; step++) {
       const last = step === MAX_STEPS - 1;
@@ -562,7 +578,7 @@ module.exports = async function handler(req, res) {
       for (const c of calls) {
         let args = {};
         try { args = JSON.parse(c.function.arguments || '{}'); } catch {}
-        const result = await runTool(c.function.name, args, artifacts, userId, { auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host });
+        const result = await runTool(c.function.name, args, artifacts, userId, toolCtx);
         messages.push({ role: 'tool', tool_call_id: c.id, content: typeof result === 'string' ? result.slice(0, ['site_get', 'owner_dashboard'].indexOf(c.function.name) !== -1 ? 5000 : 2500) : JSON.stringify(result).slice(0, 2500) });
       }
     }
@@ -582,6 +598,9 @@ module.exports = async function handler(req, res) {
     }
     if (!reply && artifacts.length) reply = 'تم، دي النتيجة:';
     if (!reply) reply = 'معرفتش أكمل المهمة، جرب تاني بصياغة أبسط.';
+    if (savedNotice) reply = savedNotice + '\n\n' + reply;
+    // رابط الربط بيتضاف من السيرفر كسطر لوحده بدون ماركداون، عشان الموديل ما يغيرش فيه ويتفتح كامل
+    if (toolCtx.links.length) reply += '\n\n' + toolCtx.links.join('\n\n');
     let savedKeys = [];
     if (userId) savedKeys = await memExtract(userId, history, facts);
     const out = { reply, artifacts };
