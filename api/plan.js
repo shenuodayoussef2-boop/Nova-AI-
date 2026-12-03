@@ -1,4 +1,4 @@
-// api/plan.js — v7 (+ الربط الآمن connect_*) / v6 (هوية Yovia-1 ثابتة) / v5 (موديل Yovia-1 لمفتاح الأونر + فولباك Groq) + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
+// api/plan.js — v9 (+ أدوات المالك owner_tool) / v7 (+ الربط الآمن connect_*) / v6 (هوية Yovia-1 ثابتة) / v5 (موديل Yovia-1 لمفتاح الأونر + فولباك Groq) + مفاتيح API (key_create/key_list/key_revoke/v1) + admin: باقة المستخدم + تفعيل بالكود + طلب تفعيل برقم المحفظة + ويب هوك تليجرام مؤمّن + مسار لوحة الأدمن (action=admin)
 // بيشتغل مكان plan.js القديم (امسح القديم وحط ده بنفس الاسم plan.js جوه فولدر api)
 const SB_URL = process.env.SUPABASE_URL;
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
@@ -574,7 +574,7 @@ const CN_SB = () => process.env.SUPABASE_URL;
 const CN_KEY = () => process.env.SUPABASE_SERVICE_KEY;
 const cnH = () => ({ apikey: CN_KEY(), Authorization: 'Bearer ' + CN_KEY(), 'Content-Type': 'application/json' });
 const cnSha = s => crypto.createHash('sha256').update(s).digest('hex');
-const CN_SITES = ['vercel', 'github', 'supabase', 'facebook', 'other']; // add more later
+const CN_SITES = ['yovia-admin', 'vercel', 'github', 'supabase', 'facebook', 'other']; // add more later
 function cnEncKey() {
   const k = Buffer.from(process.env.CONNECT_KEY || '', 'hex');
   if (k.length !== 32) throw new Error('CONNECT_KEY must be 64 hex chars');
@@ -613,10 +613,11 @@ async function cnHandle(req, res, action) {
     if (action === 'connect_link') {            // called from Yovia chat, user signed in
       const u = await cnGetUser(req);
       if (!u) return res.status(401).json({ error: 'سجل دخول الأول' });
+      if (body.site === 'yovia-admin' && !cnIsOwner(u)) return res.status(403).json({ error: 'للمالك فقط' });
       const token = crypto.randomBytes(32).toString('hex');
       await cnSb('yovia_connect_tokens', { method: 'POST', body: JSON.stringify({
         token_hash: cnSha(token), user_id: u.id, expires_at: new Date(Date.now() + 10 * 60000).toISOString() }) });
-      return res.status(200).json({ url: '/connect.html?t=' + token, expires_in_minutes: 10 });
+      return res.status(200).json({ url: '/connect.html?t=' + token + (body.site && CN_SITES.includes(body.site) ? '&s=' + body.site : ''), expires_in_minutes: 10 });
     }
     if (action === 'connect_save') {            // called from connect.html
       const { t, site, username, secret } = body;
@@ -649,6 +650,52 @@ async function cnHandle(req, res, action) {
   }
 }
 
+
+// ===== أدوات المالك (يوسف فقط): تتنادى من api/agent.js بنفس توكن تسجيل الدخول =====
+// بيتطلب env: OWNER_EMAIL = إيميل حسابك في Yovia (Supabase). السر بيتفك هنا بس، ومش بيرجع للمتصفح ولا للموديل.
+function cnIsOwner(u) {
+  const o = String(process.env.OWNER_EMAIL || '').trim().toLowerCase();
+  return !!(o && u && u.email && String(u.email).toLowerCase() === o && u.email_confirmed_at);
+}
+async function cnOwnerTool(req, res) {
+  try {
+    const u = await cnGetUser(req);
+    if (!u) return res.status(401).json({ ok: false, error: 'سجل دخول الأول' });
+    if (!cnIsOwner(u)) return res.status(403).json({ ok: false, error: 'الأداة دي للمالك فقط' });
+    const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+    const op = body.op;
+    if (op === 'status') {
+      const list = await cnSb('yovia_connections?user_id=eq.' + u.id + '&select=site,username,created_at');
+      return res.status(200).json({ ok: true, connections: list });
+    }
+    if (op === 'connect_link') {
+      const site = body.site || 'yovia-admin';
+      if (!CN_SITES.includes(site)) return res.status(400).json({ ok: false, error: 'موقع غير معروف' });
+      const token = crypto.randomBytes(32).toString('hex');
+      await cnSb('yovia_connect_tokens', { method: 'POST', body: JSON.stringify({
+        token_hash: cnSha(token), user_id: u.id, expires_at: new Date(Date.now() + 10 * 60000).toISOString() }) });
+      const host = req.headers['x-forwarded-host'] || req.headers.host;
+      return res.status(200).json({ ok: true, url: 'https://' + host + '/connect.html?t=' + token + '&s=' + site, expires_in_minutes: 10 });
+    }
+    if (op === 'admin_overview') {
+      const rows = await cnSb('yovia_connections?user_id=eq.' + u.id + '&site=eq.yovia-admin&select=secret_enc');
+      if (!rows.length) return res.status(200).json({ ok: false, error: 'مفيش ربط محفوظ للوحة الأدمن. اطلب لينك الربط الأول.' });
+      let pw;
+      try { pw = cnDecrypt(rows[0].secret_enc); } catch (e) { return res.status(200).json({ ok: false, error: 'مقدرتش أفك الباسورد المحفوظ (CONNECT_KEY اتغير؟). اربط من جديد.' }); }
+      const host = req.headers['x-forwarded-host'] || req.headers.host;
+      const r = await fetch('https://' + host + '/api/plan?action=admin', { headers: { 'x-admin-key': pw } });
+      pw = null;
+      if (r.status === 401) return res.status(200).json({ ok: false, error: 'الباسورد المحفوظ غلط. اربط من جديد.' });
+      if (!r.ok) return res.status(200).json({ ok: false, error: 'لوحة الأدمن رجعت خطأ ' + r.status });
+      const txt = (await r.text()).slice(0, 7000);
+      return res.status(200).json({ ok: true, admin_data: txt });
+    }
+    return res.status(400).json({ ok: false, error: 'op غير معروف' });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: 'خطأ في السيرفر', debug: String(e && e.message || e).slice(0, 200) });
+  }
+}
+
 module.exports = async function handler(req, res) {
   try {
     if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
@@ -675,6 +722,8 @@ module.exports = async function handler(req, res) {
     if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('connect_') === 0) {
       return await cnHandle(req, res, req.query.action);
     }
+
+    if (req.method === 'POST' && req.query && req.query.action === 'owner_tool') return await cnOwnerTool(req, res);
 
     // مفاتيح API: الإدارة بباسورد الأدمن، والاستخدام بالمفتاح نفسه
     if (req.query && ['key_list', 'key_create', 'key_revoke', 'key_limit'].indexOf(req.query.action) !== -1) {
