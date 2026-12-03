@@ -18,13 +18,14 @@ button:disabled{opacity:.5}#msg{margin-top:14px;font-size:14px;min-height:20px}
 <p>اكتب بياناتك هنا بس، مش في الشات. بتتشفر على السيرفر ومحدش بيشوفها، ولا يوفيا نفسها. اللينك ده يتستخدم مرة واحدة وبيخلص بعد ١٠ دقايق.</p>
 <form id="f" autocomplete="off">
 <label>الموقع</label>
-<select id="site"><option value="vercel">Vercel</option><option value="github">GitHub</option><option value="supabase">Supabase</option><option value="facebook">Facebook</option><option value="other">آخر</option></select>
+<select id="site"><option value="yovia-admin">لوحة أدمن يوفيا</option><option value="vercel">Vercel</option><option value="github">GitHub</option><option value="supabase">Supabase</option><option value="facebook">Facebook</option><option value="other">آخر</option></select>
 <label>اسم المستخدم أو الإيميل</label><input id="u" autocomplete="off">
 <label>الباسورد أو التوكن (الأفضل توكن API بصلاحيات محدودة)</label><input id="s" type="password" autocomplete="new-password" required>
 <button id="b">حفظ مشفر</button><div id="msg"></div>
 </form></div>
 <script>
-const t=new URLSearchParams(location.search).get('t');
+const qp=new URLSearchParams(location.search);const t=qp.get('t');const pre=qp.get('s');
+if(pre){const o=document.getElementById('site');if([...o.options].some(x=>x.value===pre))o.value=pre;}
 history.replaceState(null,'',location.pathname); // hide token from the address bar
 const msg=document.getElementById('msg');
 if(!t){msg.className='err';msg.textContent='اللينك ناقص، اطلب لينك جديد من يوفيا';document.getElementById('b').disabled=true;}
@@ -38,6 +39,4 @@ document.getElementById('f').onsubmit=async e=>{
     else{msg.className='err';msg.textContent=d.error||'حصل خطأ';b.disabled=false;}
   }catch(_){msg.className='err';msg.textContent='مفيش اتصال';b.disabled=false;}
 };
-</script>
-</body>
-</html>
+</script></body></html>
