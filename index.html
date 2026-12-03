@@ -2536,5 +2536,39 @@ document.addEventListener('DOMContentLoaded',authInit);
   });
 })();
 </script>
+<script>
+/* إشعار وصول الباسورد/التوكن: بيسأل السيرفر كل ١٠ ثواني (والتاب ظاهر بس) ويضيف رسالة واحدة في الشات */
+(function(){
+  var delay=10000,timer=null,busy=false;
+  function schedule(){clearTimeout(timer);timer=setTimeout(tick,delay);}
+  async function tick(){
+    if(document.hidden||busy||(typeof isGenerating!=='undefined'&&isGenerating)){schedule();return;}
+    busy=true;
+    try{
+      var t=await getYoviaAccessToken();
+      if(!t){busy=false;delay=Math.min(delay*2,60000);schedule();return;}
+      var r=await fetch('/api/plan?action=user_tool',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({op:'save_notice'})});
+      if(!r.ok)throw new Error('x');
+      var d=await r.json();
+      delay=10000;
+      if(d&&d.saved&&d.saved.length){
+        var lines=d.saved.map(function(s){return s.kind==='yovia-admin'?'الباسورد بتاع لوحة الأدمن وصل ✓':'التوكن بتاع «'+s.label+'» وصل ✓';});
+        var chat=currentChat();
+        if(!chat)chat=createChat();
+        var msg={id:uid(),role:'assistant',text:lines.join('\n\n'),time:Date.now()};
+        chat.messages.push(msg);chat.updatedAt=Date.now();save();
+        var inner=document.getElementById('chatInner');
+        if(inner.querySelector('.welcome'))inner.innerHTML='';
+        inner.appendChild(messageNode(msg));
+        scrollBottom();
+        renderHistory(document.getElementById('searchInput').value);
+      }
+    }catch(e){delay=Math.min(delay*2,60000);}
+    busy=false;schedule();
+  }
+  document.addEventListener('visibilitychange',function(){if(!document.hidden){clearTimeout(timer);timer=setTimeout(tick,1500);}});
+  schedule();
+})();
+</script>
 </body>
 </html>
