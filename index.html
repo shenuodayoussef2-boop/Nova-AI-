@@ -1850,8 +1850,8 @@ function init(){
         const rows=[];while(i<L.length&&/^\s*\|.*\|\s*$/.test(L[i])){if(!/^\s*\|[\s:|-]+\|\s*$/.test(L[i]))rows.push(yfCells(L[i]));i++;}
         o+='<table>'+rows.map((r,ri)=>'<tr>'+r.map(c=>'<'+(ri?'td':'th')+'>'+yfInline(c)+'</'+(ri?'td':'th')+'>').join('')+'</tr>').join('')+'</table>';continue;
       }
-      if(/^\s*[-*+]\s+/.test(l)){const it=[];while(i<L.length&&/^\s*[-*+]\s+/.test(L[i])){it.push('<li>'+yfInline(L[i].replace(/^\s*[-*+]\s+/,''))+'</li>');i++;}o+='<ul>'+it.join('')+'</ul>';continue;}
-      if(/^\s*\d+[.)]\s+/.test(l)){const it=[];while(i<L.length&&/^\s*\d+[.)]\s+/.test(L[i])){it.push('<li>'+yfInline(L[i].replace(/^\s*\d+[.)]\s+/,''))+'</li>');i++;}o+='<ol>'+it.join('')+'</ol>';continue;}
+      if(/^\s*[-*+]\s+/.test(l)){const it=[];while(i<L.length&&/^\s*[-*+]\s+/.test(L[i])){it.push('<p style="margin:2px 0;padding-right:16px">• '+yfInline(L[i].replace(/^\s*[-*+]\s+/,''))+'</p>');i++;}o+=it.join('');continue;}
+      if(/^\s*\d+[.)]\s+/.test(l)){const it=[];while(i<L.length&&/^\s*\d+[.)]\s+/.test(L[i])){it.push('<p style="margin:2px 0;padding-right:16px">'+(it.length+1)+'. '+yfInline(L[i].replace(/^\s*\d+[.)]\s+/,''))+'</p>');i++;}o+=it.join('');continue;}
       if(/^#{1,4}\s/.test(l)){const n=Math.min(l.match(/^#+/)[0].length,4);o+='<h'+n+'>'+yfInline(l.replace(/^#+\s+/,''))+'</h'+n+'>';i++;continue;}
       if(/^\s*(---+|\*\*\*+)\s*$/.test(l)){o+='<hr>';i++;continue;}
       if(l.trim())o+='<p>'+yfInline(l)+'</p>';i++;
@@ -1878,12 +1878,16 @@ function init(){
       yfSave(new Blob(['\ufeff',html],{type:'application/msword'}),name+'.doc');return;
     }
     if(!window.html2pdf)await yfLoad('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js');
+    const wrap=document.createElement('div');
+    wrap.style.cssText='position:fixed;left:0;top:0;width:680px;height:0;overflow:hidden';
     const box=document.createElement('div');
-    box.style.cssText='position:fixed;left:-10000px;top:0;width:780px;background:#fff;padding:24px';
-    box.innerHTML='<style>'+YF_CSS+'</style><div dir="rtl">'+body+'</div>';
-    document.body.appendChild(box);
-    try{await html2pdf().set({margin:10,filename:name+'.pdf',image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4'},pagebreak:{mode:['css','legacy']}}).from(box).save();}
-    finally{box.remove();}
+    box.className='yfpdf';
+    box.style.cssText='width:680px;box-sizing:border-box;background:#fff;color:#111;padding:8px;direction:rtl;text-align:right;font-family:Tahoma,Arial,sans-serif';
+    box.innerHTML='<style>'+YF_CSS.replace(/(^|\})body\{/,'$1.yfpdf{')+'.yfpdf *{color:#111;background:transparent;opacity:1}.yfpdf h1,.yfpdf h2{color:#1f3a8a}.yfpdf th{background:#e8edf8}</style>'+body;
+    wrap.appendChild(box);document.body.appendChild(wrap);
+    await new Promise(r=>setTimeout(r,150));
+    try{await html2pdf().set({margin:10,filename:name+'.pdf',image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4'},pagebreak:{mode:['css','legacy'],avoid:['tr','h1','h2','h3','li']}}).from(box).save();}
+    finally{wrap.remove();}
   }
   document.addEventListener('click',async e=>{
     const b=e.target.closest('.yfile-btn');if(!b)return;
