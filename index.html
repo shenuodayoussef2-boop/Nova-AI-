@@ -187,6 +187,10 @@ a{color:var(--brand-a);text-decoration:none}
 .code-btns{display:flex;gap:4px}
 .open-code{font-size:11.5px;font-weight:500;color:#8b8fa4;padding:4px 10px;border-radius:6px;transition:background .15s,color .15s}
 .open-code:hover{background:rgba(255,255,255,.09);color:#fff}
+.yfile-card{display:flex;align-items:center;gap:12px;margin:.9em 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
+.yfile-ic{font-size:28px}.yfile-name{flex:1;font-weight:600;word-break:break-word}.yfile-name small{display:block;font-weight:400;opacity:.6;font-size:12px}
+.yfile-btn{padding:8px 14px;border-radius:8px;background:var(--brand-a);color:#fff;font-weight:600;font-size:13px;cursor:pointer;border:0}
+.yfile-btn[disabled]{opacity:.6}
 .copy-code:hover{background:rgba(255,255,255,.09);color:#fff}
 .code-block pre{margin:0;padding:14px 16px;overflow-x:auto;direction:ltr;text-align:left}
 .code-block code{font-family:'JetBrains Mono',monospace;font-size:12.8px;line-height:1.7;color:#d8dade;white-space:pre}
@@ -400,6 +404,10 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
 .auth-code-hint{text-align:center;color:var(--text-dim);font-size:.85em;margin:0 0 12px;line-height:1.6}
 .auth-submit{width:100%;margin-top:6px;padding:12px;border-radius:var(--r-md);background:var(--accent-grad);color:#fff;font-weight:600}
 .auth-submit:disabled{opacity:.6;cursor:default}
+.auth-strength{height:6px;border-radius:6px;background:var(--border-strong);overflow:hidden;margin-top:6px}
+.auth-strength i{display:block;height:100%;width:0;border-radius:6px;background:#e5484d;transition:width .25s,background .25s}
+.auth-strength-label{font-size:.85em;margin-top:6px;text-align:center;min-height:1.2em}
+.auth-strength-tip{font-size:.8em;color:var(--text-dim);margin-top:4px;text-align:center;min-height:1.2em}
 .auth-link{display:block;margin:12px auto 0;color:var(--text-dim);font-size:.86em;text-decoration:underline}
 .auth-switch{text-align:center;margin-top:16px;font-size:.88em;color:var(--text-dim)}
 .auth-switch button{color:var(--brand-b);font-weight:600;margin-inline-start:4px}
@@ -444,6 +452,14 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
         <button type="submit" class="auth-submit" id="authVerify">تأكيد الدخول</button>
         <button type="button" class="auth-link" id="authResend">إعادة إرسال الكود</button>
         <button type="button" class="auth-link" id="authBack">رجوع لتسجيل الدخول</button>
+      </div>
+      <div id="authStepNewPass" style="display:none">
+        <div class="auth-field"><label for="authNewPass">كلمة السر الجديدة</label><input type="password" id="authNewPass" autocomplete="new-password" placeholder="••••••••"></div>
+        <div class="auth-field"><label for="authNewPass2">تكرار كلمة السر</label><input type="password" id="authNewPass2" autocomplete="new-password" placeholder="••••••••"></div>
+        <div class="auth-strength"><i id="authStrengthBar"></i></div>
+        <div class="auth-strength-label" id="authStrengthLabel"></div>
+        <div class="auth-strength-tip" id="authStrengthTip"></div>
+        <button type="submit" class="auth-submit" id="authNewPassSubmit">حفظ كلمة السر</button>
       </div>
     </form>
     <div class="auth-switch" id="authSwitchRow"><span id="authSwitchText">معندكش حساب؟</span><button type="button" id="authSwitch">إنشاء حساب</button></div>
@@ -978,6 +994,14 @@ function renderMarkdown(src){
       const buf=[];i++;
       while(i<lines.length&&!/^```/.test(lines[i])){buf.push(lines[i]);i++;}
       i++;
+      if(lang==='yovia-file'){
+        let fo=null;try{fo=JSON.parse(buf.join('\n'));}catch(e){}
+        if(fo){
+          const kl={pdf:'PDF',docx:'Word',xlsx:'Excel'}[fo.kind]||'PDF';
+          out+='<div class="yfile-card" data-yfile="'+esc(encodeURIComponent(JSON.stringify(fo)))+'"><span class="yfile-ic">'+({pdf:'📕',docx:'📘',xlsx:'📗'}[fo.kind]||'📄')+'</span><span class="yfile-name">'+esc(fo.title||'file')+'<small>'+kl+'</small></span><button class="yfile-btn" type="button">⬇ تنزيل '+kl+'</button></div>';
+        }else out+='<p>⚠️ تعذّر إنشاء الملف، جرب تاني.</p>';
+        continue;
+      }
       out+=`<div class="code-block"><div class="code-head"><span class="code-lang">${esc(lang)||'code'}</span><span class="code-btns">${/^(html?|svg|xhtml)$/i.test(lang)||/<(!doctype html|html|body|svg)[\s>]/i.test(buf.join('\n').slice(0,2000))?'<button class="open-code" type="button">فتح</button>':''}<button class="copy-code" type="button">نسخ</button></span></div><pre><code>${esc(buf.join('\n'))}</code></pre></div>`;
       continue;
     }
@@ -1450,6 +1474,7 @@ async function agentChat(messages,handlers){
   (data.artifacts||[]).forEach(a=>{
     if(a.type==='image')out+='\n\n[🖼️ افتح الصورة]('+a.url+')';
     if(a.type==='html')out+='\n\n```html\n'+a.html+'\n```';
+    if(a.type==='file')out+='\n\n```yovia-file\n'+JSON.stringify({kind:a.kind,title:a.title,content:a.content,sheets:a.sheets})+'\n```';
   });
   handlers.onToken(out);
   handlers.onDone();
@@ -1822,6 +1847,64 @@ function init(){
     });
   });
 
+
+  /* Yovia files: PDF / Word / Excel built in the browser (free libraries) */
+  function yfLoad(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('load'));document.head.appendChild(s);});}
+  function yfEsc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function yfInline(t){return yfEsc(t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>').replace(/\*(.+?)\*/g,'<i>$1</i>');}
+  function yfCells(l){return l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());}
+  function yfMd(md){
+    const L=String(md||'').split('\n');let o='',i=0;
+    while(i<L.length){
+      const l=L[i];
+      if(/^\s*\|.*\|\s*$/.test(l)){
+        const rows=[];while(i<L.length&&/^\s*\|.*\|\s*$/.test(L[i])){if(!/^\s*\|[\s:|-]+\|\s*$/.test(L[i]))rows.push(yfCells(L[i]));i++;}
+        o+='<table>'+rows.map((r,ri)=>'<tr>'+r.map(c=>'<'+(ri?'td':'th')+'>'+yfInline(c)+'</'+(ri?'td':'th')+'>').join('')+'</tr>').join('')+'</table>';continue;
+      }
+      if(/^\s*[-*+]\s+/.test(l)){const it=[];while(i<L.length&&/^\s*[-*+]\s+/.test(L[i])){it.push('<li>'+yfInline(L[i].replace(/^\s*[-*+]\s+/,''))+'</li>');i++;}o+='<ul>'+it.join('')+'</ul>';continue;}
+      if(/^\s*\d+[.)]\s+/.test(l)){const it=[];while(i<L.length&&/^\s*\d+[.)]\s+/.test(L[i])){it.push('<li>'+yfInline(L[i].replace(/^\s*\d+[.)]\s+/,''))+'</li>');i++;}o+='<ol>'+it.join('')+'</ol>';continue;}
+      if(/^#{1,4}\s/.test(l)){const n=Math.min(l.match(/^#+/)[0].length,4);o+='<h'+n+'>'+yfInline(l.replace(/^#+\s+/,''))+'</h'+n+'>';i++;continue;}
+      if(/^\s*(---+|\*\*\*+)\s*$/.test(l)){o+='<hr>';i++;continue;}
+      if(l.trim())o+='<p>'+yfInline(l)+'</p>';i++;
+    }
+    return o;
+  }
+  const YF_CSS='body{font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right;line-height:1.8;color:#111}h1{font-size:24px;color:#1f3a8a;border-bottom:2px solid #1f3a8a;padding-bottom:6px}h2{font-size:19px;color:#1f3a8a}h3,h4{font-size:16px}table{border-collapse:collapse;width:100%;margin:10px 0}th,td{border:1px solid #999;padding:6px 8px}th{background:#e8edf8}p,li{font-size:14px}';
+  function yfSafeName(t){return String(t||'file').replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,60)||'file';}
+  function yfSave(blob,name){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}
+  async function yfBuild(f){
+    const name=yfSafeName(f.title);
+    if(f.kind==='xlsx'){
+      if(!window.XLSX)await yfLoad('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+      const wb=XLSX.utils.book_new();
+      let sheets=(f.sheets||[]).filter(s=>s.rows&&s.rows.length);
+      if(!sheets.length){const rows=String(f.content||'').split('\n').filter(l=>/^\s*\|/.test(l)&&!/^\s*\|[\s:|-]+\|\s*$/.test(l)).map(yfCells);sheets=[{name:'Sheet1',rows:rows.length?rows:[[f.title||'']]}];}
+      sheets.forEach((s,k)=>{const ws=XLSX.utils.aoa_to_sheet(s.rows.map(r=>r.map(c=>(c!==''&&!isNaN(c)&&String(c).trim()!=='')?Number(c):c)));ws['!cols']=(s.rows[0]||[]).map((_,ci)=>({wch:Math.min(40,Math.max(10,...s.rows.map(r=>String(r[ci]||'').length)))}));XLSX.utils.book_append_sheet(wb,ws,String(s.name||('Sheet'+(k+1))).replace(/[\\/?*[\]:]/g,'').slice(0,31)||('Sheet'+(k+1)));});
+      if(wb.Workbook===undefined)wb.Workbook={Views:[{RTL:true}]};
+      XLSX.writeFile(wb,name+'.xlsx');return;
+    }
+    const body='<h1>'+yfEsc(f.title||'')+'</h1>'+yfMd(f.content);
+    if(f.kind==='docx'){
+      const html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><title>'+yfEsc(f.title||'')+'</title><style>'+YF_CSS+'</style></head><body dir="rtl">'+body+'</body></html>';
+      yfSave(new Blob(['\ufeff',html],{type:'application/msword'}),name+'.doc');return;
+    }
+    if(!window.html2pdf)await yfLoad('https://cdn.jsdelivr.net/npm/html2pdf.js@0.10.1/dist/html2pdf.bundle.min.js');
+    const box=document.createElement('div');
+    box.style.cssText='position:fixed;left:-10000px;top:0;width:780px;background:#fff;padding:24px';
+    box.innerHTML='<style>'+YF_CSS+'</style><div dir="rtl">'+body+'</div>';
+    document.body.appendChild(box);
+    try{await html2pdf().set({margin:10,filename:name+'.pdf',image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:'mm',format:'a4'},pagebreak:{mode:['css','legacy']}}).from(box).save();}
+    finally{box.remove();}
+  }
+  document.addEventListener('click',async e=>{
+    const b=e.target.closest('.yfile-btn');if(!b)return;
+    const card=b.closest('.yfile-card');let f;
+    try{f=JSON.parse(decodeURIComponent(card.dataset.yfile));}catch(x){toast('الملف تالف');return;}
+    const old=b.textContent;b.disabled=true;b.textContent='جاري التجهيز...';
+    try{await yfBuild(f);}catch(err){toast('تعذّر إنشاء الملف، جرب تاني');}
+    b.disabled=false;b.textContent=old;
+  });
+
   /* Message actions */
   $('#chatInner').addEventListener('click',e=>{
     const openCode=e.target.closest('.open-code');
@@ -2041,6 +2124,7 @@ function authError(e){
   if(m.includes('invalid login credentials'))return 'الإيميل أو الباسورد غلط.';
   if(m.includes('email not confirmed'))return 'أكد إيميلك الأول من الرسالة اللي اتبعتتلك.';
   if(m.includes('password')&&m.includes('at least'))return 'الباسورد لازم يكون 6 حروف أو أكتر.';
+  if(m.includes('different from the old'))return 'اختار كلمة سر مختلفة عن القديمة.';
   if(m.includes('already registered'))return 'الإيميل ده مسجل بالفعل، جرّب تسجيل الدخول.';
   if(m.includes('token has expired')||m.includes('otp expired')||(m.includes('invalid')&&m.includes('token')))return 'الكود غلط أو منتهي الصلاحية. اطلب كود جديد وجرب تاني.';
   if(m.includes('rate limit')||m.includes('too many'))return 'استنى شوية وجرب تاني.';
@@ -2052,6 +2136,7 @@ function setAuthMode(mode){
   authMode=mode;authMsg('');
   AU('authStepMain').style.display='block';
   AU('authStepCode').style.display='none';
+  AU('authStepNewPass').style.display='none';newPassPending=false;
   const signup=mode==='signup',forgot=mode==='forgot';
   AU('authTitle').textContent=signup?'اعمل حساب جديد 🚀':forgot?'استرجاع الباسورد 🔑':'أهلاً بيك في Yovia 👋';
   AU('authSubtitle').textContent=signup?'سجّل حسابك وابدأ تستخدم Yovia':forgot?'اكتب إيميلك وهنبعتلك كود دخول على طول':'سجّل دخولك وكمّل محادثاتك';
@@ -2077,6 +2162,35 @@ function startCodeTimer(){
     el.textContent='الكود صالح لمدة '+m+':'+(r<10?'0':'')+r;
   }
   tick();codeTimerId=setInterval(tick,1000);
+}
+var newPassPending=false;
+function passScore(p){
+  var sc=0;if(p.length>=8)sc++;if(p.length>=12)sc++;if(/[a-z]/.test(p)&&/[A-Z]/.test(p))sc++;if(/\d/.test(p))sc++;if(/[^A-Za-z0-9]/.test(p))sc++;
+  return sc;
+}
+function updateStrength(){
+  var p=AU('authNewPass').value,bar=AU('authStrengthBar'),lb=AU('authStrengthLabel'),tp=AU('authStrengthTip');
+  if(!p){bar.style.width='0';lb.textContent='';tp.textContent='';return;}
+  var sc=passScore(p),lvl=(p.length<6||sc<=2)?1:(sc<=3?2:3);
+  var cfg={1:['33%','#e5484d','سهل'],2:['66%','#f5a524','متوسط'],3:['100%','#30a46c','صعب']}[lvl];
+  bar.style.width=cfg[0];bar.style.background=cfg[1];lb.textContent=cfg[2];lb.style.color=cfg[1];
+  var tips=[];
+  if(p.length<8)tips.push('استخدم 8 حروف أو أكتر');
+  if(!(/[a-z]/.test(p)&&/[A-Z]/.test(p)))tips.push('ادخل حروف كبيرة وصغيرة');
+  if(!/\d/.test(p))tips.push('ضيف أرقام');
+  if(!/[^A-Za-z0-9]/.test(p))tips.push('استخدم رموز');
+  tp.textContent=lvl===3?'كلمة سر قوية 👌':tips.join(' • ');
+}
+function showNewPassStep(){
+  newPassPending=true;
+  AU('authStepMain').style.display='none';
+  AU('authStepCode').style.display='none';
+  AU('authStepNewPass').style.display='block';
+  AU('authSwitchRow').style.display='none';
+  AU('authTitle').textContent='إنشاء كلمة السر 🔐';
+  AU('authSubtitle').textContent='اكتب كلمة سر جديدة وكررها';
+  AU('authNewPass').value='';AU('authNewPass2').value='';updateStrength();
+  setTimeout(()=>AU('authNewPass').focus(),50);
 }
 function showCodeStep(type,email){
   authEmailPending=email;authCodeType=type;
@@ -2119,6 +2233,7 @@ async function authInit(){
   AU('authSwitch').addEventListener('click',()=>setAuthMode(authMode==='signup'?'login':'signup'));
   AU('authForgot').addEventListener('click',()=>setAuthMode('forgot'));
   AU('authBack').addEventListener('click',()=>{authEmailPending='';setAuthMode('login');});
+  AU('authNewPass').addEventListener('input',updateStrength);
   AU('authCode').addEventListener('input',()=>{AU('authCode').value=AU('authCode').value.replace(/\D/g,'').slice(0,6);});
   AU('authResend').addEventListener('click',async()=>{
     if(!authEmailPending)return;
@@ -2136,6 +2251,22 @@ async function authInit(){
   });
   AU('authForm').addEventListener('submit',async ev=>{
     ev.preventDefault();authMsg('');
+    if(AU('authStepNewPass').style.display!=='none'){
+      const p1=AU('authNewPass').value,p2=AU('authNewPass2').value;
+      if(p1.length<6){authMsg('الباسورد لازم يكون 6 حروف أو أكتر.');AU('authNewPass').focus();return;}
+      if(p1!==p2){authMsg('كلمتين السر مش زي بعض.');AU('authNewPass2').focus();return;}
+      const btn=AU('authNewPassSubmit');btn.disabled=true;btn.textContent='جاري الحفظ...';
+      try{
+        const {data,error}=await getSupabaseClient().auth.updateUser({password:p1});
+        if(error)throw error;
+        newPassPending=false;
+        AU('authNewPass').value='';AU('authNewPass2').value='';
+        if(data&&data.user)applyUser(data.user);
+        hideAuth();setAuthMode('login');
+      }catch(e){authMsg(authError(e));}
+      finally{btn.disabled=false;btn.textContent='حفظ كلمة السر';}
+      return;
+    }
     if(AU('authStepCode').style.display!=='none'){
       const token=AU('authCode').value.trim();
       if(!/^\d{6}$/.test(token)){authMsg('اكتب الكود المكوّن من 6 أرقام.');AU('authCode').focus();return;}
@@ -2146,6 +2277,7 @@ async function authInit(){
         if(!(data&&data.session))throw new Error('تم التأكيد لكن Session مش موجودة، جرّب تاني.');
         const em=authEmailPending;
         AU('authCode').value='';authEmailPending='';
+        if(authCodeType==='recovery'){showNewPassStep();return;}
         applyUser(data.user);hideAuth();
         setAuthMode('login');AU('authEmail').value=em;
       }catch(e){authMsg(authError(e));}
@@ -2174,6 +2306,7 @@ async function authInit(){
       if(authMode==='signup'){
         const {data,error}=await c.auth.signUp({email,password,options:{data:{name}}});
         if(error)throw error;
+        if(data&&data.user&&Array.isArray(data.user.identities)&&data.user.identities.length===0){AU('authPassword').value='';authMsg('الإيميل ده مسجل بالفعل، سجّل دخولك بدل إنشاء حساب جديد.');return;}
         if(!data.session){AU('authPassword').value='';showCodeStep('signup',email);authMsg('الحساب اتعمل ✅ أكده بالكود اللي اتبعت على إيميلك.','success');return;}
         applyUser(data.user);hideAuth();
       }else{
@@ -2203,6 +2336,7 @@ async function authInit(){
     }else{applyUser(u);}
     c.auth.onAuthStateChange((ev,sess)=>{
       if(ev==='SIGNED_OUT'||!sess)setGuestUI();
+      else if(newPassPending){/* waiting for new password */}
       else if(sess.user&&!sess.user.is_anonymous){applyUser(sess.user);hideAuth();}
     });
   }catch(e){setGuestUI();}
