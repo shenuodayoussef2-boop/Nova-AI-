@@ -142,6 +142,7 @@ const SYSTEM_BASE = `أنت Yovia، مساعد ذكي ينفذ المهام بن
 - لا تذكر خبرًا أو رقمًا حديثًا لم يظهر في نتائج البحث. لو النتائج فارغة أو غير مرتبطة قل بصراحة إنك لم تجد تقارير موثوقة.
 - لأخبار الحوادث والوفيات والضحايا والحرائق: اذكر فقط ما كتبته المصادر حرفيًا، ولا تضف أعدادًا أو أسبابًا من عندك.
 - لو المستخدم طلب موقعًا أو صفحة أو تطبيقًا استخدم أداة build_website بملف HTML كامل (CSS وJS داخله) بتصميم احترافي حديث، RTL للعربي، متجاوب مع الموبايل، وكل زرار يعمل فعلاً، وصور حقيقية للمنتجات عبر https://loremflickr.com/600/400/KEYWORD?lock=N (KEYWORD كلمة إنجليزية، وN رقم مختلف) مع onerror يضع خلفية متدرجة.
+- لو طلب ملف PDF أو Word أو Excel (تقرير، سيرة ذاتية، جدول، عرض، فاتورة...) استخدم أداة create_file: pdf وdocx بمحتوى كامل منسق بالماركداون، وxlsx بجداول في sheets. بعدها قل له بجملة قصيرة إن الملف جاهز بزرار التنزيل، ولا تكتب كود HTML ولا تطلب منه يحول الملف بنفسه.
 - لو طلب صورة استخدم generate_image بوصف إنجليزي مفصل.
 - لأسعار العملات استخدم exchange_rate (سعر عالمي، وقد يختلف عن البنك المركزي المصري والسوق المحلي، وضّح ذلك ولا تنسبه للبنك المركزي).
 - للحسابات استخدم calculate.
@@ -190,6 +191,7 @@ const TOOLS = [
   { type: 'function', function: { name: 'read_page', description: 'Fetch a public web page and return its text.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } } },
   { type: 'function', function: { name: 'generate_image', description: 'Generate an image from an English prompt.', parameters: { type: 'object', properties: { prompt: { type: 'string' } }, required: ['prompt'] } } },
   { type: 'function', function: { name: 'build_website', description: 'Deliver a complete single-file HTML website/app.', parameters: { type: 'object', properties: { title: { type: 'string' }, html: { type: 'string' } }, required: ['title', 'html'] } } },
+  { type: 'function', function: { name: 'create_file', description: 'Create a real downloadable file (PDF, Word, or Excel) for the user. For pdf and docx put the full document in content using markdown (# headings, - bullets, **bold**, | tables |). For xlsx fill sheets with rows (array of arrays, first row is the header). The user gets a download button.', parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['pdf', 'docx', 'xlsx'] }, title: { type: 'string' }, content: { type: 'string' }, sheets: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } } } } } }, required: ['kind', 'title'] } } },
   { type: 'function', function: { name: 'exchange_rate', description: 'Live currency exchange rate, e.g. USD to EGP.', parameters: { type: 'object', properties: { base: { type: 'string' }, target: { type: 'string' } }, required: ['base', 'target'] } } },
   { type: 'function', function: { name: 'calculate', description: 'Evaluate a math expression with + - * / ( ) numbers only.', parameters: { type: 'object', properties: { expression: { type: 'string' } }, required: ['expression'] } } }
 ];
@@ -306,8 +308,18 @@ function cairoToday() {
   try { return new Date().toLocaleString('en-GB', { timeZone: 'Africa/Cairo', dateStyle: 'full', timeStyle: 'short' }); } catch { return new Date().toISOString(); }
 }
 const RE_IDENTITY = /(مين|من)\s*(انت|إنت|أنت|صنعك|عملك|طورك|مطورك|مؤسسك|اسسك|أسسك)|انت\s*مين|اسمك|who are you|who made you|who created you|what are you/i;
-const RE_BUILD = /(ارسم|صورة|صوره|صمم|ابني|اعمل\s*(لي|لى)?\s*(موقع|صفحة|تطبيق|لعبة)|موقع|صفحة هبوط|تطبيق|website|landing page|generate image|draw)/i;
+const RE_BUILD = /(pdf|docx?|xlsx?|word|excel|وورد|اكسل|إكسل|ملف|تقرير|سيرة ذاتية|ارسم|صورة|صوره|صمم|ابني|اعمل\s*(لي|لى)?\s*(موقع|صفحة|تطبيق|لعبة)|موقع|صفحة هبوط|تطبيق|website|landing page|generate image|draw)/i;
 function wantsBuild(q) { return RE_BUILD.test(q); }
+function wantsFile(q) {
+  q = String(q || '');
+  return /(pdf|docx?|xlsx?|\bword\b|excel|وورد|اكسل|إكسل)/i.test(q) ||
+    (/(ملف|تقرير|سيرة ذاتية)/.test(q) && /(اعمل|اعملي|اعملى|انشئ|أنشئ|طلع|اطلع|عايز|عاوز|عاوزه|ابعت|حمل|نزل|جهز|create|make|generate)/i.test(q));
+}
+function fileKind(q) {
+  if (/(xlsx?|excel|اكسل|إكسل)/i.test(q)) return 'xlsx';
+  if (/(docx?|\bword\b|وورد)/i.test(q)) return 'docx';
+  return 'pdf';
+}
 const RE_FACT = /(مين|من هو|من هي|متى|امتى|سعر|اسعار|أسعار|اخبار|أخبار|خبر|النهارده|النهاردة|اليوم|حاليا|حالياً|الحالي|الحالية|آخر|اخر|نتيجة|نتايج|ماتش|مباراة|فاز|كسب|بطل|رئيس|وزير|محافظ|عاصمة|عدد سكان|اين|أين|فين|الدولار|الذهب|الفضة|البورصة|الطقس|درجة الحرارة|who|when|where|price|news|latest|current|capital|score|weather|population|released|\b20[12]\d\b)/i;
 const RE_NOSEARCH = /(اكتب|اكتبلي|اشرح|اشرحلي|اعمل|اعملي|خطة|جدول|دالة|كود|برمج|بيت شعر|قصيدة|لغز|احسب|حل |ترجم|لخص|write|explain|code|poem|translate|summarize|solve)/i;
 const RE_FRESH = /(سعر|اسعار|أسعار|اخبار|أخبار|النهارده|النهاردة|اليوم|حاليا|الحالي|آخر|اخر|نتيجة|ماتش|مباراة|الدولار|الذهب|الطقس|price|news|latest|current|score|weather)/i;
@@ -383,6 +395,12 @@ async function runTool(name, args, artifacts, userId) {
       artifacts.push({ type: 'html', title: String(args.title || 'موقع'), html: String(args.html || '') });
       return 'website delivered to the user as a live preview';
     }
+    if (name === 'create_file') {
+      const kind = ['pdf', 'docx', 'xlsx'].includes(args.kind) ? args.kind : 'pdf';
+      const sheets = Array.isArray(args.sheets) ? args.sheets.slice(0, 10).map(s => ({ name: String(s.name || 'Sheet').slice(0, 30), rows: (Array.isArray(s.rows) ? s.rows : []).slice(0, 2000).map(r => (Array.isArray(r) ? r : [r]).slice(0, 40).map(x => String(x == null ? '' : x).slice(0, 500))) })) : [];
+      artifacts.push({ type: 'file', kind, title: String(args.title || 'file').slice(0, 120), content: String(args.content || '').slice(0, 60000), sheets });
+      return 'file created and a download button was shown to the user';
+    }
     if (name === 'remember') return userId ? await memSave(userId, args.key, args.value) : 'memory needs login';
     if (name === 'forget_all_memory') return userId ? await memForget(userId) : 'memory needs login';
     return 'unknown tool';
@@ -398,7 +416,7 @@ function modelParams(model) {
   return {};
 }
 
-async function groq(messages, allowTools, tools, maxTokens) {
+async function groq(messages, allowTools, tools, maxTokens, forceTool) {
   let lastErr = null;
   for (const model of MODEL_CHAIN) {
     const payload = Object.assign({
@@ -407,7 +425,7 @@ async function groq(messages, allowTools, tools, maxTokens) {
       max_completion_tokens: maxTokens || 1500,
       temperature: 0.5
     }, modelParams(model));
-    if (allowTools && tools && tools.length) { payload.tools = tools; payload.tool_choice = 'auto'; }
+    if (allowTools && tools && tools.length) { payload.tools = tools; payload.tool_choice = forceTool ? { type: 'function', function: { name: forceTool } } : 'auto'; }
     try {
       const r = await fetch(GROQ_URL, {
         method: 'POST',
@@ -504,12 +522,15 @@ module.exports = async function handler(req, res) {
     const toolIntent = wantsBuild(lq) || /دولار|يورو|ريال|جنيه|عملة|سعر الصرف|exchange|usd|eur|احسب|حساب|calculate|\d\s*[+\-*/×÷^%]\s*\d|انسى|انس كل|forget|افتح (الرابط|الصفحة)|read_page|https?:\/\//i.test(lq);
     const allTools = userId ? TOOLS.concat(MEMORY_TOOLS) : TOOLS;
     const tools = toolIntent ? allTools : (web ? [] : allTools.filter(t => t.function.name === 'web_search' || t.function.name === 'calculate'));
-    const maxTok = wantsBuild(lq) ? 3800 : 1800;
+    const fileIntent = wantsFile(lq);
+    const maxTok = (wantsBuild(lq) || fileIntent) ? 3800 : 1800;
     let reply = '';
 
     for (let step = 0; step < MAX_STEPS; step++) {
       const last = step === MAX_STEPS - 1;
-      const msg = await groq(messages, !last, tools, maxTok);
+      const haveFile = artifacts.some(x => x.type === 'file');
+      const stepTools = haveFile ? [] : (fileIntent ? allTools.filter(t => t.function.name === 'create_file') : tools);
+      const msg = await groq(messages, !last, stepTools, maxTok, (fileIntent && !haveFile && step === 0) ? 'create_file' : undefined);
       if (!msg) break;
       const calls = msg.tool_calls || [];
       if (!calls.length) { reply = (msg.content || '').trim(); break; }
@@ -529,6 +550,12 @@ module.exports = async function handler(req, res) {
       } catch {}
     }
     reply = String(reply || '').replace(/【[^】]*】/g, '').trim();
+    if (fileIntent && !artifacts.some(x => x.type === 'file') && reply.length > 80) {
+      // الموديل رد نص بدل ما يستدعي الأداة: نحول الرد نفسه لملف
+      const kind = fileKind(lq);
+      artifacts.push({ type: 'file', kind, title: String(lq).replace(/\s+/g, ' ').slice(0, 60) || 'file', content: reply.slice(0, 60000), sheets: [] });
+      reply = 'الملف جاهز، اضغط زرار التنزيل 👇';
+    }
     if (!reply && artifacts.length) reply = 'تم، دي النتيجة:';
     if (!reply) reply = 'معرفتش أكمل المهمة، جرب تاني بصياغة أبسط.';
     let savedKeys = [];
