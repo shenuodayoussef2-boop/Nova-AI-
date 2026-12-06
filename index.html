@@ -1647,6 +1647,7 @@ async function sendMessage(){
     const now=performance.now();
     const wait=Math.max(0,60-(now-lastRender));
     setTimeout(()=>{
+      if(!isGenerating){renderPending=false;return;}
       lastRender=performance.now();
       renderPending=false;
       contentEl.innerHTML=renderMarkdown(fullText)+'<span style="display:inline-block;width:7px;height:16px;background:var(--brand-a);vertical-align:middle;margin-inline-start:2px;animation:pulse 1s infinite;border-radius:2px"></span>';

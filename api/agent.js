@@ -130,6 +130,7 @@ function socialPostCard(reply, query) {
   const body = lines.filter(l =>
     l.length >= 12 &&
     l.indexOf('#') !== 0 &&
+    !/[:：]$/.test(l) &&
     !/^(نص البوست|فكرة الصورة|الهاشتاج|هاشتاجات|التعليق|الرد)/.test(l) &&
     !/#\S+\s+#\S+/.test(l)
   );
