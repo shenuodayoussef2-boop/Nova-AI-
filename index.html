@@ -3172,10 +3172,8 @@ document.addEventListener('DOMContentLoaded',authInit);
     });
     host.querySelectorAll('[data-pubexp]').forEach(function(b){
       b.onclick=async function(){
-        try{ var e2=agCustom.mine.filter(function(x){return x.id===b.getAttribute('data-pubexp')})[0]; if(!e2)return;
-          await agApi('expert_save',{name:e2.name+' نسخة',field:e2.field,desc:e2.desc,sys:'',public:true});
-        }catch(e){}
-        toast('لتغيير الخصوصية احفظ نسخة عامة من نموذج خبير جديد.');
+        try{ await agApi('expert_public',{id:b.getAttribute('data-pubexp'),public:true}); await loadCustomExperts(); renderLib(); toast('بقى عام للكل.'); }
+        catch(e){ showErr(e.message); }
       };
     });
     host.querySelectorAll('[data-delexp]').forEach(function(b){

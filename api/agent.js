@@ -952,6 +952,16 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     return res.status(200).json({ id: out.id, ok: true });
   }
 
+  if (action === 'expert_public') {
+    const src = await agExpertById(String(body.id || ''));
+    if (!src) return res.status(404).json({ error: 'الخبير مش موجود.' });
+    if (src.owner !== userId) return res.status(403).json({ error: 'تحكم في خبراءك بس.' });
+    const val = JSON.stringify({ n: src.name, f: src.field, d: src.desc, s: src.sys, p: !!body.public, u: userId, at: new Date().toISOString() });
+    const r2 = await fetch(SUPABASE_URL + '/rest/v1/user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.' + encodeURIComponent(src.id), { method: 'PATCH', headers: agH({ Prefer: 'return=minimal', 'Content-Type': 'application/json' }), body: JSON.stringify({ value: val }) });
+    if (!r2.ok) return res.status(400).json({ error: 'مقدرتش أعدل الخصوصية.' });
+    return res.status(200).json({ ok: true, public: !!body.public });
+  }
+
   if (action === 'expert_delete') {
     const src = await agExpertById(String(body.id || ''));
     if (!src) return res.status(404).json({ error: 'الخبير مش موجود.' });
