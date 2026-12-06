@@ -766,6 +766,8 @@ async function agExpertSave(userId, body) {
 }
 
 async function agOneStep(userId, loaded, ctx) {
+  // حماية: لو المهمة اتشالت أو القراءة رجعت فاضية، منكملش ونقرأ steps/task من null
+  if (!loaded || !loaded.task || !Array.isArray(loaded.steps)) return false;
   const step = loaded.steps.filter(x => x.status === 'pending').sort((a, b) => a.idx - b.idx)[0];
   if (!step) return false;
   if (step.needs_approval && !step.approved) {
@@ -819,7 +821,8 @@ async function agNightRun(res) {
       report.steps++;
       if (loaded.steps.some(x => x.status === 'waiting_approval')) { report.waiting++; break; }
     }
-    const left = loaded.steps.filter(x => x.status === 'pending' || x.status === 'running' || x.status === 'waiting_approval');
+    const left = (loaded && Array.isArray(loaded.steps) ? loaded.steps : []).filter(x => x.status === 'pending' || x.status === 'running' || x.status === 'waiting_approval');
+    if (!loaded) { report.skipped++; continue; }
     if (!left.length) {
       if (String(t.repeat || '') === 'daily') {
         await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(t.id), { status: 'scheduled', armed: true, updated_at: new Date().toISOString() });
@@ -862,6 +865,8 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     await agInsert('yovia_agent_steps', steps.map(s => ({ task_id: task.id, idx: s.idx, title: s.title, tool: s.tool, args: s.args, needs_approval: s.needs_approval, status: 'pending', approved: false })));
     await agInsert('yovia_agent_steps', [{ task_id: task.id, idx: 0, title: 'members', tool: AG_MEMBERS, args: { list: (userEmail ? [{ email: userEmail, role: 'owner' }] : []) }, needs_approval: false, status: 'meta', approved: true }]);
     const loaded = await agLoadById(task.id);
+    // لو القراءة بعد الحفظ رجعت فاضية، بنقول للمستخدم إن التحميل فشل بدل ما نقع بـ null
+    if (!loaded || !loaded.task) return res.status(503).json({ error: 'اتحفظت المهمة بس مش قادر أحمّلها دلوقتي. جرّب تحدّث الصفحة.' });
     return res.status(200).json({ task: agOut(loaded.task, loaded.steps) });
   }
 
