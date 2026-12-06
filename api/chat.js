@@ -176,7 +176,10 @@ async function readJSON(response) {
 // MESSAGE NORMALIZATION
 // ============================================================
 
-function normalizeMessages(input) {
+// ماركر الصورة المرفقة جوه نص الرسالة: [[img:data:image/png;base64,....]]
+const YOVIA_IMG_RE = /\[\[img:(data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)\]\]/g;
+
+function normalizeMessages(input, imageSink) {
   if (!Array.isArray(input)) {
     return [];
   }
@@ -219,6 +222,15 @@ function normalizeMessages(input) {
 
       content = String(content || '').trim();
 
+      // الصورة بتتسحب هنا قبل قص الرسالة لآخر 2500 حرف، لأن القص بياكل
+      // بداية الداتا URL (ممكن توصل 30 ألف حرف) والصورة بتضيع قبل ما توصل للموديل.
+      if (content.indexOf('[[img:') !== -1) {
+        content = content.replace(YOVIA_IMG_RE, (m, url) => {
+          if (imageSink && imageSink.length < 3 && url.length < 4500000) imageSink.push(url);
+          return '[صورة مرفقة]';
+        });
+      }
+
       if (!content) {
         return null;
       }
@@ -245,6 +257,24 @@ function sendSSE(res, payload) {
   return res.write(
     `data: ${JSON.stringify(payload)}\n\n`
   );
+}
+
+// رد قصير شكله رد شات عادي (200 + SSE) بدل بوكس خطأ أحمر.
+// بيتستخدم لحد الرسائل اليومي ولأي حالة محتاجة توضيح للمستخدم.
+function sseChatReply(res, text) {
+  try {
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+    res.setHeader('Cache-Control', 'no-cache, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.flushHeaders?.();
+    sendSSE(res, { type: 'delta', text: String(text || '') });
+    sendSSE(res, { type: 'done', model: 'notice', quota: null });
+    return res.end();
+  } catch (e) {
+    try { return send(res, 200, { error: String(text || '') }); } catch (e2) { return false; }
+  }
 }
 
 // ============================================================
@@ -399,7 +429,8 @@ module.exports = async function handler(req, res) {
 
     stage = 'messages';
 
-    const messages = normalizeMessages(body.messages);
+    const visionImages = [];
+    const messages = normalizeMessages(body.messages, visionImages);
 
     if (!messages.length) {
       const singleMessage =
@@ -417,12 +448,11 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // ---- images attached in chat arrive inline as [[img:data:image/...;base64,...]]
-    const visionImages = [];
-    const IMG_RE = /\[\[img:(data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)\]\]/g;
+    // ---- الصور: معظمها اتسحب جوه normalizeMessages قبل القص.
+    //      السطر ده بيمسك أي ماركر لسه موجود (زي مسار الرسالة الواحدة).
     for (const message of messages) {
       if (typeof message.content !== 'string' || message.content.indexOf('[[img:') === -1) continue;
-      message.content = message.content.replace(IMG_RE, (m, url) => {
+      message.content = message.content.replace(YOVIA_IMG_RE, (m, url) => {
         if (visionImages.length < 3 && url.length < 4500000) visionImages.push(url);
         return '[صورة مرفقة]';
       });
@@ -471,10 +501,10 @@ module.exports = async function handler(req, res) {
         quotaResult.raw.slice(0, 1500)
       );
 
-      return send(res, 500, {
-        error: 'تعذّر التحقق من حد الرسائل.',
-        code: 'QUOTA_RPC_ERROR'
-      });
+      return sseChatReply(
+        res,
+        'مش قادر أتأكد من حد رسائلك دلوقتي. جرّب تبعت تاني بعد شوية، ولو الموضوع اتكرر كلّمني.'
+      );
     }
 
     const quotaData = quotaResult.data;
@@ -489,10 +519,10 @@ module.exports = async function handler(req, res) {
         quotaResult.raw.slice(0, 1000)
       );
 
-      return send(res, 500, {
-        error: 'استجابة عداد الرسائل غير مفهومة.',
-        code: 'QUOTA_INVALID_RESPONSE'
-      });
+      return sseChatReply(
+        res,
+        'مش قادر أقرأ عداد رسائلك دلوقتي. جرّب تاني بعد شوية.'
+      );
     }
 
     const allowed =
@@ -504,20 +534,16 @@ module.exports = async function handler(req, res) {
         quota.code === 'LIMIT_REACHED' ||
         quota.status === 'limit_reached';
 
-      return send(res, reached ? 429 : 403, {
-        error: reached
-          ? 'وصلت للحد اليومي من الرسائل. يمكنك المحاولة بعد إعادة ضبط الحد أو مراجعة الباقات.'
-          : 'تعذّر السماح بالرسالة حسب إعدادات الباقة.',
+      const planName = String(quota.plan || 'FREE').toUpperCase();
+      const cap = (quota.limit != null) ? quota.limit : 20;
 
-        code:
-          quota.code ||
-          (reached ? 'LIMIT_REACHED' : 'QUOTA_DENIED'),
-
-        plan: quota.plan || null,
-        limit: quota.limit ?? null,
-        remaining: quota.remaining ?? null,
-        reset_at: quota.reset_at || null
-      });
+      return sseChatReply(
+        res,
+        reached
+          ? 'وصلت للحد اليومي من الرسائل (' + cap + ' رسالة على باقة ' + planName + '). '
+            + 'الحد بيرجع لوحده بعد منتصف الليل، ولو عايز تكمّل دلوقتي تقدر ترقّي باقتك من نافذة الباقات. 🌙'
+          : 'مش قادر أسمح بالرسالة دي على باقتك الحالية. جرّب ترقّي باقتك من نافذة الباقات أو تواصل معانا.'
+      );
     }
 
     }
@@ -656,6 +682,7 @@ module.exports = async function handler(req, res) {
 
     let groqResponse = null;
     let lastDetails = '';
+    let sawBusy = false;
     const VISION_MODELS = {
       groq: process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct',
       gemini: process.env.GEMINI_VISION_MODEL || 'gemini-2.0-flash',
@@ -686,6 +713,10 @@ module.exports = async function handler(req, res) {
         const t = await r.text().catch(() => '');
         lastDetails = `${p.name} ${r.status} ${t.slice(0, 500)}`;
         console.error('Yovia provider failed:', lastDetails);
+        // 429 = الموديل مشغول أو الحد اليومي. 404/402/403 = الموديل ده مش متاح
+        // على الحساب (سلَج فري اتشال) أو مفيش رصيد: بنعدّي المزوّد بدل ما نعتبره فشل نهائي.
+        if (r.status === 429) sawBusy = true;
+        if (r.status === 404 || r.status === 402 || r.status === 403) continue;
       } catch (e) {
         lastDetails = `${p.name} ${String(e && e.message || e)}`;
         console.error('Yovia provider error:', lastDetails);
@@ -693,10 +724,15 @@ module.exports = async function handler(req, res) {
     }
 
     if (!groqResponse) {
+      if (sawBusy) {
+        return sseChatReply(
+          res,
+          'الموديل مشغول دلوقتي، جرّب تاني بعد شوية. 🙏'
+        );
+      }
       return send(res, 502, {
         error: 'تعذّر على Yovia الحصول على رد من النموذج حاليًا.',
-        code: 'ALL_PROVIDERS_FAILED',
-        details: lastDetails
+        code: 'ALL_PROVIDERS_FAILED'
       });
     }
 

@@ -806,6 +806,7 @@ async function agNightRun(res) {
       await agInsert('yovia_agent_steps', steps.map(x => ({ task_id: t.id, idx: x.idx, title: x.title, tool: x.tool, args: x.args, needs_approval: x.needs_approval, status: 'pending', approved: false })));
       await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(t.id), { status: 'planned', updated_at: new Date().toISOString() });
       loaded = await agLoad(t.user_id, t.id);
+      if (!loaded) { report.skipped++; continue; }
       report.planned++;
     }
     const ctx = { links: [], auth: '', host: '', goal: '', prev: '' };
@@ -813,6 +814,7 @@ async function agNightRun(res) {
       if (Date.now() - started > 40000) break;
       const more = await agOneStep(t.user_id, loaded, ctx);
       loaded = await agLoad(t.user_id, t.id);
+      if (!loaded) { report.skipped++; break; }
       if (!more) break;
       report.steps++;
       if (loaded.steps.some(x => x.status === 'waiting_approval')) { report.waiting++; break; }
@@ -871,11 +873,24 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
       const ids = tasks.slice(0, 150).map(t => encodeURIComponent(t.id)).join(',');
       steps = (await agSelect('yovia_agent_steps?task_id=in.(' + ids + ')&select=id,status,tool&limit=2000')) || [];
     }
+    // قراءة بس: لوحة الاستخدام ممنوع تستهلك رسالة.
+    // check_message_limit بيخصم رسالة كل نداء، فبنستخدم yovia_quota_peek
+    // اللي بيقرأ نفس العداد من غير خصم. لو الدالة لسه متعملتش، بنعرض الباقة بس.
     let lim = null;
     try {
-      const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/check_message_limit', { method: 'POST', headers: agH({ 'Content-Type': 'application/json' }), body: JSON.stringify({ p_user_id: userId }) });
+      const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/yovia_quota_peek', { method: 'POST', headers: agH({ 'Content-Type': 'application/json' }), body: JSON.stringify({ p_user_id: userId }) });
       if (r.ok) lim = await r.json().catch(() => null);
-    } catch (e) {}
+      else console.error('quota peek rpc', r.status);
+    } catch (e) { console.error('quota peek', e && e.message); }
+    if (!lim || (lim.plan == null && lim.remaining == null && lim.lim == null)) {
+      try {
+        const sub = (await agSelect('yovia_subscriptions?user_id=eq.' + encodeURIComponent(userId) + '&select=plan,expires_at&limit=1')) || [];
+        const row = Array.isArray(sub) ? sub[0] : null;
+        const planName = (row && row.plan) ? String(row.plan).toUpperCase() : 'FREE';
+        const live = !row || !row.expires_at || new Date(row.expires_at) > new Date();
+        lim = { plan: live ? planName : 'FREE', lim: null, remaining: null };
+      } catch (e) {}
+    }
     const me = {
       tasks: tasks.length,
       tasks_today: tasks.filter(t => String(t.created_at || '').slice(0, 10) === day).length,
@@ -1001,8 +1016,8 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     const target = loaded.steps.find(s => s.id === stepId);
     if (!target) return res.status(404).json({ error: 'الخطوة غير موجودة.' });
     await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(stepId), { approved: true, status: 'pending', updated_at: new Date().toISOString() });
-    await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'running', updated_at: new Date().toISOString() });
-    const again = await agLoadById(loaded.task.id);
+    await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'running', updated_at: new Date().toISOString() });    const again = await agLoadById(loaded.task.id);
+    if (!again) return res.status(404).json({ error: 'المهمة غير موجودة.' });
     return res.status(200).json({ task: agOut(again.task, again.steps) });
   }
 
@@ -1015,8 +1030,8 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     const step = loaded.steps.filter(s => s.status === 'pending' || s.status === 'waiting_approval').sort((x, y) => x.idx - y.idx)[0];
     if (!step) {
       const allDone = loaded.steps.every(s => s.status === 'done');
-      if (allDone) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'done', updated_at: new Date().toISOString() });
-      const fin = await agLoadById(loaded.task.id);
+      if (allDone) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'done', updated_at: new Date().toISOString() });      const fin = await agLoadById(loaded.task.id);
+      if (!fin) return res.status(404).json({ error: 'المهمة غير موجودة.' });
       return res.status(200).json({ task: agOut(fin.task, fin.steps) });
     }
     if (step.tool === 'site_write') {
@@ -1031,36 +1046,36 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
           if (labels.length && labels.indexOf(label) === -1) {
             if (labels.length === 1) label = labels[0];
             else {
-              await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: 'حدد الموقع المربوط المطلوب. المتاح: ' + labels.join('، '), updated_at: new Date().toISOString() });
-              const fl = await agLoadById(loaded.task.id);
+              await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: 'حدد الموقع المربوط المطلوب. المتاح: ' + labels.join('، '), updated_at: new Date().toISOString() });              const fl = await agLoadById(loaded.task.id);
+              if (!fl) return res.status(404).json({ error: 'المهمة غير موجودة.' });
               return res.status(200).json({ task: agOut(fl.task, fl.steps) });
             }
           }
           if (!labels.length) {
-            await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: 'مفيش موقع مربوط. اربط موقعك الأول من الشات أو من صفحة الربط، وبعدها اطلب التعديل.', updated_at: new Date().toISOString() });
-            const fl2 = await agLoadById(loaded.task.id);
+            await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: 'مفيش موقع مربوط. اربط موقعك الأول من الشات أو من صفحة الربط، وبعدها اطلب التعديل.', updated_at: new Date().toISOString() });            const fl2 = await agLoadById(loaded.task.id);
+            if (!fl2) return res.status(404).json({ error: 'المهمة غير موجودة.' });
             return res.status(200).json({ task: agOut(fl2.task, fl2.steps) });
           }
         } catch (e) {}
         const prep = agWriteAction(Object.assign({}, sArgs, { label: label }));
         if (prep.error) {
-          await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: prep.error, updated_at: new Date().toISOString() });
-          const f0 = await agLoadById(loaded.task.id);
+          await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: prep.error, updated_at: new Date().toISOString() });          const f0 = await agLoadById(loaded.task.id);
+          if (!f0) return res.status(404).json({ error: 'المهمة غير موجودة.' });
           return res.status(200).json({ task: agOut(f0.task, f0.steps) });
         }
         await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { args: Object.assign({}, sArgs, { action: prep.action }), output: prep.preview, status: 'waiting_approval', needs_approval: true, updated_at: new Date().toISOString() });
-        await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
-        const w0 = await agLoadById(loaded.task.id);
+        await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });        const w0 = await agLoadById(loaded.task.id);
+        if (!w0) return res.status(404).json({ error: 'المهمة غير موجودة.' });
         return res.status(200).json({ task: agOut(w0.task, w0.steps), waiting: true });
       }
       if (!step.approved) {
-        await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
-        const w1 = await agLoadById(loaded.task.id);
+        await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });        const w1 = await agLoadById(loaded.task.id);
+        if (!w1) return res.status(404).json({ error: 'المهمة غير موجودة.' });
         return res.status(200).json({ task: agOut(w1.task, w1.steps), waiting: true });
       }
       const refuse = async (why) => {
-        await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: why, updated_at: new Date().toISOString() });
-        const f1 = await agLoadById(loaded.task.id);
+        await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: why, updated_at: new Date().toISOString() });        const f1 = await agLoadById(loaded.task.id);
+        if (!f1) return res.status(404).json({ error: 'المهمة غير موجودة.' });
         return res.status(200).json({ task: agOut(f1.task, f1.steps) });
       };
       if (Date.parse(act.expires_at) < Date.now()) return await refuse('انتهت صلاحية الموافقة (١٠ دقايق). اطلب التعديل تاني.');
@@ -1073,16 +1088,16 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
       const out = ok
         ? ('تم التنفيذ على ' + String(j.target || act.label) + ' — رد الموقع (' + j.status + '): ' + String(j.body || '').slice(0, 1200))
         : ('الموقع رفض الطلب: ' + String((j && j.error) || raw).slice(0, 600));
-      await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: ok ? 'done' : 'failed', output: out.slice(0, 4000), updated_at: new Date().toISOString() });
-      const after2 = await agLoadById(loaded.task.id);
-      if (!after2.steps.some(s => s.status === 'pending' || s.status === 'waiting_approval')) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'done', updated_at: new Date().toISOString() });
-      const fin3 = await agLoadById(loaded.task.id);
+      await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: ok ? 'done' : 'failed', output: out.slice(0, 4000), updated_at: new Date().toISOString() });      const after2 = await agLoadById(loaded.task.id);
+      if (!after2) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+      if (!after2.steps.some(s => s.status === 'pending' || s.status === 'waiting_approval')) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'done', updated_at: new Date().toISOString() });      const fin3 = await agLoadById(loaded.task.id);
+      if (!fin3) return res.status(404).json({ error: 'المهمة غير موجودة.' });
       return res.status(200).json({ task: agOut(fin3.task, fin3.steps) });
     }
     if (step.needs_approval && !step.approved) {
       await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
-      await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
-      const wait = await agLoadById(loaded.task.id);
+      await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });      const wait = await agLoadById(loaded.task.id);
+      if (!wait) return res.status(404).json({ error: 'المهمة غير موجودة.' });
       return res.status(200).json({ task: agOut(wait.task, wait.steps), waiting: true });
     }
     await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'running', updated_at: new Date().toISOString() });
@@ -1099,15 +1114,15 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
       out = (typeof r === 'string') ? r : JSON.stringify(r);
     } catch (e) {
       out = 'تعذّر تنفيذ الخطوة: ' + ((e && e.message) || 'خطأ');
-      await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: out.slice(0, 4000), updated_at: new Date().toISOString() });
-      const bad = await agLoadById(loaded.task.id);
+      await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: out.slice(0, 4000), updated_at: new Date().toISOString() });      const bad = await agLoadById(loaded.task.id);
+      if (!bad) return res.status(404).json({ error: 'المهمة غير موجودة.' });
       return res.status(200).json({ task: agOut(bad.task, bad.steps), artifacts });
     }
-    await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'done', output: String(out).slice(0, 4000), updated_at: new Date().toISOString() });
-    const after = await agLoadById(loaded.task.id);
+    await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'done', output: String(out).slice(0, 4000), updated_at: new Date().toISOString() });    const after = await agLoadById(loaded.task.id);
+    if (!after) return res.status(404).json({ error: 'المهمة غير موجودة.' });
     const pendingLeft = after.steps.some(s => s.status === 'pending' || s.status === 'waiting_approval');
-    if (!pendingLeft) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'done', updated_at: new Date().toISOString() });
-    const fin2 = await agLoadById(loaded.task.id);
+    if (!pendingLeft) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'done', updated_at: new Date().toISOString() });    const fin2 = await agLoadById(loaded.task.id);
+    if (!fin2) return res.status(404).json({ error: 'المهمة غير موجودة.' });
     return res.status(200).json({ task: agOut(fin2.task, fin2.steps), artifacts, links: ctx.links });
   }
 
