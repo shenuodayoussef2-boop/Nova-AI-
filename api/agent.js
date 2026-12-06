@@ -727,9 +727,9 @@ async function agOneStep(userId, loaded, ctx) {
 }
 async function agNightRun(res) {
   const started = Date.now();
-  let rows = await agSelect('yovia_agent_tasks?status=eq.scheduled&select=id,user_id,goal,expert,repeat,armed&order=created_at.asc&limit=20');
-  if (!rows) rows = await agSelect('yovia_agent_tasks?status=eq.scheduled&select=id,user_id,goal,expert&order=created_at.asc&limit=20');
-  rows = (rows || []).filter(t => t.armed !== false);
+  let rows = await agSelect('yovia_agent_tasks?status=eq.scheduled&select=id,user_id,goal,expert&order=created_at.asc&limit=20');
+  if (!rows) rows = await agSelect('yovia_agent_tasks?status=eq.scheduled&select=id,user_id,goal&limit=20');
+  rows = rows || [];
   const report = { picked: (rows || []).length, planned: 0, steps: 0, waiting: 0, skipped: 0 };
   for (const t of (rows || [])) {
     if (Date.now() - started > 35000) { report.skipped++; continue; }
@@ -755,7 +755,7 @@ async function agNightRun(res) {
     }
     const left = loaded.steps.filter(x => x.status === 'pending' || x.status === 'running' || x.status === 'waiting_approval');
     if (!left.length) {
-      if (t.repeat === 'daily') {
+      if (String(t.repeat || '') === 'daily') {
         await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(t.id), { status: 'scheduled', armed: true, updated_at: new Date().toISOString() });
       } else {
         await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(t.id), { status: 'done', armed: false, updated_at: new Date().toISOString() });
