@@ -191,6 +191,11 @@ a{color:var(--brand-a);text-decoration:none}
 .yfile-ic{font-size:28px}.yfile-name{flex:1;font-weight:600;word-break:break-word}.yfile-name small{display:block;font-weight:400;opacity:.6;font-size:12px}
 .yfile-btn{padding:8px 14px;border-radius:8px;background:var(--brand-a);color:#fff;font-weight:600;font-size:13px;cursor:pointer;border:0}
 .yfile-btn[disabled]{opacity:.6}
+.ypost-card{display:block}
+.ypost-head{display:flex;align-items:center;gap:12px}
+.ypost-slot:empty{display:none}
+.ypost-prev{display:block;width:100%;max-width:330px;height:auto;border-radius:12px;margin:12px auto 2px;border:1px solid var(--border)}
+.ypost-note{font-size:12.5px;opacity:.7;margin:6px 0}
 .copy-code:hover{background:rgba(255,255,255,.09);color:#fff}
 .code-block pre{margin:0;padding:14px 16px;overflow-x:auto;direction:ltr;text-align:left}
 .code-block code{font-family:'JetBrains Mono',monospace;font-size:12.8px;line-height:1.7;color:#d8dade;white-space:pre}
@@ -985,6 +990,107 @@ function inlineFmt(s){
   s=s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');
   return s;
 }
+/* ---------- صورة بوست: رسم على canvas وتنزيل PNG ---------- */
+const YPOST_SIZES={square:[1080,1080],portrait:[1080,1350],link:[1200,630],story:[1080,1920]};
+function ypostDims(po){
+  const s=String((po&&po.size)||'').toLowerCase();
+  if(YPOST_SIZES[s])return YPOST_SIZES[s];
+  const p=String((po&&po.platform)||'').toLowerCase();
+  if(/tiktok|story|reel|ستوري/.test(p))return YPOST_SIZES.portrait;
+  if(/linkedin|twitter|^x$|فيسبوك|لينك/.test(p)&&/link|بوست/.test(p))return YPOST_SIZES.link;
+  return YPOST_SIZES.square;
+}
+function ypostLabel(po){const d=ypostDims(po);return (po.platform||'')+' · '+d[0]+'×'+d[1];}
+function ypostHex(v,d){return /^#[0-9a-fA-F]{3,8}$/.test(String(v||''))?String(v):d;}
+function ypostWrap(ctx,text,maxW){
+  const words=String(text||'').split(/\s+/).filter(Boolean);
+  const lines=[];let cur='';
+  for(const w of words){
+    const t=cur?cur+' '+w:w;
+    if(ctx.measureText(t).width>maxW&&cur){lines.push(cur);cur=w;}else cur=t;
+  }
+  if(cur)lines.push(cur);
+  return lines;
+}
+async function ypostDraw(po){
+  const d=ypostDims(po),W=d[0],H=d[1];
+  try{await document.fonts.ready;}catch(e){}
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d');
+  const c1=ypostHex(po.c1,'#0f172a'),c2=ypostHex(po.c2,'#2563eb'),ac=ypostHex(po.accent,'#fbbf24');
+  const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,c1);g.addColorStop(1,c2);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=.12;ctx.fillStyle='#ffffff';
+  ctx.beginPath();ctx.arc(W*.88,H*.10,W*.30,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(W*.06,H*.94,W*.24,0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=1;
+  ctx.direction='rtl';ctx.textAlign='right';ctx.textBaseline='top';
+  const pad=Math.round(W*.09);
+  const FF=sz=>'700 '+sz+'px "IBM Plex Sans Arabic","Cairo",Arial,sans-serif';
+  const FR=sz=>'400 '+sz+'px "IBM Plex Sans Arabic","Cairo",Arial,sans-serif';
+  let y=pad;
+  if(po.brand){ctx.font=FR(Math.round(W*.032));ctx.fillStyle='rgba(255,255,255,.85)';ctx.fillText(String(po.brand).slice(0,40),W-pad,y);y+=Math.round(W*.08);}
+  const hSize=Math.round(W*.082);
+  ctx.font=FF(hSize);ctx.fillStyle='#ffffff';
+  const lh=Math.round(hSize*1.26);
+  ypostWrap(ctx,String(po.headline||po.title||''),W-pad*2).slice(0,4).forEach(l=>{ctx.fillText(l,W-pad,y);y+=lh;});
+  y+=Math.round(H*.02);
+  if(po.sub){
+    const sSize=Math.round(W*.038);ctx.font=FR(sSize);ctx.fillStyle='rgba(255,255,255,.88)';
+    ypostWrap(ctx,String(po.sub),W-pad*2).slice(0,3).forEach(l=>{ctx.fillText(l,W-pad,y);y+=Math.round(sSize*1.55);});
+  }
+  if(po.cta){
+    const bSize=Math.round(W*.036);ctx.font=FF(bSize);
+    const txt=String(po.cta).slice(0,42);
+    const bw=ctx.measureText(txt).width+bSize*2.4,bh=bSize*2.3;
+    const bx=W-pad-bw,by=H-pad-bh,r=bh/2;
+    ctx.fillStyle=ac;ctx.beginPath();
+    if(ctx.roundRect)ctx.roundRect(bx,by,bw,bh,r);else ctx.rect(bx,by,bw,bh);
+    ctx.fill();
+    ctx.fillStyle=c1;ctx.textBaseline='middle';ctx.fillText(txt,W-pad-bSize*1.2,by+bh/2+1);
+    ctx.textBaseline='top';
+  }
+  return cv;
+}
+async function ypostRenderAll(root){
+  if(!root||!root.querySelectorAll)return;
+  const cards=root.querySelectorAll('.ypost-card');
+  for(const card of cards){
+    const slot=card.querySelector('.ypost-slot');
+    if(!slot||slot.dataset.done)continue;
+    let po=null;try{po=JSON.parse(decodeURIComponent(card.dataset.ypost));}catch(e){}
+    if(!po)continue;
+    slot.dataset.done='1';
+    try{
+      const cv=await ypostDraw(po);
+      card._cv=cv;
+      const img=new Image();img.className='ypost-prev';img.alt=po.title||'post';
+      img.src=cv.toDataURL('image/png');
+      slot.appendChild(img);
+    }catch(e){slot.innerHTML='<div class="ypost-note">تعذّر رسم الصورة.</div>';}
+  }
+}
+async function ypostDownload(card){
+  let po=null;try{po=JSON.parse(decodeURIComponent(card.dataset.ypost));}catch(e){}
+  if(!po)return;
+  let cv=card._cv;
+  if(!cv)cv=await ypostDraw(po);
+  const name=(String(po.title||'post').replace(/[\\/:*?"<>|]+/g,'-').slice(0,60)||'post')+'-'+cv.width+'x'+cv.height+'.png';
+  const blob=await new Promise(r=>cv.toBlob(r,'image/png'));
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),20000);
+}
+function yvToneFrom(text){
+  const m=String(text||'').match(/```yovia-tone\s*([\s\S]*?)```/);
+  if(!m)return;
+  let o=null;try{o=JSON.parse(m[1]);}catch(e){return;}
+  const tone=String((o&&o.tone)||'').trim().slice(0,300);
+  if(!tone)return;
+  try{if(window.yvSaveTone)window.yvSaveTone(tone);}catch(e){}
+}
+
 function renderMarkdown(src){
   const lines=String(src).split('\n');
   let out='',i=0;
@@ -1001,6 +1107,18 @@ function renderMarkdown(src){
           const kl={pdf:'PDF',docx:'Word',xlsx:'Excel'}[fo.kind]||'PDF';
           out+='<div class="yfile-card" data-yfile="'+esc(encodeURIComponent(JSON.stringify(fo)))+'"><span class="yfile-ic">'+({pdf:'📕',docx:'📘',xlsx:'📗'}[fo.kind]||'📄')+'</span><span class="yfile-name">'+esc(fo.title||'file')+'<small>'+kl+'</small></span><button class="yfile-btn" type="button">⬇ تنزيل '+kl+'</button></div>';
         }else out+='<p>⚠️ تعذّر إنشاء الملف، جرب تاني.</p>';
+        continue;
+      }
+      if(lang==='yovia-post-image'){
+        let po=null;try{po=JSON.parse(buf.join('\n'));}catch(e){}
+        if(po){
+          out+='<div class="yfile-card ypost-card" data-ypost="'+esc(encodeURIComponent(JSON.stringify(po)))+'"><div class="ypost-head"><span class="yfile-ic">🖼️</span><span class="yfile-name">'+esc(po.title||'صورة البوست')+'<small>'+esc(ypostLabel(po))+'</small></span><button class="yfile-btn ypost-btn" type="button">⬇ تنزيل PNG</button></div><div class="ypost-slot"></div></div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز الصورة، جرّب تاني.</p>';
+        continue;
+      }
+      if(lang==='yovia-tone'){
+        let to=null;try{to=JSON.parse(buf.join('\n'));}catch(e){}
+        out+='<p class="ypost-note">🎙️ حفظت أسلوبك'+(to&&to.tone?' ('+esc(String(to.tone).slice(0,120))+')':'')+' وهطبّقه على الردود الجاية.</p>';
         continue;
       }
       out+=`<div class="code-block"><div class="code-head"><span class="code-lang">${esc(lang)||'code'}</span><span class="code-btns">${/^(html?|svg|xhtml)$/i.test(lang)||/<(!doctype html|html|body|svg)[\s>]/i.test(buf.join('\n').slice(0,2000))?'<button class="open-code" type="button">فتح</button>':''}<button class="copy-code" type="button">نسخ</button></span></div><pre><code>${esc(buf.join('\n'))}</code></pre></div>`;
@@ -1164,6 +1282,7 @@ function messageNode(msg){
   const content=isUser?esc(msg.text):renderMarkdown(msg.text||'');
   const actions=`<div class="msg-actions"><button class="msg-act" data-act="copy" title="نسخ">${ICON.copy}</button>${!isUser?`<button class="msg-act" data-act="regen" title="إعادة">${ICON.refresh}</button><button class="msg-act" data-act="like" title="إعجاب">${ICON.thumbUp}</button><button class="msg-act" data-act="dislike" title="عدم إعجاب">${ICON.thumbDown}</button>`:''}</div>`;
   el.innerHTML=`${avatar}<div class="msg-body"><div class="msg-head"><span class="msg-name">${isUser?'أنت':'Yovia'}</span><span class="msg-time">${time}</span></div><div class="msg-content" data-content>${content}</div>${filesHtml}${actions}</div>`;
+  setTimeout(()=>{try{ypostRenderAll(el);}catch(e){}},0);
   return el;
 }
 function renderChat(){
@@ -1542,6 +1661,8 @@ async function sendMessage(){
     updateSendState();save();
     renderHistory($('#searchInput').value);
     contentEl.innerHTML=renderMarkdown(finalText);
+    ypostRenderAll(contentEl);
+    yvToneFrom(finalText);
     if(!botEl.querySelector('.msg-actions')){
       const body=botEl.querySelector('.msg-body');
       body.insertAdjacentHTML('beforeend',`<div class="msg-actions"><button class="msg-act" data-act="copy" title="نسخ">${ICON.copy}</button><button class="msg-act" data-act="regen" title="إعادة">${ICON.refresh}</button><button class="msg-act" data-act="like" title="إعجاب">${ICON.thumbUp}</button><button class="msg-act" data-act="dislike" title="عدم إعجاب">${ICON.thumbDown}</button></div>`);
@@ -1899,6 +2020,14 @@ function init(){
     finally{wrap.remove();}
   }
   document.addEventListener('click',async e=>{
+    const pb=e.target.closest('.ypost-btn');
+    if(pb){
+      const card=pb.closest('.ypost-card');
+      const oldTxt=pb.textContent;pb.disabled=true;pb.textContent='جاري التنزيل...';
+      try{await ypostDownload(card);}catch(err){toast('تعذّر تنزيل الصورة، جرّب تاني',true);}
+      pb.disabled=false;pb.textContent=oldTxt;
+      return;
+    }
     const b=e.target.closest('.yfile-btn');if(!b)return;
     const card=b.closest('.yfile-card');let f;
     try{f=JSON.parse(decodeURIComponent(card.dataset.yfile));}catch(x){toast('الملف تالف');return;}
@@ -2809,7 +2938,14 @@ document.addEventListener('DOMContentLoaded',authInit);
     if(!r.res.ok)throw new Error((r.data&&r.data.error)||('HTTP '+r.res.status));
     return r.data;
   }
-  var ST={pending:['قيد الانتظار',''],running:['ينفّذ الآن','run'],waiting_approval:['بانتظار موافقتك','wait'],done:['تم','done'],failed:['فشل','fail'],scheduled:['مجدولة','wait'],planned:['مخططة','']};
+  window.yvSaveTone=async function(tone){
+    try{
+      var t=await agToken();if(!t)return false;
+      var r=await agCall('tone',{tone:tone},t);
+      return !!(r.data&&r.data.ok);
+    }catch(e){return false;}
+  };
+  var ST={pending:['قيد الانتظار',''],waiting_approval:['بانتظار موافقتك','wait'],done:['تم','done'],failed:['فشل','fail'],scheduled:['مجدولة','wait'],planned:['مخططة','']};
   function chip(s){var x=ST[s]||['—',''];return '<span class="ag-chip '+x[1]+'">'+x[0]+'</span>';}
   function agNice(v){
     var t=String(v==null?'':v);

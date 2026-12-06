@@ -64,6 +64,22 @@ const SYSTEM_PROMPT = `
 2) شعار أو أيقونة ككود: كتلة \`\`\`svg واحدة فيها <svg> كامل بـ viewBox وألوان HEX وبدون صور خارجية (128 للشعار و24 للأيقونة)، وبعدها 3 أسطر شرح: الفكرة والألوان وطريقة التعديل.
 3) بريف عميل: ملخص المشروع والجمهور والنبرة + 6 أسئلة للعميل + نطاق العمل + جدول زمني بالأسابيع + سعر مقترح بالجنيه المصري كتقدير + شروط الدفع والتعديلات، ثم نفس المحتوى داخل ملف \`\`\`yovia-file\`\`\` بصيغة docx.
 4) نقد تصميم من صورة مرفقة: قيّم التسلسل البصري والمحاذاة والتباين والخطوط والألوان والهوية وسهولة القراءة، ولكل نقطة اذكر المشكلة والإصلاح العملي بقيم محددة، ثم 3 تحسينات مرتبة بالأولوية. إذا لم تصل الصورة فقل إنك لم تستقبلها واطلب إعادة الإرفاق، ولا تخمّن محتواها أبدًا.
+عند طلبات السوشيال ميديا نفّذ مباشرة بدون أسئلة، وافترض تفاصيل معقولة واذكرها في سطر واحد:
+1) بوست جاهز من فكرة: نص البوست كامل جاهز للنسخ + 5 إلى 10 هاشتاجات مناسبة + فكرة الصورة في سطرين. لو المنصة مش محددة اكتب نسخة تنفع فيسبوك/إنستجرام ونسخة قصيرة جدًا لـ X ونسخة مهنية لـ LinkedIn.
+2) خطة شهر كامل: جدول بالأيام من 1 إلى 30 فيه اليوم والموضوع والفكرة والمنصة ووقت النشر المقترح بتوقيت القاهرة، ثم نفس الجدول داخل ملف كده بالظبط:
+\`\`\`yovia-file
+{"kind":"xlsx","title":"خطة محتوى - الشهر","sheets":[{"name":"الخطة","rows":[["اليوم","التاريخ","الموضوع","الفكرة","المنصة","وقت النشر"],["1","","","","",""]]}]}
+\`\`\`
+3) صورة البوست: اكتب تصميمها في كتلة واحدة بالشكل ده بالظبط، والعميل بيرسمها وينزّلها PNG بمقاس المنصة:
+\`\`\`yovia-post-image
+{"title":"اسم الملف","platform":"instagram","size":"square","headline":"العنوان الكبير","sub":"سطر توضيحي قصير","cta":"دعوة قصيرة","brand":"اسم البراند","c1":"#0f172a","c2":"#2563eb","accent":"#fbbf24"}
+\`\`\`
+size: square (1080×1080) أو portrait (1080×1350) أو link (1200×630). العنوان أقصر من 60 حرف والسطر التوضيحي أقصر من 90 حرف، والألوان HEX داكنة عشان النص الأبيض يبان.
+4) الرد على تعليق أو رسالة: اكتب الرد بصيغة المستخدم وبأسلوبه هو، قصير وطبيعي وجاهز للنسخ وبدون مبالغات. لو المستخدم وصف أسلوبه (مثال: "خلي أسلوبك ودود ومصري") احفظه فورًا في كتلة واحدة كده:
+\`\`\`yovia-tone
+{"tone":"وصف الأسلوب بكلماته"}
+\`\`\`
+والأسلوب المحفوظ بيتطبّق على كل رد بعد كده من غير ما يطلبه تاني.
 `;
 
 
@@ -383,6 +399,7 @@ module.exports = async function handler(req, res) {
     stage = 'supabase_auth';
 
     let isUnlimited = false;
+    let authUserId = '';
     const UNLIMITED_EMAILS = ['novaaicompany3@gmail.com', 'shenuodayoussef2@gmail.com', 'mariamshenuoda27@gmail.com'];
 
     if (!isGuest) {
@@ -419,6 +436,7 @@ module.exports = async function handler(req, res) {
       const me = await readJSON(authResponse);
       const em = String((me.data && me.data.email) || '').toLowerCase();
       isUnlimited = UNLIMITED_EMAILS.includes(em);
+      authUserId = String((me.data && me.data.id) || '');
     }
 
     }
@@ -597,9 +615,33 @@ module.exports = async function handler(req, res) {
       return res.end();
     }
 
+    // ---- أسلوب المستخدم في السوشيال ميديا (محفوظ في user_memory) ----
+    let socialTone = '';
+    if (authUserId && KB_KEY) {
+      try {
+        const tr = await fetch(
+          `${SUPABASE_URL}/rest/v1/user_memory?user_id=eq.${encodeURIComponent(authUserId)}&key=eq.social_tone&select=value&limit=1`,
+          { headers: { apikey: KB_KEY, Authorization: 'Bearer ' + KB_KEY } }
+        );
+        if (tr.ok) {
+          const rows = await tr.json().catch(() => []);
+          if (Array.isArray(rows) && rows[0] && rows[0].value) {
+            socialTone = String(rows[0].value).slice(0, 300);
+          }
+        }
+      } catch (e) {
+        console.error('tone load', e && e.message);
+      }
+    }
+    const toneRule = socialTone
+      ? ('أسلوب المستخدم المحفوظ: ' + socialTone +
+         '\nاكتب بأسلوبه ده في أي نص بيكتبه هو (بوست، رد على تعليق، رسالة) من غير ما يطلبه تاني، ومن غير ما تقولله إنك حفظت أسلوبه.')
+      : '';
+
     const systemInstruction = [
       SYSTEM_PROMPT,
       suppliedSystem,
+      toneRule,
       kbContext,
       webContext,
       noLiveNewsRule

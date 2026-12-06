@@ -870,6 +870,18 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     return res.status(200).json({ task: agOut(loaded.task, loaded.steps) });
   }
 
+  if (action === 'tone') {
+    // أسلوب المستخدم في السوشيال ميديا: يتقرأ ويتحفظ في user_memory (مفتاح social_tone)
+    if (body.get) {
+      const rows = (await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.social_tone&select=value&limit=1')) || [];
+      return res.status(200).json({ tone: (rows[0] && rows[0].value) || '' });
+    }
+    const tone = String(body.tone || '').trim().slice(0, 300);
+    if (!tone) return res.status(400).json({ error: 'اكتب وصف الأسلوب الأول.' });
+    const saved = await memSave(userId, 'social_tone', tone);
+    return res.status(200).json({ ok: saved === 'saved', tone: tone, saved: saved });
+  }
+
   if (action === 'usage') {
     const day = new Date().toISOString().slice(0, 10);
     const tasks = (await agSelect('yovia_agent_tasks?user_id=eq.' + encodeURIComponent(userId) + '&select=id,status,created_at&order=created_at.desc&limit=500')) || [];
@@ -1170,7 +1182,7 @@ module.exports = async function handler(req, res) {
       // القراءة بس (شاشة الاستخدام وقائمة المهام) ممنوعة تخصم رسالة وممنوعة تتقفل عند الحد:
       // check_message_limit بيخصم رسالة كل نداء، فبنعدّي القراءة من غير خصم ولا حجب.
       const readOnly = body && body.mode === 'agent' &&
-        ['usage', 'list', 'get', 'tasks'].indexOf(String(body.action || 'list')) !== -1;
+        ['usage', 'list', 'get', 'tasks', 'tone'].indexOf(String(body.action || 'list')) !== -1;
       if (!readOnly) {
         const lim = await planLimitCheck(userId);
         if (lim && lim.ok === false) {
