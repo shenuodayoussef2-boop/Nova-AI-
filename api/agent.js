@@ -569,6 +569,12 @@ function agFirstUrl(text) {
   const m = String(text || '').match(/https?:\/\/[^\s"'<>)\]]+/g);
   return m && m.length ? m[0] : '';
 }
+function agAllUrls(text) {
+  const m = String(text || '').match(/https?:\/\/[^\s"'<>)\]]+/g) || [];
+  const seen = [];
+  for (const u of m) { const c = u.replace(/[.,;]$/, ''); if (seen.indexOf(c) < 0) seen.push(c); }
+  return seen;
+}
 function agUrlFrom(a) {
   const raw = String(a.url || a.link || a.page || a.href || a.query || a.q || '').trim();
   if (/^https?:\/\//i.test(raw)) return raw;
@@ -600,7 +606,11 @@ async function agExec(step, artifacts, userId, ctx) {
   if (t === 'kb_search') return await kbLookup(String(a.query || (ctx && ctx.goal) || ''));
   if (t === 'read_page') {
     let u = agUrlFrom(a);
-    if (!u) u = agFirstUrl((ctx && ctx.prev) || '');
+    if (!u) {
+      const all = agAllUrls((ctx && ctx.prev) || '');
+      const i = (ctx && ctx.readIdx) || 0;
+      u = all[i] || all[0] || '';
+    }
     if (!u) {
       const q = String(a.query || a.title || (ctx && ctx.goal) || '').trim();
       if (q) {
@@ -679,6 +689,7 @@ async function runAgentMode(req, res, body, userId, auth) {
     let out = '';
     ctx.goal = String(loaded.task.goal || '');
     ctx.prev = loaded.steps.filter(s => s.status === 'done' && s.output).map(s => String(s.output).slice(0, 1200)).join('\n---\n').slice(-6000);
+    ctx.readIdx = loaded.steps.filter(s => s.status === 'done' && s.tool === 'read_page').length;
     try {
       const r = await agExec(step, artifacts, userId, ctx);
       out = (typeof r === 'string') ? r : JSON.stringify(r);
