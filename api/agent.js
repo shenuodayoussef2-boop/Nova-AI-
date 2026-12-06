@@ -565,10 +565,52 @@ async function agPlan(goal) {
   });
   return steps;
 }
+function agFirstUrl(text) {
+  const m = String(text || '').match(/https?:\/\/[^\s"'<>)\]]+/g);
+  return m && m.length ? m[0] : '';
+}
+function agUrlFrom(a) {
+  const raw = String(a.url || a.link || a.page || a.href || a.query || a.q || '').trim();
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (/^[a-z0-9.-]+\.[a-z]{2,}(\/\S*)?$/i.test(raw)) return 'https://' + raw;
+  return '';
+}
+function agArgs(t, a, ctx) {
+  const x = Object.assign({}, a || {});
+  const goal = String((ctx && ctx.goal) || '');
+  if (t === 'web_search') x.query = String(x.query || x.q || x.search || x.text || goal).slice(0, 200);
+  if (t === 'calculate') x.expression = String(x.expression || x.expr || x.formula || x.calc || '').slice(0, 200);
+  if (t === 'generate_image') x.prompt = String(x.prompt || x.query || x.description || goal).slice(0, 500);
+  if (t === 'create_file') {
+    const k = String(x.kind || x.type || '');
+    x.kind = ['pdf', 'docx', 'xlsx'].indexOf(k) >= 0 ? k : 'pdf';
+    x.title = String(x.title || x.name || goal || 'ملف').slice(0, 120);
+    let c = String(x.content || x.body || x.text || '');
+    if (c.trim().length < 60) {
+      const prev = String((ctx && ctx.prev) || '').trim();
+      c = 'الهدف: ' + goal + '\n\n' + (prev ? 'نتائج الخطوات السابقة:\n' + prev : 'لا توجد نتائج سابقة.');
+    }
+    x.content = c.slice(0, 60000);
+  }
+  return x;
+}
 async function agExec(step, artifacts, userId, ctx) {
-  const a = step.args || {};
   const t = String(step.tool || '');
-  if (t === 'kb_search') return await kbLookup(String(a.query || ''));
+  const a = agArgs(t, step.args || {}, ctx);
+  if (t === 'kb_search') return await kbLookup(String(a.query || (ctx && ctx.goal) || ''));
+  if (t === 'read_page') {
+    let u = agUrlFrom(a);
+    if (!u) u = agFirstUrl((ctx && ctx.prev) || '');
+    if (!u) {
+      const q = String(a.query || a.title || (ctx && ctx.goal) || '').trim();
+      if (q) {
+        const s = await webSearch(q.slice(0, 200));
+        u = (s && Array.isArray(s.results) && s.results[0] && s.results[0].url) || agFirstUrl(JSON.stringify(s || ''));
+      }
+    }
+    if (!u) return 'مفيش رابط صالح أقرأه في الخطوة دي.';
+    return await readPage(u);
+  }
   if (AG_TOOLS[t]) return await runTool(t, a, artifacts, userId, ctx);
   return 'أداة غير معروفة: ' + t;
 }
@@ -576,7 +618,7 @@ async function runAgentMode(req, res, body, userId, auth) {
   const action = String(body.action || 'list');
   if (!userId) return res.status(401).json({ error: 'سجّل الدخول أولًا لتستخدم الوكلاء.', need_login: true });
   if (!KB_KEY || !SUPABASE_URL) return res.status(500).json({ error: 'إعدادات قاعدة البيانات ناقصة على الخادم.' });
-  const ctx = { links: [], auth: auth || '', host: req.headers['x-forwarded-host'] || req.headers.host };
+  const ctx = { links: [], auth: auth || '', host: req.headers['x-forwarded-host'] || req.headers.host, goal: '', prev: '' };
 
   if (action === 'plan') {
     const goal = String(body.goal || '').trim();
@@ -635,6 +677,8 @@ async function runAgentMode(req, res, body, userId, auth) {
     await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'running', updated_at: new Date().toISOString() });
     const artifacts = [];
     let out = '';
+    ctx.goal = String(loaded.task.goal || '');
+    ctx.prev = loaded.steps.filter(s => s.status === 'done' && s.output).map(s => String(s.output).slice(0, 1200)).join('\n---\n').slice(-6000);
     try {
       const r = await agExec(step, artifacts, userId, ctx);
       out = (typeof r === 'string') ? r : JSON.stringify(r);
