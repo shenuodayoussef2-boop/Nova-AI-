@@ -685,6 +685,7 @@ module.exports = async function handler(req, res) {
     let groqResponse = null;
     let lastDetails = '';
     let sawBusy = false;
+    const providerDeadline = Date.now() + 40000;
     const VISION_MODELS = {
       groq: process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b',
       gemini: process.env.GEMINI_VISION_MODEL || 'gemini-3.8-flash',
@@ -716,12 +717,22 @@ module.exports = async function handler(req, res) {
         payload.max_tokens = payload.max_completion_tokens;
         delete payload.max_completion_tokens;
       }
+      // مهلة لكل مزوّد: لو مزوّد علّق، بنعدّيه بدل ما الطلب كله يخلص بـ 504 بعد 60 ثانية.
+      if (Date.now() > providerDeadline) {
+        lastDetails = `${p.name} skipped (deadline)`;
+        console.error('Yovia provider skipped:', lastDetails);
+        continue;
+      }
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 15000);
       try {
         const r = await fetch(p.url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${p.key}` },
-          body: JSON.stringify(payload)
+          body: JSON.stringify(payload),
+          signal: ctrl.signal
         });
+        clearTimeout(timer); // الستريم بعد ما يبدأ مش مربوط بالمهلة
         if (r.ok && r.body) { groqResponse = r; break; }
         const t = await r.text().catch(() => '');
         lastDetails = `${p.name} ${r.status} ${t.slice(0, 500)}`;
@@ -733,6 +744,9 @@ module.exports = async function handler(req, res) {
       } catch (e) {
         lastDetails = `${p.name} ${String(e && e.message || e)}`;
         console.error('Yovia provider error:', lastDetails);
+        if (e && (e.name === 'AbortError' || /abort/i.test(String(e.message || '')))) sawBusy = true;
+      } finally {
+        clearTimeout(timer);
       }
     }
 
