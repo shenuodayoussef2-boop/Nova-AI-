@@ -509,7 +509,7 @@ module.exports = async function handler(req, res) {
 
     const quotaData = quotaResult.data;
 
-    const quota = Array.isArray(quotaData)
+    quota = Array.isArray(quotaData)
       ? quotaData[0]
       : quotaData;
 
@@ -673,8 +673,10 @@ module.exports = async function handler(req, res) {
     // ---- Multi-provider router: Groq -> Gemini -> OpenRouter (keys from env, missing ones are skipped)
     const providers = [
       { name: 'groq', url: GROQ_URL, key: GROQ_API_KEY, model: GROQ_MODEL },
-      { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: process.env.GEMINI_API_KEY || '', model: process.env.GEMINI_MODEL || 'gemini-2.0-flash' },
-      { name: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: process.env.OPENROUTER_API_KEY || '', model: process.env.OPENROUTER_MODEL || 'meta-llama/llama-3.3-70b-instruct:free' }
+      { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: process.env.GEMINI_API_KEY || '', model: process.env.GEMINI_MODEL || 'gemini-3.8-flash' },
+      // openrouter: مفيش موديل افتراضي خالص. لازم OPENROUTER_MODEL في env، وإلا المزوّد ده بيتشال
+      // عشان السِّلَج الفري القديم اتشال وبقى كل نداء بيرجع 404.
+      { name: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_MODEL) ? process.env.OPENROUTER_API_KEY : '', model: process.env.OPENROUTER_MODEL || '' }
       ,{ name: 'cloudflare', url: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID || ''}/ai/v1/chat/completions`, key: (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) || '', model: process.env.CLOUDFLARE_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }
     ].filter(p => p.key);
     const cfp = providers.find(p => p.name === 'cloudflare');
@@ -684,9 +686,9 @@ module.exports = async function handler(req, res) {
     let lastDetails = '';
     let sawBusy = false;
     const VISION_MODELS = {
-      groq: process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct',
-      gemini: process.env.GEMINI_VISION_MODEL || 'gemini-2.0-flash',
-      openrouter: process.env.OPENROUTER_VISION_MODEL || 'google/gemini-2.0-flash-001',
+      groq: process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b',
+      gemini: process.env.GEMINI_VISION_MODEL || 'gemini-3.8-flash',
+      openrouter: process.env.OPENROUTER_VISION_MODEL || process.env.OPENROUTER_MODEL || '',
       cloudflare: process.env.CLOUDFLARE_VISION_MODEL || ''
     };
 
@@ -694,7 +696,9 @@ module.exports = async function handler(req, res) {
       const payload = { ...groqPayload, model: p.model };
       if (hasVision) {
         const vm = VISION_MODELS[p.name];
-        if (vm) payload.model = vm;
+        // مزوّد من غير موديل بيشوف صور: بنعدّيه بدل ما نبعتله الصورة ويرجع 400
+        if (!vm) continue;
+        payload.model = vm;
       }
       if (p.name === 'groq') {
         if (!/gpt-oss/i.test(p.model)) delete payload.reasoning_effort;
@@ -728,6 +732,13 @@ module.exports = async function handler(req, res) {
         return sseChatReply(
           res,
           'الموديل مشغول دلوقتي، جرّب تاني بعد شوية. 🙏'
+        );
+      }
+      // صورة اتبعتت ومفيش موديل بيشوف صور رد: رسالة مفهومة بدل 502
+      if (hasVision) {
+        return sseChatReply(
+          res,
+          'وصلتني رسالتك بس مش قادر أفتح الصورة دلوقتي. جرّب تبعت الصورة تاني بعد شوية، أو اكتبلي وصف التصميم وأنا أنقده بالتفصيل.'
         );
       }
       return send(res, 502, {
