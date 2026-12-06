@@ -636,8 +636,14 @@ function agArgs(t, a, ctx) {
   if (t === 'calculate') x.expression = String(x.expression || x.expr || x.formula || x.calc || '').slice(0, 200);
   if (t === 'generate_image') x.prompt = String(x.prompt || x.query || x.description || goal).slice(0, 500);
   if (t === 'create_file') {
-    const k = String(x.kind || x.type || '');
-    x.kind = ['pdf', 'docx', 'xlsx'].indexOf(k) >= 0 ? k : 'pdf';
+    let k = String(x.kind || x.type || '');
+    if (['pdf', 'docx', 'xlsx'].indexOf(k) === -1) {
+      const g2 = (goal + ' ' + String(x.title || '')).toLowerCase();
+      if (/excel|xlsx|شيت|جدول|sheet|csv/.test(g2)) k = 'xlsx';
+      else if (/word|docx|مقال|تقرير|رسالة|مذكرة/.test(g2)) k = 'docx';
+      else k = 'pdf';
+    }
+    x.kind = k;
     x.title = String(x.title || x.name || goal || 'ملف').slice(0, 120);
     let c = String(x.content || x.body || x.text || '').trim();
     if (c.length < 400) {
