@@ -2626,6 +2626,8 @@ document.addEventListener('DOMContentLoaded',authInit);
 .ag-libgoal:hover{background:var(--surface-2)}
 .ag-exchip{display:inline-flex;align-items:center;gap:8px;background:var(--surface-3);border:1px solid var(--border-strong);color:var(--text);border-radius:999px;padding:5px 12px;font-size:12px;margin-bottom:10px}
 .ag-exchip b{cursor:pointer;opacity:.6}
+.ag-night{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-mute);margin:0 0 10px}
+.ag-night input{width:16px;height:16px;accent-color:var(--accent,#6ea8fe)}
 .ag-usec{margin-bottom:16px}
 .ag-usec-t{font-size:12.5px;color:var(--text-mute);margin:0 0 8px}
 .ag-ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -2658,6 +2660,7 @@ document.addEventListener('DOMContentLoaded',authInit);
           <button class="ag-start" id="agStart">ابدأ</button>
         </div>
         <div id="agExpertChip"></div>
+    <label class="ag-night"><input type="checkbox" id="agNight"> شغّلها لوحدها كل يوم الصبح وأنا نايم</label>
     <div class="ag-experts" id="agExperts"></div>
       </div>
       <div class="ag-cur" id="agCurrent"></div>
@@ -2790,7 +2793,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     if(!r.res.ok)throw new Error((r.data&&r.data.error)||('HTTP '+r.res.status));
     return r.data;
   }
-  var ST={pending:['قيد الانتظار',''],running:['ينفّذ الآن','run'],waiting_approval:['بانتظار موافقتك','wait'],done:['تم','done'],failed:['فشل','fail']};
+  var ST={pending:['قيد الانتظار',''],running:['ينفّذ الآن','run'],waiting_approval:['بانتظار موافقتك','wait'],done:['تم','done'],failed:['فشل','fail'],scheduled:['مجدولة','wait'],planned:['مخططة','']};
   function chip(s){var x=ST[s]||['—',''];return '<span class="ag-chip '+x[1]+'">'+x[0]+'</span>';}
   function agNice(v){
     var t=String(v==null?'':v);
@@ -2957,10 +2960,18 @@ document.addEventListener('DOMContentLoaded',authInit);
     goal=String(goal||'').trim(); if(!goal){toast('اكتب الهدف أولًا.');return;}
     setStartState(true);
     try{
-      var r=await agApi('plan',{goal:goal,expert:agExpert||''});
+      var nightEl=$('#agNight');
+      var nightly=!!(nightEl&&nightEl.checked);
+      var r=await agApi('plan',{goal:goal,expert:agExpert||'',nightly:nightly});
       agKeepArts(r.task.id,r.artifacts);
       renderTask(r.task);
       agTabTo('home');
+      if(nightly){
+        setStartState(false);
+        var h=$('#agCurrent');
+        if(h)h.innerHTML='<div class="ag-task"><h3>اتجدولت</h3><p class="ag-goal-txt">هنشغّلها لوحدها كل يوم الصبح بدري، وهتلاقي النتيجة والملفات جاهزة في تبويب المهام لما تصحى. لو الخطوات فيها ملف أو صورة، هتستنى موافقتك أول مرة.</p></div>';
+        return;
+      }
       await runLoop(r.task.id);
     }catch(e){ setStartState(false); if(e&&e.needLogin)loginPrompt(e.message);else showErr(e.message); }
   }
@@ -3037,7 +3048,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     h+=card('مهام أنشأتها', u.tasks!=null?u.tasks:'—', u.tasks_today?('النهاردة: '+u.tasks_today):'');
     h+=card('خطوات اتنفذت', u.steps_done!=null?u.steps_done:'—', u.steps_failed?('فشلت: '+u.steps_failed):'');
     h+=card('مهام خلصت', u.done!=null?u.done:'—', u.waiting?('مستنية موافقتك: '+u.waiting):'');
-    h+=card('رسايل النهاردة', (u.remaining!=null&&u.limit!=null)?(u.limit-u.remaining)+' / '+u.limit:'—', 'الباقة: '+(u.plan||'FREE'));
+    h+=card('رسايل النهاردة', (u.remaining!=null&&u.limit!=null)?((u.limit-u.remaining)+' من '+u.limit):'—', 'الباقة: '+(u.plan||'FREE'));
     h+='</div></div>';
     if(o){
       h+='<div class="ag-usec"><div class="ag-usec-t">نظرة المالك على كل المستخدمين</div><div class="ag-ugrid">';

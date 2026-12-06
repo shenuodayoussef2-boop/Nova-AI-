@@ -701,6 +701,69 @@ async function agExec(step, artifacts, userId, ctx) {
   if (AG_TOOLS[t]) return await runTool(t, a, artifacts, userId, ctx);
   return 'أداة غير معروفة: ' + t;
 }
+async function agOneStep(userId, loaded, ctx) {
+  const step = loaded.steps.filter(x => x.status === 'pending').sort((a, b) => a.idx - b.idx)[0];
+  if (!step) return false;
+  if (step.needs_approval && !step.approved) {
+    await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
+    await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
+    return false;
+  }
+  await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'running', updated_at: new Date().toISOString() });
+  ctx.goal = String(loaded.task.goal || '');
+  ctx.expert = String(loaded.task.expert || '');
+  ctx.expertSys = AG_EXPERT_SYS[ctx.expert] || '';
+  ctx.prev = loaded.steps.filter(x => x.status === 'done' && x.output).map(x => String(x.output).slice(0, 1200)).join('\n---\n').slice(-6000);
+  ctx.readIdx = loaded.steps.filter(x => x.status === 'done' && x.tool === 'read_page').length;
+  let out = '';
+  try {
+    const r = await agExec(step, [], userId, ctx);
+    out = typeof r === 'string' ? r : JSON.stringify(r);
+    await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'done', output: String(out).slice(0, 4000), updated_at: new Date().toISOString() });
+  } catch (e) {
+    await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: ('تعذّر التنفيذ: ' + ((e && e.message) || 'خطأ')).slice(0, 4000), updated_at: new Date().toISOString() });
+  }
+  return true;
+}
+async function agNightRun(res) {
+  const started = Date.now();
+  let rows = await agSelect('yovia_agent_tasks?status=eq.scheduled&select=id,user_id,goal,expert,repeat,armed&order=created_at.asc&limit=20');
+  if (!rows) rows = await agSelect('yovia_agent_tasks?status=eq.scheduled&select=id,user_id,goal,expert&order=created_at.asc&limit=20');
+  rows = (rows || []).filter(t => t.armed !== false);
+  const report = { picked: (rows || []).length, planned: 0, steps: 0, waiting: 0, skipped: 0 };
+  for (const t of (rows || [])) {
+    if (Date.now() - started > 35000) { report.skipped++; continue; }
+    let loaded = await agLoad(t.user_id, t.id);
+    if (!loaded) { report.skipped++; continue; }
+    if (!loaded.steps.length) {
+      let steps = [];
+      try { steps = await agPlan(t.goal, t.expert || ''); } catch (e) { steps = []; }
+      if (!steps.length) steps = [{ idx: 1, title: 'بحث في الويب عن الهدف', tool: 'web_search', args: { query: String(t.goal).slice(0, 180) }, needs_approval: false }];
+      await agInsert('yovia_agent_steps', steps.map(x => ({ task_id: t.id, idx: x.idx, title: x.title, tool: x.tool, args: x.args, needs_approval: x.needs_approval, status: 'pending', approved: false })));
+      await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(t.id), { status: 'planned', updated_at: new Date().toISOString() });
+      loaded = await agLoad(t.user_id, t.id);
+      report.planned++;
+    }
+    const ctx = { links: [], auth: '', host: '', goal: '', prev: '' };
+    for (let i = 0; i < 8; i++) {
+      if (Date.now() - started > 40000) break;
+      const more = await agOneStep(t.user_id, loaded, ctx);
+      loaded = await agLoad(t.user_id, t.id);
+      if (!more) break;
+      report.steps++;
+      if (loaded.steps.some(x => x.status === 'waiting_approval')) { report.waiting++; break; }
+    }
+    const left = loaded.steps.filter(x => x.status === 'pending' || x.status === 'running' || x.status === 'waiting_approval');
+    if (!left.length) {
+      if (t.repeat === 'daily') {
+        await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(t.id), { status: 'scheduled', armed: true, updated_at: new Date().toISOString() });
+      } else {
+        await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(t.id), { status: 'done', armed: false, updated_at: new Date().toISOString() });
+      }
+    }
+  }
+  return res.status(200).json({ ok: true, night: report, seconds: Math.round((Date.now() - started) / 1000) });
+}
 async function runAgentMode(req, res, body, userId, auth) {
   const action = String(body.action || 'list');
   if (!userId) return res.status(401).json({ error: 'سجّل الدخول أولًا لتستخدم الوكلاء.', need_login: true });
@@ -714,7 +777,13 @@ async function runAgentMode(req, res, body, userId, auth) {
     let steps = [];
     try { steps = await agPlan(goal, expert); } catch (e) { steps = []; }
     if (!steps.length) steps = [{ idx: 1, title: 'بحث في الويب عن الهدف', tool: 'web_search', args: { query: goal.slice(0, 180) }, needs_approval: false }];
-    let task = await agInsert('yovia_agent_tasks', { user_id: userId, goal: goal.slice(0, 2000), status: 'planned', expert: expert || null });
+    const nightly = !!body.nightly;
+    const repeat = body.repeat === 'weekly' ? 'weekly' : (nightly ? 'daily' : null);
+    const base = { user_id: userId, goal: goal.slice(0, 2000), status: nightly ? 'scheduled' : 'planned', expert: expert || null };
+    let task = nightly
+      ? await agInsert('yovia_agent_tasks', Object.assign({}, base, { armed: true, repeat: repeat }))
+      : await agInsert('yovia_agent_tasks', base);
+    if (!task || !task.id) task = await agInsert('yovia_agent_tasks', { user_id: userId, goal: goal.slice(0, 2000), status: nightly ? 'scheduled' : 'planned' });
     if (!task || !task.id) task = await agInsert('yovia_agent_tasks', { user_id: userId, goal: goal.slice(0, 2000), status: 'planned' });
     if (!task || !task.id) return res.status(500).json({ error: 'تعذّر حفظ المهمة. تأكد من إنشاء الجداول (SQL المرفق).' });
     await agInsert('yovia_agent_steps', steps.map(s => ({ task_id: task.id, idx: s.idx, title: s.title, tool: s.tool, args: s.args, needs_approval: s.needs_approval, status: 'pending', approved: false })));
@@ -900,6 +969,11 @@ async function runAgentMode(req, res, body, userId, auth) {
 }
 
 module.exports = async function handler(req, res) {
+  if (req.method === 'GET') {
+    const cron = String(req.headers['x-vercel-cron'] || '') || String((req.query && req.query.cron) || '');
+    if (!cron) return res.status(405).json({ error: 'POST only' });
+    try { return await agNightRun(res); } catch (e) { return res.status(500).json({ error: 'night run failed' }); }
+  }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   try {
     const auth = req.headers.authorization || '';
