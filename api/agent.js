@@ -574,7 +574,7 @@ async function agExec(step, artifacts, userId, ctx) {
 }
 async function runAgentMode(req, res, body, userId, auth) {
   const action = String(body.action || 'list');
-  if (!userId) return res.status(401).json({ error: 'وضع الوكلاء يحتاج تسجيل الدخول.' });
+  if (!userId) return res.status(401).json({ error: 'سجّل الدخول أولًا لتستخدم الوكلاء.', need_login: true });
   if (!KB_KEY || !SUPABASE_URL) return res.status(500).json({ error: 'إعدادات قاعدة البيانات ناقصة على الخادم.' });
   const ctx = { links: [], auth: auth || '', host: req.headers['x-forwarded-host'] || req.headers.host };
 

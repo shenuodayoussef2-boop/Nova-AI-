@@ -2657,11 +2657,28 @@ document.addEventListener('DOMContentLoaded',authInit);
   function $(s,r){return (r||document).querySelector(s);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+  async function agToken(){
+    try{
+      var c=getSupabaseClient();
+      var r=await c.auth.getSession();
+      var s=r&&r.data&&r.data.session;
+      if(s&&s.access_token)return s.access_token;
+      var a=await c.auth.signInAnonymously();
+      if(a&&a.data&&a.data.session)return a.data.session.access_token;
+      return null;
+    }catch(e){return null;}
+  }
+  function needLogin(){
+    var e=new Error('سجّل الدخول أولًا ثم أعد المحاولة.');
+    e.needLogin=true;return e;
+  }
   async function agApi(action,extra){
-    var token=null;try{token=await getYoviaAccessToken();}catch(e){}
+    var token=await agToken();
+    if(!token)throw needLogin();
     var body=Object.assign({mode:'agent',action:action},extra||{});
-    var res=await fetch('/api/agent',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},token?{'Authorization':'Bearer '+token}:{}),body:JSON.stringify(body)});
+    var res=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(body)});
     var data={};try{data=await res.json();}catch(e){}
+    if(res.status===401)throw needLogin();
     if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
     return data;
   }
@@ -2712,12 +2729,21 @@ document.addEventListener('DOMContentLoaded',authInit);
         if(r.task.status==='done'||r.task.status==='waiting_approval'||r.task.status==='failed')break;
         await sleep(200);
       }
-    }catch(e){ toast(e.message); }
+    }catch(e){ if(e&&e.needLogin)loginPrompt(e.message);else toast(e.message); }
     agBusy=false; setStartState(false); refreshBadge();
   }
   function setStartState(busy){
     var b=$('#agStart'); if(!b)return;
     b.disabled=busy; b.textContent=busy?'يعمل…':'ابدأ';
+  }
+  function loginPrompt(msg){
+    var host=$('#agCurrent');
+    if(!host)return;
+    host.innerHTML='<div class="ag-task" style="text-align:center"><h3>'+esc(msg||'سجّل الدخول أولًا')+'</h3>'+
+      '<p class="ag-goal-txt">الوكلاء يحتاجون حسابًا حتى تُحفظ مهامك وتظهر بعد إعادة التحميل.</p>'+
+      '<button class="ag-act" id="agLoginBtn">تسجيل الدخول</button></div>';
+    var b=$('#agLoginBtn');
+    if(b)b.onclick=function(){var a=document.getElementById('userAvatar');if(a)a.click();};
   }
   function toast(msg){
     var t=document.createElement('div');
@@ -2733,7 +2759,7 @@ document.addEventListener('DOMContentLoaded',authInit);
       renderTask(r.task);
       agTabTo('home');
       await runLoop(r.task.id);
-    }catch(e){ setStartState(false); toast(e.message); }
+    }catch(e){ setStartState(false); if(e&&e.needLogin)loginPrompt(e.message);else toast(e.message); }
   }
   async function approveStep(taskId,stepId){
     try{ var r=await agApi('approve',{task_id:taskId,step_id:stepId}); renderTask(r.task); agTabTo('home'); await runLoop(taskId); }
