@@ -2626,6 +2626,15 @@ document.addEventListener('DOMContentLoaded',authInit);
 .ag-libgoal:hover{background:var(--surface-2)}
 .ag-exchip{display:inline-flex;align-items:center;gap:8px;background:var(--surface-3);border:1px solid var(--border-strong);color:var(--text);border-radius:999px;padding:5px 12px;font-size:12px;margin-bottom:10px}
 .ag-exchip b{cursor:pointer;opacity:.6}
+.ag-usec{margin-bottom:16px}
+.ag-usec-t{font-size:12.5px;color:var(--text-mute);margin:0 0 8px}
+.ag-ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.ag-ucard{background:var(--surface-2);border:1px solid var(--border-strong);border-radius:14px;padding:12px}
+.ag-ucard b{display:block;font-size:22px;line-height:1.2}
+.ag-ucard span{display:block;font-size:12px;color:var(--text-mute);margin-top:4px}
+.ag-ucard i{display:block;font-size:11px;color:var(--text-mute);font-style:normal;margin-top:6px;opacity:.85}
+.ag-uplans{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--text-mute)}
+.ag-uplans span{background:var(--surface-2);border:1px solid var(--border-strong);border-radius:999px;padding:4px 10px}
 .ag-arts{margin-top:12px;display:grid;gap:10px}
 .ag-art{background:var(--surface-2);border:1px solid var(--border-strong);border-radius:14px;padding:12px}
 .ag-art b{font-size:13px;display:block}
@@ -2656,12 +2665,14 @@ document.addEventListener('DOMContentLoaded',authInit);
     <section class="ag-panel" data-agp="approvals"><div id="agApprovals"></div></section>
     <section class="ag-panel" data-agp="tasks"><div id="agTasks"></div></section>
     <section class="ag-panel" data-agp="experts"><div id="agLib"></div></section>
+    <section class="ag-panel" data-agp="usage"><div id="agUsage"></div></section>
   </div>
   <div class="ag-bottom">
     <button class="ag-tab active" data-agt="home">الوكلاء</button>
     <button class="ag-tab" data-agt="approvals">الموافقات <span class="ag-badge zero" id="agBadge">0</span></button>
     <button class="ag-tab" data-agt="tasks">المهام</button>
     <button class="ag-tab" data-agt="experts">الخبراء</button>
+    <button class="ag-tab" data-agt="usage">الاستخدام</button>
   </div>
 </div>
 <script>
@@ -3006,6 +3017,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     if(name==='approvals')loadApprovals();
     if(name==='tasks')loadTasks();
     if(name==='experts')renderLib();
+    if(name==='usage')renderUsage();
   }
   function openScreen(){
     $('#agScreen').classList.add('open');
@@ -3014,6 +3026,32 @@ document.addEventListener('DOMContentLoaded',authInit);
     if(!agTask&&!$('#agExperts').children.length)renderExperts();
   }
   function closeScreen(){ $('#agScreen').classList.remove('open'); $('#agScreen').setAttribute('aria-hidden','true'); }
+  async function renderUsage(){
+    var host=$('#agUsage');
+    host.innerHTML='<div class="ag-empty">جارٍ التحميل…</div>';
+    var d=null;
+    try{ d=await agApi('usage'); }catch(e){ host.innerHTML='<div class="ag-empty">'+esc(e.message||'تعذّر تحميل الاستخدام.')+'</div>'; return; }
+    var u=(d&&d.usage)||{}, o=d&&d.owner;
+    function card(t,v,sub){ return '<div class="ag-ucard"><b>'+esc(v)+'</b><span>'+esc(t)+'</span>'+(sub?'<i>'+esc(sub)+'</i>':'')+'</div>'; }
+    var h='<div class="ag-usec"><div class="ag-usec-t">حسابي</div><div class="ag-ugrid">';
+    h+=card('مهام أنشأتها', u.tasks!=null?u.tasks:'—', u.tasks_today?('النهاردة: '+u.tasks_today):'');
+    h+=card('خطوات اتنفذت', u.steps_done!=null?u.steps_done:'—', u.steps_failed?('فشلت: '+u.steps_failed):'');
+    h+=card('مهام خلصت', u.done!=null?u.done:'—', u.waiting?('مستنية موافقتك: '+u.waiting):'');
+    h+=card('رسايل النهاردة', (u.remaining!=null&&u.limit!=null)?(u.limit-u.remaining)+' / '+u.limit:'—', 'الباقة: '+(u.plan||'FREE'));
+    h+='</div></div>';
+    if(o){
+      h+='<div class="ag-usec"><div class="ag-usec-t">نظرة المالك على كل المستخدمين</div><div class="ag-ugrid">';
+      h+=card('إجمالي المهام', o.tasks!=null?o.tasks:'—', o.tasks_today?('النهاردة: '+o.tasks_today):'');
+      h+=card('خطوات اتنفذت', o.steps_done!=null?o.steps_done:'—','');
+      h+=card('مستخدمين عندهم مهام', o.users_with_tasks!=null?o.users_with_tasks:'—','');
+      if(o.users!=null)h+=card('إجمالي الحسابات', o.users,'');
+      if(o.messages_today!=null)h+=card('رسايل النهاردة (الكل)', o.messages_today,'');
+      h+='</div>';
+      if(o.plans){ h+='<div class="ag-uplans">'+Object.keys(o.plans).map(function(k){return '<span>'+esc(k)+': '+esc(o.plans[k])+'</span>';}).join('')+'</div>'; }
+      h+='</div>';
+    }
+    host.innerHTML=h;
+  }
   function renderLib(){
     var host=$('#agLib');
     var q=(window.__agLibQ||'').trim();

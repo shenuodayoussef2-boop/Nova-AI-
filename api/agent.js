@@ -722,6 +722,54 @@ async function runAgentMode(req, res, body, userId, auth) {
     return res.status(200).json({ task: agOut(loaded.task, loaded.steps) });
   }
 
+  if (action === 'usage') {
+    const day = new Date().toISOString().slice(0, 10);
+    const tasks = (await agSelect('yovia_agent_tasks?user_id=eq.' + encodeURIComponent(userId) + '&select=id,status,created_at&order=created_at.desc&limit=500')) || [];
+    let steps = [];
+    if (tasks.length) {
+      const ids = tasks.slice(0, 150).map(t => encodeURIComponent(t.id)).join(',');
+      steps = (await agSelect('yovia_agent_steps?task_id=in.(' + ids + ')&select=id,status,tool&limit=2000')) || [];
+    }
+    let lim = null;
+    try {
+      const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/check_message_limit', { method: 'POST', headers: agH({ 'Content-Type': 'application/json' }), body: JSON.stringify({ p_user_id: userId }) });
+      if (r.ok) lim = await r.json().catch(() => null);
+    } catch (e) {}
+    const me = {
+      tasks: tasks.length,
+      tasks_today: tasks.filter(t => String(t.created_at || '').slice(0, 10) === day).length,
+      done: tasks.filter(t => t.status === 'done').length,
+      steps_done: steps.filter(x => x.status === 'done').length,
+      steps_failed: steps.filter(x => x.status === 'failed').length,
+      waiting: tasks.filter(t => t.status === 'waiting_approval').length,
+      plan: (lim && lim.plan) || 'FREE',
+      limit: (lim && lim.lim) || null,
+      remaining: (lim && lim.remaining != null) ? lim.remaining : null
+    };
+    let owner = null;
+    try {
+      const rawA = await siteCall(ctx, 'admin_overview', {});
+      const aj = JSON.parse(rawA);
+      if (aj && aj.ok) {
+        const allTasks = (await agSelect('yovia_agent_tasks?select=id,user_id,status,created_at&limit=2000')) || [];
+        const allSteps = (await agSelect('yovia_agent_steps?select=id,status&limit=5000')) || [];
+        owner = {
+          tasks: allTasks.length,
+          tasks_today: allTasks.filter(t => String(t.created_at || '').slice(0, 10) === day).length,
+          steps_done: allSteps.filter(x => x.status === 'done').length,
+          users_with_tasks: Object.keys(allTasks.reduce((m, t) => { m[t.user_id] = 1; return m; }, {})).length
+        };
+        try {
+          const ad = JSON.parse(aj.admin_data);
+          owner.users = ad.totalUsers != null ? ad.totalUsers : null;
+          owner.plans = ad.planDist || null;
+          owner.messages_today = ad.messagesToday != null ? ad.messagesToday : null;
+        } catch (e) {}
+      }
+    } catch (e) {}
+    return res.status(200).json({ usage: me, owner: owner });
+  }
+
   if (action === 'list') {
     const tasks = await agSelect('yovia_agent_tasks?user_id=eq.' + encodeURIComponent(userId) + '&select=id,goal,status,created_at&order=created_at.desc&limit=30');
     const waiting = await agSelect('yovia_agent_tasks?user_id=eq.' + encodeURIComponent(userId) + '&status=eq.waiting_approval&select=id&limit=100');
