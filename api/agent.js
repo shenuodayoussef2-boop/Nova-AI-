@@ -102,6 +102,51 @@ function pullImages(list) {
   return { messages, images };
 }
 
+// ---------- كارت صورة البوست (يتحول PNG في المتصفح بمقاس المنصة) ----------
+const YV_PICTO = /[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{20E3}]/gu;
+function yvCleanLine(t) {
+  return String(t || '')
+    .replace(YV_PICTO, '')
+    .replace(/^\s*(?:[#>*\-•]+\s*)+/, '')
+    .replace(/\*\*|__|`/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+function yvCut(t, max) {
+  const s2 = String(t || '');
+  if (s2.length <= max) return s2;
+  const cut = s2.slice(0, max);
+  const sp = cut.lastIndexOf(' ');
+  return (sp > max * 0.5 ? cut.slice(0, sp) : cut).replace(/[\s،,.;:]+$/, '');
+}
+function socialPostCard(reply, query) {
+  const q = String(query || '');
+  const platform = /tiktok|تيك\s*توك/i.test(q) ? 'tiktok'
+    : /linkedin|لينكد/i.test(q) ? 'linkedin'
+      : /twitter|تويتر/i.test(q) ? 'x'
+        : /facebook|فيسبوك|فيس\s*بوك/i.test(q) ? 'facebook' : 'instagram';
+  const size = platform === 'tiktok' ? 'portrait' : (platform === 'linkedin' || platform === 'x') ? 'link' : 'square';
+  const lines = String(reply || '').split(/\r?\n/).map(yvCleanLine);
+  const body = lines.filter(l =>
+    l.length >= 12 &&
+    l.indexOf('#') !== 0 &&
+    !/^(نص البوست|فكرة الصورة|الهاشتاج|هاشتاجات|التعليق|الرد)/.test(l) &&
+    !/#\S+\s+#\S+/.test(l)
+  );
+  const headline = yvCut(body[0] || '', 58);
+  const sub = yvCut(body[1] && body[1] !== headline ? body[1] : '', 88);
+  if (!headline) return null;
+  const palettes = {
+    instagram: ['#1f1147', '#b3237a', '#fbbf24'],
+    facebook: ['#0b1f3a', '#1877f2', '#fbbf24'],
+    linkedin: ['#0a2540', '#0a66c2', '#7dd3fc'],
+    x: ['#0b0b0f', '#3b3b46', '#e7e7ea'],
+    tiktok: ['#0b0b0f', '#2b1b3d', '#25f4ee']
+  };
+  const pal = palettes[platform] || palettes.instagram;
+  return { title: 'صورة بوست - ' + platform, platform, size, headline, sub, brand: '', c1: pal[0], c2: pal[1], accent: pal[2] };
+}
+
 async function memForget(userId) {
   try {
     if (!KB_KEY || !SUPABASE_URL || !userId) return 'memory off';
@@ -1332,6 +1377,13 @@ module.exports = async function handler(req, res) {
       } catch {}
     }
     reply = String(reply || '').replace(/【[^】]*】/g, '').trim();
+
+    // لو الطلب بوست سوشيال ميديا بصورة ومجاش كارت الصورة من الموديل، بنبنيه من نص الرد
+    // نفسه عشان زرار تنزيل PNG يظهر دايمًا. الكارت بيتحول PNG في المتصفح بمقاس المنصة.
+    if (reply && /بوست|منشور|post/i.test(lq) && /صورة|تصميم|image/i.test(lq) && reply.indexOf('yovia-post-image') === -1) {
+      const card = socialPostCard(reply, lq);
+      if (card) reply += '\n\n```yovia-post-image\n' + JSON.stringify(card) + '\n```\n';
+    }
     if (fileIntent && !artifacts.some(x => x.type === 'file') && reply.length > 80) {
       // الموديل رد نص بدل ما يستدعي الأداة: نحول الرد نفسه لملف
       const kind = fileKind(lq);
