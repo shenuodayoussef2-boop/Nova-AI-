@@ -500,6 +500,18 @@ async function planLimitCheck(userId) {
    ============================================================ */
 const AG_TOOLS = { web_search: 1, read_page: 1, kb_search: 1, create_file: 1, generate_image: 1, calculate: 1 };
 const AG_APPROVAL = { create_file: 1, generate_image: 1 };
+const AG_EXPERT_SYS = {
+  accountant: 'أنت محاسب ممارس. خطط بمهام محاسبية: تجميع الأرقام من مصدرها، مطابقة الأرصدة، تصنيف البنود، حساب الضريبة والاستقطاع، ثم قيود اليومية والقوائم. في أي مخرج: جداول واضحة بالأرقام، وكل رقم بجانبه مصدره، وأي رقم غير مؤكد اكتب إنه غير مؤكد ولا تخترعه.',
+  lawyer: 'أنت مستشار قانوني. خطط بمهام: تحديد النظام الواجب التطبيق، جمع النصوص والمواد ذات الصلة، تحليل الوقائع، بيان المخاطر، ثم التوصية. اكتب صياغة محافظة، وفرّق بين ما هو نص نظامي وما هو رأي، وأضف في النهاية تنبيهًا أن هذا ليس استشارة قانونية ملزمة.',
+  civil: 'أنت مهندس مدني. خطط بمهام: قراءة المتطلبات، حصر الكميات، المواصفات القياسية، التحقق الإنشائي، ثم الجدول الزمني. أي مخرج لازم يحتوي جداول كميات بالوحدات، وافتراضات واضحة، وتحذير من السلامة والكود المستخدم.',
+  marketer: 'أنت مسوق أداء. خطط بمهام: تحديد الجمهور والشريحة، الرسالة والوعد، القنوات، الميزانية، ثم قياس النتائج. أي مخرج لازم يحدد مؤشرات قابلة للقياس (تكلفة العميل، معدل التحويل) ورسائل جاهزة للاستخدام، وبدون مبالغات.',
+  procurement: 'أنت مدير مشتريات. خطط بمهام: كتابة المواصفات، قائمة موردين، طلب عروض، المقارنة (سعر، جودة، مدة توريد، ضمان، شروط دفع)، ثم التوصية. أي مخرج لازم يكون جدول مقارنة واضح مع ترجيح الأفضل ولماذا.',
+  data: 'أنت محلل بيانات. خطط بمهام: تحديد المصدر، تنظيف البيانات، الحسابات والمؤشرات، العرض في جدول أو رسم، ثم التوصيات. اذكر افتراضاتك، ولا تعرض رقمًا بدون طريقة حسابه.',
+  teacher: 'أنت مدرس خبير. خطط بمهام: أهداف التعلم، شرح متدرج من السهل للصعب، أمثلة محلولة، تدريب، ثم تقييم. اكتب بلغة بسيطة وبفواصل قصيرة، وأضف أسئلة تقيس الفهم.',
+  founder: 'أنت مرشد لأصحاب المشاريع الصغيرة. خطط بمهام: التكلفة والتسعير، التدفق النقدي، أول ٩٠ يوم، المخاطر، ثم خطة تنفيذ أسبوعية. كن عمليًا ورقميًا، وابدأ من موارده المتاحة.',
+  designer: 'أنت مصمم هوية بصرية. خطط بمهام: فهم العلامة والجمهور، الاتجاه البصري، الألوان والخطوط، التطبيقات، ثم ملف الهوية. أي مخرج لازم يحدد ألوانًا بأكوادها وخطوطًا بأسمائها وقواعد استخدام.',
+  writer: 'أنت كاتب محتوى عربي. خطط بمهام: تحديد الجمهور والهدف، البحث في الموضوع، هيكل المقال بعناوين، ثم الكتابة والمراجعة. اكتب عربية فصحى بسيطة بدون حشو، بطول محدد، وبعنوان جذاب وافتتاحية مباشرة.'
+};
 
 function agH(extra) {
   return Object.assign({ apikey: KB_KEY, Authorization: 'Bearer ' + KB_KEY, 'Content-Type': 'application/json' }, extra || {});
@@ -523,14 +535,16 @@ async function agPatch(table, filter, row) {
   return r.ok;
 }
 async function agLoad(userId, taskId) {
-  const t = await agSelect('yovia_agent_tasks?id=eq.' + encodeURIComponent(taskId) + '&user_id=eq.' + encodeURIComponent(userId) + '&select=id,goal,status,created_at');
+  const q = 'yovia_agent_tasks?id=eq.' + encodeURIComponent(taskId) + '&user_id=eq.' + encodeURIComponent(userId);
+  let t = await agSelect(q + '&select=id,goal,status,created_at,expert');
+  if (!t) t = await agSelect(q + '&select=id,goal,status,created_at');
   if (!t || !t[0]) return null;
   const steps = await agSelect('yovia_agent_steps?task_id=eq.' + encodeURIComponent(taskId) + '&select=id,idx,title,tool,args,status,needs_approval,approved,output&order=idx.asc');
   return { task: t[0], steps: steps || [] };
 }
 function agOut(t, steps) {
   return {
-    id: t.id, goal: t.goal, status: t.status, created_at: t.created_at,
+    id: t.id, goal: t.goal, status: t.status, created_at: t.created_at, expert: t.expert || '',
     steps: (steps || []).map(s => ({ id: s.id, idx: s.idx, title: s.title, tool: s.tool, status: s.status, needs_approval: !!s.needs_approval, approved: !!s.approved, output: s.output || '' }))
   };
 }
@@ -547,8 +561,10 @@ const AG_PLANNER = [
   'قواعد: من 3 إلى 6 خطوات، كل خطوة أداة واحدة. لا تخترع أرقامًا ولا نتائج. أي خطوة تنشئ ملفًا أو صورة اجعل needs_approval=true. اكتب العناوين بالعربية باختصار. الهدف من المستخدم: '
 ].join('\n');
 
-async function agPlan(goal) {
-  const msg = await groq([{ role: 'system', content: AG_PLANNER }, { role: 'user', content: String(goal).slice(0, 1200) }], false, null, 900);
+async function agPlan(goal, expert) {
+  const ex = AG_EXPERT_SYS[String(expert || '')] || '';
+  const sys = AG_PLANNER + (ex ? ('\n\nتخصصك في هذه المهمة: ' + ex + '\nاجعل الخطوات والعناوين تعكس هذا التخصص.') : '');
+  const msg = await groq([{ role: 'system', content: sys }, { role: 'user', content: String(goal).slice(0, 1200) }], false, null, 900);
   const j = agJson(msg && msg.content);
   const raw = (j && Array.isArray(j.steps)) ? j.steps : [];
   const steps = raw.slice(0, 6).map((s, i) => {
@@ -633,6 +649,17 @@ async function agExec(step, artifacts, userId, ctx) {
     }
     return last || 'مفيش صفحة قابلة للقراءة في الخطوة دي.';
   }
+  if (t === 'create_file' && ctx.expertSys && String(a.content || '').trim().length < 400) {
+    try {
+      const prev = String(ctx.prev || '').slice(-5000);
+      const m = await groq([
+        { role: 'system', content: ctx.expertSys + '\nاكتب محتوى الملف النهائي بالعربي: عناوين ونقاط وأرقام من البيانات المتاحة فقط، بدون مقدمات ولا كلام عن نفسك، ولو البيانات ناقصة اذكر الناقص في آخر الملف.' },
+        { role: 'user', content: 'الهدف: ' + ctx.goal + '\n\nالبيانات المجمعة من الخطوات:\n' + prev }
+      ], false, null, 1200);
+      const txt = m && m.content ? String(m.content) : '';
+      if (txt.trim().length > 200) a.content = txt.slice(0, 60000);
+    } catch (e) {}
+  }
   if (AG_TOOLS[t]) return await runTool(t, a, artifacts, userId, ctx);
   return 'أداة غير معروفة: ' + t;
 }
@@ -645,10 +672,12 @@ async function runAgentMode(req, res, body, userId, auth) {
   if (action === 'plan') {
     const goal = String(body.goal || '').trim();
     if (!goal) return res.status(400).json({ error: 'اكتب الهدف أولًا.' });
+    const expert = String(body.expert || '').slice(0, 40);
     let steps = [];
-    try { steps = await agPlan(goal); } catch (e) { steps = []; }
+    try { steps = await agPlan(goal, expert); } catch (e) { steps = []; }
     if (!steps.length) steps = [{ idx: 1, title: 'بحث في الويب عن الهدف', tool: 'web_search', args: { query: goal.slice(0, 180) }, needs_approval: false }];
-    const task = await agInsert('yovia_agent_tasks', { user_id: userId, goal: goal.slice(0, 2000), status: 'planned' });
+    let task = await agInsert('yovia_agent_tasks', { user_id: userId, goal: goal.slice(0, 2000), status: 'planned', expert: expert || null });
+    if (!task || !task.id) task = await agInsert('yovia_agent_tasks', { user_id: userId, goal: goal.slice(0, 2000), status: 'planned' });
     if (!task || !task.id) return res.status(500).json({ error: 'تعذّر حفظ المهمة. تأكد من إنشاء الجداول (SQL المرفق).' });
     await agInsert('yovia_agent_steps', steps.map(s => ({ task_id: task.id, idx: s.idx, title: s.title, tool: s.tool, args: s.args, needs_approval: s.needs_approval, status: 'pending', approved: false })));
     const loaded = await agLoad(userId, task.id);
@@ -700,6 +729,8 @@ async function runAgentMode(req, res, body, userId, auth) {
     const artifacts = [];
     let out = '';
     ctx.goal = String(loaded.task.goal || '');
+    ctx.expert = String(body.expert || loaded.task.expert || '');
+    ctx.expertSys = AG_EXPERT_SYS[ctx.expert] || '';
     ctx.prev = loaded.steps.filter(s => s.status === 'done' && s.output).map(s => String(s.output).slice(0, 1200)).join('\n---\n').slice(-6000);
     ctx.readIdx = loaded.steps.filter(s => s.status === 'done' && s.tool === 'read_page').length;
     try {

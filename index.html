@@ -2613,6 +2613,19 @@ document.addEventListener('DOMContentLoaded',authInit);
 .ag-bottom{position:fixed;inset-inline:0;bottom:0;display:flex;background:var(--bg-elev);border-top:1px solid var(--border);padding:8px 12px calc(8px + var(--sab))}
 .ag-tab{flex:1;background:transparent;border:0;color:var(--text-mute);font:inherit;font-size:12.5px;padding:9px 0;border-radius:10px;cursor:pointer;position:relative}
 .ag-tab.active{color:var(--text);background:var(--surface-2)}
+.ag-libbar{margin:0 0 12px}
+.ag-libbar input{width:100%;background:var(--surface-2);border:1px solid var(--border-strong);color:var(--text);border-radius:12px;padding:11px 13px;font:inherit;font-size:13px}
+.ag-libgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
+.ag-libcard{background:var(--surface-2);border:1px solid var(--border-strong);border-radius:14px;padding:12px}
+.ag-libcard.picked{border-color:var(--accent,#6ea8fe);box-shadow:0 0 0 1px var(--accent,#6ea8fe) inset}
+.ag-libhead{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
+.ag-libhead b{font-size:14px}
+.ag-libhead span{font-size:11px;color:var(--text-mute)}
+.ag-libcard p{margin:6px 0 9px;font-size:12px;line-height:1.6;color:var(--text-mute)}
+.ag-libgoal{display:block;width:100%;text-align:right;background:var(--surface-3);border:1px solid var(--border-strong);color:var(--text);border-radius:10px;padding:8px 10px;font:inherit;font-size:12px;margin-top:6px;cursor:pointer}
+.ag-libgoal:hover{background:var(--surface-2)}
+.ag-exchip{display:inline-flex;align-items:center;gap:8px;background:var(--surface-3);border:1px solid var(--border-strong);color:var(--text);border-radius:999px;padding:5px 12px;font-size:12px;margin-bottom:10px}
+.ag-exchip b{cursor:pointer;opacity:.6}
 .ag-badge{display:inline-block;min-width:17px;background:var(--danger);color:#fff;border-radius:999px;font-size:10px;padding:1px 5px;margin-inline-start:4px}
 .ag-badge:empty,.ag-badge.zero{display:none}
 @media(max-width:700px){.ag-goal{flex-direction:column}.ag-start{width:100%}}
@@ -2630,22 +2643,25 @@ document.addEventListener('DOMContentLoaded',authInit);
           <textarea id="agGoal" rows="2" placeholder="اكتب هدفك… مثال: ابحث عن أفضل ٣ موردين لمضخات المياه في جدة وجهّز ملف مقارنة"></textarea>
           <button class="ag-start" id="agStart">ابدأ</button>
         </div>
-        <div class="ag-experts" id="agExperts"></div>
+        <div id="agExpertChip"></div>
+    <div class="ag-experts" id="agExperts"></div>
       </div>
       <div class="ag-cur" id="agCurrent"></div>
     </section>
     <section class="ag-panel" data-agp="approvals"><div id="agApprovals"></div></section>
     <section class="ag-panel" data-agp="tasks"><div id="agTasks"></div></section>
+    <section class="ag-panel" data-agp="experts"><div id="agLib"></div></section>
   </div>
   <div class="ag-bottom">
     <button class="ag-tab active" data-agt="home">الوكلاء</button>
     <button class="ag-tab" data-agt="approvals">الموافقات <span class="ag-badge zero" id="agBadge">0</span></button>
     <button class="ag-tab" data-agt="tasks">المهام</button>
+    <button class="ag-tab" data-agt="experts">الخبراء</button>
   </div>
 </div>
 <script>
 (function(){
-  var AG_EXPERTS=[
+  var AG_SUGGEST=[
     {t:'خطة عمل',g:'جهّز خطة عمل من ٥ خطوات لمشروع صغير في مجال المقاولات، مع جدول زمني ومخاطر متوقعة وملف PDF بالخطة.'},
     {t:'بحث سوق',g:'ابحث في الويب عن أكبر ٣ منافسين في مجال حلول الذكاء الاصطناعي في مصر، ولخّص أسعارهم وما يميز كل واحد في ملف Word.'},
     {t:'مقارنة موردين',g:'قارن بين ٣ موردين لمضخات المياه في السعودية من حيث السعر والضمان ومدة التوريد، وجهّز جدول Excel بالمقارنة.'},
@@ -2653,6 +2669,22 @@ document.addEventListener('DOMContentLoaded',authInit);
     {t:'مقال تعريفي',g:'اكتب مقالًا تعريفيًا عن خدمة استشارات الطاقة الشمسية للمصانع، ٦٠٠ كلمة، وجهّزه كملف Word.'},
     {t:'صورة تسويقية',g:'ولّد صورة تسويقية لمكتب هندسي حديث بإضاءة نهارية، أسلوب واقعي، بدون نصوص داخل الصورة.'}
   ];
+
+  var AG_LIB=[
+    {id:'accountant',n:'محاسب',f:'محاسبة وضرائب',d:'قيود ومطابقات وقوائم مالية وضريبة، بأرقام مربوطة بمصدرها.',g:['جهّز قائمة الدخل والميزانية لشركة صغيرة من واقع الأرقام اللي هبعتلك، مع ملاحظات المحاسب.','احسب ضريبة القيمة المضافة والاستقطاع لمجموعة فواتير شهر واحد وجهّز ملف Excel.']},
+    {id:'lawyer',n:'محامي',f:'قانون وعقود',d:'تحليل قانوني وصياغة عقود ومخاطر، مع تنبيه إنها مش استشارة ملزمة.',g:['راجع عقد إيجار تجاري وقدّم ملاحظاتك على البنود المخالفة والمخاطر.','جهّز مسودة عقد خدمات بين شركة وعميل، بنود الدفع والإنهاء والسرية.']},
+    {id:'civil',n:'مهندس مدني',f:'هندسة وإنشاءات',d:'حصر كميات ومواصفات وجداول زمنية وتحذيرات سلامة.',g:['اعمل حصر كميات لسور خرساني ٥٠ متر وارتفاع ٢.٥ متر بجدول مواد وتكلفة تقديرية.','جهّز جدول زمني لتنفيذ فيلا دورين مع مراحل ومدد ومخاطر تأخير.']},
+    {id:'marketer',n:'مسوق',f:'تسويق ومبيعات',d:'جمهور ورسالة وقنوات وميزانية ومؤشرات قياس.',g:['جهّز خطة تسويق ٣٠ يوم لمشروع صغير بميزانية محدودة مع رسائل جاهزة.','قارن بين قناتين إعلانيتين لمتجر إلكتروني جديد من حيث التكلفة والعائد المتوقع.']},
+    {id:'procurement',n:'مدير مشتريات',f:'مشتريات وموردين',d:'مواصفات وعروض وجدول مقارنة موردين وتوصية.',g:['قارن بين ٣ موردين لمضخات مياه من حيث السعر والضمان ومدة التوريد وجهّز جدول.','جهّز كراسة مواصفات لشراء ٢٠ لاب توب للشركة مع شروط الدفع والضمان.']},
+    {id:'data',n:'محلل بيانات',f:'تحليل بيانات',d:'تنظيف ومؤشرات وجداول ورسوم وتوصيات مبنية على أرقام.',g:['جهّز قالب Excel لتحليل مصاريف شهرية مع مؤشرات ونسب التغير.','حلّل أرقام مبيعات ٦ شهور واستخرج أهم ٣ اتجاهات وتوصية.']},
+    {id:'teacher',n:'مدرس',f:'تعليم وشرح',d:'أهداف تعلم وشرح متدرج وأمثلة وتدريبات وتقييم.',g:['جهّز درسًا عن النسبة المئوية لطلاب إعدادي مع أمثلة وتدريب وإجابات.','اعمل خطة مراجعة أسبوع لامتحان نهائي مع جدول يومي وأسئلة متوقعة.']},
+    {id:'founder',n:'صاحب مشروع صغير',f:'إدارة مشروع',d:'تكلفة وتدفق نقدي وأول ٩٠ يوم ومخاطر وخطة أسبوعية.',g:['جهّز خطة أول ٩٠ يوم لمشروع صغير بميزانية محدودة مع أرقام التكلفة.','احسب نقطة التعادل لمشروع بمنتج واحد وحدد السعر المناسب.']},
+    {id:'designer',n:'مصمم',f:'هوية وتصميم',d:'اتجاه بصري وألوان وخطوط وتطبيقات الهوية.',g:['جهّز دليل هوية مبسط لمشروع ناشئ: ألوان بأكوادها وخطوط واستخدامات.','اقترح ٣ اتجاهات بصرية لشعار مكتب هندسي مع وصف لكل اتجاه.']},
+    {id:'writer',n:'كاتب محتوى',f:'محتوى وكتابة',d:'هيكل مقال وعناوين ولغة بسيطة وطول محدد ودعوة لاتخاذ إجراء.',g:['اكتب مقال ٦٠٠ كلمة عن خدمات الطاقة الشمسية للمصانع وجهّزه كملف Word.','اكتب وصف خدمة من ١٥٠ كلمة لصفحة موقع، بلغة بسيطة وبدون مبالغات.']}
+  ];
+  var agExpert='';
+  function expName(id){ for(var i=0;i<AG_LIB.length;i++){ if(AG_LIB[i].id===id)return AG_LIB[i].n; } return ''; }
+  function expById(id){ for(var i=0;i<AG_LIB.length;i++){ if(AG_LIB[i].id===id)return AG_LIB[i]; } return null; }
   var agTab='home', agBusy=false, agTask=null;
   function $(s,r){return (r||document).querySelector(s);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -2768,6 +2800,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     opts=opts||{};
     var h='<div class="ag-task" data-task="'+esc(t.id)+'">';
     h+='<h3>'+esc(t.goal.length>90?t.goal.slice(0,90)+'…':t.goal)+'</h3>';
+    if(t.expert&&expName(t.expert))h+='<div class="ag-exchip">الخبير: '+esc(expName(t.expert))+'</div>';
     h+='<p class="ag-goal-txt">'+esc(t.goal)+'</p><div class="ag-steps">';
     (t.steps||[]).forEach(function(s){
       h+='<div class="ag-step"><div class="ag-num">'+s.idx+'</div><div class="ag-step-body">';
@@ -2804,7 +2837,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     if(agBusy)return; agBusy=true; setStartState(true);
     try{
       for(var i=0;i<12;i++){
-        var r=await agApi('run',{task_id:taskId});
+        var r=await agApi('run',{task_id:taskId,expert:(agTask&&agTask.expert)||agExpert||''});
         renderTask(r.task);
         if(r.task.status==='done'||r.task.status==='waiting_approval'||r.task.status==='failed')break;
         await sleep(200);
@@ -2835,7 +2868,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     goal=String(goal||'').trim(); if(!goal){toast('اكتب الهدف أولًا.');return;}
     setStartState(true);
     try{
-      var r=await agApi('plan',{goal:goal});
+      var r=await agApi('plan',{goal:goal,expert:agExpert||''});
       renderTask(r.task);
       agTabTo('home');
       await runLoop(r.task.id);
@@ -2893,6 +2926,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     document.querySelectorAll('.ag-panel').forEach(function(p){ p.classList.toggle('active',p.getAttribute('data-agp')===name); });
     if(name==='approvals')loadApprovals();
     if(name==='tasks')loadTasks();
+    if(name==='experts')renderLib();
   }
   function openScreen(){
     $('#agScreen').classList.add('open');
@@ -2901,12 +2935,53 @@ document.addEventListener('DOMContentLoaded',authInit);
     if(!agTask&&!$('#agExperts').children.length)renderExperts();
   }
   function closeScreen(){ $('#agScreen').classList.remove('open'); $('#agScreen').setAttribute('aria-hidden','true'); }
+  function renderLib(){
+    var host=$('#agLib');
+    var q=(window.__agLibQ||'').trim();
+    var list=AG_LIB.filter(function(e){
+      if(!q)return true;
+      return (e.n+' '+e.f+' '+e.d).indexOf(q)!==-1;
+    });
+    var h='<div class="ag-libbar"><input id="agLibSearch" placeholder="ابحث بالتخصص… مثلاً محاسب أو تسويق" value="'+esc(q)+'"></div>';
+    h+='<div class="ag-libgrid">';
+    list.forEach(function(e){
+      h+='<div class="ag-libcard'+(agExpert===e.id?' picked':'')+'">';
+      h+='<div class="ag-libhead"><b>'+esc(e.n)+'</b><span>'+esc(e.f)+'</span></div>';
+      h+='<p>'+esc(e.d)+'</p>';
+      e.g.forEach(function(g,i){ h+='<button class="ag-libgoal" data-libgoal="'+esc(e.id)+'|'+i+'">'+esc(g.length>64?g.slice(0,64)+'…':g)+'</button>'; });
+      h+='</div>';
+    });
+    if(!list.length)h+='<div class="ag-empty">مفيش خبير بالكلمة دي. جرّب كلمة تانية.</div>';
+    h+='</div>';
+    host.innerHTML=h;
+    var inp=$('#agLibSearch');
+    if(inp){ inp.oninput=function(){ window.__agLibQ=inp.value; var v=inp.value, pos=v.length; renderLib(); var i2=$('#agLibSearch'); if(i2){i2.focus(); try{i2.setSelectionRange(pos,pos)}catch(e){}} }; }
+    host.querySelectorAll('[data-libgoal]').forEach(function(b){
+      b.onclick=function(){
+        var parts=b.getAttribute('data-libgoal').split('|');
+        var e=expById(parts[0]); if(!e)return;
+        agExpert=e.id;
+        var g=e.g[+parts[1]]||e.g[0]||'';
+        agTabTo('home');
+        var box=$('#agGoal'); if(box){ box.value=g; box.focus(); }
+        renderExpertChip();
+      };
+    });
+  }
+  function renderExpertChip(){
+    var host=$('#agExpertChip'); if(!host)return;
+    var e=expById(agExpert);
+    if(!e){ host.innerHTML=''; return; }
+    host.innerHTML='<span class="ag-exchip">الخبير: '+esc(e.n)+' <b data-exclear="1">✕</b></span>';
+    var x=host.querySelector('[data-exclear]');
+    if(x)x.onclick=function(){ agExpert=''; renderExpertChip(); };
+  }
   function renderExperts(){
-    $('#agExperts').innerHTML=AG_EXPERTS.map(function(e,i){
+    $('#agExperts').innerHTML=AG_SUGGEST.map(function(e,i){
       return '<div class="ag-exp" data-exp="'+i+'"><b>'+esc(e.t)+'</b><span>'+esc(e.g.slice(0,70))+'…</span></div>';
     }).join('');
     $('#agExperts').querySelectorAll('[data-exp]').forEach(function(el){
-      el.onclick=function(){ var e=AG_EXPERTS[+el.getAttribute('data-exp')]; $('#agGoal').value=e.g; $('#agGoal').focus(); };
+      el.onclick=function(){ var e=AG_SUGGEST[+el.getAttribute('data-exp')]; $('#agGoal').value=e.g; $('#agGoal').focus(); };
     });
   }
   document.addEventListener('DOMContentLoaded',function(){
