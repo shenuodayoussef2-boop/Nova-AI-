@@ -2743,6 +2743,27 @@ document.addEventListener('DOMContentLoaded',authInit);
   }
   var ST={pending:['قيد الانتظار',''],running:['ينفّذ الآن','run'],waiting_approval:['بانتظار موافقتك','wait'],done:['تم','done'],failed:['فشل','fail']};
   function chip(s){var x=ST[s]||['—',''];return '<span class="ag-chip '+x[1]+'">'+x[0]+'</span>';}
+  function agNice(v){
+    var t=String(v==null?'':v);
+    var c=t.charAt(0);
+    if(c==='{'||c==='['){
+      try{
+        var j=JSON.parse(t);
+        if(j&&typeof j==='object'&&!Array.isArray(j)){
+          var p=j.answer||j.summary||j.text||j.result||'';
+          if(typeof p==='string'&&p.trim()){
+            var out=p.trim();
+            if(Array.isArray(j.results)&&j.results.length){
+              var links=j.results.slice(0,3).map(function(r){return (r.title||r.url||'').slice(0,80)}).filter(Boolean);
+              if(links.length)out+='\n\n'+links.join('\n');
+            }
+            return out;
+          }
+        }
+      }catch(e){}
+    }
+    return t;
+  }
   function taskHtml(t,opts){
     opts=opts||{};
     var h='<div class="ag-task" data-task="'+esc(t.id)+'">';
@@ -2751,7 +2772,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     (t.steps||[]).forEach(function(s){
       h+='<div class="ag-step"><div class="ag-num">'+s.idx+'</div><div class="ag-step-body">';
       h+='<b>'+esc(s.title)+'</b>'+chip(s.status);
-      if(s.output)h+='<div class="ag-step-out">'+esc(s.output.slice(0,600))+'</div>';
+      if(s.output)h+='<div class="ag-step-out">'+esc(agNice(s.output).slice(0,700))+'</div>';
       if(s.status==='waiting_approval'&&!s.approved){
         h+='<div style="margin-top:8px;display:flex;gap:8px"><button class="ag-act" data-approve="'+esc(s.id)+'" data-taskid="'+esc(t.id)+'">موافقة وتنفيذ</button>';
         h+='<button class="ag-act ghost" data-skip="'+esc(s.id)+'" data-taskid="'+esc(t.id)+'">تخطّي</button></div>';
