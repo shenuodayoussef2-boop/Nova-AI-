@@ -732,6 +732,39 @@ async function agExec(step, artifacts, userId, ctx) {
   if (AG_TOOLS[t]) return await runTool(t, a, artifacts, userId, ctx);
   return 'أداة غير معروفة: ' + t;
 }
+
+function agSlug(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9\u0600-\u06FF]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 24) || 'expert'; }
+function agParseExpert(row) {
+  try {
+    const v = JSON.parse(String(row.value || '{}'));
+    return { id: row.key, name: String(v.n || '').slice(0, 60), field: String(v.f || '').slice(0, 60), desc: String(v.d || '').slice(0, 300), sys: String(v.s || '').slice(0, 2000), public: !!v.p, owner: String(v.u || '') };
+  } catch (e) { return null; }
+}
+async function agExpertRows() {
+  const rows = await agSelect('user_memory?key=like.xpert_*&select=key,value,user_id&limit=400');
+  return (rows || []).map(r => { const e = agParseExpert(r); if (e) e.owner = e.owner || r.user_id; return e; }).filter(Boolean);
+}
+async function agExpertById(id) {
+  const rows = await agSelect('user_memory?key=eq.' + encodeURIComponent(String(id)) + '&select=key,value,user_id');
+  if (!rows || !rows[0]) return null;
+  const e = agParseExpert(rows[0]);
+  if (e) e.owner = e.owner || rows[0].user_id;
+  return e;
+}
+async function agExpertSave(userId, body) {
+  const name = String(body.name || '').trim().slice(0, 60);
+  const field = String(body.field || '').trim().slice(0, 60);
+  const desc = String(body.desc || '').trim().slice(0, 300);
+  const sys = String(body.sys || '').trim().slice(0, 2000);
+  if (name.length < 2) return { error: 'اكتب اسم الخبير.' };
+  if (sys.length < 20) return { error: 'اكتب تعليمات الخبير (٢٠ حرف على الأقل).' };
+  const key = 'xpert_' + agSlug(name) + '_' + Math.random().toString(36).slice(2, 6);
+  const value = JSON.stringify({ n: name, f: field, d: desc, s: sys, p: !!body.public, u: userId, at: new Date().toISOString() });
+  const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory', { method: 'POST', headers: agH({ Prefer: 'return=representation', 'Content-Type': 'application/json' }), body: JSON.stringify({ user_id: userId, key: key, value: value }) });
+  if (!r.ok) { const t = await r.text(); return { error: 'مقدرتش أحفظ الخبير: ' + t.slice(0, 120) }; }
+  return { id: key };
+}
+
 async function agOneStep(userId, loaded, ctx) {
   const step = loaded.steps.filter(x => x.status === 'pending').sort((a, b) => a.idx - b.idx)[0];
   if (!step) return false;
@@ -805,7 +838,13 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
   if (action === 'plan') {
     const goal = String(body.goal || '').trim();
     if (!goal) return res.status(400).json({ error: 'اكتب الهدف أولًا.' });
-    const expert = String(body.expert || '').slice(0, 40);
+    const expert = String(body.expert || '').slice(0, 60);
+    if (expert.indexOf('xpert_') === 0) {
+      try {
+        const ce = await agExpertById(expert);
+        if (ce && (ce.public || ce.owner === userId)) AG_EXPERT_SYS[expert] = ce.sys;
+      } catch (e) {}
+    }
     let steps = [];
     try { steps = await agPlan(goal, expert); } catch (e) { steps = []; }
     if (!steps.length) steps = [{ idx: 1, title: 'بحث في الويب عن الهدف', tool: 'web_search', args: { query: goal.slice(0, 180) }, needs_approval: false }];
@@ -888,6 +927,37 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     else await agInsert('yovia_agent_steps', { task_id: loadedS.task.id, idx: 0, title: 'members', tool: AG_MEMBERS, args: args, needs_approval: false, status: 'meta', approved: true });
     const againS = await agLoadById(loadedS.task.id);
     return res.status(200).json({ task: agOut(againS.task, againS.steps), members: agMembers(againS.steps) });
+  }
+
+  if (action === 'experts_list') {
+    const rows = await agExpertRows();
+    const mine = rows.filter(e => e.owner === userId).map(e => ({ id: e.id, name: e.name, field: e.field, desc: e.desc, public: e.public, mine: true }));
+    const pub = rows.filter(e => e.public && e.owner !== userId).slice(0, 60).map(e => ({ id: e.id, name: e.name, field: e.field, desc: e.desc, public: true, mine: false }));
+    return res.status(200).json({ mine: mine, public: pub });
+  }
+
+  if (action === 'expert_save') {
+    const out = await agExpertSave(userId, body);
+    if (out.error) return res.status(400).json({ error: out.error });
+    return res.status(200).json({ id: out.id, ok: true });
+  }
+
+  if (action === 'expert_import') {
+    const src = await agExpertById(String(body.id || ''));
+    if (!src) return res.status(404).json({ error: 'الخبير مش موجود.' });
+    if (!src.public && src.owner !== userId) return res.status(403).json({ error: 'الخبير ده مش متاح.' });
+    if (src.owner === userId) return res.status(200).json({ id: src.id, ok: true, mine: true });
+    const out = await agExpertSave(userId, { name: src.name, field: src.field, desc: src.desc, sys: src.sys, public: false });
+    if (out.error) return res.status(400).json({ error: out.error });
+    return res.status(200).json({ id: out.id, ok: true });
+  }
+
+  if (action === 'expert_delete') {
+    const src = await agExpertById(String(body.id || ''));
+    if (!src) return res.status(404).json({ error: 'الخبير مش موجود.' });
+    if (src.owner !== userId) return res.status(403).json({ error: 'تحذف خبراءك بس.' });
+    await fetch(SUPABASE_URL + '/rest/v1/user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.' + encodeURIComponent(src.id), { method: 'DELETE', headers: agH({ Prefer: 'return=minimal' }) });
+    return res.status(200).json({ ok: true });
   }
 
   if (action === 'list') {

@@ -2705,7 +2705,12 @@ document.addEventListener('DOMContentLoaded',authInit);
   ];
   var agExpert='';
   var agArts={};
-  function expName(id){ for(var i=0;i<AG_LIB.length;i++){ if(AG_LIB[i].id===id)return AG_LIB[i].n; } return ''; }
+  function expName(id){
+    for(var i=0;i<AG_LIB.length;i++){ if(AG_LIB[i].id===id)return AG_LIB[i].n; }
+    var all=(agCustom.mine||[]).concat(agCustom.pub||[]);
+    for(var j=0;j<all.length;j++){ if(all[j].id===id)return all[j].name; }
+    return '';
+  }
   function expById(id){ for(var i=0;i<AG_LIB.length;i++){ if(AG_LIB[i].id===id)return AG_LIB[i]; } return null; }
   var agTab='home', agBusy=false, agTask=null;
   function $(s,r){return (r||document).querySelector(s);}
@@ -3047,7 +3052,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     document.querySelectorAll('.ag-panel').forEach(function(p){ p.classList.toggle('active',p.getAttribute('data-agp')===name); });
     if(name==='approvals')loadApprovals();
     if(name==='tasks')loadTasks();
-    if(name==='experts')renderLib();
+    if(name==='experts'){ renderLib(); loadCustomExperts().then(function(){ renderLib(); }); }
     if(name==='usage')renderUsage();
   }
   function openScreen(){
@@ -3083,6 +3088,32 @@ document.addEventListener('DOMContentLoaded',authInit);
     }
     host.innerHTML=h;
   }
+  var agCustom={mine:[],pub:[]};
+  async function loadCustomExperts(){
+    try{ var d=await agApi('experts_list'); agCustom={mine:(d&&d.mine)||[],pub:(d&&d.pub)||[]}; }catch(e){ agCustom={mine:[],pub:[]}; }
+  }
+  function expertCard(e){
+    var h='<div class="ag-libcard'+(agExpert===e.id?' picked':'')+'">';
+    h+='<div class="ag-libhead"><b>'+esc(e.name)+'</b><span>'+esc(e.field||'خبير')+'</span></div>';
+    h+='<p>'+esc(e.desc||'')+'</p>';
+    h+='<button class="ag-libgoal" data-useexp="'+esc(e.id)+'">استخدم الخبير ده</button>';
+    if(e.mine){
+      h+='<button class="ag-libgoal" data-shareexp="'+esc(e.id)+'">انسخ لينك المشاركة</button>';
+      if(!e.public)h+='<button class="ag-libgoal" data-pubexp="'+esc(e.id)+'">خليه عام للكل</button>';
+      h+='<button class="ag-libgoal" data-delexp="'+esc(e.id)+'">حذف</button>';
+    }
+    h+='</div>';
+    return h;
+  }
+  async function maybeImportExpert(){
+    var m=(location.hash||'').match(/expert=([^&]+)/);
+    if(!m)return;
+    try{
+      var d=await agApi('expert_import',{id:decodeURIComponent(m[1])});
+      if(d&&d.id){ agExpert=d.id; await loadCustomExperts(); }
+      try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
+    }catch(e){}
+  }
   function renderLib(){
     var host=$('#agLib');
     var q=(window.__agLibQ||'').trim();
@@ -3090,7 +3121,14 @@ document.addEventListener('DOMContentLoaded',authInit);
       if(!q)return true;
       return (e.n+' '+e.f+' '+e.d).indexOf(q)!==-1;
     });
-    var h='<div class="ag-libbar"><input id="agLibSearch" placeholder="ابحث بالتخصص… مثلاً محاسب أو تسويق" value="'+esc(q)+'"></div>';
+    var h='<div class="ag-libbar"><input id="agLibSearch" placeholder="ابحث بالتخصص… مثلاً محاسب أو تسويق" value="'+esc(q)+'"><button class="ag-act" id="agNewExpert" style="margin-top:8px">+ خبير من عندك</button></div>';
+    h+='<div id="agNewForm" style="display:none;margin-bottom:12px">'+
+       '<input id="agXName" placeholder="اسم الخبير" style="width:100%;margin-bottom:6px;background:var(--surface-2);border:1px solid var(--border-strong);color:var(--text);border-radius:10px;padding:9px 11px;font:inherit;font-size:13px">'+
+       '<input id="agXField" placeholder="التخصص (مثال: تصميم جرافيك)" style="width:100%;margin-bottom:6px;background:var(--surface-2);border:1px solid var(--border-strong);color:var(--text);border-radius:10px;padding:9px 11px;font:inherit;font-size:13px">'+
+       '<input id="agXDesc" placeholder="وصف قصير" style="width:100%;margin-bottom:6px;background:var(--surface-2);border:1px solid var(--border-strong);color:var(--text);border-radius:10px;padding:9px 11px;font:inherit;font-size:13px">'+
+       '<textarea id="agXSys" rows="4" placeholder="تعليمات الخبير: إزاي يخطط ويكتب؟" style="width:100%;margin-bottom:6px;background:var(--surface-2);border:1px solid var(--border-strong);color:var(--text);border-radius:10px;padding:9px 11px;font:inherit;font-size:13px"></textarea>'+
+       '<label class="ag-night"><input type="checkbox" id="agXPub"> خليه عام يقدر أي حد يستخدمه</label>'+
+       '<button class="ag-act" id="agXSave">حفظ الخبير</button></div>';
     h+='<div class="ag-libgrid">';
     list.forEach(function(e){
       h+='<div class="ag-libcard'+(agExpert===e.id?' picked':'')+'">';
@@ -3101,9 +3139,51 @@ document.addEventListener('DOMContentLoaded',authInit);
     });
     if(!list.length)h+='<div class="ag-empty">مفيش خبير بالكلمة دي. جرّب كلمة تانية.</div>';
     h+='</div>';
-    host.innerHTML=h;
+    var custom='';
+    if(agCustom.mine.length){ custom+='<div class="ag-usec-t" style="margin-top:14px">خبرائي</div><div class="ag-libgrid">'+agCustom.mine.map(expertCard).join('')+'</div>'; }
+    if(agCustom.pub.length){ custom+='<div class="ag-usec-t" style="margin-top:14px">خبراء شاركهم غيرك</div><div class="ag-libgrid">'+agCustom.pub.map(expertCard).join('')+'</div>'; }
+    custom+='<div class="ag-usec-t" style="margin-top:14px">خبراء جاهزين</div>';
+    host.innerHTML=custom+h;
     var inp=$('#agLibSearch');
     if(inp){ inp.oninput=function(){ window.__agLibQ=inp.value; var v=inp.value, pos=v.length; renderLib(); var i2=$('#agLibSearch'); if(i2){i2.focus(); try{i2.setSelectionRange(pos,pos)}catch(e){}} }; }
+    var nb=$('#agNewExpert'), nf=$('#agNewForm');
+    if(nb&&nf)nb.onclick=function(){ nf.style.display=(nf.style.display==='none'?'block':'none'); };
+    var sv=$('#agXSave');
+    if(sv)sv.onclick=async function(){
+      var payload={name:($('#agXName')||{}).value||'',field:($('#agXField')||{}).value||'',desc:($('#agXDesc')||{}).value||'',sys:($('#agXSys')||{}).value||'',public:!!($('#agXPub')||{}).checked};
+      if(payload.name.trim().length<2){ toast('اكتب اسم الخبير.'); return; }
+      if(payload.sys.trim().length<20){ toast('اكتب تعليمات أطول للخبير.'); return; }
+      try{ await agApi('expert_save',payload); await loadCustomExperts(); renderLib(); toast('اتحفظ الخبير.'); }
+      catch(e){ showErr(e.message); }
+    };
+    host.querySelectorAll('[data-useexp]').forEach(function(b){
+      b.onclick=function(){
+        agExpert=b.getAttribute('data-useexp');
+        agTabTo('home');
+        var box=$('#agGoal'); if(box){ box.focus(); }
+        renderExpertChip();
+      };
+    });
+    host.querySelectorAll('[data-shareexp]').forEach(function(b){
+      b.onclick=function(){
+        var link=location.origin+location.pathname+'#expert='+encodeURIComponent(b.getAttribute('data-shareexp'));
+        try{ navigator.clipboard.writeText(link); toast('اتنسخ اللينك: '+link.slice(0,60)+'…'); }catch(e){ showErr(link); }
+      };
+    });
+    host.querySelectorAll('[data-pubexp]').forEach(function(b){
+      b.onclick=async function(){
+        try{ var e2=agCustom.mine.filter(function(x){return x.id===b.getAttribute('data-pubexp')})[0]; if(!e2)return;
+          await agApi('expert_save',{name:e2.name+' نسخة',field:e2.field,desc:e2.desc,sys:'',public:true});
+        }catch(e){}
+        toast('لتغيير الخصوصية احفظ نسخة عامة من نموذج خبير جديد.');
+      };
+    });
+    host.querySelectorAll('[data-delexp]').forEach(function(b){
+      b.onclick=async function(){
+        try{ await agApi('expert_delete',{id:b.getAttribute('data-delexp')}); await loadCustomExperts(); renderLib(); }
+        catch(e){ showErr(e.message); }
+      };
+    });
     host.querySelectorAll('[data-libgoal]').forEach(function(b){
       b.onclick=function(){
         var parts=b.getAttribute('data-libgoal').split('|');
