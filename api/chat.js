@@ -701,7 +701,16 @@ module.exports = async function handler(req, res) {
         payload.model = vm;
       }
       if (p.name === 'groq') {
-        if (!/gpt-oss/i.test(p.model)) delete payload.reasoning_effort;
+        const modelNow = String(payload.model || p.model);
+        if (/qwen/i.test(modelNow)) {
+          // qwen3.8-27b بيفكر قبل ما يرد، ولو التفكير شغال بياخد التوكنز كلها
+          // وبيرجع نص فاضي. في وضع الصور بنقفله (none مدعوم على الموديل ده).
+          payload.reasoning_effort = 'none';
+        } else if (!/gpt-oss/i.test(modelNow)) {
+          delete payload.reasoning_effort;
+        } else if (!payload.reasoning_effort) {
+          payload.reasoning_effort = 'low';
+        }
       } else {
         delete payload.reasoning_effort;
         payload.max_tokens = payload.max_completion_tokens;
@@ -883,11 +892,15 @@ module.exports = async function handler(req, res) {
     }
 
     if (!totalText.trim()) {
+      // مفيش نص راجع من الموديل: بنرد برسالة عادية مفهومة جوه الشات
+      // بدل ما نرمي خطأ في وش المستخدم.
       sendSSE(res, {
-        type: 'error',
-        error: 'النموذج لم يُرجع نصًا. حاول مرة أخرى.',
-        code: 'EMPTY_MODEL_RESPONSE'
+        type: 'delta',
+        text: hasVision
+          ? 'وصلتني رسالتك بس مش قادر أقرأ الصورة دلوقتي. جرّب تبعت الصورة تاني بعد شوية، أو اكتبلي وصف التصميم وأنا أنقده بالتفصيل.'
+          : 'مش قادر أرد على الرسالة دي دلوقتي. جرّب تبعت تاني بعد شوية.'
       });
+      sendSSE(res, { type: 'done', model: 'notice', quota: null });
 
       return res.end();
     }
