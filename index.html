@@ -2626,13 +2626,18 @@ document.addEventListener('DOMContentLoaded',authInit);
 .ag-libgoal:hover{background:var(--surface-2)}
 .ag-exchip{display:inline-flex;align-items:center;gap:8px;background:var(--surface-3);border:1px solid var(--border-strong);color:var(--text);border-radius:999px;padding:5px 12px;font-size:12px;margin-bottom:10px}
 .ag-exchip b{cursor:pointer;opacity:.6}
+.ag-arts{margin-top:12px;display:grid;gap:10px}
+.ag-art{background:var(--surface-2);border:1px solid var(--border-strong);border-radius:14px;padding:12px}
+.ag-art b{font-size:13px;display:block}
+.ag-artsize{display:block;font-size:11px;color:var(--text-mute);margin:4px 0 6px}
+.ag-artprev{font-size:11.5px;line-height:1.7;color:var(--text-mute);max-height:88px;overflow:hidden;border-right:2px solid var(--border-strong);padding-right:8px;margin-bottom:8px}
 .ag-badge{display:inline-block;min-width:17px;background:var(--danger);color:#fff;border-radius:999px;font-size:10px;padding:1px 5px;margin-inline-start:4px}
 .ag-badge:empty,.ag-badge.zero{display:none}
 @media(max-width:700px){.ag-goal{flex-direction:column}.ag-start{width:100%}}
 </style>
 <div class="ag-screen" id="agScreen" aria-hidden="true">
   <div class="ag-top">
-    <div class="ag-title">مساحة الوكلاء</div>
+    <div class="ag-title">الوكلاء</div>
     <button class="ag-x" id="agClose" aria-label="إغلاق">✕</button>
   </div>
   <div class="ag-body">
@@ -2683,6 +2688,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     {id:'writer',n:'كاتب محتوى',f:'محتوى وكتابة',d:'هيكل مقال وعناوين ولغة بسيطة وطول محدد ودعوة لاتخاذ إجراء.',g:['اكتب مقال ٦٠٠ كلمة عن خدمات الطاقة الشمسية للمصانع وجهّزه كملف Word.','اكتب وصف خدمة من ١٥٠ كلمة لصفحة موقع، بلغة بسيطة وبدون مبالغات.']}
   ];
   var agExpert='';
+  var agArts={};
   function expName(id){ for(var i=0;i<AG_LIB.length;i++){ if(AG_LIB[i].id===id)return AG_LIB[i].n; } return ''; }
   function expById(id){ for(var i=0;i<AG_LIB.length;i++){ if(AG_LIB[i].id===id)return AG_LIB[i]; } return null; }
   var agTab='home', agBusy=false, agTask=null;
@@ -2815,12 +2821,79 @@ document.addEventListener('DOMContentLoaded',authInit);
     h+='</div></div>';
     return h;
   }
+  function agKeepArts(taskId,arts){
+    if(!taskId||!arts||!arts.length)return;
+    var cur=agArts[taskId]||[];
+    arts.forEach(function(a){
+      var key=JSON.stringify([a.type,a.kind||'',a.title||'',a.url||'',(a.content||'').length]);
+      var seen=cur.some(function(x){return JSON.stringify([x.type,x.kind||'',x.title||'',x.url||'',(x.content||'').length])===key;});
+      if(!seen)cur.push(a);
+    });
+    agArts[taskId]=cur;
+  }
+  function agBytes(n){ n=Number(n)||0; return n<1024?(n+' بايت'):(n<1048576?(Math.round(n/1024)+' كيلو'):(Math.round(n/1048576)+' ميجا')); }
+  function agExt(a){ if(a.kind==='xlsx')return 'csv'; if(a.kind==='docx')return 'doc'; return 'pdf'; }
+  function agBuildPdf(a){
+    var box=document.createElement('div');
+    box.style.cssText='font-family:Cairo,Arial,sans-serif;direction:rtl;padding:24px;line-height:1.9;color:#111';
+    box.innerHTML='<h2 style="margin:0 0 14px">'+esc(a.title||'ملف')+'</h2>'+
+      String(a.content||'').split(/\n+/).map(function(l){
+        l=l.trim(); if(!l)return '';
+        if(l.length<50&&!/[.،:؛]$/.test(l))return '<h3 style="margin:16px 0 6px;font-size:15px">'+esc(l)+'</h3>';
+        return '<p style="margin:0 0 8px;font-size:13px">'+esc(l)+'</p>';
+      }).join('');
+    return box;
+  }
+  function agDownload(a){
+    try{
+      if(a.type==='image'&&a.url){ window.open(a.url,'_blank'); return; }
+      var name=(a.title||'ملف').replace(/[\\/:*?"<>|]/g,' ').slice(0,60);
+      var content=String(a.content||'');
+      if(a.kind==='xlsx'){
+        var csv='\ufeff'+content.split('\n').map(function(r){return r.split(/\s*\|\s*|\t|,/).map(function(c){return '"'+String(c).replace(/"/g,'""')+'"';}).join(',');}).join('\n');
+        var b=new Blob([csv],{type:'text/csv;charset=utf-8'});
+        agSaveBlob(b,name+'.csv'); return;
+      }
+      if(window.html2pdf){
+        var box=agBuildPdf(a);
+        box.style.position='fixed'; box.style.top='-10000px'; box.style.width='760px'; document.body.appendChild(box);
+        window.html2pdf().set({margin:10,filename:name+'.pdf',image:{type:'jpeg',quality:.95},html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4'},pagebreak:{mode:['css','legacy']}}).from(box).save().then(function(){ box.remove(); }).catch(function(){ box.remove(); var b2=new Blob([content],{type:'text/plain;charset=utf-8'}); agSaveBlob(b2,name+'.txt'); });
+        return;
+      }
+      var b3=new Blob([content],{type:'text/plain;charset=utf-8'});
+      agSaveBlob(b3,name+'.txt');
+    }catch(e){ toast('تعذّر تنزيل الملف.'); }
+  }
+  function agSaveBlob(b,name){
+    var u=URL.createObjectURL(b), el=document.createElement('a');
+    el.href=u; el.download=name; document.body.appendChild(el); el.click(); el.remove();
+    setTimeout(function(){URL.revokeObjectURL(u);},30000);
+    toast('بدأ تنزيل: '+name);
+  }
+  function renderAgArts(taskId,host){
+    var arts=agArts[taskId]||[];
+    if(!arts.length)return;
+    var wrap=document.createElement('div');
+    wrap.className='ag-arts';
+    wrap.innerHTML=arts.map(function(a,i){
+      if(a.type==='image')return '<div class="ag-art"><b>'+(a.title?'صورة: '+esc(a.title):'صورة')+'</b><img src="'+esc(a.url)+'" style="max-width:100%;border-radius:10px;margin-top:8px"><button class="ag-act" data-art="'+i+'" style="margin-top:8px">فتح الصورة</button></div>';
+      var size=(String(a.content||'').length*2);
+      return '<div class="ag-art"><b>'+esc(a.title||'ملف')+'</b><span class="ag-artsize">'+agExt(a).toUpperCase()+' · '+agBytes(size)+'</span>'+
+        '<div class="ag-artprev">'+esc(String(a.content||'').slice(0,300))+'</div>'+
+        '<button class="ag-act" data-art="'+i+'">تنزيل الملف</button></div>';
+    }).join('');
+    host.appendChild(wrap);
+    wrap.querySelectorAll('[data-art]').forEach(function(b){
+      b.onclick=function(){ agDownload(arts[+b.getAttribute('data-art')]); };
+    });
+  }
   function renderTask(t){
     agTask=t;
     var host=$('#agCurrent');
     if(!t){host.innerHTML='';return;}
     host.innerHTML=taskHtml(t);
     bindActs(host);
+    renderAgArts(t.id,host);
   }
   function bindActs(scope){
     scope.querySelectorAll('[data-approve]').forEach(function(b){
@@ -2838,6 +2911,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     try{
       for(var i=0;i<12;i++){
         var r=await agApi('run',{task_id:taskId,expert:(agTask&&agTask.expert)||agExpert||''});
+        agKeepArts(taskId,r.artifacts);
         renderTask(r.task);
         if(r.task.status==='done'||r.task.status==='waiting_approval'||r.task.status==='failed')break;
         await sleep(200);
@@ -2869,6 +2943,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     setStartState(true);
     try{
       var r=await agApi('plan',{goal:goal,expert:agExpert||''});
+      agKeepArts(r.task.id,r.artifacts);
       renderTask(r.task);
       agTabTo('home');
       await runLoop(r.task.id);

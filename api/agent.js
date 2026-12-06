@@ -750,17 +750,30 @@ async function runAgentMode(req, res, body, userId, auth) {
       const fin = await agLoad(userId, loaded.task.id);
       return res.status(200).json({ task: agOut(fin.task, fin.steps) });
     }
-    if (step.needs_approval && !step.approved) {
-      await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
-      await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
-      const wait = await agLoad(userId, loaded.task.id);
-      return res.status(200).json({ task: agOut(wait.task, wait.steps), waiting: true });
-    }
     if (step.tool === 'site_write') {
       const sArgs = step.args || {};
       const act = sArgs.action || null;
       if (!act) {
-        const prep = agWriteAction(sArgs);
+        let label = String(sArgs.label || '').trim();
+        try {
+          const rawList = await siteCall(ctx, 'list');
+          const jl = JSON.parse(rawList);
+          const labels = ((jl && jl.connections) || []).map(c => c.label);
+          if (labels.length && labels.indexOf(label) === -1) {
+            if (labels.length === 1) label = labels[0];
+            else {
+              await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: 'حدد الموقع المربوط المطلوب. المتاح: ' + labels.join('، '), updated_at: new Date().toISOString() });
+              const fl = await agLoad(userId, loaded.task.id);
+              return res.status(200).json({ task: agOut(fl.task, fl.steps) });
+            }
+          }
+          if (!labels.length) {
+            await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: 'مفيش موقع مربوط. اربط موقعك الأول من الشات أو من صفحة الربط، وبعدها اطلب التعديل.', updated_at: new Date().toISOString() });
+            const fl2 = await agLoad(userId, loaded.task.id);
+            return res.status(200).json({ task: agOut(fl2.task, fl2.steps) });
+          }
+        } catch (e) {}
+        const prep = agWriteAction(Object.assign({}, sArgs, { label: label }));
         if (prep.error) {
           await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: prep.error, updated_at: new Date().toISOString() });
           const f0 = await agLoad(userId, loaded.task.id);
@@ -796,6 +809,12 @@ async function runAgentMode(req, res, body, userId, auth) {
       if (!after2.steps.some(s => s.status === 'pending' || s.status === 'waiting_approval')) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'done', updated_at: new Date().toISOString() });
       const fin3 = await agLoad(userId, loaded.task.id);
       return res.status(200).json({ task: agOut(fin3.task, fin3.steps) });
+    }
+    if (step.needs_approval && !step.approved) {
+      await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
+      await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
+      const wait = await agLoad(userId, loaded.task.id);
+      return res.status(200).json({ task: agOut(wait.task, wait.steps), waiting: true });
     }
     await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'running', updated_at: new Date().toISOString() });
     await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'running', updated_at: new Date().toISOString() });
