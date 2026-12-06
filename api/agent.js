@@ -578,7 +578,7 @@ function agMetaStep(steps) { return (steps || []).find(x => x.tool === AG_MEMBER
 function agMembers(steps) {
   const m = agMetaStep(steps);
   const list = (m && m.args && Array.isArray(m.args.list)) ? m.args.list : [];
-  return list.map(x => ({ email: String(x.email || '').toLowerCase(), role: x.role === 'approver' ? 'approver' : 'viewer' }));
+  return list.map(x => ({ email: String(x.email || '').toLowerCase(), role: x.role === 'approver' ? 'approver' : (x.role === 'owner' ? 'owner' : 'viewer') }));
 }
 function agRoleOf(steps, email, ownerId, userId) {
   if (ownerId && userId && ownerId === userId) return 'owner';
