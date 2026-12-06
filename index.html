@@ -2657,30 +2657,89 @@ document.addEventListener('DOMContentLoaded',authInit);
   function $(s,r){return (r||document).querySelector(s);}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
-  async function agToken(){
-    try{
-      var c=getSupabaseClient();
-      var r=await c.auth.getSession();
-      var s=r&&r.data&&r.data.session;
-      if(s&&s.access_token)return s.access_token;
-      var a=await c.auth.signInAnonymously();
-      if(a&&a.data&&a.data.session)return a.data.session.access_token;
-      return null;
-    }catch(e){return null;}
+  var agAnonClient=null, agAnonKey='sb-yovia-agent-anon';
+  function agSbCfg(){
+    if(window.__agSbCfg)return window.__agSbCfg;
+    var url='',key='',sc=document.querySelectorAll('script:not([src])');
+    for(var i=0;i<sc.length;i++){
+      var t=sc[i].textContent||'';
+      if(t.indexOf('.supabase.co')>=0){
+        var m=t.match(/https:\/\/[a-z0-9]+\.supabase\.co/);
+        var k=t.match(/sb_publishable_[A-Za-z0-9_-]+/);
+        if(m&&k){url=m[0];key=k[0];break;}
+      }
+    }
+    window.__agSbCfg={url:url,key:key};return window.__agSbCfg;
   }
-  function needLogin(){
-    var e=new Error('سجّل الدخول أولًا ثم أعد المحاولة.');
+  function agStoredSession(){
+    try{
+      for(var i=0;i<localStorage.length;i++){
+        var k=localStorage.key(i)||'';
+        if(k===agAnonKey)continue;
+        if(/^sb-.*-auth-token$/.test(k)){
+          var v=JSON.parse(localStorage.getItem(k)||'null');
+          var s=v&&v.currentSession?v.currentSession:v;
+          if(s&&s.access_token)return s;
+        }
+      }
+    }catch(e){}
+    return null;
+  }
+  function agAnon(){
+    if(agAnonClient)return agAnonClient;
+    if(!window.supabase||!window.supabase.createClient)return null;
+    var c=agSbCfg();if(!c.url||!c.key)return null;
+    try{agAnonClient=window.supabase.createClient(c.url,c.key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey:agAnonKey}});}catch(e){agAnonClient=null;}
+    return agAnonClient;
+  }
+  async function agToken(){
+    var s=agStoredSession();
+    if(s&&s.access_token){
+      var exp=(s.expires_at||0)*1000;
+      if(!exp||exp>Date.now()+30000)return s.access_token;
+      await sleep(900);
+      var s2=agStoredSession();
+      if(s2&&s2.access_token)return s2.access_token;
+      return s.access_token;
+    }
+    try{
+      var c=agAnon();
+      if(c){
+        var r=await c.auth.getSession();
+        var a=r&&r.data&&r.data.session;
+        if(a&&a.access_token)return a.access_token;
+        var n=await c.auth.signInAnonymously();
+        var b=n&&n.data&&n.data.session;
+        if(b&&b.access_token)return b.access_token;
+      }
+    }catch(e){}
+    return null;
+  }
+  function needLogin(msg){
+    var e=new Error(msg||'سجّل الدخول أولًا ثم أعد المحاولة.');
     e.needLogin=true;return e;
   }
-  async function agApi(action,extra){
-    var token=await agToken();
-    if(!token)throw needLogin();
+  async function agCall(action,extra,token){
     var body=Object.assign({mode:'agent',action:action},extra||{});
     var res=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(body)});
     var data={};try{data=await res.json();}catch(e){}
-    if(res.status===401)throw needLogin();
-    if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
-    return data;
+    return {res:res,data:data};
+  }
+  async function agApi(action,extra){
+    var token=await agToken();
+    if(!token)throw needLogin('سجّل الدخول أولًا ثم أعد المحاولة.');
+    var r=await agCall(action,extra,token);
+    if(r.res.status===401){
+      await sleep(900);
+      var t2=await agToken();
+      if(t2&&t2!==token)r=await agCall(action,extra,t2);
+    }
+    if(r.res.status===401){
+      if(r.data&&r.data.need_login===false)throw new Error(r.data.error||'الجلسة غير صالحة. حدّث الصفحة.');
+      throw needLogin((r.data&&r.data.error)||'سجّل الدخول أولًا ثم أعد المحاولة.');
+    }
+    if(!r.res.ok)throw new Error((r.data&&r.data.error)||('HTTP '+r.res.status));
+    return r.data;
   }
   var ST={pending:['قيد الانتظار',''],running:['ينفّذ الآن','run'],waiting_approval:['بانتظار موافقتك','wait'],done:['تم','done'],failed:['فشل','fail']};
   function chip(s){var x=ST[s]||['—',''];return '<span class="ag-chip '+x[1]+'">'+x[0]+'</span>';}

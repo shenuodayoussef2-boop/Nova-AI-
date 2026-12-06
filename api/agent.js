@@ -591,10 +591,13 @@ function agArgs(t, a, ctx) {
     const k = String(x.kind || x.type || '');
     x.kind = ['pdf', 'docx', 'xlsx'].indexOf(k) >= 0 ? k : 'pdf';
     x.title = String(x.title || x.name || goal || 'ملف').slice(0, 120);
-    let c = String(x.content || x.body || x.text || '');
-    if (c.trim().length < 60) {
+    let c = String(x.content || x.body || x.text || '').trim();
+    if (c.length < 400) {
       const prev = String((ctx && ctx.prev) || '').trim();
-      c = 'الهدف: ' + goal + '\n\n' + (prev ? 'نتائج الخطوات السابقة:\n' + prev : 'لا توجد نتائج سابقة.');
+      const head = 'الهدف: ' + goal + '\n\n';
+      const outline = c ? 'المطلوب في الملف: ' + c + '\n\n' : '';
+      const data = prev ? 'البيانات المجمّعة من الخطوات السابقة:\n' + prev : 'لا توجد بيانات مجمّعة.';
+      c = head + outline + data;
     }
     x.content = c.slice(0, 60000);
   }
@@ -605,21 +608,30 @@ async function agExec(step, artifacts, userId, ctx) {
   const a = agArgs(t, step.args || {}, ctx);
   if (t === 'kb_search') return await kbLookup(String(a.query || (ctx && ctx.goal) || ''));
   if (t === 'read_page') {
-    let u = agUrlFrom(a);
-    if (!u) {
-      const all = agAllUrls((ctx && ctx.prev) || '');
-      const i = (ctx && ctx.readIdx) || 0;
-      u = all[i] || all[0] || '';
+    const all = agAllUrls((ctx && ctx.prev) || '');
+    const start = (ctx && ctx.readIdx) || 0;
+    const cands = [];
+    const direct = agUrlFrom(a);
+    if (direct) cands.push(direct);
+    for (let k = 0; k < all.length; k++) {
+      const u2 = all[(start + k) % all.length];
+      if (cands.indexOf(u2) < 0) cands.push(u2);
     }
-    if (!u) {
+    if (!cands.length) {
       const q = String(a.query || a.title || (ctx && ctx.goal) || '').trim();
       if (q) {
-        const s = await webSearch(q.slice(0, 200));
-        u = (s && Array.isArray(s.results) && s.results[0] && s.results[0].url) || agFirstUrl(JSON.stringify(s || ''));
+        const sr = await webSearch(q.slice(0, 200));
+        agAllUrls(JSON.stringify((sr && sr.results) || [])).slice(0, 3).forEach(u3 => { if (cands.indexOf(u3) < 0) cands.push(u3); });
       }
     }
-    if (!u) return 'مفيش رابط صالح أقرأه في الخطوة دي.';
-    return await readPage(u);
+    if (!cands.length) return 'مفيش رابط صالح أقرأه في الخطوة دي.';
+    let last = '';
+    for (const cand of cands.slice(0, 3)) {
+      const txt = await readPage(cand);
+      if (txt && txt !== 'invalid url' && txt !== 'blocked url' && txt.length > 120 && !/^\s*(400|403|404|500|502|503)\b/.test(txt) && !/Bad Request|Forbidden|Not Found/i.test(txt.slice(0, 80))) return txt;
+      last = txt || last;
+    }
+    return last || 'مفيش صفحة قابلة للقراءة في الخطوة دي.';
   }
   if (AG_TOOLS[t]) return await runTool(t, a, artifacts, userId, ctx);
   return 'أداة غير معروفة: ' + t;
