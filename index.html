@@ -1249,6 +1249,15 @@ function addFiles(list){
    API — النداء الحقيقي
    ============================================================ */
 async function readFileAsText(file){
+  if(/^image\//.test(file.type||'')){
+    if(file.size>3500*1024)return `[صورة كبيرة: ${file.name} — ${fmtSize(file.size)}. اضغطها قبل الرفع.]`;
+    return new Promise(resolve=>{
+      const r=new FileReader();
+      r.onload=()=>resolve('[[img:'+String(r.result)+']]');
+      r.onerror=()=>resolve(`[صورة مرفقة: ${file.name} — ${fmtSize(file.size)}]`);
+      r.readAsDataURL(file);
+    });
+  }
   if(file.size>500*1024)return `[ملف كبير: ${file.name} — ${fmtSize(file.size)}]`;
   const isText=/\.(txt|md|csv|json|js|ts|jsx|tsx|html|css|py|java|cpp|php|xml|yml|yaml|log|sql)$/i.test(file.name);
   if(!isText)return `[ملف مرفق: ${file.name} — ${fmtSize(file.size)}]`;

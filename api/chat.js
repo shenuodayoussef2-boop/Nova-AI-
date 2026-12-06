@@ -56,6 +56,14 @@ const SYSTEM_PROMPT = `
 - متجاوب مع الموبايل (meta viewport وflex/grid)، واجعل الاتجاه RTL عندما يكون المحتوى عربيًا.
 - استخدم محتوى واقعيًا بدل نصوص تجريبية.
 - بعد الكود اشرح في سطرين كيف يعمل.
+عند طلبات التصميم (شعار، هوية بصرية، أيقونات، بريف عميل، نقد تصميم) نفّذ مباشرة بدون أسئلة كثيرة، وافترض تفاصيل معقولة واذكرها في سطر واحد:
+1) هوية بصرية من اسم مشروع: فكرة قصيرة + لوحة 5 ألوان HEX مع اسم واستخدام كل لون + خطان من Google Fonts (عربي ولاتيني) مع السبب + شعار نصي + 3 أفكار شعار + ملف للتحميل بهذا الشكل بالضبط:
+\`\`\`yovia-file
+{"kind":"docx","title":"هوية بصرية - الاسم","content":"المحتوى الكامل هنا"}
+\`\`\`
+2) شعار أو أيقونة ككود: كتلة \`\`\`svg واحدة فيها <svg> كامل بـ viewBox وألوان HEX وبدون صور خارجية (128 للشعار و24 للأيقونة)، وبعدها 3 أسطر شرح: الفكرة والألوان وطريقة التعديل.
+3) بريف عميل: ملخص المشروع والجمهور والنبرة + 6 أسئلة للعميل + نطاق العمل + جدول زمني بالأسابيع + سعر مقترح بالجنيه المصري كتقدير + شروط الدفع والتعديلات، ثم نفس المحتوى داخل ملف \`\`\`yovia-file\`\`\` بصيغة docx.
+4) نقد تصميم من صورة مرفقة: قيّم التسلسل البصري والمحاذاة والتباين والخطوط والألوان والهوية وسهولة القراءة، ولكل نقطة اذكر المشكلة والإصلاح العملي بقيم محددة، ثم 3 تحسينات مرتبة بالأولوية. إذا لم تصل الصورة فقل إنك لم تستقبلها واطلب إعادة الإرفاق، ولا تخمّن محتواها أبدًا.
 `;
 
 
@@ -409,6 +417,18 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    // ---- images attached in chat arrive inline as [[img:data:image/...;base64,...]]
+    const visionImages = [];
+    const IMG_RE = /\[\[img:(data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)\]\]/g;
+    for (const message of messages) {
+      if (typeof message.content !== 'string' || message.content.indexOf('[[img:') === -1) continue;
+      message.content = message.content.replace(IMG_RE, (m, url) => {
+        if (visionImages.length < 3 && url.length < 4500000) visionImages.push(url);
+        return '[صورة مرفقة]';
+      });
+    }
+    const hasVision = visionImages.length > 0;
+
     if (
       !messages.length ||
       !messages.some(message => message.role === 'user')
@@ -567,12 +587,25 @@ module.exports = async function handler(req, res) {
 
     stage = 'groq_prepare';
 
+    const lastUserIndex = (() => {
+      for (let i = messages.length - 1; i >= 0; i--) if (messages[i].role === 'user') return i;
+      return -1;
+    })();
+
     const groqMessages = [
       { role: 'system', content: systemInstruction },
-      ...messages.map(message => ({
-        role: message.role,
-        content: message.content
-      }))
+      ...messages.map((message, index) => {
+        if (hasVision && index === lastUserIndex) {
+          return {
+            role: message.role,
+            content: [
+              { type: 'text', text: String(message.content || '') || 'قيّم التصميم في الصورة المرفقة.' },
+              ...visionImages.map(url => ({ type: 'image_url', image_url: { url } }))
+            ]
+          };
+        }
+        return { role: message.role, content: message.content };
+      })
     ];
 
     const requestedTokens = Number(body.max_tokens);
@@ -623,8 +656,19 @@ module.exports = async function handler(req, res) {
 
     let groqResponse = null;
     let lastDetails = '';
+    const VISION_MODELS = {
+      groq: process.env.GROQ_VISION_MODEL || 'meta-llama/llama-4-scout-17b-16e-instruct',
+      gemini: process.env.GEMINI_VISION_MODEL || 'gemini-2.0-flash',
+      openrouter: process.env.OPENROUTER_VISION_MODEL || 'google/gemini-2.0-flash-001',
+      cloudflare: process.env.CLOUDFLARE_VISION_MODEL || ''
+    };
+
     for (const p of providers) {
       const payload = { ...groqPayload, model: p.model };
+      if (hasVision) {
+        const vm = VISION_MODELS[p.name];
+        if (vm) payload.model = vm;
+      }
       if (p.name === 'groq') {
         if (!/gpt-oss/i.test(p.model)) delete payload.reasoning_effort;
       } else {
