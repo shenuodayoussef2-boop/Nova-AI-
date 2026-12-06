@@ -1158,15 +1158,21 @@ module.exports = async function handler(req, res) {
       if (n > 15) return res.status(429).json({ error: 'خلصت رسايلك المجانية كضيف. سجّل حساب مجاني وكمّل 🚀' });
     }
 
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+
     // فحص حد الباقة للمسجلين (الضيوف لهم منطقهم فوق)
     if (userId) {
-      const lim = await planLimitCheck(userId);
-      if (lim && lim.ok === false) {
-        return res.status(429).json({ error: lim.error || 'وصلت للحد اليومي لباقتك. الحد بيتجدد بكرة.' });
+      // القراءة بس (شاشة الاستخدام وقائمة المهام) ممنوعة تخصم رسالة وممنوعة تتقفل عند الحد:
+      // check_message_limit بيخصم رسالة كل نداء، فبنعدّي القراءة من غير خصم ولا حجب.
+      const readOnly = body && body.mode === 'agent' &&
+        ['usage', 'list', 'get', 'tasks'].indexOf(String(body.action || 'list')) !== -1;
+      if (!readOnly) {
+        const lim = await planLimitCheck(userId);
+        if (lim && lim.ok === false) {
+          return res.status(429).json({ error: lim.error || 'وصلت للحد اليومي لباقتك. الحد بيتجدد بكرة.' });
+        }
       }
     }
-
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
 
     // وضع الوكلاء: نفس الدالة، مسار منفصل
     if (body && body.mode === 'agent') {
