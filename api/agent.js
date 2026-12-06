@@ -494,6 +494,167 @@ async function planLimitCheck(userId) {
   } catch (e) { console.error('plan limit', e && e.message); return null; }
 }
 
+/* ============================================================
+   وضع الوكلاء — خطة ثم تنفيذ خطوة بخطوة بموافقات
+   يعمل داخل نفس الدالة (لا ملف api جديد)
+   ============================================================ */
+const AG_TOOLS = { web_search: 1, read_page: 1, kb_search: 1, create_file: 1, generate_image: 1, calculate: 1 };
+const AG_APPROVAL = { create_file: 1, generate_image: 1 };
+
+function agH(extra) {
+  return Object.assign({ apikey: KB_KEY, Authorization: 'Bearer ' + KB_KEY, 'Content-Type': 'application/json' }, extra || {});
+}
+async function agSelect(path) {
+  if (!KB_KEY || !SUPABASE_URL) return null;
+  const r = await fetch(SUPABASE_URL + '/rest/v1/' + path, { headers: agH() });
+  if (!r.ok) return null;
+  return await r.json().catch(() => null);
+}
+async function agInsert(table, rows) {
+  if (!KB_KEY || !SUPABASE_URL) return null;
+  const r = await fetch(SUPABASE_URL + '/rest/v1/' + table, { method: 'POST', headers: agH({ Prefer: 'return=representation' }), body: JSON.stringify(rows) });
+  if (!r.ok) return null;
+  const j = await r.json().catch(() => null);
+  return Array.isArray(j) ? j[0] : j;
+}
+async function agPatch(table, filter, row) {
+  if (!KB_KEY || !SUPABASE_URL) return false;
+  const r = await fetch(SUPABASE_URL + '/rest/v1/' + table + '?' + filter, { method: 'PATCH', headers: agH({ Prefer: 'return=minimal' }), body: JSON.stringify(row) });
+  return r.ok;
+}
+async function agLoad(userId, taskId) {
+  const t = await agSelect('yovia_agent_tasks?id=eq.' + encodeURIComponent(taskId) + '&user_id=eq.' + encodeURIComponent(userId) + '&select=id,goal,status,created_at');
+  if (!t || !t[0]) return null;
+  const steps = await agSelect('yovia_agent_steps?task_id=eq.' + encodeURIComponent(taskId) + '&select=id,idx,title,tool,args,status,needs_approval,approved,output&order=idx.asc');
+  return { task: t[0], steps: steps || [] };
+}
+function agOut(t, steps) {
+  return {
+    id: t.id, goal: t.goal, status: t.status, created_at: t.created_at,
+    steps: (steps || []).map(s => ({ id: s.id, idx: s.idx, title: s.title, tool: s.tool, status: s.status, needs_approval: !!s.needs_approval, approved: !!s.approved, output: s.output || '' }))
+  };
+}
+function agJson(txt) {
+  let s = String(txt || '');
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a >= 0 && b > a) s = s.slice(a, b + 1);
+  try { return JSON.parse(s); } catch (e) { return null; }
+}
+const AG_PLANNER = [
+  'أنت مخطط مهام تنفيذية. حوّل هدف المستخدم إلى خطوات مرقّمة قابلة للتنفيذ بأدوات محددة فقط.',
+  'الأدوات المسموحة: web_search (بحث في الويب), read_page (قراءة صفحة), kb_search (قاعدة معرفة المستخدم), create_file (إنشاء ملف PDF أو Word أو Excel), generate_image (توليد صورة), calculate (حساب رياضي).',
+  'أعد JSON فقط بهذا الشكل: {"steps":[{"title":"...","tool":"web_search","args":{"query":"..."},"needs_approval":false}]}',
+  'قواعد: من 3 إلى 6 خطوات، كل خطوة أداة واحدة. لا تخترع أرقامًا ولا نتائج. أي خطوة تنشئ ملفًا أو صورة اجعل needs_approval=true. اكتب العناوين بالعربية باختصار. الهدف من المستخدم: '
+].join('\n');
+
+async function agPlan(goal) {
+  const msg = await groq([{ role: 'system', content: AG_PLANNER }, { role: 'user', content: String(goal).slice(0, 1200) }], false, null, 900);
+  const j = agJson(msg && msg.content);
+  const raw = (j && Array.isArray(j.steps)) ? j.steps : [];
+  const steps = raw.slice(0, 6).map((s, i) => {
+    const tool = String(s && s.tool || '').trim();
+    const t = AG_TOOLS[tool] ? tool : 'web_search';
+    const args = (s && typeof s.args === 'object' && s.args) ? s.args : {};
+    return {
+      idx: i + 1,
+      title: String(s && s.title || ('الخطوة ' + (i + 1))).slice(0, 160),
+      tool: t,
+      args: args,
+      needs_approval: !!(s && s.needs_approval) || !!AG_APPROVAL[t]
+    };
+  });
+  return steps;
+}
+async function agExec(step, artifacts, userId, ctx) {
+  const a = step.args || {};
+  const t = String(step.tool || '');
+  if (t === 'kb_search') return await kbLookup(String(a.query || ''));
+  if (AG_TOOLS[t]) return await runTool(t, a, artifacts, userId, ctx);
+  return 'أداة غير معروفة: ' + t;
+}
+async function runAgentMode(req, res, body, userId, auth) {
+  const action = String(body.action || 'list');
+  if (!userId) return res.status(401).json({ error: 'وضع الوكلاء يحتاج تسجيل الدخول.' });
+  if (!KB_KEY || !SUPABASE_URL) return res.status(500).json({ error: 'إعدادات قاعدة البيانات ناقصة على الخادم.' });
+  const ctx = { links: [], auth: auth || '', host: req.headers['x-forwarded-host'] || req.headers.host };
+
+  if (action === 'plan') {
+    const goal = String(body.goal || '').trim();
+    if (!goal) return res.status(400).json({ error: 'اكتب الهدف أولًا.' });
+    let steps = [];
+    try { steps = await agPlan(goal); } catch (e) { steps = []; }
+    if (!steps.length) steps = [{ idx: 1, title: 'بحث في الويب عن الهدف', tool: 'web_search', args: { query: goal.slice(0, 180) }, needs_approval: false }];
+    const task = await agInsert('yovia_agent_tasks', { user_id: userId, goal: goal.slice(0, 2000), status: 'planned' });
+    if (!task || !task.id) return res.status(500).json({ error: 'تعذّر حفظ المهمة. تأكد من إنشاء الجداول (SQL المرفق).' });
+    await agInsert('yovia_agent_steps', steps.map(s => ({ task_id: task.id, idx: s.idx, title: s.title, tool: s.tool, args: s.args, needs_approval: s.needs_approval, status: 'pending', approved: false })));
+    const loaded = await agLoad(userId, task.id);
+    return res.status(200).json({ task: agOut(loaded.task, loaded.steps) });
+  }
+
+  if (action === 'list') {
+    const tasks = await agSelect('yovia_agent_tasks?user_id=eq.' + encodeURIComponent(userId) + '&select=id,goal,status,created_at&order=created_at.desc&limit=30');
+    const waiting = await agSelect('yovia_agent_tasks?user_id=eq.' + encodeURIComponent(userId) + '&status=eq.waiting_approval&select=id&limit=100');
+    return res.status(200).json({ tasks: tasks || [], waiting: (waiting || []).length });
+  }
+
+  if (action === 'state') {
+    const loaded = await agLoad(userId, String(body.task_id || ''));
+    if (!loaded) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+    return res.status(200).json({ task: agOut(loaded.task, loaded.steps) });
+  }
+
+  if (action === 'approve') {
+    const loaded = await agLoad(userId, String(body.task_id || ''));
+    if (!loaded) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+    const stepId = String(body.step_id || '');
+    const target = loaded.steps.find(s => s.id === stepId);
+    if (!target) return res.status(404).json({ error: 'الخطوة غير موجودة.' });
+    await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(stepId), { approved: true, status: 'pending', updated_at: new Date().toISOString() });
+    await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'running', updated_at: new Date().toISOString() });
+    const again = await agLoad(userId, loaded.task.id);
+    return res.status(200).json({ task: agOut(again.task, again.steps) });
+  }
+
+  if (action === 'run') {
+    const loaded = await agLoad(userId, String(body.task_id || ''));
+    if (!loaded) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+    const step = loaded.steps.filter(s => s.status === 'pending' || s.status === 'waiting_approval').sort((x, y) => x.idx - y.idx)[0];
+    if (!step) {
+      const allDone = loaded.steps.every(s => s.status === 'done');
+      if (allDone) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'done', updated_at: new Date().toISOString() });
+      const fin = await agLoad(userId, loaded.task.id);
+      return res.status(200).json({ task: agOut(fin.task, fin.steps) });
+    }
+    if (step.needs_approval && !step.approved) {
+      await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
+      await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
+      const wait = await agLoad(userId, loaded.task.id);
+      return res.status(200).json({ task: agOut(wait.task, wait.steps), waiting: true });
+    }
+    await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'running', updated_at: new Date().toISOString() });
+    await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'running', updated_at: new Date().toISOString() });
+    const artifacts = [];
+    let out = '';
+    try {
+      const r = await agExec(step, artifacts, userId, ctx);
+      out = (typeof r === 'string') ? r : JSON.stringify(r);
+    } catch (e) {
+      out = 'تعذّر تنفيذ الخطوة: ' + ((e && e.message) || 'خطأ');
+      await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: out.slice(0, 4000), updated_at: new Date().toISOString() });
+      const bad = await agLoad(userId, loaded.task.id);
+      return res.status(200).json({ task: agOut(bad.task, bad.steps), artifacts });
+    }
+    await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'done', output: String(out).slice(0, 4000), updated_at: new Date().toISOString() });
+    const after = await agLoad(userId, loaded.task.id);
+    const pendingLeft = after.steps.some(s => s.status === 'pending' || s.status === 'waiting_approval');
+    if (!pendingLeft) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'done', updated_at: new Date().toISOString() });
+    const fin2 = await agLoad(userId, loaded.task.id);
+    return res.status(200).json({ task: agOut(fin2.task, fin2.steps), artifacts, links: ctx.links });
+  }
+
+  return res.status(400).json({ error: 'action غير معروف' });
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   try {
@@ -522,6 +683,11 @@ module.exports = async function handler(req, res) {
       if (lim && lim.ok === false) {
         return res.status(429).json({ error: lim.error || 'وصلت للحد اليومي لباقتك. الحد بيتجدد بكرة.' });
       }
+    }
+
+    // وضع الوكلاء: نفس الدالة، مسار منفصل
+    if (body && body.mode === 'agent') {
+      return await runAgentMode(req, res, body, userId, req.headers.authorization || '');
     }
 
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});

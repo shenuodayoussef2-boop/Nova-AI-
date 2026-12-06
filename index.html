@@ -2570,5 +2570,256 @@ document.addEventListener('DOMContentLoaded',authInit);
   schedule();
 })();
 </script>
+<style>
+.ag-screen{position:fixed;inset:0;z-index:120;background:var(--bg);display:none;flex-direction:column;font-family:inherit;color:var(--text)}
+.ag-screen.open{display:flex}
+.ag-top{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--border);background:var(--bg-elev)}
+.ag-title{font-size:16px;font-weight:700;flex:1}
+.ag-x{background:var(--surface-2);border:1px solid var(--border);color:var(--text-dim);width:34px;height:34px;border-radius:10px;cursor:pointer;font-size:15px}
+.ag-x:hover{color:var(--text)}
+.ag-body{flex:1;overflow:auto;padding:18px;padding-bottom:86px}
+.ag-panel{display:none;max-width:1000px;margin:0 auto}
+.ag-panel.active{display:block}
+.ag-hero{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:22px}
+.ag-hero h2{font-size:19px;margin:0 0 14px}
+.ag-goal{display:flex;gap:10px;align-items:flex-start}
+.ag-goal textarea{flex:1;background:var(--surface-2);border:1px solid var(--border-strong);color:var(--text);border-radius:var(--r-md);padding:12px 14px;font:inherit;font-size:14px;resize:vertical;min-height:56px}
+.ag-goal textarea:focus{outline:none;border-color:var(--brand-b)}
+.ag-start{background:var(--accent-grad);color:#fff;border:0;border-radius:var(--r-md);padding:12px 22px;font:inherit;font-weight:700;cursor:pointer;white-space:nowrap}
+.ag-start:disabled{opacity:.5;cursor:default}
+.ag-experts{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin-top:16px}
+.ag-exp{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-md);padding:12px;cursor:pointer;text-align:start}
+.ag-exp:hover{border-color:var(--border-strong);background:var(--surface-3)}
+.ag-exp b{display:block;font-size:13.5px;margin-bottom:4px}
+.ag-exp span{font-size:12px;color:var(--text-mute);line-height:1.5}
+.ag-cur{margin-top:18px}
+.ag-task{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px;margin-bottom:14px}
+.ag-task h3{font-size:14.5px;margin:0 0 4px;font-weight:700}
+.ag-task .ag-goal-txt{font-size:12.5px;color:var(--text-dim);margin:0 0 12px;line-height:1.6}
+.ag-steps{display:flex;flex-direction:column;gap:8px}
+.ag-step{display:flex;gap:10px;align-items:flex-start;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 12px}
+.ag-num{width:24px;height:24px;flex:0 0 24px;border-radius:50%;background:var(--surface-3);display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--text-dim)}
+.ag-step-body{flex:1;min-width:0}
+.ag-step-body b{font-size:13px;font-weight:600;display:block;margin-bottom:3px}
+.ag-step-out{font-size:11.5px;color:var(--text-mute);white-space:pre-wrap;max-height:120px;overflow:auto;line-height:1.6;margin-top:4px}
+.ag-chip{font-size:10.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--border-strong);color:var(--text-dim);white-space:nowrap}
+.ag-chip.wait{color:var(--warn);border-color:rgba(201,161,74,.5);background:rgba(201,161,74,.1)}
+.ag-chip.run{color:#7aa7d0;border-color:rgba(122,167,208,.5);background:rgba(122,167,208,.1)}
+.ag-chip.done{color:var(--ok);border-color:rgba(77,158,122,.5);background:rgba(77,158,122,.1)}
+.ag-chip.fail{color:var(--danger);border-color:rgba(201,96,96,.5);background:rgba(201,96,96,.1)}
+.ag-act{background:var(--accent-grad);color:#fff;border:0;border-radius:9px;padding:6px 12px;font:inherit;font-size:11.5px;font-weight:700;cursor:pointer}
+.ag-act.ghost{background:transparent;border:1px solid var(--border-strong);color:var(--text-dim)}
+.ag-empty{color:var(--text-mute);font-size:13px;text-align:center;padding:34px 10px}
+.ag-bottom{position:fixed;inset-inline:0;bottom:0;display:flex;background:var(--bg-elev);border-top:1px solid var(--border);padding:8px 12px calc(8px + var(--sab))}
+.ag-tab{flex:1;background:transparent;border:0;color:var(--text-mute);font:inherit;font-size:12.5px;padding:9px 0;border-radius:10px;cursor:pointer;position:relative}
+.ag-tab.active{color:var(--text);background:var(--surface-2)}
+.ag-badge{display:inline-block;min-width:17px;background:var(--danger);color:#fff;border-radius:999px;font-size:10px;padding:1px 5px;margin-inline-start:4px}
+.ag-badge:empty,.ag-badge.zero{display:none}
+@media(max-width:700px){.ag-goal{flex-direction:column}.ag-start{width:100%}}
+</style>
+<div class="ag-screen" id="agScreen" aria-hidden="true">
+  <div class="ag-top">
+    <div class="ag-title">الوكلاء</div>
+    <button class="ag-x" id="agClose" aria-label="إغلاق">✕</button>
+  </div>
+  <div class="ag-body">
+    <section class="ag-panel active" data-agp="home">
+      <div class="ag-hero">
+        <h2>ماذا تريد أن ينجز الوكيل اليوم؟</h2>
+        <div class="ag-goal">
+          <textarea id="agGoal" rows="2" placeholder="اكتب هدفك… مثال: ابحث عن أفضل ٣ موردين لمضخات المياه في جدة وجهّز ملف مقارنة"></textarea>
+          <button class="ag-start" id="agStart">ابدأ</button>
+        </div>
+        <div class="ag-experts" id="agExperts"></div>
+      </div>
+      <div class="ag-cur" id="agCurrent"></div>
+    </section>
+    <section class="ag-panel" data-agp="approvals"><div id="agApprovals"></div></section>
+    <section class="ag-panel" data-agp="tasks"><div id="agTasks"></div></section>
+  </div>
+  <div class="ag-bottom">
+    <button class="ag-tab active" data-agt="home">الوكلاء</button>
+    <button class="ag-tab" data-agt="approvals">الموافقات <span class="ag-badge zero" id="agBadge">0</span></button>
+    <button class="ag-tab" data-agt="tasks">المهام</button>
+  </div>
+</div>
+<script>
+(function(){
+  var AG_EXPERTS=[
+    {t:'خطة عمل',g:'جهّز خطة عمل من ٥ خطوات لمشروع صغير في مجال المقاولات، مع جدول زمني ومخاطر متوقعة وملف PDF بالخطة.'},
+    {t:'بحث سوق',g:'ابحث في الويب عن أكبر ٣ منافسين في مجال حلول الذكاء الاصطناعي في مصر، ولخّص أسعارهم وما يميز كل واحد في ملف Word.'},
+    {t:'مقارنة موردين',g:'قارن بين ٣ موردين لمضخات المياه في السعودية من حيث السعر والضمان ومدة التوريد، وجهّز جدول Excel بالمقارنة.'},
+    {t:'تحليل بيانات',g:'جهّز قالب Excel لتحليل مصاريف شهرية: بنود المصروف، المخطط، الفرق عن الشهر السابق.'},
+    {t:'مقال تعريفي',g:'اكتب مقالًا تعريفيًا عن خدمة استشارات الطاقة الشمسية للمصانع، ٦٠٠ كلمة، وجهّزه كملف Word.'},
+    {t:'صورة تسويقية',g:'ولّد صورة تسويقية لمكتب هندسي حديث بإضاءة نهارية، أسلوب واقعي، بدون نصوص داخل الصورة.'}
+  ];
+  var agTab='home', agBusy=false, agTask=null;
+  function $(s,r){return (r||document).querySelector(s);}
+  function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function sleep(ms){return new Promise(function(r){setTimeout(r,ms);});}
+  async function agApi(action,extra){
+    var token=null;try{token=await getYoviaAccessToken();}catch(e){}
+    var body=Object.assign({mode:'agent',action:action},extra||{});
+    var res=await fetch('/api/agent',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},token?{'Authorization':'Bearer '+token}:{}),body:JSON.stringify(body)});
+    var data={};try{data=await res.json();}catch(e){}
+    if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
+    return data;
+  }
+  var ST={pending:['قيد الانتظار',''],running:['ينفّذ الآن','run'],waiting_approval:['بانتظار موافقتك','wait'],done:['تم','done'],failed:['فشل','fail']};
+  function chip(s){var x=ST[s]||['—',''];return '<span class="ag-chip '+x[1]+'">'+x[0]+'</span>';}
+  function taskHtml(t,opts){
+    opts=opts||{};
+    var h='<div class="ag-task" data-task="'+esc(t.id)+'">';
+    h+='<h3>'+esc(t.goal.length>90?t.goal.slice(0,90)+'…':t.goal)+'</h3>';
+    h+='<p class="ag-goal-txt">'+esc(t.goal)+'</p><div class="ag-steps">';
+    (t.steps||[]).forEach(function(s){
+      h+='<div class="ag-step"><div class="ag-num">'+s.idx+'</div><div class="ag-step-body">';
+      h+='<b>'+esc(s.title)+'</b>'+chip(s.status);
+      if(s.output)h+='<div class="ag-step-out">'+esc(s.output.slice(0,600))+'</div>';
+      if(s.status==='waiting_approval'&&!s.approved){
+        h+='<div style="margin-top:8px;display:flex;gap:8px"><button class="ag-act" data-approve="'+esc(s.id)+'" data-taskid="'+esc(t.id)+'">موافقة وتنفيذ</button>';
+        h+='<button class="ag-act ghost" data-skip="'+esc(s.id)+'" data-taskid="'+esc(t.id)+'">تخطّي</button></div>';
+      }
+      h+='</div></div>';
+    });
+    h+='</div></div>';
+    return h;
+  }
+  function renderTask(t){
+    agTask=t;
+    var host=$('#agCurrent');
+    if(!t){host.innerHTML='';return;}
+    host.innerHTML=taskHtml(t);
+    bindActs(host);
+  }
+  function bindActs(scope){
+    scope.querySelectorAll('[data-approve]').forEach(function(b){
+      b.onclick=function(){approveStep(b.getAttribute('data-taskid'),b.getAttribute('data-approve'));};
+    });
+    scope.querySelectorAll('[data-skip]').forEach(function(b){
+      b.onclick=function(){skipStep(b.getAttribute('data-taskid'),b.getAttribute('data-skip'));};
+    });
+    scope.querySelectorAll('[data-open-task]').forEach(function(b){
+      b.onclick=function(){openTask(b.getAttribute('data-open-task'));};
+    });
+  }
+  async function runLoop(taskId){
+    if(agBusy)return; agBusy=true; setStartState(true);
+    try{
+      for(var i=0;i<12;i++){
+        var r=await agApi('run',{task_id:taskId});
+        renderTask(r.task);
+        if(r.task.status==='done'||r.task.status==='waiting_approval'||r.task.status==='failed')break;
+        await sleep(200);
+      }
+    }catch(e){ toast(e.message); }
+    agBusy=false; setStartState(false); refreshBadge();
+  }
+  function setStartState(busy){
+    var b=$('#agStart'); if(!b)return;
+    b.disabled=busy; b.textContent=busy?'يعمل…':'ابدأ';
+  }
+  function toast(msg){
+    var t=document.createElement('div');
+    t.textContent=msg;
+    t.style.cssText='position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:var(--surface-3);color:var(--text);border:1px solid var(--border-strong);padding:10px 16px;border-radius:12px;z-index:200;font-size:13px';
+    document.body.appendChild(t); setTimeout(function(){t.remove();},4000);
+  }
+  async function startGoal(goal){
+    goal=String(goal||'').trim(); if(!goal){toast('اكتب الهدف أولًا.');return;}
+    setStartState(true);
+    try{
+      var r=await agApi('plan',{goal:goal});
+      renderTask(r.task);
+      agTabTo('home');
+      await runLoop(r.task.id);
+    }catch(e){ setStartState(false); toast(e.message); }
+  }
+  async function approveStep(taskId,stepId){
+    try{ var r=await agApi('approve',{task_id:taskId,step_id:stepId}); renderTask(r.task); agTabTo('home'); await runLoop(taskId); }
+    catch(e){ toast(e.message); }
+  }
+  async function skipStep(taskId,stepId){
+    try{ await agApi('approve',{task_id:taskId,step_id:stepId}); await runLoop(taskId); }
+    catch(e){ toast(e.message); }
+  }
+  async function openTask(id){
+    try{ var r=await agApi('state',{task_id:id}); renderTask(r.task); agTabTo('home'); }
+    catch(e){ toast(e.message); }
+  }
+  async function loadApprovals(){
+    var host=$('#agApprovals'); host.innerHTML='<div class="ag-empty">جارٍ التحميل…</div>';
+    try{
+      var l=await agApi('list');
+      var waiting=(l.tasks||[]).filter(function(t){return t.status==='waiting_approval';});
+      if(!waiting.length){host.innerHTML='<div class="ag-empty">لا موافقات معلّقة. كل ما يحتاج قرارك سيظهر هنا.</div>';return;}
+      var html='';
+      for(var i=0;i<waiting.length;i++){
+        var st=await agApi('state',{task_id:waiting[i].id});
+        html+=taskHtml(st.task);
+      }
+      host.innerHTML=html; bindActs(host);
+    }catch(e){ host.innerHTML='<div class="ag-empty">'+esc(e.message)+'</div>'; }
+  }
+  async function loadTasks(){
+    var host=$('#agTasks'); host.innerHTML='<div class="ag-empty">جارٍ التحميل…</div>';
+    try{
+      var l=await agApi('list');
+      var ts=l.tasks||[];
+      if(!ts.length){host.innerHTML='<div class="ag-empty">لا مهام بعد. ابدأ من شاشة الوكلاء.</div>';return;}
+      host.innerHTML=ts.map(function(t){
+        var st={planned:'مخطّطة',running:'تعمل',waiting_approval:'بانتظار موافقة',done:'تمت',failed:'فشلت'}[t.status]||t.status;
+        return '<div class="ag-task"><h3>'+esc(t.goal.slice(0,80))+'</h3><p class="ag-goal-txt">'+esc(st)+'</p><button class="ag-act" data-open-task="'+esc(t.id)+'">افتح</button></div>';
+      }).join('');
+      bindActs(host);
+    }catch(e){ host.innerHTML='<div class="ag-empty">'+esc(e.message)+'</div>'; }
+  }
+  async function refreshBadge(){
+    try{
+      var l=await agApi('list');
+      var n=l.waiting||0, b=$('#agBadge');
+      if(b){ b.textContent=n; b.className='ag-badge'+(n?'':' zero'); }
+    }catch(e){}
+  }
+  function agTabTo(name){
+    agTab=name;
+    document.querySelectorAll('.ag-tab').forEach(function(b){ b.classList.toggle('active',b.getAttribute('data-agt')===name); });
+    document.querySelectorAll('.ag-panel').forEach(function(p){ p.classList.toggle('active',p.getAttribute('data-agp')===name); });
+    if(name==='approvals')loadApprovals();
+    if(name==='tasks')loadTasks();
+  }
+  function openScreen(){
+    $('#agScreen').classList.add('open');
+    $('#agScreen').setAttribute('aria-hidden','false');
+    refreshBadge();
+    if(!agTask&&!$('#agExperts').children.length)renderExperts();
+  }
+  function closeScreen(){ $('#agScreen').classList.remove('open'); $('#agScreen').setAttribute('aria-hidden','true'); }
+  function renderExperts(){
+    $('#agExperts').innerHTML=AG_EXPERTS.map(function(e,i){
+      return '<div class="ag-exp" data-exp="'+i+'"><b>'+esc(e.t)+'</b><span>'+esc(e.g.slice(0,70))+'…</span></div>';
+    }).join('');
+    $('#agExperts').querySelectorAll('[data-exp]').forEach(function(el){
+      el.onclick=function(){ var e=AG_EXPERTS[+el.getAttribute('data-exp')]; $('#agGoal').value=e.g; $('#agGoal').focus(); };
+    });
+  }
+  document.addEventListener('DOMContentLoaded',function(){
+    var sb=document.querySelector('.side-bottom');
+    if(sb&&!document.getElementById('agentsBtn')){
+      var b=document.createElement('button');
+      b.className='side-item'; b.id='agentsBtn';
+      b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/><path d="M19 4l.8 2.2L22 7l-2.2.8L19 10l-.8-2.2L16 7l2.2-.8z"/></svg><span>الوكلاء</span>';
+      b.onclick=openScreen;
+      sb.insertBefore(b,sb.firstChild);
+    }
+    renderExperts();
+    $('#agClose').onclick=closeScreen;
+    $('#agStart').onclick=function(){ startGoal($('#agGoal').value); };
+    document.querySelectorAll('.ag-tab').forEach(function(b){ b.onclick=function(){ agTabTo(b.getAttribute('data-agt')); }; });
+  });
+  window.yoviaAgentsOpen=openScreen;
+})();
+</script>
+
 </body>
 </html>
