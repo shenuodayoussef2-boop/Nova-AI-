@@ -5,6 +5,7 @@
 // Optional env: TAVILY_API_KEY (free at tavily.com) for real web search
 // Needs: GROQ_API_KEY, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY (same as chat.js)
 
+const crypto = require('crypto');
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
@@ -498,8 +499,8 @@ async function planLimitCheck(userId) {
    وضع الوكلاء — خطة ثم تنفيذ خطوة بخطوة بموافقات
    يعمل داخل نفس الدالة (لا ملف api جديد)
    ============================================================ */
-const AG_TOOLS = { web_search: 1, read_page: 1, kb_search: 1, create_file: 1, generate_image: 1, calculate: 1 };
-const AG_APPROVAL = { create_file: 1, generate_image: 1 };
+const AG_TOOLS = { web_search: 1, read_page: 1, kb_search: 1, create_file: 1, generate_image: 1, calculate: 1, site_write: 1 };
+const AG_APPROVAL = { create_file: 1, generate_image: 1, site_write: 1 };
 const AG_EXPERT_SYS = {
   accountant: 'أنت محاسب ممارس. خطط بمهام محاسبية: تجميع الأرقام من مصدرها، مطابقة الأرصدة، تصنيف البنود، حساب الضريبة والاستقطاع، ثم قيود اليومية والقوائم. في أي مخرج: جداول واضحة بالأرقام، وكل رقم بجانبه مصدره، وأي رقم غير مؤكد اكتب إنه غير مؤكد ولا تخترعه.',
   lawyer: 'أنت مستشار قانوني. خطط بمهام: تحديد النظام الواجب التطبيق، جمع النصوص والمواد ذات الصلة، تحليل الوقائع، بيان المخاطر، ثم التوصية. اكتب صياغة محافظة، وفرّق بين ما هو نص نظامي وما هو رأي، وأضف في النهاية تنبيهًا أن هذا ليس استشارة قانونية ملزمة.',
@@ -534,6 +535,36 @@ async function agPatch(table, filter, row) {
   const r = await fetch(SUPABASE_URL + '/rest/v1/' + table + '?' + filter, { method: 'PATCH', headers: agH({ Prefer: 'return=minimal' }), body: JSON.stringify(row) });
   return r.ok;
 }
+async function agPatchRows(table, filter, row) {
+  if (!KB_KEY || !SUPABASE_URL) return null;
+  const r = await fetch(SUPABASE_URL + '/rest/v1/' + table + '?' + filter, { method: 'PATCH', headers: agH({ Prefer: 'return=representation' }), body: JSON.stringify(row) });
+  if (!r.ok) return null;
+  const j = await r.json().catch(() => null);
+  return Array.isArray(j) && j.length ? j : null;
+}
+function agHashAction(a) {
+  return crypto.createHash('sha256').update(JSON.stringify({ label: a.label, method: a.method, path: a.path, payload: (a.payload === undefined ? null : a.payload) })).digest('hex');
+}
+function agWriteAction(args) {
+  const label = String(args.label || '').trim();
+  const method = String(args.method || 'POST').toUpperCase();
+  const path = String(args.path || '');
+  const payload = (args.payload === undefined ? null : args.payload);
+  const summary = String(args.summary || '').slice(0, 300);
+  if (!label) return { error: 'مفيش اتصال محدد للتعديل.' };
+  if (['POST', 'PUT', 'PATCH', 'DELETE'].indexOf(method) === -1) return { error: 'نوع العملية غير مسموح.' };
+  if (path.charAt(0) !== '/' || path.indexOf('//') === 0 || path.length > 400) return { error: 'مسار غير صالح.' };
+  let pj = '';
+  try { pj = JSON.stringify(payload === null ? null : payload); } catch (e) { return { error: 'بيانات غير صالحة.' }; }
+  if (pj && pj.length > 20000) return { error: 'البيانات كبيرة.' };
+  const action = { label: label, method: method, path: path, payload: payload, summary: summary, expires_at: new Date(Date.now() + 10 * 60000).toISOString() };
+  action.hash = agHashAction(action);
+  const preview = ['تعديل على موقعك — محتاج موافقتك', 'الاتصال: ' + label, 'العملية: ' + method + ' ' + path,
+    'هيتغير: ' + (summary || 'تنفيذ الطلب ده على الموقع'), 'البيانات اللي هتتبعت:',
+    (pj || '(بدون بيانات)').slice(0, 700), 'الموافقة تنفّذ الطلب ده مرة واحدة بس، وصلاحيتها ١٠ دقايق.',
+    'كود الطلب: ' + action.hash.slice(0, 8)].join('\n');
+  return { action: action, preview: preview };
+}
 async function agLoad(userId, taskId) {
   const q = 'yovia_agent_tasks?id=eq.' + encodeURIComponent(taskId) + '&user_id=eq.' + encodeURIComponent(userId);
   let t = await agSelect(q + '&select=id,goal,status,created_at,expert');
@@ -556,7 +587,8 @@ function agJson(txt) {
 }
 const AG_PLANNER = [
   'أنت مخطط مهام تنفيذية. حوّل هدف المستخدم إلى خطوات مرقّمة قابلة للتنفيذ بأدوات محددة فقط.',
-  'الأدوات المسموحة: web_search (بحث في الويب), read_page (قراءة صفحة), kb_search (قاعدة معرفة المستخدم), create_file (إنشاء ملف PDF أو Word أو Excel), generate_image (توليد صورة), calculate (حساب رياضي).',
+  'الأدوات المسموحة: web_search (بحث في الويب), read_page (قراءة صفحة), kb_search (قاعدة معرفة المستخدم), create_file (إنشاء ملف PDF أو Word أو Excel), generate_image (توليد صورة), calculate (حساب رياضي), site_write (تنفيذ تعديل على موقع المستخدم المربوط بعد موافقته).',
+  'لو الهدف تعديل على موقع المستخدم المربوط: استخدم site_write بخطوة واحدة مع args {label, method, path, payload, summary}. اكتب summary بالعربي يشرح بالظبط إيه اللي هيتغير، وحط البيانات الكاملة في payload. متخترعش مسارات أو بيانات من عندك.',
   'أعد JSON فقط بهذا الشكل: {"steps":[{"title":"...","tool":"web_search","args":{"query":"..."},"needs_approval":false}]}',
   'قواعد: من 3 إلى 6 خطوات، كل خطوة أداة واحدة. لا تخترع أرقامًا ولا نتائج. أي خطوة تنشئ ملفًا أو صورة اجعل needs_approval=true. اكتب العناوين بالعربية باختصار. الهدف من المستخدم: '
 ].join('\n');
@@ -723,6 +755,47 @@ async function runAgentMode(req, res, body, userId, auth) {
       await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
       const wait = await agLoad(userId, loaded.task.id);
       return res.status(200).json({ task: agOut(wait.task, wait.steps), waiting: true });
+    }
+    if (step.tool === 'site_write') {
+      const sArgs = step.args || {};
+      const act = sArgs.action || null;
+      if (!act) {
+        const prep = agWriteAction(sArgs);
+        if (prep.error) {
+          await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: prep.error, updated_at: new Date().toISOString() });
+          const f0 = await agLoad(userId, loaded.task.id);
+          return res.status(200).json({ task: agOut(f0.task, f0.steps) });
+        }
+        await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { args: Object.assign({}, sArgs, { action: prep.action }), output: prep.preview, status: 'waiting_approval', needs_approval: true, updated_at: new Date().toISOString() });
+        await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
+        const w0 = await agLoad(userId, loaded.task.id);
+        return res.status(200).json({ task: agOut(w0.task, w0.steps), waiting: true });
+      }
+      if (!step.approved) {
+        await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'waiting_approval', updated_at: new Date().toISOString() });
+        const w1 = await agLoad(userId, loaded.task.id);
+        return res.status(200).json({ task: agOut(w1.task, w1.steps), waiting: true });
+      }
+      const refuse = async (why) => {
+        await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: why, updated_at: new Date().toISOString() });
+        const f1 = await agLoad(userId, loaded.task.id);
+        return res.status(200).json({ task: agOut(f1.task, f1.steps) });
+      };
+      if (Date.parse(act.expires_at) < Date.now()) return await refuse('انتهت صلاحية الموافقة (١٠ دقايق). اطلب التعديل تاني.');
+      if (agHashAction(act) !== act.hash) return await refuse('الطلب اتغيّر بعد الموافقة، مرفوض.');
+      const claimed = await agPatchRows('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id) + '&approved=eq.true&status=in.(pending,waiting_approval)', { status: 'executing', updated_at: new Date().toISOString() });
+      if (!claimed) return await refuse('الطلب ده اتنفّذ أو اتقفل قبل كده. لو محتاج تنفّذه تاني اطلب تعديل جديد.');
+      const raw = await siteCall(ctx, 'site_write', { label: act.label, method: act.method, path: act.path, payload: act.payload });
+      let j = null; try { j = JSON.parse(raw); } catch (e) {}
+      const ok = !!(j && j.ok);
+      const out = ok
+        ? ('تم التنفيذ على ' + String(j.target || act.label) + ' — رد الموقع (' + j.status + '): ' + String(j.body || '').slice(0, 1200))
+        : ('الموقع رفض الطلب: ' + String((j && j.error) || raw).slice(0, 600));
+      await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: ok ? 'done' : 'failed', output: out.slice(0, 4000), updated_at: new Date().toISOString() });
+      const after2 = await agLoad(userId, loaded.task.id);
+      if (!after2.steps.some(s => s.status === 'pending' || s.status === 'waiting_approval')) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'done', updated_at: new Date().toISOString() });
+      const fin3 = await agLoad(userId, loaded.task.id);
+      return res.status(200).json({ task: agOut(fin3.task, fin3.steps) });
     }
     await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'running', updated_at: new Date().toISOString() });
     await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'running', updated_at: new Date().toISOString() });
