@@ -573,10 +573,41 @@ async function agLoad(userId, taskId) {
   const steps = await agSelect('yovia_agent_steps?task_id=eq.' + encodeURIComponent(taskId) + '&select=id,idx,title,tool,args,status,needs_approval,approved,output&order=idx.asc');
   return { task: t[0], steps: steps || [] };
 }
+const AG_MEMBERS = '__members';
+function agMetaStep(steps) { return (steps || []).find(x => x.tool === AG_MEMBERS) || null; }
+function agMembers(steps) {
+  const m = agMetaStep(steps);
+  const list = (m && m.args && Array.isArray(m.args.list)) ? m.args.list : [];
+  return list.map(x => ({ email: String(x.email || '').toLowerCase(), role: x.role === 'approver' ? 'approver' : 'viewer' }));
+}
+function agRoleOf(steps, email, ownerId, userId) {
+  if (ownerId && userId && ownerId === userId) return 'owner';
+  const e = String(email || '').toLowerCase();
+  if (!e) return '';
+  const hit = agMembers(steps).find(x => x.email === e);
+  return hit ? hit.role : '';
+}
+async function agLoadById(taskId) {
+  let t = await agSelect('yovia_agent_tasks?id=eq.' + encodeURIComponent(taskId) + '&select=id,user_id,goal,status,created_at,expert');
+  if (!t) t = await agSelect('yovia_agent_tasks?id=eq.' + encodeURIComponent(taskId) + '&select=id,user_id,goal,status,created_at');
+  if (!t || !t[0]) return null;
+  const steps = await agSelect('yovia_agent_steps?task_id=eq.' + encodeURIComponent(taskId) + '&select=id,idx,title,tool,args,status,needs_approval,approved,output&order=idx.asc');
+  return { task: t[0], steps: steps || [] };
+}
+async function agSharedTaskIds(email) {
+  if (!email) return [];
+  const rows = await agSelect('yovia_agent_steps?tool=eq.' + encodeURIComponent(AG_MEMBERS) + '&select=task_id,args&limit=500');
+  return (rows || []).filter(r => agMembers([{ tool: AG_MEMBERS, args: r.args }]).some(m => m.email === email)).map(r => r.task_id);
+}
+let AG_ME = { userId: '', email: '' };
 function agOut(t, steps) {
+  const me = AG_ME || {};
   return {
     id: t.id, goal: t.goal, status: t.status, created_at: t.created_at, expert: t.expert || '',
-    steps: (steps || []).map(s => ({ id: s.id, idx: s.idx, title: s.title, tool: s.tool, status: s.status, needs_approval: !!s.needs_approval, approved: !!s.approved, output: s.output || '' }))
+    owner_me: !!(me.userId && t.user_id === me.userId),
+    role: agRoleOf(steps, me.email, t.user_id, me.userId),
+    members: agMembers(steps).filter(m => m.role !== 'owner'),
+    steps: (steps || []).filter(s => String(s.tool || '').indexOf('__') !== 0).map(s => ({ id: s.id, idx: s.idx, title: s.title, tool: s.tool, status: s.status, needs_approval: !!s.needs_approval, approved: !!s.approved, output: s.output || '' }))
   };
 }
 function agJson(txt) {
@@ -764,10 +795,11 @@ async function agNightRun(res) {
   }
   return res.status(200).json({ ok: true, night: report, seconds: Math.round((Date.now() - started) / 1000) });
 }
-async function runAgentMode(req, res, body, userId, auth) {
+async function runAgentMode(req, res, body, userId, auth, userEmail) {
   const action = String(body.action || 'list');
   if (!userId) return res.status(401).json({ error: 'سجّل الدخول أولًا لتستخدم الوكلاء.', need_login: true });
   if (!KB_KEY || !SUPABASE_URL) return res.status(500).json({ error: 'إعدادات قاعدة البيانات ناقصة على الخادم.' });
+  AG_ME = { userId: userId, email: userEmail || '' };
   const ctx = { links: [], auth: auth || '', host: req.headers['x-forwarded-host'] || req.headers.host, goal: '', prev: '' };
 
   if (action === 'plan') {
@@ -787,6 +819,7 @@ async function runAgentMode(req, res, body, userId, auth) {
     if (!task || !task.id) task = await agInsert('yovia_agent_tasks', { user_id: userId, goal: goal.slice(0, 2000), status: 'planned' });
     if (!task || !task.id) return res.status(500).json({ error: 'تعذّر حفظ المهمة. تأكد من إنشاء الجداول (SQL المرفق).' });
     await agInsert('yovia_agent_steps', steps.map(s => ({ task_id: task.id, idx: s.idx, title: s.title, tool: s.tool, args: s.args, needs_approval: s.needs_approval, status: 'pending', approved: false })));
+    await agInsert('yovia_agent_steps', [{ task_id: task.id, idx: 0, title: 'members', tool: AG_MEMBERS, args: { list: (userEmail ? [{ email: userEmail, role: 'owner' }] : []) }, needs_approval: false, status: 'meta', approved: true }]);
     const loaded = await agLoad(userId, task.id);
     return res.status(200).json({ task: agOut(loaded.task, loaded.steps) });
   }
@@ -839,21 +872,51 @@ async function runAgentMode(req, res, body, userId, auth) {
     return res.status(200).json({ usage: me, owner: owner });
   }
 
+  if (action === 'share') {
+    const loadedS = await agLoadById(String(body.task_id || ''));
+    if (!loadedS) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+    if (loadedS.task.user_id !== userId) return res.status(403).json({ error: 'المشاركة من صاحب المهمة بس.' });
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$/.test(email)) return res.status(400).json({ error: 'اكتب إيميل صحيح.' });
+    const role = body.role === 'approver' ? 'approver' : 'viewer';
+    const list = agMembers(loadedS.steps);
+    const at = list.findIndex(x => x.email === email);
+    if (at >= 0) list[at].role = role; else list.push({ email: email, role: role });
+    const meta = agMetaStep(loadedS.steps);
+    const args = Object.assign({}, (meta && meta.args) || {}, { list: list });
+    if (meta) await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(meta.id), { args: args, updated_at: new Date().toISOString() });
+    else await agInsert('yovia_agent_steps', { task_id: loadedS.task.id, idx: 0, title: 'members', tool: AG_MEMBERS, args: args, needs_approval: false, status: 'meta', approved: true });
+    const againS = await agLoadById(loadedS.task.id);
+    return res.status(200).json({ task: agOut(againS.task, againS.steps), members: agMembers(againS.steps) });
+  }
+
   if (action === 'list') {
     const tasks = await agSelect('yovia_agent_tasks?user_id=eq.' + encodeURIComponent(userId) + '&select=id,goal,status,created_at&order=created_at.desc&limit=30');
     const waiting = await agSelect('yovia_agent_tasks?user_id=eq.' + encodeURIComponent(userId) + '&status=eq.waiting_approval&select=id&limit=100');
-    return res.status(200).json({ tasks: tasks || [], waiting: (waiting || []).length });
+    let shared = [];
+    try {
+      const ids = (await agSharedTaskIds(userEmail)).filter(Boolean);
+      if (ids.length) {
+        const rows = await agSelect('yovia_agent_tasks?id=in.(' + ids.slice(0, 40).map(encodeURIComponent).join(',') + ')&select=id,goal,status,created_at&order=created_at.desc');
+        shared = (rows || []).map(r => Object.assign({}, r, { shared: true }));
+      }
+    } catch (e) {}
+    return res.status(200).json({ tasks: tasks || [], shared: shared, waiting: (waiting || []).length });
   }
 
   if (action === 'state') {
-    const loaded = await agLoad(userId, String(body.task_id || ''));
+    const loaded = await agLoadById(String(body.task_id || ''));
     if (!loaded) return res.status(404).json({ error: 'المهمة غير موجودة.' });
-    return res.status(200).json({ task: agOut(loaded.task, loaded.steps) });
+    const role = agRoleOf(loaded.steps, userEmail, loaded.task.user_id, userId);
+    if (!role) return res.status(403).json({ error: 'مش مسموح لك تشوف المهمة دي.' });
+    return res.status(200).json({ task: agOut(loaded.task, loaded.steps), role: role });
   }
 
   if (action === 'approve') {
-    const loaded = await agLoad(userId, String(body.task_id || ''));
+    const loaded = await agLoadById(String(body.task_id || ''));
     if (!loaded) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+    const roleA = agRoleOf(loaded.steps, userEmail, loaded.task.user_id, userId);
+    if (roleA !== 'owner' && roleA !== 'approver') return res.status(403).json({ error: 'الموافقة لصاحب المهمة أو اللي اتحدد كموافق بس.' });
     const stepId = String(body.step_id || '');
     const target = loaded.steps.find(s => s.id === stepId);
     if (!target) return res.status(404).json({ error: 'الخطوة غير موجودة.' });
@@ -864,8 +927,11 @@ async function runAgentMode(req, res, body, userId, auth) {
   }
 
   if (action === 'run') {
-    const loaded = await agLoad(userId, String(body.task_id || ''));
+    const loaded = await agLoadById(String(body.task_id || ''));
     if (!loaded) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+    const roleR = agRoleOf(loaded.steps, userEmail, loaded.task.user_id, userId);
+    if (!roleR) return res.status(403).json({ error: 'مش مسموح لك تشغّل المهمة دي.' });
+    if (roleR === 'viewer') return res.status(403).json({ error: 'مشاهدة فقط: مش مسموح لك تشغّل أو توافق على خطوات المهمة دي.' });
     const step = loaded.steps.filter(s => s.status === 'pending' || s.status === 'waiting_approval').sort((x, y) => x.idx - y.idx)[0];
     if (!step) {
       const allDone = loaded.steps.every(s => s.status === 'done');
@@ -978,11 +1044,13 @@ module.exports = async function handler(req, res) {
   try {
     const auth = req.headers.authorization || '';
     let userId = '';
+    let userEmail = '';
     if (auth) {
       const who = await fetch(SUPABASE_URL + '/auth/v1/user', { headers: { apikey: SUPABASE_KEY, Authorization: auth } });
       if (!who.ok) return res.status(401).json({ error: 'جلسة غير صالحة. حدّث الصفحة.' });
       const whoJson = await who.json().catch(() => ({}));
       userId = (whoJson && whoJson.id) || '';
+      userEmail = String((whoJson && whoJson.email) || '').toLowerCase();
     } else {
       // زائر بدون تسجيل: مسموح بحد يومي بسيط لكل IP (best effort)
       globalThis.__guestHits = globalThis.__guestHits || new Map();
@@ -1007,7 +1075,7 @@ module.exports = async function handler(req, res) {
 
     // وضع الوكلاء: نفس الدالة، مسار منفصل
     if (body && body.mode === 'agent') {
-      return await runAgentMode(req, res, body, userId, req.headers.authorization || '');
+      return await runAgentMode(req, res, body, userId, req.headers.authorization || '', userEmail);
     }
     const history = (Array.isArray(body.messages) ? body.messages : [])
       .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())

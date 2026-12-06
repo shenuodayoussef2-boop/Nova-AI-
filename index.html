@@ -2628,6 +2628,8 @@ document.addEventListener('DOMContentLoaded',authInit);
 .ag-exchip b{cursor:pointer;opacity:.6}
 .ag-night{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-mute);margin:0 0 10px}
 .ag-night input{width:16px;height:16px;accent-color:var(--accent,#6ea8fe)}
+.ag-sharebar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 4px}
+.ag-mem{font-size:11px;color:var(--text-mute)}
 .ag-usec{margin-bottom:16px}
 .ag-usec-t{font-size:12.5px;color:var(--text-mute);margin:0 0 8px}
 .ag-ugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
@@ -2821,12 +2823,15 @@ document.addEventListener('DOMContentLoaded',authInit);
     var h='<div class="ag-task" data-task="'+esc(t.id)+'">';
     h+='<h3>'+esc(t.goal.length>90?t.goal.slice(0,90)+'…':t.goal)+'</h3>';
     if(t.expert&&expName(t.expert))h+='<div class="ag-exchip">الخبير: '+esc(expName(t.expert))+'</div>';
+    if(t.role&&t.role!=='owner')h+='<div class="ag-exchip">'+(t.role==='approver'?'مشتركة معاك — تقدر توافق':'مشتركة معاك — مشاهدة فقط')+'</div>';
+    if(t.owner_me)h+='<div class="ag-sharebar"><button class="ag-act ghost" data-share="'+esc(t.id)+'">مشاركة المهمة</button>'+
+      ((t.members&&t.members.length)?('<span class="ag-mem">'+t.members.map(function(m){return esc(m.email)+(m.role==='approver'?' (موافق)':' (مشاهدة)');}).join(' · ')+'</span>'):'')+'</div>';
     h+='<p class="ag-goal-txt">'+esc(t.goal)+'</p><div class="ag-steps">';
     (t.steps||[]).forEach(function(s){
       h+='<div class="ag-step"><div class="ag-num">'+s.idx+'</div><div class="ag-step-body">';
       h+='<b>'+esc(s.title)+'</b>'+chip(s.status);
       if(s.output)h+='<div class="ag-step-out">'+esc(agNice(s.output).slice(0,700))+'</div>';
-      if(s.status==='waiting_approval'&&!s.approved){
+      if(s.status==='waiting_approval'&&!s.approved&&t.role!=='viewer'){
         h+='<div style="margin-top:8px;display:flex;gap:8px"><button class="ag-act" data-approve="'+esc(s.id)+'" data-taskid="'+esc(t.id)+'">موافقة وتنفيذ</button>';
         h+='<button class="ag-act ghost" data-skip="'+esc(s.id)+'" data-taskid="'+esc(t.id)+'">تخطّي</button></div>';
       }
@@ -2916,6 +2921,9 @@ document.addEventListener('DOMContentLoaded',authInit);
     scope.querySelectorAll('[data-skip]').forEach(function(b){
       b.onclick=function(){skipStep(b.getAttribute('data-taskid'),b.getAttribute('data-skip'));};
     });
+    scope.querySelectorAll('[data-share]').forEach(function(b){
+      b.onclick=function(){ shareTask(b.getAttribute('data-share')); };
+    });
     scope.querySelectorAll('[data-open-task]').forEach(function(b){
       b.onclick=function(){openTask(b.getAttribute('data-open-task'));};
     });
@@ -2975,6 +2983,18 @@ document.addEventListener('DOMContentLoaded',authInit);
       await runLoop(r.task.id);
     }catch(e){ setStartState(false); if(e&&e.needLogin)loginPrompt(e.message);else showErr(e.message); }
   }
+  async function shareTask(taskId){
+    var email=window.prompt('إيميل الشخص اللي تحب تشارك معاه المهمة:');
+    if(!email)return;
+    email=String(email).trim();
+    if(email.indexOf('@')<0){ showErr('اكتب إيميل صحيح.'); return; }
+    var approver=window.confirm('يديه صلاحية الموافقة كمان؟ موافق = يقدر يوافق، إلغاء = مشاهدة فقط');
+    try{
+      var r=await agApi('share',{task_id:taskId,email:email,role:approver?'approver':'viewer'});
+      renderTask(r.task);
+      toast('اتشاركت مع '+email);
+    }catch(e){ if(e&&e.needLogin)loginPrompt(e.message); else showErr(e.message); }
+  }
   async function approveStep(taskId,stepId){
     try{ var r=await agApi('approve',{task_id:taskId,step_id:stepId}); renderTask(r.task); agTabTo('home'); await runLoop(taskId); }
     catch(e){ toast(e.message); }
@@ -3005,11 +3025,11 @@ document.addEventListener('DOMContentLoaded',authInit);
     var host=$('#agTasks'); host.innerHTML='<div class="ag-empty">جارٍ التحميل…</div>';
     try{
       var l=await agApi('list');
-      var ts=l.tasks||[];
+      var ts=(l.tasks||[]).concat(l.shared||[]);
       if(!ts.length){host.innerHTML='<div class="ag-empty">لا مهام بعد. ابدأ من شاشة الوكلاء.</div>';return;}
       host.innerHTML=ts.map(function(t){
-        var st={planned:'مخطّطة',running:'تعمل',waiting_approval:'بانتظار موافقة',done:'تمت',failed:'فشلت'}[t.status]||t.status;
-        return '<div class="ag-task"><h3>'+esc(t.goal.slice(0,80))+'</h3><p class="ag-goal-txt">'+esc(st)+'</p><button class="ag-act" data-open-task="'+esc(t.id)+'">افتح</button></div>';
+        var st={planned:'مخطّطة',scheduled:'مجدولة',running:'تعمل',waiting_approval:'بانتظار موافقة',done:'تمت',failed:'فشلت'}[t.status]||t.status;
+        return '<div class="ag-task"><h3>'+esc(t.goal.slice(0,80))+'</h3><p class="ag-goal-txt">'+esc(st)+(t.shared?' · مشتركة معاك':'')+'</p><button class="ag-act" data-open-task="'+esc(t.id)+'">افتح</button></div>';
       }).join('');
       bindActs(host);
     }catch(e){ host.innerHTML='<div class="ag-empty">'+esc(e.message)+'</div>'; }
