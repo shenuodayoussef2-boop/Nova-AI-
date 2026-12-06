@@ -685,12 +685,12 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+
     // وضع الوكلاء: نفس الدالة، مسار منفصل
     if (body && body.mode === 'agent') {
       return await runAgentMode(req, res, body, userId, req.headers.authorization || '');
     }
-
-    const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
     const history = (Array.isArray(body.messages) ? body.messages : [])
       .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim())
       .slice(-6)
