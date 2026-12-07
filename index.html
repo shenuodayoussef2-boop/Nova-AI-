@@ -405,6 +405,11 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
 .auth-field input{width:100%;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-md);padding:11px 14px;outline:none;transition:border-color .2s}
 .auth-field input:focus{border-color:var(--brand-b)}
 .auth-field input[type=email],.auth-field input[type=password]{direction:ltr;text-align:left}
+.pw-wrap{position:relative}
+.pw-wrap input{padding-left:44px}
+.pw-eye{position:absolute;left:8px;bottom:6px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:var(--r-md);cursor:pointer;font-size:16px;line-height:1;opacity:.55;transition:opacity .15s,background .15s;color:var(--text-dim)}
+.pw-eye:hover,.pw-eye.on{opacity:1;background:var(--surface-1)}
+.pw-wrap input.revealed{direction:ltr;text-align:left;user-select:text;-webkit-user-select:text}
 .auth-field input#authCode{direction:ltr;text-align:center;letter-spacing:10px;font-size:1.15em;font-weight:600;text-indent:10px}
 .auth-code-hint{text-align:center;color:var(--text-dim);font-size:.85em;margin:0 0 12px;line-height:1.6}
 .auth-submit{width:100%;margin-top:6px;padding:12px;border-radius:var(--r-md);background:var(--accent-grad);color:#fff;font-weight:600}
@@ -446,7 +451,7 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
       <div id="authStepMain">
         <div class="auth-field" id="authNameField" style="display:none"><label for="authName">الاسم</label><input type="text" id="authName" autocomplete="name" placeholder="اسمك"></div>
         <div class="auth-field"><label for="authEmail">الإيميل</label><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"></div>
-        <div class="auth-field" id="authPassField"><label for="authPassword">الباسورد</label><input type="password" id="authPassword" autocomplete="current-password" placeholder="••••••••"></div>
+        <div class="auth-field pw-wrap" id="authPassField"><label for="authPassword">الباسورد</label><input type="password" id="authPassword" autocomplete="current-password" placeholder="••••••••"><button type="button" class="pw-eye" data-for="authPassword" aria-label="إظهار كلمة السر" title="اضغط وامسك لعرض كلمة السر">👁</button></div>
         <button type="submit" class="auth-submit" id="authSubmit">تسجيل الدخول</button>
         <button type="button" class="auth-link" id="authForgot">نسيت الباسورد؟</button>
       </div>
@@ -459,8 +464,8 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
         <button type="button" class="auth-link" id="authBack">رجوع لتسجيل الدخول</button>
       </div>
       <div id="authStepNewPass" style="display:none">
-        <div class="auth-field"><label for="authNewPass">كلمة السر الجديدة</label><input type="password" id="authNewPass" autocomplete="new-password" placeholder="••••••••"></div>
-        <div class="auth-field"><label for="authNewPass2">تكرار كلمة السر</label><input type="password" id="authNewPass2" autocomplete="new-password" placeholder="••••••••"></div>
+        <div class="auth-field pw-wrap"><label for="authNewPass">كلمة السر الجديدة</label><input type="password" id="authNewPass" autocomplete="new-password" placeholder="••••••••"><button type="button" class="pw-eye" data-for="authNewPass" aria-label="إظهار كلمة السر" title="اضغط وامسك لعرض كلمة السر">👁</button></div>
+        <div class="auth-field pw-wrap"><label for="authNewPass2">تكرار كلمة السر</label><input type="password" id="authNewPass2" autocomplete="new-password" placeholder="••••••••"><button type="button" class="pw-eye" data-for="authNewPass2" aria-label="إظهار كلمة السر" title="اضغط وامسك لعرض كلمة السر">👁</button></div>
         <div class="auth-strength"><i id="authStrengthBar"></i></div>
         <div class="auth-strength-label" id="authStrengthLabel"></div>
         <div class="auth-strength-tip" id="authStrengthTip"></div>
@@ -2806,6 +2811,25 @@ async function authInit(){
   AU('authForgot').addEventListener('click',()=>setAuthMode('forgot'));
   AU('authBack').addEventListener('click',()=>{authEmailPending='';setAuthMode('login');});
   AU('authNewPass').addEventListener('input',updateStrength);
+  // زرار العين: يفضح كلمة السر طول ما هو مضغوط، وتقدر تحددها وتنسخها
+  const pwHideAll=()=>document.querySelectorAll('.pw-eye.on').forEach(b=>{
+    b.classList.remove('on');
+    const i=AU(b.getAttribute('data-for'));
+    if(i){i.type='password';i.classList.remove('revealed');}
+  });
+  document.addEventListener('pointerdown',e=>{
+    const b=e.target.closest?e.target.closest('.pw-eye'):null;
+    if(!b)return;
+    e.preventDefault();
+    const i=AU(b.getAttribute('data-for'));
+    if(!i)return;
+    i.type='text';i.classList.add('revealed');
+    try{i.focus({preventScroll:true});i.setSelectionRange(0,i.value.length);}catch(_){}
+    b.classList.add('on');
+  });
+  ['pointerup','pointercancel','blur'].forEach(ev=>document.addEventListener(ev,pwHideAll,true));
+  document.addEventListener('keydown',e=>{if(e.key==='Escape')pwHideAll();});
+  document.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){const b=document.activeElement;if(b&&b.classList&&b.classList.contains('pw-eye'))pwHideAll();}});
   AU('authCode').addEventListener('input',()=>{AU('authCode').value=AU('authCode').value.replace(/\D/g,'').slice(0,6);});
   AU('authResend').addEventListener('click',async()=>{
     if(!authEmailPending)return;
