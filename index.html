@@ -1012,6 +1012,22 @@ function ypostWrap(ctx,text,maxW){
   if(cur)lines.push(cur);
   return lines;
 }
+function ypostDigits(t){return String(t==null?'':t).replace(/[\u0660-\u0669]/g,function(d){return String('\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.indexOf(d));});}
+// كسر السطر المتوازن: لو آخر سطر كلمة واحدة يتيمه، بننزّل كلمة من السطر اللي قبله
+function ypostBalance(ctx,text,maxW){
+  const lines=ypostWrap(ctx,text,maxW);
+  if(lines.length<2)return lines;
+  const last=lines[lines.length-1];
+  if(ctx.measureText(last).width>=maxW*0.32)return lines;
+  const prev=lines[lines.length-2].split(' ').filter(Boolean);
+  if(prev.length<3)return lines;
+  const moved=prev.pop();
+  const cand=moved+' '+last;
+  if(ctx.measureText(cand).width>maxW)return lines;
+  lines[lines.length-2]=prev.join(' ');
+  lines[lines.length-1]=cand;
+  return lines;
+}
 
 function ypostInfoDims(po){
   const s=String((po&&po.size)||'').toLowerCase();
@@ -1042,15 +1058,15 @@ async function ypostDrawInfo(po){
   y+=Math.round(W*.058);
   ctx.fillStyle=ac;ctx.fillRect(W-pad-Math.round(W*.18),y,Math.round(W*.18),Math.max(4,Math.round(W*.010)));
   y+=Math.round(W*.045);
-  const hSize=Math.round(W*.070);
+  const hSize=Math.round(W*.064);
   ctx.font=F(700,hSize);ctx.fillStyle='#ffffff';
-  ypostWrap(ctx,String(po.headline||po.title||''),W-pad*2).slice(0,3).forEach(l=>{ctx.fillText(l,W-pad,y);y+=Math.round(hSize*1.22);});
+  ypostBalance(ctx,ypostDigits(po.headline||po.title||''),W-pad*2).slice(0,3).forEach(l=>{ctx.fillText(l,W-pad,y);y+=Math.round(hSize*1.24);});
   if(po.sub){
     const sSize=Math.round(W*.033);ctx.font=F(400,sSize);ctx.fillStyle='rgba(255,255,255,.86)';
     y+=Math.round(W*.012);
-    ypostWrap(ctx,String(po.sub),W-pad*2).slice(0,2).forEach(l=>{ctx.fillText(l,W-pad,y);y+=Math.round(sSize*1.6);});
+    ypostBalance(ctx,ypostDigits(po.sub),W-pad*2).slice(0,2).forEach(l=>{ctx.fillText(l,W-pad,y);y+=Math.round(sSize*1.6);});
   }
-  const pts=(Array.isArray(po.points)?po.points:[]).map(x=>String(x&&x.text?x.text:x)).filter(t=>String(t).trim()).slice(0,6);
+  const pts=(Array.isArray(po.points)?po.points:[]).map(x=>ypostDigits(x&&x.text?x.text:x)).filter(t=>String(t).trim()).slice(0,6);
   const footSize=Math.round(W*.026);
   const bottom=H-pad-Math.round(footSize*2.6);
   if(pts.length){
