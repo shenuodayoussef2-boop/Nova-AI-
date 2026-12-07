@@ -1479,6 +1479,17 @@ module.exports = async function handler(req, res) {
       }
       if (reply.length < 40) reply = 'الإنفوجرافيك جاهز، اضغط زرار التنزيل 👇';
     }
+    // العنوان بيتكوّن من كلام المستخدم نفسه، مش من الموديل
+    const headlineFromUser=(q)=>{
+      let x=String(q||'').replace(/\s+/g,' ').trim();
+      x=x.replace(/^(من فضلك|لو سمحت|عايز|عاوز|ممكن|اعمل لي|اعمللي|اعمل|اصنع لي|اصنع|صمم لي|صمم)\s+/i,'');
+      x=x.replace(/(إنفوجرافيك|انفوجرافيك|إنفوجراف|انفوجراف|كارت تعريف|كارت|بوست|منشور|تصميم|صورة)\s*/gi,'');
+      x=x.replace(/[،,؛;]?\s*(اسمي|اسمى|اسم البراند|اسم المشروع|رقمي|رقمى|رقم التواصل|رقم|حسابي|حسابى|حساب)\s.*$/i,'');
+      x=x.replace(/^(عن|حول|بخصوص|ل)\s+/i,'');
+      x=x.replace(/[\s،,.:؛;]+$/,'').replace(/^[\s،,.:؛;]+/,'').trim();
+      if(x.length>58){const cut=x.slice(0,58);const sp=cut.lastIndexOf(' ');x=(sp>18?cut.slice(0,sp):cut).trim();}
+      return x;
+    };
     // شكل الكارت بيتحدد من كلام المستخدم مش من الموديل:
     // مفيش إشارة ليستة (فوائد، خطوات، نصائح، عدد، نقاط) = كارت براند من غير نقاط ولا أيقونات
     if (reply && reply.indexOf('yovia-post-image') !== -1) {
@@ -1486,6 +1497,8 @@ module.exports = async function handler(req, res) {
         let o = null;
         try { o = JSON.parse(String(body || '').trim()); } catch (e) { return m; }
         if (!o || String(o.type || '') !== 'infographic') return m;
+        const uh = headlineFromUser(lq);
+        if (uh) o.headline = uh;
         const listSignal = /(فوائد|فوايد|خطوات|نصائح|نصايح|أسباب|اسباب|عدد|قائمة|قايمة|طرق|أفكار|افكار|\d+\s*(نقطة|نقاط|خطوة|خطوات|نصيحة|نصائح))/i.test(String(lq || ''));
         if (listSignal && Array.isArray(o.points) && o.points.length) o.shape = 'list';
         else { o.shape = 'brand'; delete o.points; }
