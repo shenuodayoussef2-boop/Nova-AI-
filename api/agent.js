@@ -616,6 +616,22 @@ function modelParams(model) {
   return {};
 }
 
+const _sleep = (ms) => new Promise(r => setTimeout(r, ms));
+// مزوّدين احتياطيين بنفس واجهة OpenAI: بنجربهم لو Groq كله وصل حده أو وقع
+function altProviders() {
+  return [
+    { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: process.env.GEMINI_API_KEY || '', model: process.env.GEMINI_MODEL || 'gemini-3.8-flash' },
+    { name: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_MODEL) ? process.env.OPENROUTER_API_KEY : '', model: process.env.OPENROUTER_MODEL || '' },
+    { name: 'cloudflare', url: 'https://api.cloudflare.com/client/v4/accounts/' + (process.env.CLOUDFLARE_ACCOUNT_ID || '') + '/ai/v1/chat/completions', key: (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) ? process.env.CLOUDFLARE_API_TOKEN : '', model: process.env.CLOUDFLARE_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }
+  ].filter(p => p.key && p.model);
+}
+function textOnly(messages) {
+  return (Array.isArray(messages) ? messages : []).map(m => ({
+    role: m && m.role ? m.role : 'user',
+    content: typeof (m && m.content) === 'string' ? m.content : String((m && m.content) || '')
+  }));
+}
+
 async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
   let lastErr = null;
   const imgs = Array.isArray(images) ? images.filter(Boolean).slice(0, 3) : [];
@@ -624,6 +640,7 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
   const chain = useVision ? [process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b'] : MODEL_CHAIN;
   if (useVision) { tools = null; allowTools = false; forceTool = null; }
   for (const model of chain) {
+   for (let attempt = 0; attempt < 2; attempt++) {
     let msgs = messages;
     if (useVision) {
       let idx = -1;
@@ -652,7 +669,7 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
         const m = j.choices && j.choices[0] && j.choices[0].message;
         if (m && (m.content || (m.tool_calls && m.tool_calls.length))) return m;
         lastErr = new Error('empty reply from ' + model); lastErr.status = 502;
-        continue;
+        break;
       }
       const err = new Error(((j.error && j.error.message) || 'groq failed') + ' [' + model + ']');
       err.status = r.status;
@@ -661,6 +678,30 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
     } catch (e) {
       if (e && e.status === 401) throw e;
       lastErr = lastErr && lastErr.status ? lastErr : e;
+    }
+    // 429 = حد الموديل. بنستنى لحظة ونعيد نفس الموديل مرة واحدة، وبعدها ننتقل للي بعده
+    if (attempt === 0 && lastErr && lastErr.status === 429) { await _sleep(700 + Math.floor(Math.random() * 600)); continue; }
+    break;
+   }
+  }
+  // Groq كله وقع أو وصل حده: بنجرب مزوّد احتياطي قبل ما نقول للمستخدم إن الخدمة مشغولة
+  if (!useVision) {
+    for (const p of altProviders()) {
+      try {
+        const body = { model: p.model, messages: textOnly(messages), max_tokens: maxTokens || 1500, temperature: 0.5 };
+        const r = await fetch(p.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + p.key },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(25000)
+        });
+        const j = await r.json().catch(() => ({}));
+        const m = j && j.choices && j.choices[0] && j.choices[0].message;
+        if (r.ok && m && m.content) return { role: 'assistant', content: String(m.content) };
+        console.error('agent alt provider failed', p.name, r.status);
+      } catch (e) {
+        console.error('agent alt provider error', p.name, e && e.message);
+      }
     }
   }
   throw lastErr || new Error('groq failed');
@@ -1342,7 +1383,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   const rl = require('./_ratelimit');
   rl.cors(req, res);
-  if (!rl.limit(req, res, { name: 'agent', limit: 20, windowMs: 60000 })) return;
+  if (!rl.limit(req, res, { name: 'agent', limit: 60, windowMs: 60000 })) return;
   try {
     const auth = req.headers.authorization || '';
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
@@ -1354,7 +1395,7 @@ module.exports = async function handler(req, res) {
       const whoJson = await who.json().catch(() => ({}));
       userId = (whoJson && whoJson.id) || '';
       // حد لكل مستخدم كمان، مش لكل IP بس (نفس الحساب من أكتر من جهاز)
-      if (userId && !rl.limit(req, res, { name: 'agent-user:' + userId, limit: 12, windowMs: 60000 })) return;
+      if (userId && !rl.limit(req, res, { name: 'agent-user:' + userId, limit: 60, windowMs: 60000 })) return;
       userEmail = String((whoJson && whoJson.email) || '').toLowerCase();
     } else {
       // زائر بدون تسجيل: مسموح بحد يومي بسيط لكل IP (best effort)
@@ -1530,6 +1571,6 @@ module.exports = async function handler(req, res) {
     console.error('agent error', e && e.message);
     const busy = e && e.status === 429;
     await logServerError('api/agent', (busy ? '429 ضغط عالي: ' : '') + (e && e.message));
-    return res.status(busy ? 429 : 500).json({ error: busy ? 'الضغط عالي، جرب بعد دقيقة.' : 'حصلت مشكلة، جرب تاني.' });
+    return res.status(busy ? 429 : 500).json({ error: busy ? 'الخدمة مشغولة دلوقتي. جرّب تبعت الرسالة تاني بعد لحظات.' : 'حصلت مشكلة، جرب تاني.' });
   }
 };
