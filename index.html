@@ -1197,8 +1197,11 @@ function ypostImgIsPlaceholder(img){
       let light=0,tot=0;
       for(let xx=Math.floor(w*.04);xx<Math.floor(w*.96);xx++){
         const i=(yy*w+xx)*4;
-        const l=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])/255;
-        tot++;if(l>0.90)light++;
+        const rr=d[i],gg=d[i+1],bb=d[i+2];
+        const l=(0.2126*rr+0.7152*gg+0.0722*bb)/255;
+        const mx=Math.max(rr,gg,bb),mn=Math.min(rr,gg,bb);
+        const sat=mx?(mx-mn)/mx:0;
+        tot++;if(l>0.90&&sat<0.12)light++;   // كريمي فاتح ومش ملوّن: ده لون كارت الإعلان مش صورة
       }
       rows.push(tot?light/tot:0);
     }
