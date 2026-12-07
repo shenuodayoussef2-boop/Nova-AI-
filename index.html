@@ -1222,16 +1222,48 @@ function ypostLoadImg(url,ms){
     img.src=url;
   });
 }
-async function ypostHeroImage(po){
-  const p=ypostScenePrompt(po);
-  if(!p)return null;
-  if(Object.prototype.hasOwnProperty.call(ypostHeroCache,p))return ypostHeroCache[p];
+let ypostLastFetch=0;
+const YPOST_HERO_LS='yovia_hero_v1';
+function ypostLsGet(k){try{const o=JSON.parse(localStorage.getItem(YPOST_HERO_LS)||'{}');return o[k]||null;}catch(e){return null;}}
+function ypostLsSet(k,v){try{const o=JSON.parse(localStorage.getItem(YPOST_HERO_LS)||'{}');o[k]=v;const ks=Object.keys(o);while(ks.length>12){delete o[ks.shift()];}localStorage.setItem(YPOST_HERO_LS,JSON.stringify(o));}catch(e){}}
+function ypostImgDataUrl(img){
+  try{
+    const c=document.createElement('canvas');c.width=384;c.height=192;
+    c.getContext('2d').drawImage(img,0,0,384,192);
+    return c.toDataURL('image/jpeg',.72);
+  }catch(e){return '';}
+}
+async function ypostFetchHero(p){
   const url='https://image.pollinations.ai/prompt/'+encodeURIComponent(p)+'?width=768&height=384&nologo=true&seed='+Math.floor(Math.random()*1e6);
   let img=null;
-  try{img=await ypostLoadImg(url,5000);}catch(e){img=null;}
-  if(img&&ypostImgIsPlaceholder(img))img=null;   // مش بنخزّن الفشل، عشان جرّب تاني في كارت جديد
-  else ypostHeroCache[p]=img;
+  try{img=await ypostLoadImg(url,8000);}catch(e){img=null;}
+  if(img&&ypostImgIsPlaceholder(img))img=null;
+  if(img){
+    ypostLastFetch=Date.now();
+    ypostHeroCache[p]=img;
+    const d=ypostImgDataUrl(img);
+    if(d)ypostLsSet(p.slice(0,90).toLowerCase(),{d:d,ts:Date.now()});
+  }
   return img;
+}
+// بيرجّع {img, pending}: الصورة لو موجودة، أو null مع وعد بيتحلّ لما الصورة تيجي بعدين (من غير ما نعلّق الكارت)
+async function ypostHeroImage(po){
+  const p=ypostScenePrompt(po);
+  if(!p)return {img:null,pending:null};
+  if(Object.prototype.hasOwnProperty.call(ypostHeroCache,p))return {img:ypostHeroCache[p],pending:null};
+  const ls=ypostLsGet(p.slice(0,90).toLowerCase());
+  if(ls&&ls.d){
+    const cached=await ypostLoadImg(ls.d,3000);
+    if(cached){ypostHeroCache[p]=cached;return {img:cached,pending:null};}
+  }
+  // الخدمة المجانية بتسمح بصورة كل 45 ثانية: جوه النافذة بنرسم الفيكتور فورًا ونطلب بعدين
+  const wait=46000-(Date.now()-ypostLastFetch);
+  if(wait>0){
+    const pending=new Promise(res=>{setTimeout(()=>{ypostFetchHero(p).then(res,()=>res(null));},wait+300);});
+    return {img:null,pending:pending};
+  }
+  const img=await ypostFetchHero(p);
+  return {img:img,pending:null};
 }
 async function ypostDrawInfo(po){
   const d=ypostInfoDims(po),W=d[0],H=d[1];
@@ -1284,7 +1316,8 @@ async function ypostDrawInfo(po){
   const bandH=Math.round(H*.150);
   const bandW=W-pad*2;
   const heroName=yiconName(po.hero)||(pts.length?yiconName(pts[0].i):'')||'star';
-  const heroImg=await ypostHeroImage(po);
+  const heroRes=await ypostHeroImage(po);
+  const heroImg=heroRes.img;
   if(heroImg){
     ctx.save();
     ctx.beginPath();ypostRR(ctx,pad,y,bandW,bandH,Math.round(bandH*.16));ctx.clip();
@@ -1337,7 +1370,7 @@ async function ypostDrawInfo(po){
   if(pts.length){
     y+=Math.round(H*.028);
     const avail=Math.max(0,bottom-y);
-    const rowH=Math.max(Math.round(W*.115),Math.min(Math.round(W*.20),Math.floor(avail/pts.length)));
+    const rowH=Math.max(Math.round(W*.085),Math.min(Math.round(W*.20),Math.floor(avail/pts.length)));
     const r=Math.round(W*.031);
     const tSize=Math.round(W*.033);
     const tw=W-pad*2-Math.round(W*.088)-Math.round(W*.035);
@@ -1382,6 +1415,7 @@ async function ypostDrawInfo(po){
   ctx.fillText(brand,W-pad,ty2);
   ty2+=Math.round(nameSize*1.4);
   if(contact){ctx.font=F(400,cSize);ctx.fillStyle=mute;ctx.fillText(contact,W-pad,ty2);}
+  if(heroRes.pending)cv._heroPending=heroRes.pending;
   return cv;
 }
 async function ypostDraw(po){
@@ -1440,6 +1474,12 @@ async function ypostRenderAll(root){
       const img=new Image();img.className='ypost-prev';img.alt=po.title||'post';
       img.src=cv.toDataURL('image/png');
       slot.appendChild(img);
+      if(cv._heroPending){
+        cv._heroPending.then(im=>{
+          if(!im)return;
+          ypostDraw(po).then(cv2=>{card._cv=cv2;img.src=cv2.toDataURL('image/png');}).catch(()=>{});
+        });
+      }
     }catch(e){slot.innerHTML='<div class="ypost-note">تعذّر رسم الصورة.</div>';}
   }
 }
