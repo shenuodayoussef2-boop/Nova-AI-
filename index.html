@@ -1158,6 +1158,16 @@ function yiconName(n){
   if(YICON_ALIAS[k])return YICON_ALIAS[k];
   return '';
 }
+function ypostRR(ctx,x,y,w,h,r){
+  ctx.beginPath();
+  if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);
+  else{
+    ctx.moveTo(x+r,y);ctx.lineTo(x+w-r,y);ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+    ctx.lineTo(x+w,y+h-r);ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+    ctx.lineTo(x+r,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+    ctx.lineTo(x,y+r);ctx.quadraticCurveTo(x,y,x+r,y);
+  }
+}
 function yiconDraw(ctx,name,cx,cy,size,color){
   const key=yiconName(name)||'star';
   const paths=YICONS[key];
@@ -1205,13 +1215,35 @@ async function ypostDrawInfo(po){
   const pad=Math.round(W*.075);
   const F=(w,sz)=>w+' '+sz+'px "IBM Plex Sans Arabic","Cairo",Arial,sans-serif';
   ctx.direction='rtl';ctx.textAlign='right';ctx.textBaseline='top';
+  const pts=(Array.isArray(po.points)?po.points:[]).map(x=>{
+    if(x&&typeof x==='object')return {t:ypostDigits(x.t||x.text||x.title||''),i:String(x.i||x.icon||'')};
+    return {t:ypostDigits(x),i:''};
+  }).filter(p=>String(p.t).trim()).slice(0,6);
   const brand=String(po.brand||'YOVIA').slice(0,30);
   let y=pad;
   ctx.font=F(600,Math.round(W*.030));ctx.fillStyle=mute;
   ctx.fillText(brand,W-pad,y);
   y+=Math.round(W*.058);
   ctx.fillStyle=ac;ctx.fillRect(W-pad-Math.round(W*.18),y,Math.round(W*.18),Math.max(4,Math.round(W*.010)));
-  y+=Math.round(W*.045);
+  y+=Math.round(W*.030);
+  // شريط الهيرو: أيقونة الموضوع كبيرة + أشكال، من غير صور
+  const bandH=Math.round(H*.150);
+  const bandW=W-pad*2;
+  ctx.fillStyle=ypostAlpha(ink,.07);
+  ypostRR(ctx,pad,y,bandW,bandH,Math.round(bandH*.16));ctx.fill();
+  ctx.save();
+  ctx.beginPath();ypostRR(ctx,pad,y,bandW,bandH,Math.round(bandH*.16));ctx.clip();
+  ctx.globalAlpha=.16;ctx.fillStyle=badge;
+  ctx.beginPath();ctx.arc(pad+bandW*.78,y+bandH*.10,bandH*.75,0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=.10;ctx.fillStyle=ink;
+  for(let r2=0;r2<3;r2++)for(let c2=0;c2<5;c2++){
+    ctx.beginPath();ctx.arc(pad+bandW*.62+c2*Math.round(bandH*.16),y+bandH*.55+r2*Math.round(bandH*.16),Math.max(2,Math.round(bandH*.022)),0,Math.PI*2);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  const heroName=yiconName(po.hero)||(pts.length?yiconName(pts[0].i):'')||'star';
+  yiconDraw(ctx,heroName,pad+bandH*.52,y+bandH*.5,Math.round(bandH*.56),ink);
+  ctx.restore();
+  y+=bandH+Math.round(W*.040);
   const hSize=Math.round(W*.064);
   ctx.font=F(700,hSize);ctx.fillStyle=ink;
   ypostBalance(ctx,ypostDigits(po.headline||po.title||''),W-pad*2).slice(0,3).forEach(l=>{ctx.fillText(l,W-pad,y);y+=Math.round(hSize*1.24);});
@@ -1220,10 +1252,7 @@ async function ypostDrawInfo(po){
     y+=Math.round(W*.012);
     ypostBalance(ctx,ypostDigits(po.sub),W-pad*2).slice(0,2).forEach(l=>{ctx.fillText(l,W-pad,y);y+=Math.round(sSize*1.6);});
   }
-  const pts=(Array.isArray(po.points)?po.points:[]).map(x=>{
-    if(x&&typeof x==='object')return {t:ypostDigits(x.t||x.text||x.title||''),i:String(x.i||x.icon||'')};
-    return {t:ypostDigits(x),i:''};
-  }).filter(p=>String(p.t).trim()).slice(0,6);
+
   const footSize=Math.round(W*.026);
   const bottom=H-pad-Math.round(footSize*2.6);
   if(pts.length){
