@@ -1183,7 +1183,23 @@ const ypostHeroCache={};
 function ypostScenePrompt(po){
   let s=String(po.scene||'').replace(/[^\x20-\x7E]+/g,' ').replace(/\s+/g,' ').trim().slice(0,160);
   if(s.length<6)return '';
-  return s+', photorealistic, soft light, no text, no letters, no numbers, no logos, no watermark, no faces';
+  return s+', photograph, shallow depth of field, soft blurred background, photorealistic, no text, no letters, no numbers, no logos, no watermark, no faces';
+}
+// خدمة الصور المجانية بترجّع كارت إعلاني فيه كلام إنجليزي لما تتعدى الحد، فبنتأكد إن الصورة صورة فعلًا قبل ما نستخدمها
+function ypostImgIsPlaceholder(img){
+  try{
+    const w=64,h=32;
+    const c=document.createElement('canvas');c.width=w;c.height=h;
+    const x=c.getContext('2d');x.drawImage(img,0,0,w,h);
+    const d=x.getImageData(0,0,w,h).data;
+    let light=0,tot=0;
+    for(let yy=Math.floor(h*.55);yy<h;yy++)for(let xx=Math.floor(w*.06);xx<Math.floor(w*.94);xx++){
+      const i=(yy*w+xx)*4;
+      const l=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])/255;
+      tot++;if(l>0.90)light++;
+    }
+    return tot>0 && (light/tot)>0.80;
+  }catch(e){return true;}
 }
 function ypostLoadImg(url,ms){
   return new Promise(res=>{
@@ -1203,7 +1219,8 @@ async function ypostHeroImage(po){
   const url='https://image.pollinations.ai/prompt/'+encodeURIComponent(p)+'?width=768&height=384&nologo=true&seed='+Math.floor(Math.random()*1e6);
   let img=null;
   try{img=await ypostLoadImg(url,5000);}catch(e){img=null;}
-  ypostHeroCache[p]=img;
+  if(img&&ypostImgIsPlaceholder(img))img=null;   // مش بنخزّن الفشل، عشان جرّب تاني في كارت جديد
+  else ypostHeroCache[p]=img;
   return img;
 }
 async function ypostDrawInfo(po){
@@ -1267,6 +1284,9 @@ async function ypostDrawInfo(po){
     const sg=ctx.createLinearGradient(pad+bandW,0,pad,0);
     sg.addColorStop(0,ypostAlpha(c1,.22));sg.addColorStop(.55,ypostAlpha(c1,.55));sg.addColorStop(1,ypostAlpha(c1,.82));
     ctx.fillStyle=sg;ctx.fillRect(pad,y,bandW,bandH);
+    const vg=ctx.createLinearGradient(0,y+bandH*.55,0,y+bandH);
+    vg.addColorStop(0,ypostAlpha(c1,0));vg.addColorStop(1,ypostAlpha(c1,.85));
+    ctx.fillStyle=vg;ctx.fillRect(pad,y+bandH*.55,bandW,bandH*.45);
     ctx.restore();
     ctx.save();
     ctx.fillStyle=badge;
