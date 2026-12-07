@@ -1479,6 +1479,19 @@ module.exports = async function handler(req, res) {
       }
       if (reply.length < 40) reply = 'الإنفوجرافيك جاهز، اضغط زرار التنزيل 👇';
     }
+    // شكل الكارت بيتحدد من كلام المستخدم مش من الموديل:
+    // مفيش إشارة ليستة (فوائد، خطوات، نصائح، عدد، نقاط) = كارت براند من غير نقاط ولا أيقونات
+    if (reply && reply.indexOf('yovia-post-image') !== -1) {
+      reply = reply.replace(/```yovia-post-image\s*([\s\S]*?)```/g, (m, body) => {
+        let o = null;
+        try { o = JSON.parse(String(body || '').trim()); } catch (e) { return m; }
+        if (!o || String(o.type || '') !== 'infographic') return m;
+        const listSignal = /(فوائد|فوايد|خطوات|نصائح|نصايح|أسباب|اسباب|عدد|قائمة|قايمة|طرق|أفكار|افكار|\d+\s*(نقطة|نقاط|خطوة|خطوات|نصيحة|نصائح))/i.test(String(lq || ''));
+        if (listSignal && Array.isArray(o.points) && o.points.length) o.shape = 'list';
+        else { o.shape = 'brand'; delete o.points; }
+        return '```yovia-post-image\n' + JSON.stringify(o) + '\n```';
+      });
+    }
     if (fileIntent && !artifacts.some(x => x.type === 'file') && reply.length > 80) {
       // الموديل رد نص بدل ما يستدعي الأداة: نحول الرد نفسه لملف
       const kind = fileKind(lq);
