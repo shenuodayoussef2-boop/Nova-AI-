@@ -1340,6 +1340,9 @@ module.exports = async function handler(req, res) {
     try { return await agNightRun(res); } catch (e) { return res.status(500).json({ error: 'night run failed' }); }
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  const rl = require('./_ratelimit');
+  rl.cors(req, res);
+  if (!rl.limit(req, res, { name: 'agent', limit: 20, windowMs: 60000 })) return;
   try {
     const auth = req.headers.authorization || '';
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});

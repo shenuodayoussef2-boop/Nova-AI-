@@ -267,7 +267,8 @@ async function handleTgCheck(req, res) {
 // محتاج متغير بيئة جديد: ADMIN_PASSWORD
 async function handleAdmin(req, res) {
   const key = req.headers['x-admin-key'] || '';
-  if (!process.env.ADMIN_PASSWORD || key !== process.env.ADMIN_PASSWORD) {
+  if (!_rl.limit(req, res, { name: 'admin', limit: 5, windowMs: 60000 })) return;
+  if (!process.env.ADMIN_PASSWORD || !safeEq(key, process.env.ADMIN_PASSWORD)) {
     return res.status(401).json({ ok: false, error: 'unauthorized' });
   }
 
@@ -403,7 +404,7 @@ function sha256(s) { return crypto.createHash('sha256').update(s).digest('hex');
 
 function adminOk(req) {
   const key = req.headers['x-admin-key'] || '';
-  return !!(process.env.ADMIN_PASSWORD && key === process.env.ADMIN_PASSWORD);
+  return !!(process.env.ADMIN_PASSWORD && safeEq(key, process.env.ADMIN_PASSWORD));
 }
 
 async function handleKeyAdmin(req, res, action) {
@@ -840,7 +841,18 @@ async function cnUserTool(req, res) {
   }
 }
 
+const _rl = require('./_ratelimit');
+const _crypto = require('crypto');
+function safeEq(a, b) {
+  const x = Buffer.from(String(a || ''), 'utf8');
+  const y = Buffer.from(String(b || ''), 'utf8');
+  if (!x.length || x.length !== y.length) return false;
+  try { return _crypto.timingSafeEqual(x, y); } catch (e) { return false; }
+}
+
 module.exports = async function handler(req, res) {
+  _rl.cors(req, res);
+  if (!_rl.limit(req, res, { name: 'plan', limit: 40, windowMs: 60000 })) return;
   try {
     // بوت الأمن الأخلاقي: بوت تليجرام مستقل بنفس الملف، عشان حد الدوال المجاني (12) ما يتعداش
     if (req.query && req.query.__hack === '1') return await handleHackBot(req, res);

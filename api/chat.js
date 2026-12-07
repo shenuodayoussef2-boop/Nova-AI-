@@ -306,17 +306,9 @@ module.exports = async function handler(req, res) {
   // CORS
   // ==========================================================
 
-  res.setHeader('Access-Control-Allow-Origin', '*');
-
-  res.setHeader(
-    'Access-Control-Allow-Methods',
-    'POST, OPTIONS'
-  );
-
-  res.setHeader(
-    'Access-Control-Allow-Headers',
-    'Content-Type, Authorization'
-  );
+  const rl = require('./_ratelimit');
+  rl.cors(req, res);
+  if (req.method !== 'OPTIONS' && !rl.limit(req, res, { name: 'chat', limit: 20, windowMs: 60000 })) return;
 
   if (req.method === 'OPTIONS') {
     return res.status(204).end();
