@@ -1060,7 +1060,7 @@ async function ypostDrawInfo(po){
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   if(bold){
     ctx.fillStyle=ac;
-    ctx.beginPath();ctx.moveTo(W,H*.08);ctx.lineTo(W,H*.28);ctx.lineTo(W*.50,H*.08);ctx.closePath();ctx.fill();
+    ctx.beginPath();ctx.moveTo(0,H);ctx.lineTo(W*.30,H);ctx.lineTo(0,H*.80);ctx.closePath();ctx.fill();
     ctx.globalAlpha=.16;ctx.fillStyle='#ffffff';
     ctx.beginPath();ctx.arc(W*.10,H*.94,W*.30,0,Math.PI*2);ctx.fill();
     ctx.globalAlpha=1;
