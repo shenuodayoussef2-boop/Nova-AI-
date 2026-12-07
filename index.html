@@ -1192,13 +1192,22 @@ function ypostImgIsPlaceholder(img){
     const c=document.createElement('canvas');c.width=w;c.height=h;
     const x=c.getContext('2d');x.drawImage(img,0,0,w,h);
     const d=x.getImageData(0,0,w,h).data;
-    let light=0,tot=0;
-    for(let yy=Math.floor(h*.55);yy<h;yy++)for(let xx=Math.floor(w*.06);xx<Math.floor(w*.94);xx++){
-      const i=(yy*w+xx)*4;
-      const l=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])/255;
-      tot++;if(l>0.90)light++;
+    const rows=[];
+    for(let yy=0;yy<h;yy++){
+      let light=0,tot=0;
+      for(let xx=Math.floor(w*.04);xx<Math.floor(w*.96);xx++){
+        const i=(yy*w+xx)*4;
+        const l=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])/255;
+        tot++;if(l>0.90)light++;
+      }
+      rows.push(tot?light/tot:0);
     }
-    return tot>0 && (light/tot)>0.80;
+    // الكارت الإعلاني فيه شريط كريمي فاتح واصل لعرض الصورة، بنكشفه بأي نافذة ٦ صفوف في النص التحتاني
+    for(let yy=Math.floor(h*.45);yy<h-6;yy++){
+      let sum=0;for(let k=0;k<6;k++)sum+=rows[yy+k];
+      if(sum/6>0.85)return true;
+    }
+    return false;
   }catch(e){return true;}
 }
 function ypostLoadImg(url,ms){
