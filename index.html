@@ -2842,6 +2842,9 @@ async function authInit(){
     if(AU('authStepCode').style.display!=='none'){
       const token=AU('authCode').value.trim();
       if(!/^\d{6}$/.test(token)){authMsg('اكتب الكود المكوّن من 6 أرقام.');AU('authCode').focus();return;}
+      // لازم نعلّم إن احنا في مسار كلمة سر جديدة قبل verifyOtp، لأن Supabase بيبعت SIGNED_IN
+      // في نفس اللحظة والليسنر كان بيدخل الشات قبل ما شاشة كلمة السر تظهر
+      if(authCodeType==='recovery')newPassPending=true;
       const btn=AU('authVerify');btn.disabled=true;btn.textContent='جاري التأكيد...';
       try{
         const {data,error}=await getSupabaseClient().auth.verifyOtp({email:authEmailPending,token,type:authCodeType});
