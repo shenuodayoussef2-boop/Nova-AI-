@@ -148,6 +148,24 @@ function socialPostCard(reply, query) {
   return { title: 'صورة بوست - ' + platform, platform, size, headline, sub, brand: '', c1: pal[0], c2: pal[1], accent: pal[2] };
 }
 
+// كارت الإنفوجرافيك: لو الموديل مجابش كارت، بنبنيه من نص الرد نفسه (عنوان + نقاط)
+function infoCard(reply, query) {
+  const raw = String(reply || '').split(/\r?\n/);
+  const lines = [];
+  for (const l0 of raw) {
+    let l = l0.replace(/```[a-z-]*/gi, '').replace(/^[\s>*•\-–]+/, '').replace(/^\d+[.)]\s*/, '').trim();
+    if (l.length < 8 || l.length > 120) continue;
+    if (/^(فكرة|ملاحظة|الإنفوجرافيك|إنفوجرافيك|مثال|المصدر)/.test(l)) continue;
+    if (l.indexOf('#') === 0 || /^https?:\/\//.test(l)) continue;
+    lines.push(l);
+  }
+  const headline = yvCut(lines[0] || '', 58);
+  if (!headline) return null;
+  const points = lines.slice(1).filter(l => l.length <= 85).slice(0, 5);
+  if (!points.length) return null;
+  return { type: 'infographic', title: 'إنفوجرافيك', platform: 'infographic', size: 'portrait', headline: headline, sub: '', points: points, brand: 'YOVIA', c1: '#0b1f3a', c2: '#0e4f7a', accent: '#fbbf24' };
+}
+
 async function memForget(userId) {
   try {
     if (!KB_KEY || !SUPABASE_URL || !userId) return 'memory off';
@@ -238,6 +256,11 @@ const CHAT_RULES = `
 {"title":"اسم الملف","platform":"instagram","size":"square","headline":"العنوان الكبير","sub":"سطر توضيحي قصير","cta":"دعوة قصيرة","brand":"اسم البراند","c1":"#0f172a","c2":"#2563eb","accent":"#fbbf24"}
 \`\`\`
 size: square (1080×1080) أو portrait (1080×1350) أو link (1200×630). العنوان أقصر من 60 حرف والسطر التوضيحي أقصر من 90 حرف، والألوان HEX داكنة عشان النص الأبيض يبان.
+5) إنفوجرافيك: لو طلب إنفوجرافيك عن أي موضوع، ممنوع تمامًا تكتب كود HTML أو SVG أو كود بأي شكل، وممنوع تستخدم generate_image. اكتب فكرة قصيرة في سطرين، وبعدها كارت واحد بالشكل ده بالظبط والعميل بيرسمه وينزّله صورة PNG جاهزة فيها النص العربي:
+\`\`\`yovia-post-image
+{"type":"infographic","title":"اسم الإنفوجرافيك","platform":"infographic","size":"portrait","headline":"عنوان قصير أقل من 60 حرف","sub":"سطر توضيحي أقل من 80 حرف","points":["نقطة قصيرة أقل من 80 حرف","نقطة تانية","نقطة تالتة","نقطة رابعة","نقطة خامسة"],"brand":"اسم البراند","c1":"#0b1f3a","c2":"#0e4f7a","accent":"#fbbf24"}
+\`\`\`
+من 3 لـ 6 نقاط، كل نقطة جملة قصيرة من غير ترقيم (الترقيم بيتضاف تلقائي)، والنص عربي زي ما المستخدم طلب. مقاس portrait (1080×1350) أو square (1080×1080).
 4) الرد على تعليق أو رسالة: اكتب الرد بصيغة المستخدم وبأسلوبه هو، قصير وطبيعي وجاهز للنسخ وبدون مبالغات. لو المستخدم وصف أسلوبه (مثال: "خلي أسلوبك ودود ومصري") احفظه فورًا في كتلة واحدة كده:
 \`\`\`yovia-tone
 {"tone":"وصف الأسلوب بكلماته"}
@@ -1340,6 +1363,7 @@ module.exports = async function handler(req, res) {
     const baseTools = toolIntent ? allTools : (web ? [] : allTools.filter(t => t.function.name === 'web_search' || t.function.name === 'calculate'));
     const tools = (siteIntent ? SITE_TOOLS : []).concat(ownerIntent ? OWNER_TOOLS : []).concat(baseTools);
     const fileIntent = wantsFile(lq);
+    const infoIntent = /إنفوجرافيك|انفوجرافيك|انفوجراف|infographic/i.test(lq);
     const maxTok = (wantsBuild(lq) || fileIntent) ? 3800 : 1800;
     let reply = '';
     let savedNotice = '';
@@ -1357,7 +1381,7 @@ module.exports = async function handler(req, res) {
     for (let step = 0; step < MAX_STEPS; step++) {
       const last = step === MAX_STEPS - 1;
       const haveFile = artifacts.some(x => x.type === 'file');
-      const stepTools = haveFile ? [] : (fileIntent ? allTools.filter(t => t.function.name === 'create_file') : tools);
+      const stepTools = haveFile ? [] : (fileIntent ? allTools.filter(t => t.function.name === 'create_file') : tools.filter(t => !(infoIntent && (t.function.name === 'generate_image' || t.function.name === 'build_website'))));
       const msg = await groq(messages, !last, stepTools, maxTok, (fileIntent && !haveFile && step === 0) ? 'create_file' : undefined, images);
       if (!msg) break;
       const calls = msg.tool_calls || [];
@@ -1384,6 +1408,17 @@ module.exports = async function handler(req, res) {
     if (reply && /بوست|منشور|post/i.test(lq) && /صورة|تصميم|image/i.test(lq) && reply.indexOf('yovia-post-image') === -1) {
       const card = socialPostCard(reply, lq);
       if (card) reply += '\n\n```yovia-post-image\n' + JSON.stringify(card) + '\n```\n';
+    }
+    // إنفوجرافيك: ممنوع كود في الرد، ولازم كارت صورة دايمًا
+    if (reply && infoIntent) {
+      reply = reply.replace(/```(?:html|xml|svg)[\s\S]*?```/gi, '').trim();
+      if (reply.indexOf('yovia-post-image') === -1) {
+        const card = infoCard(reply, lq);
+        if (card) {
+          reply += '\n\n```yovia-post-image\n' + JSON.stringify(card) + '\n```\n';
+        }
+      }
+      if (reply.length < 40) reply = 'الإنفوجرافيك جاهز، اضغط زرار التنزيل 👇';
     }
     if (fileIntent && !artifacts.some(x => x.type === 'file') && reply.length > 80) {
       // الموديل رد نص بدل ما يستدعي الأداة: نحول الرد نفسه لملف

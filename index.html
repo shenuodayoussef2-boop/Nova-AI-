@@ -1000,7 +1000,7 @@ function ypostDims(po){
   if(/linkedin|twitter|^x$|فيسبوك|لينك/.test(p)&&/link|بوست/.test(p))return YPOST_SIZES.link;
   return YPOST_SIZES.square;
 }
-function ypostLabel(po){const d=ypostDims(po);return (po.platform||'')+' · '+d[0]+'×'+d[1];}
+function ypostLabel(po){const inf=String((po&&po.type)||'')==='infographic';const d=inf?ypostInfoDims(po):ypostDims(po);return (inf?'إنفوجرافيك':(po.platform||''))+' · '+d[0]+'×'+d[1];}
 function ypostHex(v,d){return /^#[0-9a-fA-F]{3,8}$/.test(String(v||''))?String(v):d;}
 function ypostWrap(ctx,text,maxW){
   const words=String(text||'').split(/\s+/).filter(Boolean);
@@ -1012,7 +1012,80 @@ function ypostWrap(ctx,text,maxW){
   if(cur)lines.push(cur);
   return lines;
 }
+
+function ypostInfoDims(po){
+  const s=String((po&&po.size)||'').toLowerCase();
+  if(s==='square')return [1080,1080];
+  if(s==='story')return [1080,1920];
+  if(s==='link')return [1200,630];
+  return [1080,1350];
+}
+async function ypostDrawInfo(po){
+  const d=ypostInfoDims(po),W=d[0],H=d[1];
+  try{await document.fonts.ready;}catch(e){}
+  const cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const ctx=cv.getContext('2d');
+  const c1=ypostHex(po.c1,'#0b1f3a'),c2=ypostHex(po.c2,'#0e4f7a'),ac=ypostHex(po.accent,'#fbbf24');
+  const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,c1);g.addColorStop(1,c2);
+  ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
+  ctx.globalAlpha=.10;ctx.fillStyle='#ffffff';
+  ctx.beginPath();ctx.arc(W*1.02,H*.06,W*.34,0,Math.PI*2);ctx.fill();
+  ctx.beginPath();ctx.arc(W*-.04,H*.99,W*.26,0,Math.PI*2);ctx.fill();
+  ctx.globalAlpha=1;
+  const pad=Math.round(W*.075);
+  const F=(w,sz)=>w+' '+sz+'px "IBM Plex Sans Arabic","Cairo",Arial,sans-serif';
+  ctx.direction='rtl';ctx.textAlign='right';ctx.textBaseline='top';
+  const brand=String(po.brand||'YOVIA').slice(0,30);
+  let y=pad;
+  ctx.font=F(600,Math.round(W*.030));ctx.fillStyle='rgba(255,255,255,.82)';
+  ctx.fillText(brand,W-pad,y);
+  y+=Math.round(W*.058);
+  ctx.fillStyle=ac;ctx.fillRect(W-pad-Math.round(W*.18),y,Math.round(W*.18),Math.max(4,Math.round(W*.010)));
+  y+=Math.round(W*.045);
+  const hSize=Math.round(W*.070);
+  ctx.font=F(700,hSize);ctx.fillStyle='#ffffff';
+  ypostWrap(ctx,String(po.headline||po.title||''),W-pad*2).slice(0,3).forEach(l=>{ctx.fillText(l,W-pad,y);y+=Math.round(hSize*1.22);});
+  if(po.sub){
+    const sSize=Math.round(W*.033);ctx.font=F(400,sSize);ctx.fillStyle='rgba(255,255,255,.86)';
+    y+=Math.round(W*.012);
+    ypostWrap(ctx,String(po.sub),W-pad*2).slice(0,2).forEach(l=>{ctx.fillText(l,W-pad,y);y+=Math.round(sSize*1.6);});
+  }
+  const pts=(Array.isArray(po.points)?po.points:[]).map(x=>String(x&&x.text?x.text:x)).filter(t=>String(t).trim()).slice(0,6);
+  const footSize=Math.round(W*.026);
+  const bottom=H-pad-Math.round(footSize*2.6);
+  if(pts.length){
+    y+=Math.round(H*.028);
+    const avail=Math.max(0,bottom-y);
+    const rowH=Math.max(Math.round(W*.115),Math.min(Math.round(W*.20),Math.floor(avail/pts.length)));
+    const r=Math.round(W*.031);
+    const tSize=Math.round(W*.033);
+    const tw=W-pad*2-r*2-Math.round(W*.035);
+    pts.forEach((t,i)=>{
+      const cy=y+Math.round(rowH*.45);
+      ctx.beginPath();ctx.fillStyle=ac;ctx.arc(W-pad-r,cy,r,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle=c1;ctx.font=F(700,Math.round(W*.028));ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(String(i+1),W-pad-r,cy+1);
+      ctx.textAlign='right';ctx.textBaseline='top';
+      ctx.font=F(600,tSize);ctx.fillStyle='#ffffff';
+      const lines=ypostWrap(ctx,t,tw).slice(0,2);
+      let ty=cy-Math.round((lines.length*Math.round(tSize*1.32))/2)+1;
+      lines.forEach(l=>{ctx.fillText(l,W-pad-r*2-Math.round(W*.035),ty);ty+=Math.round(tSize*1.32);});
+      if(i<pts.length-1){
+        ctx.globalAlpha=.18;ctx.fillStyle='#ffffff';
+        ctx.fillRect(W-pad-tw-Math.round(W*.03),y+rowH-Math.round(W*.004),tw+Math.round(W*.03),Math.max(2,Math.round(W*.002)));
+        ctx.globalAlpha=1;
+      }
+      y+=rowH;
+    });
+  }
+  ctx.font=F(400,footSize);ctx.fillStyle='rgba(255,255,255,.72)';
+  ctx.textAlign='right';ctx.textBaseline='bottom';
+  ctx.fillText(String(po.footer||brand),W-pad,H-Math.round(pad*.6));
+  return cv;
+}
+
 async function ypostDraw(po){
+  if(String((po&&po.type)||'')==='infographic')return ypostDrawInfo(po);
   const d=ypostDims(po),W=d[0],H=d[1];
   try{await document.fonts.ready;}catch(e){}
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;
