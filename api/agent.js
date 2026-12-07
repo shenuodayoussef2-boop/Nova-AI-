@@ -11,7 +11,7 @@ const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 // سلسلة موديلات احتياطية: لو واحد وصل لحده (429) بنجرب اللي بعده. كل موديل له حصته المنفصلة على Groq المجاني.
-const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b']));
+const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b']));
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MAX_STEPS = 4;
 
@@ -632,6 +632,53 @@ function textOnly(messages) {
   }));
 }
 
+// ميزانية سياق لكل موديل: بنقصّ التاريخ قبل النداء بدل ما الطلب كله يفشل بـ Request too large
+const MODEL_CTX = {
+  'openai/gpt-oss-120b': 131072,
+  'openai/gpt-oss-20b': 131072,
+  'qwen/qwen3.8-27b': 32768,
+  'llama-3.3-70b-instruct': 32768,
+  'llama-3.1-8b-instant': 131072
+};
+function ctxForModel(model) {
+  const k = String(model || '');
+  if (MODEL_CTX[k]) return MODEL_CTX[k];
+  if (/gpt-oss/i.test(k)) return 131072;
+  if (/qwen/i.test(k)) return 32768;
+  return 32768;
+}
+// تقدير تقريبي للتوكنز: العربي بياخد حوالي ٣ حروف للتوكن، فبنحسب على ٣ وبناخد هامش
+function approxTokens(x) {
+  if (Array.isArray(x)) return Math.ceil(JSON.stringify(x).length / 3);
+  return Math.ceil(String(x == null ? '' : x).length / 3);
+}
+function clipMessage(m, maxChars) {
+  if (!m || typeof m.content !== 'string') return m;
+  const c = m.content;
+  if (c.length <= maxChars) return m;
+  const head = c.slice(0, Math.floor(maxChars * 0.7));
+  const tail = c.slice(-Math.floor(maxChars * 0.25));
+  return Object.assign({}, m, { content: head + '\n… (تم اختصار جزء من النص الطويل) …\n' + tail });
+}
+function trimHistory(messages, model, maxTokensOut, hard) {
+  const list = (Array.isArray(messages) ? messages : []).slice();
+  const perMsgCap = hard ? 3000 : 12000;
+  const capped = list.map(m => clipMessage(m, perMsgCap));
+  const budget = Math.max(1500, ctxForModel(model) - (maxTokensOut || 1500) - 1200);
+  const sys = capped.filter(m => m && m.role === 'system');
+  const rest = capped.filter(m => m && m.role !== 'system');
+  let used = sys.reduce((a, m) => a + approxTokens(m.content) + 6, 0);
+  const keep = [];
+  for (let i = rest.length - 1; i >= 0; i--) {
+    const t = approxTokens(rest[i].content) + 6;
+    if (used + t > budget && keep.length >= (hard ? 2 : 4)) break;
+    keep.unshift(rest[i]);
+    used += t;
+  }
+  while (keep.length && keep[0].role === 'tool') keep.shift();
+  return sys.concat(keep);
+}
+
 // لما بنطلب رد بدون أدوات، تاريخ المحادثة ممكن يكون فيه tool_calls قديمة.
 // بعض الموديلات (gpt-oss-20b مثلًا) بتحاول تنادي أداة تاني، وGroq بيرفض بـ
 // "Tool choice is none, but model called a tool". بنحوّل التاريخ لنص عادي بدل ما الطلب يفشل.
@@ -672,6 +719,7 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
         ? { role: 'user', content: [{ type: 'text', text: String(m.content || '') || 'قيّم التصميم في الصورة المرفقة.' }].concat(imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))) }
         : m));
     }
+    msgs = trimHistory(msgs, model, maxTokens, false);
     const payload = Object.assign({
       model,
       messages: msgs,
@@ -699,6 +747,12 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
         break;
       }
       const errMsg = String((j.error && j.error.message) || '');
+      if (/request too large|too large|context length|maximum context/i.test(errMsg)) {
+        // المحادثة طويلة على الموديل ده: بنقصّها بقوة ونعيد نفس الموديل مرة واحدة
+        workMessages = trimHistory(workMessages, model, maxTokens, true);
+        lastErr = new Error('context trimmed for ' + model); lastErr.status = 502;
+        continue;
+      }
       if (r.status === 400 && /tool choice|tool_choice|called a tool/i.test(errMsg)) {
         // الموديل عنيد: بنشيل تاريخ الأدوات ونعيد نفس الموديل بدل ما الطلب كله يفشل
         workMessages = flattenToolHistory(workMessages);
