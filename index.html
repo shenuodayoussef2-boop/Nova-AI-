@@ -1202,12 +1202,10 @@ function ypostImgIsPlaceholder(img){
       }
       rows.push(tot?light/tot:0);
     }
-    // الكارت الإعلاني فيه شريط كريمي فاتح واصل لعرض الصورة، بنكشفه بأي نافذة ٦ صفوف في النص التحتاني
-    for(let yy=Math.floor(h*.45);yy<h-6;yy++){
-      let sum=0;for(let k=0;k<6;k++)sum+=rows[yy+k];
-      if(sum/6>0.85)return true;
-    }
-    return false;
+    // الكارت الإعلاني فيه شريط كريمي فاتح واصل لعرض الصورة في النص التحتاني
+    let cream=0;
+    for(let yy=Math.floor(h*.5);yy<h;yy++)if(rows[yy]>0.6)cream++;
+    return cream>=5;
   }catch(e){return true;}
 }
 function ypostLoadImg(url,ms){
