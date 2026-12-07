@@ -1179,7 +1179,7 @@ async function hbHandleUpdate(update) {
 }
 
 async function handleHackBot(req, res) {
-  // إعداد الويب هوك مرة واحدة من المتصفح: /api/hackbot?setup=HB_SECRET
+  // إعداد الويب هوك مرة واحدة من المتصفح: /api/plan?__hack=1&setup=<HB_SECRET>
   if (req.method === 'GET') {
     const q = req.query || {};
     if (!HB_SECRET) return res.status(500).send('TELEGRAM_HACK_BOT_SECRET مش متظبط في Vercel');
@@ -1190,7 +1190,7 @@ async function handleHackBot(req, res) {
       const info = await hbApi('getWebhookInfo', {});
       return res.status(200).json({ token: !!HB_TOKEN, me: me, webhook: info, allowed: HB_ALLOWED, owner: HB_OWNER ? 'set' : 'open' });
     }
-    const url = 'https://' + req.headers.host + '/api/hackbot';
+    const url = 'https://' + req.headers.host + '/api/plan?__hack=1';
     const ok = await hbApi('setWebhook', {
       url: url, secret_token: HB_SECRET, drop_pending_updates: true,
       allowed_updates: ['message', 'edited_message']
