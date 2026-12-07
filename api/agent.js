@@ -149,6 +149,20 @@ function socialPostCard(reply, query) {
 }
 
 // كارت الإنفوجرافيك: لو الموديل مجابش كارت، بنبنيه من نص الرد نفسه (عنوان + نقاط)
+const INFO_LOOKS = [
+  { theme: 'dark', c1: '#0b1f3a', c2: '#0e4f7a', accent: '#fbbf24' },
+  { theme: 'light', c1: '#f8fafc', c2: '#e2e8f0', accent: '#0ea5e9' },
+  { theme: 'bold', c1: '#111827', c2: '#7c2d12', accent: '#fb923c' },
+  { theme: 'dark', c1: '#052e2b', c2: '#0f766e', accent: '#facc15' },
+  { theme: 'light', c1: '#fff7ed', c2: '#ffe4c7', accent: '#c2410c' },
+  { theme: 'bold', c1: '#1e1b4b', c2: '#4c1d95', accent: '#22d3ee' }
+];
+function infoLook(seed) {
+  let h = 0;
+  const t = String(seed || '');
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+  return INFO_LOOKS[Math.abs(h) % INFO_LOOKS.length];
+}
 function infoCard(reply, query) {
   const raw = String(reply || '').split(/\r?\n/);
   const lines = [];
@@ -163,7 +177,8 @@ function infoCard(reply, query) {
   if (!headline) return null;
   const points = lines.slice(1).filter(l => l.length <= 85).slice(0, 5);
   if (!points.length) return null;
-  return { type: 'infographic', title: 'إنفوجرافيك', platform: 'infographic', size: 'portrait', headline: headline, sub: '', points: points, brand: 'YOVIA', c1: '#0b1f3a', c2: '#0e4f7a', accent: '#fbbf24' };
+  const look = infoLook(headline);
+  return { type: 'infographic', theme: look.theme, title: 'إنفوجرافيك', platform: 'infographic', size: 'portrait', headline: headline, sub: '', points: points, brand: 'YOVIA', c1: look.c1, c2: look.c2, accent: look.accent };
 }
 
 async function memForget(userId) {
@@ -258,8 +273,11 @@ const CHAT_RULES = `
 size: square (1080×1080) أو portrait (1080×1350) أو link (1200×630). العنوان أقصر من 60 حرف والسطر التوضيحي أقصر من 90 حرف، والألوان HEX داكنة عشان النص الأبيض يبان.
 5) إنفوجرافيك: لو طلب إنفوجرافيك عن أي موضوع، ممنوع تمامًا تكتب كود HTML أو SVG أو كود بأي شكل، وممنوع تستخدم generate_image. اكتب فكرة قصيرة في سطرين، وبعدها كارت واحد بالشكل ده بالظبط والعميل بيرسمه وينزّله صورة PNG جاهزة فيها النص العربي:
 \`\`\`yovia-post-image
-{"type":"infographic","title":"اسم الإنفوجرافيك","platform":"infographic","size":"portrait","headline":"عنوان قصير أقل من 60 حرف","sub":"سطر توضيحي أقل من 80 حرف","points":["نقطة قصيرة أقل من 80 حرف","نقطة تانية","نقطة تالتة","نقطة رابعة","نقطة خامسة"],"brand":"اسم البراند","c1":"#0b1f3a","c2":"#0e4f7a","accent":"#fbbf24"}
+{"type":"infographic","theme":"dark","title":"اسم الإنفوجرافيك","size":"portrait","headline":"عنوان قصير أقل من 60 حرف","sub":"سطر توضيحي أقل من 80 حرف","points":["نقطة قصيرة أقل من 80 حرف","نقطة تانية","نقطة تالتة","نقطة رابعة","نقطة خامسة"],"brand":"اسم البراند","c1":"#0b1f3a","c2":"#0e4f7a","accent":"#fbbf24"}
 \`\`\`
+- theme: dark (خلفية غامقة ونص أبيض) أو light (خلفية فاتحة ونص غامق) أو bold (خلفية ملوّنة جريئة وأشكال هندسية).
+- الألوان لازم تتبع الطلب: لو المستخدم ذكر براند أو ألوان أو طلب خلفية فاتحة أو غامقة أو وصف مزاج (فخم، مرح، طبي، تقني، طبيعي)، اختار c1 وc2 وaccent اللي تناسب كلامه. ممنوع تكرر نفس ألوان الكحلي كل مرة، ونوّع بين dark و light و bold من إنفوجرافيك للتاني إلا لو المستخدم طلب نفس اللوك.
+- لو طلب خلفية فاتحة استخدم theme light وألوان فاتحة (زي c1 #f8fafc و c2 #e2e8f0) عشان النص الغامق يبان.
 من 3 لـ 6 نقاط، كل نقطة جملة قصيرة من غير ترقيم (الترقيم بيتضاف تلقائي)، والنص عربي زي ما المستخدم طلب. مقاس portrait (1080×1350) أو square (1080×1080).
 4) الرد على تعليق أو رسالة: اكتب الرد بصيغة المستخدم وبأسلوبه هو، قصير وطبيعي وجاهز للنسخ وبدون مبالغات. لو المستخدم وصف أسلوبه (مثال: "خلي أسلوبك ودود ومصري") احفظه فورًا في كتلة واحدة كده:
 \`\`\`yovia-tone
