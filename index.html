@@ -1313,12 +1313,20 @@ async function ypostDrawInfo(po){
     const sc=Math.max(W/heroImg.width,H/heroImg.height);
     const dw=heroImg.width*sc,dh=heroImg.height*sc;
     ctx.drawImage(heroImg,(W-dw)/2,(H-dh)/2,dw,dh);
+    // سكريم خفيف: الصورة تبان، والتقيل بس ورا بلوك النص عشان التباين
     const sg=ctx.createLinearGradient(0,0,0,H);
-    sg.addColorStop(0,ypostAlpha(c1,.96));
-    sg.addColorStop(.42,ypostAlpha(c1,.74));
-    sg.addColorStop(.72,ypostAlpha(c1,.80));
-    sg.addColorStop(1,ypostAlpha(c1,.96));
+    sg.addColorStop(0,ypostAlpha(c1,.42));
+    sg.addColorStop(.18,ypostAlpha(c1,.34));
+    sg.addColorStop(.52,ypostAlpha(c1,.62));
+    sg.addColorStop(.86,ypostAlpha(c1,.50));
+    sg.addColorStop(1,ypostAlpha(c1,.60));
     ctx.fillStyle=sg;ctx.fillRect(0,0,W,H);
+    const band=ctx.createLinearGradient(0,H*.22,0,H*.86);
+    band.addColorStop(0,ypostAlpha(c1,0));
+    band.addColorStop(.18,ypostAlpha(c1,.38));
+    band.addColorStop(.82,ypostAlpha(c1,.38));
+    band.addColorStop(1,ypostAlpha(c1,0));
+    ctx.fillStyle=band;ctx.fillRect(0,H*.22,W,H*.64);
   }
   if(bold){
     ctx.fillStyle=badge;
