@@ -647,6 +647,21 @@ function ctxForModel(model) {
   if (/qwen/i.test(k)) return 32768;
   return 32768;
 }
+// حد التوكنز للطلب الواحد (مش حد السياق): الباقة المجانية بتحسب توكنز الدقيقة،
+// فالطلب الكبير جدًا بيترفض بـ 429 حتى لو الموديل نفسه يستوعبه. بنقصّ لغاية الحد ده.
+const MODEL_INPUT_BUDGET = {
+  'openai/gpt-oss-120b': 6000,
+  'openai/gpt-oss-20b': 6000,
+  'qwen/qwen3.8-27b': 5000,
+  'llama-3.3-70b-instruct': 5000,
+  'llama-3.1-8b-instant': 5000
+};
+function inputBudgetFor(model) {
+  const k = String(model || '');
+  if (MODEL_INPUT_BUDGET[k]) return MODEL_INPUT_BUDGET[k];
+  if (/gpt-oss/i.test(k)) return 6000;
+  return 5000;
+}
 // تقدير تقريبي للتوكنز: العربي بياخد حوالي ٣ حروف للتوكن، فبنحسب على ٣ وبناخد هامش
 function approxTokens(x) {
   if (Array.isArray(x)) return Math.ceil(JSON.stringify(x).length / 3);
@@ -662,18 +677,27 @@ function clipMessage(m, maxChars) {
 }
 function trimHistory(messages, model, maxTokensOut, hard) {
   const list = (Array.isArray(messages) ? messages : []).slice();
-  const perMsgCap = hard ? 3000 : 12000;
+  const budget = Math.max(1200, Math.min(
+    ctxForModel(model) - (maxTokensOut || 1500) - 1200,
+    inputBudgetFor(model)
+  ));
+  // الرسالة الواحدة الكبيرة (لصق طويل) بتتقصّ لوحدها كمان، عشان ما تاخدش الميزانية كلها
+  const perMsgCap = Math.max(1500, Math.floor(budget * (hard ? 0.8 : 1.6)));
   const capped = list.map(m => clipMessage(m, perMsgCap));
-  const budget = Math.max(1500, ctxForModel(model) - (maxTokensOut || 1500) - 1200);
   const sys = capped.filter(m => m && m.role === 'system');
   const rest = capped.filter(m => m && m.role !== 'system');
   let used = sys.reduce((a, m) => a + approxTokens(m.content) + 6, 0);
   const keep = [];
   for (let i = rest.length - 1; i >= 0; i--) {
     const t = approxTokens(rest[i].content) + 6;
-    if (used + t > budget && keep.length >= (hard ? 2 : 4)) break;
+    if (used + t > budget && keep.length >= 2) break;
     keep.unshift(rest[i]);
     used += t;
+  }
+  // لو لسه فوق الميزانية (رسالة واحدة كبيرة): بنشيل الأقدم لغاية ما الطلب يصغر
+  while (keep.length > 2 && used > budget) {
+    const dropped = keep.shift();
+    used -= approxTokens(dropped.content) + 6;
   }
   while (keep.length && keep[0].role === 'tool') keep.shift();
   return sys.concat(keep);
@@ -768,7 +792,12 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
       lastErr = lastErr && lastErr.status ? lastErr : e;
     }
     // 429 = حد الموديل. بنستنى لحظة ونعيد نفس الموديل مرة واحدة، وبعدها ننتقل للي بعده
-    if (attempt === 0 && lastErr && lastErr.status === 429) { await _sleep(700 + Math.floor(Math.random() * 600)); continue; }
+    if (attempt === 0 && lastErr && lastErr.status === 429) {
+      // 429 غالبًا معناها إن الطلب أكبر من حد التوكنز في الدقيقة: بنقصّ بقوة ونعيد نفس الموديل
+      workMessages = trimHistory(workMessages, model, maxTokens, true);
+      await _sleep(700 + Math.floor(Math.random() * 600));
+      continue;
+    }
     break;
    }
   }
@@ -776,7 +805,7 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
   if (!useVision) {
     for (const p of altProviders()) {
       try {
-        const body = { model: p.model, messages: textOnly(messages), max_tokens: maxTokens || 1500, temperature: 0.5 };
+        const body = { model: p.model, messages: textOnly(trimHistory(messages, p.model, maxTokens, true)), max_tokens: maxTokens || 1500, temperature: 0.5 };
         const r = await fetch(p.url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + p.key },
