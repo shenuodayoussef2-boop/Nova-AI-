@@ -1340,6 +1340,8 @@ async function ypostDrawInfo(po){
     return {t:ypostDigits(x),i:''};
   }).filter(p=>String(p.t).trim()).slice(0,6);
   const brand=String(po.brand||'YOVIA').slice(0,30);
+  // شكل الكارت: ليستة (نقاط + أيقونات) أو كارت براند (صورة كبيرة + الاسم والرقم، من غير أيقونات)
+  const isBrand=String(po.shape||'').toLowerCase()==='brand'||pts.length===0;
   let y=pad;
   ctx.font=F(600,Math.round(W*.030));ctx.fillStyle=mute;
   ctx.fillText(brand,W-pad,y);
@@ -1348,14 +1350,14 @@ async function ypostDrawInfo(po){
   y+=Math.round(W*.030);
   // الصورة بقت خلفية الكارت كله، فمفيش شريط: الأيقونة بتترسم كعلامة بصرية خفيفة ورا العنوان لو مفيش صورة
   const heroName=yiconName(po.hero)||(pts.length?yiconName(pts[0].i):'')||'star';
-  if(!heroImg){
+  if(!heroImg&&!isBrand){
     ctx.save();
     ctx.globalAlpha=.11;
     yiconDraw(ctx,heroName,W-pad-Math.round(W*.115),y+Math.round(W*.115),Math.round(W*.23),ink);
     ctx.restore();
   }
   y+=Math.round(W*.018);
-  const hSize=Math.round(W*.064);
+  const hSize=Math.round(W*(isBrand?.084:.064));
   ctx.font=F(700,hSize);ctx.fillStyle=ink;
   ypostBalance(ctx,ypostDigits(po.headline||po.title||''),W-pad*2).slice(0,3).forEach(l=>{ctx.fillText(l,W-pad,y);y+=Math.round(hSize*1.24);});
   if(po.sub){
@@ -1365,7 +1367,7 @@ async function ypostDrawInfo(po){
   }
 
   // بلوك البراند في الآخر: جملة ختامية + اسم + سطر تواصل (رقم أو حساب)
-  const nameSize=Math.round(W*.038), cSize=Math.round(W*.026), clSize=Math.round(W*.027);
+  const nameSize=Math.round(W*(isBrand?.056:.038)), cSize=Math.round(W*(isBrand?.032:.026)), clSize=Math.round(W*(isBrand?.028:.027));
   const contact=String(po.contact||'').trim().slice(0,40);
   const closing=ypostDigits(String(po.closing||'').trim()).slice(0,70);
   const blockH=Math.round(W*.020)+Math.round(nameSize*1.4)+(contact?Math.round(cSize*1.8):0)+(closing?Math.round(clSize*1.9):0);
