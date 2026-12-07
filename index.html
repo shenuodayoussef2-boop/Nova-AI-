@@ -1328,8 +1328,12 @@ async function ypostDrawInfo(po){
     ypostBalance(ctx,ypostDigits(po.sub),W-pad*2).slice(0,2).forEach(l=>{ctx.fillText(l,W-pad,y);y+=Math.round(sSize*1.6);});
   }
 
-  const footSize=Math.round(W*.026);
-  const bottom=H-pad-Math.round(footSize*2.6);
+  // بلوك البراند في الآخر: جملة ختامية + اسم + سطر تواصل (رقم أو حساب)
+  const nameSize=Math.round(W*.038), cSize=Math.round(W*.026), clSize=Math.round(W*.027);
+  const contact=String(po.contact||'').trim().slice(0,40);
+  const closing=ypostDigits(String(po.closing||'').trim()).slice(0,70);
+  const blockH=Math.round(W*.020)+Math.round(nameSize*1.4)+(contact?Math.round(cSize*1.8):0)+(closing?Math.round(clSize*1.9):0);
+  const bottom=H-pad-blockH-Math.round(W*.030);
   if(pts.length){
     y+=Math.round(H*.028);
     const avail=Math.max(0,bottom-y);
@@ -1364,9 +1368,20 @@ async function ypostDrawInfo(po){
       y+=rowH;
     });
   }
-  ctx.font=F(400,footSize);ctx.fillStyle=mute;
-  ctx.textAlign='right';ctx.textBaseline='bottom';
-  ctx.fillText(String(po.footer||brand),W-pad,H-Math.round(pad*.6));
+  // البلوك نفسه
+  const by0=H-pad-blockH;
+  ctx.textAlign='right';ctx.textBaseline='top';
+  ctx.fillStyle=line;
+  ctx.fillRect(W-pad-Math.round(W*.24),by0,Math.round(W*.24),Math.max(2,Math.round(W*.003)));
+  let ty2=by0+Math.round(W*.020);
+  if(closing){
+    ctx.font=F(600,clSize);ctx.fillStyle=ac;
+    ypostBalance(ctx,closing,W-pad*2).slice(0,2).forEach(l=>{ctx.fillText(l,W-pad,ty2);ty2+=Math.round(clSize*1.45);});
+  }
+  ctx.font=F(700,nameSize);ctx.fillStyle=ink;
+  ctx.fillText(brand,W-pad,ty2);
+  ty2+=Math.round(nameSize*1.4);
+  if(contact){ctx.font=F(400,cSize);ctx.fillStyle=mute;ctx.fillText(contact,W-pad,ty2);}
   return cv;
 }
 async function ypostDraw(po){
