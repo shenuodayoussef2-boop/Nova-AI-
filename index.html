@@ -1179,6 +1179,33 @@ function yiconDraw(ctx,name,cx,cy,size,color){
   ctx.restore();
 }
 
+const ypostHeroCache={};
+function ypostScenePrompt(po){
+  let s=String(po.scene||'').replace(/[^\x20-\x7E]+/g,' ').replace(/\s+/g,' ').trim().slice(0,160);
+  if(s.length<6)return '';
+  return s+', photorealistic, soft light, no text, no letters, no numbers, no logos, no watermark, no faces';
+}
+function ypostLoadImg(url,ms){
+  return new Promise(res=>{
+    let done=false;
+    const t=setTimeout(()=>{if(!done){done=true;res(null);}},ms);
+    const img=new Image();
+    img.crossOrigin='anonymous';
+    img.onload=()=>{if(!done){done=true;clearTimeout(t);res(img);}};
+    img.onerror=()=>{if(!done){done=true;clearTimeout(t);res(null);}};
+    img.src=url;
+  });
+}
+async function ypostHeroImage(po){
+  const p=ypostScenePrompt(po);
+  if(!p)return null;
+  if(Object.prototype.hasOwnProperty.call(ypostHeroCache,p))return ypostHeroCache[p];
+  const url='https://image.pollinations.ai/prompt/'+encodeURIComponent(p)+'?width=768&height=384&nologo=true&seed='+Math.floor(Math.random()*1e6);
+  let img=null;
+  try{img=await ypostLoadImg(url,5000);}catch(e){img=null;}
+  ypostHeroCache[p]=img;
+  return img;
+}
 async function ypostDrawInfo(po){
   const d=ypostInfoDims(po),W=d[0],H=d[1];
   try{await document.fonts.ready;}catch(e){}
@@ -1226,23 +1253,41 @@ async function ypostDrawInfo(po){
   y+=Math.round(W*.058);
   ctx.fillStyle=ac;ctx.fillRect(W-pad-Math.round(W*.18),y,Math.round(W*.18),Math.max(4,Math.round(W*.010)));
   y+=Math.round(W*.030);
-  // شريط الهيرو: أيقونة الموضوع كبيرة + أشكال، من غير صور
+  // شريط الهيرو: صورة ديكورية (لو الخدمة رجّعت صورة) وفوقها طبقة النص، وإلا أيقونة الموضوع كبيرة
   const bandH=Math.round(H*.150);
   const bandW=W-pad*2;
-  ctx.fillStyle=ypostAlpha(ink,.07);
-  ypostRR(ctx,pad,y,bandW,bandH,Math.round(bandH*.16));ctx.fill();
-  ctx.save();
-  ctx.beginPath();ypostRR(ctx,pad,y,bandW,bandH,Math.round(bandH*.16));ctx.clip();
-  ctx.globalAlpha=.16;ctx.fillStyle=badge;
-  ctx.beginPath();ctx.arc(pad+bandW*.78,y+bandH*.10,bandH*.75,0,Math.PI*2);ctx.fill();
-  ctx.globalAlpha=.10;ctx.fillStyle=ink;
-  for(let r2=0;r2<3;r2++)for(let c2=0;c2<5;c2++){
-    ctx.beginPath();ctx.arc(pad+bandW*.62+c2*Math.round(bandH*.16),y+bandH*.55+r2*Math.round(bandH*.16),Math.max(2,Math.round(bandH*.022)),0,Math.PI*2);ctx.fill();
-  }
-  ctx.globalAlpha=1;
   const heroName=yiconName(po.hero)||(pts.length?yiconName(pts[0].i):'')||'star';
-  yiconDraw(ctx,heroName,pad+bandH*.52,y+bandH*.5,Math.round(bandH*.56),ink);
-  ctx.restore();
+  const heroImg=await ypostHeroImage(po);
+  if(heroImg){
+    ctx.save();
+    ctx.beginPath();ypostRR(ctx,pad,y,bandW,bandH,Math.round(bandH*.16));ctx.clip();
+    const sc=Math.max(bandW/heroImg.width,bandH/heroImg.height);
+    const dw=heroImg.width*sc,dh=heroImg.height*sc;
+    ctx.drawImage(heroImg,pad+(bandW-dw)/2,y+(bandH-dh)/2,dw,dh);
+    const sg=ctx.createLinearGradient(pad+bandW,0,pad,0);
+    sg.addColorStop(0,ypostAlpha(c1,.22));sg.addColorStop(.55,ypostAlpha(c1,.55));sg.addColorStop(1,ypostAlpha(c1,.82));
+    ctx.fillStyle=sg;ctx.fillRect(pad,y,bandW,bandH);
+    ctx.restore();
+    ctx.save();
+    ctx.fillStyle=badge;
+    ctx.beginPath();ctx.arc(pad+bandH*.62,y+bandH*.5,bandH*.34,0,Math.PI*2);ctx.fill();
+    yiconDraw(ctx,heroName,pad+bandH*.62,y+bandH*.5,Math.round(bandH*.40),badgeInk);
+    ctx.restore();
+  }else{
+    ctx.fillStyle=ypostAlpha(ink,.07);
+    ypostRR(ctx,pad,y,bandW,bandH,Math.round(bandH*.16));ctx.fill();
+    ctx.save();
+    ctx.beginPath();ypostRR(ctx,pad,y,bandW,bandH,Math.round(bandH*.16));ctx.clip();
+    ctx.globalAlpha=.16;ctx.fillStyle=badge;
+    ctx.beginPath();ctx.arc(pad+bandW*.78,y+bandH*.10,bandH*.75,0,Math.PI*2);ctx.fill();
+    ctx.globalAlpha=.10;ctx.fillStyle=ink;
+    for(let r2=0;r2<3;r2++)for(let c2=0;c2<5;c2++){
+      ctx.beginPath();ctx.arc(pad+bandW*.62+c2*Math.round(bandH*.16),y+bandH*.55+r2*Math.round(bandH*.16),Math.max(2,Math.round(bandH*.022)),0,Math.PI*2);ctx.fill();
+    }
+    ctx.globalAlpha=1;
+    yiconDraw(ctx,heroName,pad+bandH*.52,y+bandH*.5,Math.round(bandH*.56),ink);
+    ctx.restore();
+  }
   y+=bandH+Math.round(W*.040);
   const hSize=Math.round(W*.064);
   ctx.font=F(700,hSize);ctx.fillStyle=ink;

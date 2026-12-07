@@ -191,6 +191,9 @@ function iconFor(text) {
   for (const [re, name] of ICON_WORDS) if (re.test(t)) return name;
   return 'star';
 }
+
+const SCENES={coffee:'a cup of coffee on a dark wooden table, warm morning light',bean:'roasted coffee beans scattered on a wooden surface, warm light',utensils:'a healthy meal plated on a wooden table, soft daylight',activity:'a runner on a sunlit park path, motion, warm light',heart:'fresh vegetables and fruit on a light table, soft daylight',dumbbell:'a dumbbell on a gym floor, dramatic side light',plane:'an airplane wing above clouds at golden hour',book:'an open book on a wooden desk, warm lamp light',grad:'a graduation cap on a desk with books, soft light',cart:'a shopping bag on a clean table, soft studio light',megaphone:'a studio microphone on a desk, soft light',trending:'a laptop with charts on a desk, evening light',target:'an archery target in a sunlit field',users:'a team working around a table, warm light',leaf:'green leaves in soft sunlight, close up',sun:'a sunrise over a calm landscape, warm light',moon:'a night sky with stars over a quiet landscape',city:'a city skyline at dusk, warm lights',pin:'a winding road through green hills, daylight',compass:'a compass on a wooden map, warm light',camera:'a camera on a wooden table, soft light',code:'a laptop keyboard close up, cool light',shield:'a lock and keys on a dark table, dramatic light',clock:'an hourglass on a desk, warm light',droplet:'water droplets on a smooth surface, macro',star:'a soft abstract gradient background, minimal, warm light'};
+function sceneFor(icon){ return SCENES[String(icon||'')] || 'a soft abstract gradient background, minimal, warm light'; }
 function infoCard(reply, query) {
   const raw = String(reply || '').split(/\r?\n/);
   const lines = [];
@@ -206,7 +209,8 @@ function infoCard(reply, query) {
   const points = lines.slice(1).filter(l => l.length <= 85).slice(0, 5).map(t => ({ t: t, i: iconFor(t) }));
   if (!points.length) return null;
   const look = infoLook(headline);
-  return { type: 'infographic', theme: look.theme, hero: iconFor(headline + ' ' + String(query || '')), title: 'إنفوجرافيك', platform: 'infographic', size: 'portrait', headline: headline, sub: '', points: points, brand: 'YOVIA', c1: look.c1, c2: look.c2, accent: look.accent };
+  const fbHero = iconFor(headline + ' ' + String(query || ''));
+  return { type: 'infographic', theme: look.theme, hero: fbHero, scene: sceneFor(fbHero), title: 'إنفوجرافيك', platform: 'infographic', size: 'portrait', headline: headline, sub: '', points: points, brand: 'YOVIA', c1: look.c1, c2: look.c2, accent: look.accent };
 }
 
 async function memForget(userId) {
@@ -301,11 +305,12 @@ const CHAT_RULES = `
 size: square (1080×1080) أو portrait (1080×1350) أو link (1200×630). العنوان أقصر من 60 حرف والسطر التوضيحي أقصر من 90 حرف، والألوان HEX داكنة عشان النص الأبيض يبان.
 5) إنفوجرافيك: لو طلب إنفوجرافيك عن أي موضوع، ممنوع تمامًا تكتب كود HTML أو SVG أو كود بأي شكل، وممنوع تستخدم generate_image. اكتب فكرة قصيرة في سطرين، وبعدها كارت واحد بالشكل ده بالظبط والعميل بيرسمه وينزّله صورة PNG جاهزة فيها النص العربي:
 \`\`\`yovia-post-image
-{"type":"infographic","theme":"dark","hero":"coffee","title":"اسم الإنفوجرافيك","size":"portrait","headline":"عنوان قصير أقل من 60 حرف","sub":"سطر توضيحي أقل من 80 حرف","points":[{"t":"نقطة قصيرة أقل من 80 حرف","i":"heart"},{"t":"نقطة تانية","i":"droplet"},{"t":"نقطة تالتة","i":"clock"},{"t":"نقطة رابعة","i":"shield"},{"t":"نقطة خامسة","i":"star"}],"brand":"اسم البراند","c1":"#0b1f3a","c2":"#0e4f7a","accent":"#fbbf24"}
+{"type":"infographic","theme":"dark","hero":"coffee","scene":"a cup of coffee on a dark wooden table, warm morning light","title":"اسم الإنفوجرافيك","size":"portrait","headline":"عنوان قصير أقل من 60 حرف","sub":"سطر توضيحي أقل من 80 حرف","points":[{"t":"نقطة قصيرة أقل من 80 حرف","i":"heart"},{"t":"نقطة تانية","i":"droplet"},{"t":"نقطة تالتة","i":"clock"},{"t":"نقطة رابعة","i":"shield"},{"t":"نقطة خامسة","i":"star"}],"brand":"اسم البراند","c1":"#0b1f3a","c2":"#0e4f7a","accent":"#fbbf24"}
 \`\`\`
 - theme: dark (خلفية غامقة ونص أبيض) أو light (خلفية فاتحة ونص غامق) أو bold (خلفية ملوّنة جريئة وأشكال هندسية).
 - الألوان لازم تتبع الطلب: لو المستخدم ذكر براند أو ألوان أو طلب خلفية فاتحة أو غامقة أو وصف مزاج (فخم، مرح، طبي، تقني، طبيعي)، اختار c1 وc2 وaccent اللي تناسب كلامه. ممنوع تكرر نفس ألوان الكحلي كل مرة، ونوّع بين dark و light و bold من إنفوجرافيك للتاني إلا لو المستخدم طلب نفس اللوك.
 - لو طلب خلفية فاتحة استخدم theme light وألوان فاتحة (زي c1 #f8fafc و c2 #e2e8f0) عشان النص الغامق يبان.
+- scene: وصف إنجليزي قصير (من 4 لـ 12 كلمة) لمشهد خلفية حقيقي يناسب الموضوع، بيتحول لصورة ديكورية ورا شريط العنوان. ممنوع فيه أي كلام أو حروف أو أرقام أو لوجو أو وشوش بشرية (مثال: a cup of coffee on a dark wooden table, warm morning light). سيبها فاضية لو الموضوع مش بصري.
 - hero: اسم أيقونة الموضوع الأساسي من نفس القايمة (قهوة = coffee، صحة/مشي = activity، تسويق = megaphone، أمان = shield، تعليم = book، سفر = plane). بتترسم كبيرة في شريط فوق العنوان.
 - كل نقطة ليها أيقونة: i لازم يكون اسم من القايمة دي بالظبط: heart, droplet, coffee, bean, utensils, cart, megaphone, trending, target, users, message, tag, calendar, lightbulb, star, shield, lock, key, cpu, code, wifi, cloud, eye, book, grad, pencil, award, plane, pin, compass, camera, dumbbell, clock, zap, sun, moon, leaf, activity, home. اختار الأيقونة اللي تناسب معنى النقطة (مشي/حركة = activity، صحة = heart، وقت = clock، أمان = shield، أكل = utensils، قهوة = coffee، فلوس = tag، تسويق = megaphone). ممنوع تكرر نفس الأيقونة في كل النقاط.
 - لو طلب لون معيّن (ذهبي، تركواز، بنفسجي، أخضر...) اللون ده لازم يكون هو الخلفية نفسها في c1 و c2، مش في accent بس. accent يبقى لون متباين معاه. ممنوع تسيب الخلفية رمادية أو سوداء واللون في accent لوحده.
