@@ -1353,6 +1353,8 @@ module.exports = async function handler(req, res) {
       if (!who.ok) return res.status(401).json({ error: 'جلسة غير صالحة. حدّث الصفحة.' });
       const whoJson = await who.json().catch(() => ({}));
       userId = (whoJson && whoJson.id) || '';
+      // حد لكل مستخدم كمان، مش لكل IP بس (نفس الحساب من أكتر من جهاز)
+      if (userId && !rl.limit(req, res, { name: 'agent-user:' + userId, limit: 12, windowMs: 60000 })) return;
       userEmail = String((whoJson && whoJson.email) || '').toLowerCase();
     } else {
       // زائر بدون تسجيل: مسموح بحد يومي بسيط لكل IP (best effort)
