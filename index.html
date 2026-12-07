@@ -1043,23 +1043,58 @@ function ypostLum(hex){
   const L=v=>v<=0.03928?v/12.92:Math.pow((v+0.055)/1.055,2.4);
   return 0.2126*L(r)+0.7152*L(g)+0.0722*L(b);
 }
+function ypostRatio(a,b){
+  const l1=ypostLum(a),l2=ypostLum(b);
+  const hi=Math.max(l1,l2),lo=Math.min(l1,l2);
+  return (hi+0.05)/(lo+0.05);
+}
+function ypostMix(hex,t,to){
+  const f=h=>{h=String(h||'').replace('#','');if(h.length===3)h=h.split('').map(c=>c+c).join('');return h;};
+  const A=f(hex),B=f(to);
+  const g=i=>parseInt(A.slice(i,i+2),16),q=i=>parseInt(B.slice(i,i+2),16);
+  const m=i=>Math.round(g(i)+(q(i)-g(i))*t).toString(16).padStart(2,'0');
+  return '#'+m(0)+m(2)+m(4);
+}
+function ypostAlpha(hex,a){
+  const f=String(hex||'').replace('#','');
+  const r=parseInt(f.slice(0,2),16),g=parseInt(f.slice(2,4),16),b=parseInt(f.slice(4,6),16);
+  return 'rgba('+r+','+g+','+b+','+a+')';
+}
+// أقل نسبة تباين مقبولة (WCAG AA للنص العادي)
+const YPOST_MIN=4.5;
+function ypostInkFor(bg1,bg2){
+  const mean=ypostMix(bg1,.5,bg2);
+  const dark=ypostRatio('#0f172a',mean), white=ypostRatio('#ffffff',mean);
+  return dark>=white?'#0f172a':'#ffffff';
+}
+function ypostPush(bg,ink){
+  let out=bg;
+  for(let i=0;i<24&&ypostRatio(ink,out)<YPOST_MIN;i++){
+    out=ypostMix(out,.07,ink==='#ffffff'?'#000000':'#ffffff');
+  }
+  return out;
+}
 async function ypostDrawInfo(po){
   const d=ypostInfoDims(po),W=d[0],H=d[1];
   try{await document.fonts.ready;}catch(e){}
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;
   const ctx=cv.getContext('2d');
-  const c1=ypostHex(po.c1,'#0b1f3a'),c2=ypostHex(po.c2,'#0e4f7a'),ac=ypostHex(po.accent,'#fbbf24');
   const theme=String(po.theme||'').toLowerCase();
   const bold=theme==='bold';
-  const light=theme==='light'||(theme!=='dark'&&!bold&&ypostLum(c1)>0.5);
-  const ink=light?'#0f172a':'#ffffff';
-  const mute=light?'rgba(15,23,42,.74)':'rgba(255,255,255,.86)';
-  const line=light?'rgba(15,23,42,.16)':'rgba(255,255,255,.22)';
-  const numInk=ypostLum(ac)>0.55?'#0f172a':'#ffffff';
+  // الخلفية والنص: بنختار لون النص اللي يدي أعلى تباين، ولو لسه أقل من AA بنغمّق أو بنفتّح الخلفية
+  let c1=ypostHex(po.c1,'#0b1f3a'),c2=ypostHex(po.c2,'#0e4f7a'),ac=ypostHex(po.accent,'#fbbf24');
+  const ink=ypostInkFor(c1,c2);
+  c1=ypostPush(c1,ink);c2=ypostPush(c2,ink);
+  const light=ink==='#0f172a';
+  const mute=ypostAlpha(ink,.86);
+  const line=ypostAlpha(ink,.26);
+  let badge=ac;
+  const badgeInk=ypostInkFor(badge,badge);
+  badge=ypostPush(badge,badgeInk);
   const g=ctx.createLinearGradient(0,0,W,H);g.addColorStop(0,c1);g.addColorStop(1,c2);
   ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   if(bold){
-    ctx.fillStyle=ac;
+    ctx.fillStyle=badge;
     ctx.beginPath();ctx.moveTo(0,H);ctx.lineTo(W*.30,H);ctx.lineTo(0,H*.80);ctx.closePath();ctx.fill();
     ctx.globalAlpha=.16;ctx.fillStyle='#ffffff';
     ctx.beginPath();ctx.arc(W*.10,H*.94,W*.30,0,Math.PI*2);ctx.fill();
@@ -1102,14 +1137,14 @@ async function ypostDrawInfo(po){
       const cy=y+Math.round(rowH*.45);
       if(bold){
         const sq=r*2,bx=W-pad-sq,by=cy-r;
-        ctx.fillStyle=ac;ctx.beginPath();
+        ctx.fillStyle=badge;ctx.beginPath();
         if(ctx.roundRect)ctx.roundRect(bx,by,sq,sq,Math.round(r*.45));else ctx.rect(bx,by,sq,sq);
         ctx.fill();
-        ctx.fillStyle=numInk;ctx.font=F(700,Math.round(W*.030));ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillStyle=badgeInk;ctx.font=F(700,Math.round(W*.030));ctx.textAlign='center';ctx.textBaseline='middle';
         ctx.fillText(String(i+1),W-pad-r,cy+1);
       }else{
-        ctx.beginPath();ctx.fillStyle=ac;ctx.arc(W-pad-r,cy,r,0,Math.PI*2);ctx.fill();
-        ctx.fillStyle=numInk;ctx.font=F(700,Math.round(W*.028));ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.beginPath();ctx.fillStyle=badge;ctx.arc(W-pad-r,cy,r,0,Math.PI*2);ctx.fill();
+        ctx.fillStyle=badgeInk;ctx.font=F(700,Math.round(W*.028));ctx.textAlign='center';ctx.textBaseline='middle';
         ctx.fillText(String(i+1),W-pad-r,cy+1);
       }
       ctx.textAlign='right';ctx.textBaseline='top';
