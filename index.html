@@ -1265,7 +1265,27 @@ async function ypostHeroImage(po){
   const img=await ypostFetchHero(p);
   return {img:img,pending:null};
 }
+const YPOST_BAN=[/^(فوائد|أهمية|مميزات)\s/,/(أفضل|أحلى|أروع|أقوى|أمتع|ألذ)\s/,/(اكتشف|جرّب|جرب|احصل على|اطلب|لا تفوّت|سارع|اغتنم)/,/^(سعر|بسعر|بـ)\s/];
+function ypostCopyBad(t){const x=String(t||'');return YPOST_BAN.some(r=>r.test(x));}
+function ypostCopyClean(t){
+  let x=String(t||'');
+  x=x.replace(/^(فوائد|أهمية|مميزات)\s+/,'').replace(/(أفضل|أحلى|أروع|أقوى|أمتع|ألذ)\s+/g,'').replace(/^(سعر|بسعر)\s+/,'').replace(/(اكتشف|جرّب|جرب|احصل على|اطلب|لا تفوّت|سارع|اغتنم)\s*/g,'').replace(/\s+/g,' ').trim();
+  return x.length>=4?x:'';
+}
+function ypostCopyFix(po){
+  const out=Object.assign({},po||{});
+  ['headline','title','sub','closing'].forEach(k=>{
+    if(out[k]&&ypostCopyBad(out[k])){const c=ypostCopyClean(out[k]);if(c)out[k]=c;else delete out[k];}
+  });
+  if(Array.isArray(out.points))out.points=out.points.map(x=>{
+    if(x&&typeof x==='object'&&x.t&&ypostCopyBad(x.t)){const c=ypostCopyClean(x.t);return c?Object.assign({},x,{t:c}):x;}
+    if(typeof x==='string'&&ypostCopyBad(x)){const c=ypostCopyClean(x);return c||x;}
+    return x;
+  });
+  return out;
+}
 async function ypostDrawInfo(po){
+  po=ypostCopyFix(po);   // ممنوع شعارات دعائية: أي سطر شبه إعلان بيتمسح أو يتبني تاني من كلام المستخدم
   const d=ypostInfoDims(po),W=d[0],H=d[1];
   try{await document.fonts.ready;}catch(e){}
   const cv=document.createElement('canvas');cv.width=W;cv.height=H;
