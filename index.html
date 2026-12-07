@@ -1067,11 +1067,46 @@ function ypostInkFor(bg1,bg2){
   const dark=ypostRatio('#0f172a',mean), white=ypostRatio('#ffffff',mean);
   return dark>=white?'#0f172a':'#ffffff';
 }
+function ypostRgb(hex){
+  const f=String(hex||'').replace('#','');
+  const h=f.length===3?f.split('').map(c=>c+c).join(''):f;
+  return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];
+}
+function ypostHsl(hex){
+  const v=ypostRgb(hex).map(x=>x/255),r=v[0],g=v[1],b=v[2];
+  const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn,l=(mx+mn)/2;
+  let h=0,s=0;
+  if(d){
+    s=l>0.5?d/(2-mx-mn):d/(mx+mn);
+    if(mx===r)h=((g-b)/d+(g<b?6:0))/6;
+    else if(mx===g)h=((b-r)/d+2)/6;
+    else h=((r-g)/d+4)/6;
+  }
+  return {h:h,s:s,l:l};
+}
+function ypostHslHex(h,s,l){
+  h=((h%1)+1)%1;s=Math.max(0,Math.min(1,s));l=Math.max(0,Math.min(1,l));
+  const q=l<0.5?l*(1+s):l+s-l*s,p=2*l-q;
+  const f=t=>{t=(t+1)%1;if(t<1/6)return p+(q-p)*6*t;if(t<0.5)return q;if(t<2/3)return p+(q-p)*(2/3-t)*6;return p;};
+  const to=x=>Math.round(x*255).toString(16).padStart(2,'0');
+  return '#'+to(f(h+1/3))+to(f(h))+to(f(h-1/3));
+}
+function ypostSat(hex){return ypostHsl(hex).s;}
+function ypostLight(hex,dl){const c=ypostHsl(hex);return ypostHslHex(c.h,c.s,c.l+dl);}
+// لو الموديل حط اللون المطلوب في الـaccent بس وساب الخلفية رمادي، بنبني الخلفية من نفس درجة اللون
+function ypostHueFix(c1,c2,ac){
+  const s1=ypostSat(c1),s2=ypostSat(c2),sa=ypostSat(ac);
+  if(Math.max(s1,s2)>=0.12||sa<0.25)return null;
+  const a=ypostHsl(ac);
+  const dark=ypostLum(c1)<0.5;
+  const s=Math.max(0.35,Math.min(0.9,a.s));
+  return [ypostHslHex(a.h,s,dark?0.15:0.90),ypostHslHex(a.h,s,dark?0.25:0.82)];
+}
+// تعديل الإضاءة بس (نفس درجة اللون والتشبع) لحد ما التباين يعدي AA
 function ypostPush(bg,ink){
   let out=bg;
-  for(let i=0;i<24&&ypostRatio(ink,out)<YPOST_MIN;i++){
-    out=ypostMix(out,.07,ink==='#ffffff'?'#000000':'#ffffff');
-  }
+  const dir=ink==='#ffffff'?-1:1;
+  for(let i=0;i<40&&ypostRatio(ink,out)<YPOST_MIN;i++)out=ypostLight(out,dir*0.02);
   return out;
 }
 async function ypostDrawInfo(po){
@@ -1083,6 +1118,8 @@ async function ypostDrawInfo(po){
   const bold=theme==='bold';
   // الخلفية والنص: بنختار لون النص اللي يدي أعلى تباين، ولو لسه أقل من AA بنغمّق أو بنفتّح الخلفية
   let c1=ypostHex(po.c1,'#0b1f3a'),c2=ypostHex(po.c2,'#0e4f7a'),ac=ypostHex(po.accent,'#fbbf24');
+  const fix=ypostHueFix(c1,c2,ac);
+  if(fix){c1=fix[0];c2=fix[1];}
   const ink=ypostInkFor(c1,c2);
   c1=ypostPush(c1,ink);c2=ypostPush(c2,ink);
   const light=ink==='#0f172a';
