@@ -11,7 +11,7 @@ const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 // سلسلة موديلات احتياطية: لو واحد وصل لحده (429) بنجرب اللي بعده. كل موديل له حصته المنفصلة على Groq المجاني.
-const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']));
+const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b']));
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MAX_STEPS = 4;
 
@@ -632,6 +632,28 @@ function textOnly(messages) {
   }));
 }
 
+// لما بنطلب رد بدون أدوات، تاريخ المحادثة ممكن يكون فيه tool_calls قديمة.
+// بعض الموديلات (gpt-oss-20b مثلًا) بتحاول تنادي أداة تاني، وGroq بيرفض بـ
+// "Tool choice is none, but model called a tool". بنحوّل التاريخ لنص عادي بدل ما الطلب يفشل.
+function flattenToolHistory(messages) {
+  const out = [];
+  for (const m of (Array.isArray(messages) ? messages : [])) {
+    if (!m) continue;
+    if (m.role === 'tool') {
+      out.push({ role: 'user', content: 'نتيجة الأداة: ' + String(m.content || '').slice(0, 2000) });
+      continue;
+    }
+    if (m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length) {
+      const names = m.tool_calls.map(t => (t && t.function && t.function.name) || '').filter(Boolean).join('، ');
+      const txt = (String(m.content || '') + (names ? (String(m.content || '') ? ' ' : '') + '[استخدمت الأداة: ' + names + ']' : '')).trim();
+      out.push({ role: 'assistant', content: txt || 'تمام.' });
+      continue;
+    }
+    out.push(m);
+  }
+  return out;
+}
+
 async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
   let lastErr = null;
   const imgs = Array.isArray(images) ? images.filter(Boolean).slice(0, 3) : [];
@@ -639,13 +661,14 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
   // مفيش صور: سلسلة الموديلات العادية. فيه صور: موديل واحد بيشوف الصور.
   const chain = useVision ? [process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b'] : MODEL_CHAIN;
   if (useVision) { tools = null; allowTools = false; forceTool = null; }
+  let workMessages = allowTools ? messages : flattenToolHistory(messages);
   for (const model of chain) {
    for (let attempt = 0; attempt < 2; attempt++) {
-    let msgs = messages;
+    let msgs = workMessages;
     if (useVision) {
       let idx = -1;
-      for (let i = messages.length - 1; i >= 0; i--) { if (messages[i] && messages[i].role === 'user') { idx = i; break; } }
-      msgs = messages.map((m, i) => (i === idx
+      for (let i = msgs.length - 1; i >= 0; i--) { if (msgs[i] && msgs[i].role === 'user') { idx = i; break; } }
+      msgs = msgs.map((m, i) => (i === idx
         ? { role: 'user', content: [{ type: 'text', text: String(m.content || '') || 'قيّم التصميم في الصورة المرفقة.' }].concat(imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))) }
         : m));
     }
@@ -667,11 +690,22 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
       const j = await r.json().catch(() => ({}));
       if (r.ok) {
         const m = j.choices && j.choices[0] && j.choices[0].message;
+        if (m && !m.content && !allowTools && Array.isArray(m.tool_calls) && m.tool_calls.length) {
+          // مفيش أدوات متاحة لكن الموديل نادى أداة: بناخد اللي كتبه كنص عادي بدل ما نفشل
+          m.content = m.tool_calls.map(t => String((t && t.function && t.function.arguments) || '')).filter(Boolean).join('\n').slice(0, 4000);
+        }
         if (m && (m.content || (m.tool_calls && m.tool_calls.length))) return m;
         lastErr = new Error('empty reply from ' + model); lastErr.status = 502;
         break;
       }
-      const err = new Error(((j.error && j.error.message) || 'groq failed') + ' [' + model + ']');
+      const errMsg = String((j.error && j.error.message) || '');
+      if (r.status === 400 && /tool choice|tool_choice|called a tool/i.test(errMsg)) {
+        // الموديل عنيد: بنشيل تاريخ الأدوات ونعيد نفس الموديل بدل ما الطلب كله يفشل
+        workMessages = flattenToolHistory(workMessages);
+        lastErr = new Error('tool_choice ignored by ' + model); lastErr.status = 502;
+        continue;
+      }
+      const err = new Error((errMsg || 'groq failed') + ' [' + model + ']');
       err.status = r.status;
       lastErr = err;
       if (r.status === 401) throw err; // مفتاح غلط: مفيش فايدة من باقي الموديلات
