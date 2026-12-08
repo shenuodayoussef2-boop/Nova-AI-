@@ -11,7 +11,7 @@ const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 // سلسلة موديلات احتياطية: لو واحد وصل لحده (429) بنجرب اللي بعده. كل موديل له حصته المنفصلة على Groq المجاني.
-const MODEL_CHAIN = []; // TEMP-FALLBACK-TEST: Groq skipped on purpose to prove the Gemini fallback answers
+const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b']));
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MAX_STEPS = 4;
 
@@ -620,7 +620,7 @@ const _sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // مزوّدين احتياطيين بنفس واجهة OpenAI: بنجربهم لو Groq كله وصل حده أو وقع
 function altProviders() {
   return [
-    { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: process.env.GEMINI_API_KEY || '', model: process.env.GEMINI_MODEL || 'gemini-2.5-flash' },
+    { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: process.env.GEMINI_API_KEY || '', model: process.env.GEMINI_MODEL || 'gemini-3.5-flash' },
     { name: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_MODEL) ? process.env.OPENROUTER_API_KEY : '', model: process.env.OPENROUTER_MODEL || '' },
     { name: 'cloudflare', url: 'https://api.cloudflare.com/client/v4/accounts/' + (process.env.CLOUDFLARE_ACCOUNT_ID || '') + '/ai/v1/chat/completions', key: (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) ? process.env.CLOUDFLARE_API_TOKEN : '', model: process.env.CLOUDFLARE_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }
   ].filter(p => p.key && p.model);
@@ -628,7 +628,7 @@ function altProviders() {
 // جيميني: الخط البديلة الأولى. أسماء موديلات جوجل بتتغير، فبنجرب قائمة قصيرة
 // وبنسجّل اللي اشتغل عشان الطلبات اللي بعدها تروح عليه على طول.
 let _geminiModel = '';
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-1.5-flash'];
+const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-3.1-flash-lite'];
 function geminiModels() {
   const list = [process.env.GEMINI_MODEL || '', _geminiModel].concat(GEMINI_MODELS);
   return Array.from(new Set(list.filter(Boolean)));
@@ -733,6 +733,42 @@ function flattenToolHistory(messages) {
   return out;
 }
 
+// المزوّدين البديلين: بنجربهم واحد ورا التاني بنفس التاريخ المقتطع.
+// جيميني الأول لأنه مجاني ومتاح، وبعده الباقي. بيرجع رسالة أو null.
+async function tryAltProviders(messages, maxTokens) {
+  for (const p of altProviders()) {
+    const models = p.name === 'gemini' ? geminiModels() : [p.model];
+    for (const model of models) {
+      try {
+        const body = {
+          model,
+          messages: textOnly(trimHistory(messages, model, maxTokens, true)),
+          max_tokens: Math.max(Number(maxTokens) || 1500, 1200),
+          temperature: 0.5
+        };
+        const r = await fetch(p.url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + p.key },
+          body: JSON.stringify(body),
+          signal: AbortSignal.timeout(25000)
+        });
+        const j = await r.json().catch(() => ({}));
+        const m = j && j.choices && j.choices[0] && j.choices[0].message;
+        if (r.ok && m && m.content) {
+          if (p.name === 'gemini') _geminiModel = model;
+          return { role: 'assistant', content: String(m.content), __provider: p.name + ':' + model };
+        }
+        const em = String((j && j.error && (j.error.message || j.error.status)) || '').slice(0, 140);
+        console.error('agent alt provider failed', p.name, model, r.status, em);
+        if (r.status === 401 || r.status === 403) break; // مفتاح غلط أو ممنوع: مفيش فايدة نجرب موديلات تانية
+      } catch (e) {
+        console.error('agent alt provider error', p.name, model, e && e.message);
+      }
+    }
+  }
+  return null;
+}
+
 async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
   let lastErr = null;
   const imgs = Array.isArray(images) ? images.filter(Boolean).slice(0, 3) : [];
@@ -811,32 +847,8 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
   }
   // Groq كله وقع أو وصل حده: بنجرب مزوّد احتياطي قبل ما نقول للمستخدم إن الخدمة مشغولة
   if (!useVision) {
-    for (const p of altProviders()) {
-      const models = p.name === 'gemini' ? geminiModels() : [p.model];
-      for (const model of models) {
-        try {
-          const body = { model, messages: textOnly(trimHistory(messages, model, maxTokens, true)), max_tokens: maxTokens || 1500, temperature: 0.5 };
-          const r = await fetch(p.url, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + p.key },
-            body: JSON.stringify(body),
-            signal: AbortSignal.timeout(25000)
-          });
-          const j = await r.json().catch(() => ({}));
-          const m = j && j.choices && j.choices[0] && j.choices[0].message;
-          if (r.ok && m && m.content) {
-            if (p.name === 'gemini') _geminiModel = model;
-            console.log('agent served by', p.name, model);
-            return { role: 'assistant', content: String(m.content), __provider: p.name + ':' + model };
-          }
-          const em = String((j && j.error && (j.error.message || j.error.status)) || '').slice(0, 140);
-          console.error('agent alt provider failed', p.name, model, r.status, em);
-          if (r.status === 401 || r.status === 403) break; // مفتاح غلط أو ممنوع: مفيش فايدة نجرب موديلات تانية
-        } catch (e) {
-          console.error('agent alt provider error', p.name, model, e && e.message);
-        }
-      }
-    }
+    const alt = await tryAltProviders(messages, maxTokens);
+    if (alt) return alt;
   }
   throw lastErr || new Error('groq failed');
 }
@@ -1525,18 +1537,9 @@ module.exports = async function handler(req, res) {
       out.models = ((j && j.models) || []).map(m => m.name).filter(n => /gemini/.test(n)).slice(0, 60);
       out.err = (j && j.error && j.error.message) || null;
     } catch (e) { out.fetchErr = e && e.message; }
-    out.tests = [];
-    for (const model of ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash']) {
-      try {
-        const r2 = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-          body: JSON.stringify({ model, messages: [{ role: 'user', content: 'قل: تم' }], max_tokens: 20, temperature: 0.5 })
-        });
-        const t = await r2.text();
-        out.tests.push({ model, status: r2.status, body: t.slice(0, 300) });
-      } catch (e) { out.tests.push({ model, err: String(e && e.message).slice(0, 200) }); }
-    }
+    const t0 = Date.now();
+    const alt = await tryAltProviders([{ role: 'user', content: 'اكتب ناتج ١١ + ٤ في سطر واحد فقط.' }], 900);
+    out.fallback = alt ? { provider: alt.__provider, reply: String(alt.content || '').slice(0, 160), ms: Date.now() - t0 } : { failed: true, ms: Date.now() - t0 };
     return res.status(200).json(out);
   }
   const rl = require('./_ratelimit');
