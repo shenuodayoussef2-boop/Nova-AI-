@@ -1,38 +1,226 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>مفاتيح Yovia API</title>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>بوابة مفاتيح Yovia API للشركات</title>
 <style>
-body{background:#0e0f13;color:#eee;font-family:system-ui,sans-serif;margin:0;padding:16px;max-width:760px;margin:auto}
-input,button{font:inherit;padding:10px;border-radius:8px;border:1px solid #333;background:#181a20;color:#eee}
-button{cursor:pointer;background:#3b6cff;border:0}button.d{background:#c0392b}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.card{background:#181a20;border-radius:10px;padding:12px;margin:8px 0}
-code{direction:ltr;display:block;word-break:break-all;background:#000;padding:8px;border-radius:6px}.m{color:#9aa}
-</style></head><body>
-<h2>مفاتيح Yovia API</h2>
-<div class="row"><input id="pw" type="password" placeholder="باسورد الأدمن"><button onclick="load()">دخول</button></div>
-<div class="row"><input id="lb" placeholder="اسم العميل"><input id="lm" type="number" value="100" style="width:110px"><button onclick="mk()">عمل مفتاح</button></div>
-<div id="new"></div><div id="list"></div>
+  :root{--bg:#0b0d12;--card:#141822;--line:#232938;--text:#eef2ff;--muted:#94a3b8;--accent:#3b82f6;--ok:#10b981;--danger:#ef4444}
+  *{box-sizing:border-box}
+  body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,sans-serif;margin:0;padding:20px 16px 48px}
+  .wrap{max-width:920px;margin:0 auto}
+  h1{font-size:22px;margin:0 0 6px}
+  h2{font-size:16px;margin:0 0 10px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:12px 0}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin:12px 0}
+  .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+  .stat b{font-size:20px;display:block;margin-top:4px}
+  input,textarea,select,button{font:inherit;padding:9px 12px;border-radius:8px;border:1px solid var(--line);background:#0f131c;color:var(--text)}
+  input,textarea{flex:1;min-width:140px}
+  button{cursor:pointer;background:var(--accent);border:0;font-weight:600;flex:0 0 auto}
+  button.sec{background:#232938}
+  button.ok{background:var(--ok);color:#06281e}
+  button.d{background:var(--danger)}
+  code,pre{direction:ltr;text-align:left;display:block;word-break:break-all;white-space:pre-wrap;background:#07090d;border:1px solid var(--line);padding:10px;border-radius:8px;font-size:12px;margin:8px 0}
+  .m{color:var(--muted);font-size:13px;margin-top:4px}
+  .badge{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;background:#10b98122;color:#34d399;margin-right:6px}
+  .badge.off{background:#ef444422;color:#f87171}
+  .tabs{display:flex;gap:6px;margin-bottom:8px}
+  .tabs button{background:#1d2230;font-size:13px;padding:6px 10px}
+  .tabs button.active{background:var(--accent)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>بوابة مفاتيح Yovia API للشركات (B2B)</h1>
+  <p class="sub">إصدار مفاتيح API لعملاء الشركات، متابعة الاستهلاك اليومي، واختبار نموذج Yovia-1.</p>
+
+  <div class="card">
+    <div class="row">
+      <input id="pw" type="password" placeholder="باسورد الأدمن (ADMIN_PASSWORD)">
+      <button onclick="load()">دخول وتحديث</button>
+    </div>
+  </div>
+
+  <div class="stats" id="stats" style="display:none">
+    <div class="stat"><span class="m">إجمالي المفاتيح</span><b id="st-total">0</b></div>
+    <div class="stat"><span class="m">المفاتيح النشطة</span><b id="st-active">0</b></div>
+    <div class="stat"><span class="m">الطلبات اليوم</span><b id="st-used">0</b></div>
+  </div>
+
+  <div class="card">
+    <h2>إنشاء مفتاح لشركة / عميل جديد</h2>
+    <div class="row">
+      <input id="lb" placeholder="اسم الشركة أو العميل (مثلاً: شركة النور)">
+      <input id="lm" type="number" value="1000" min="1" max="100000" style="max-width:140px" title="الحد اليومي للطلبات">
+      <button class="ok" onclick="mk()">إنشاء مفتاح API</button>
+    </div>
+    <div id="new"></div>
+  </div>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between;margin-bottom:8px">
+      <h2 style="margin:0">المفاتيح الحالية</h2>
+      <input id="q" placeholder="بحث بالاسم أو البادئة..." oninput="renderList()" style="max-width:240px">
+    </div>
+    <div id="list" class="m">سجل الدخول بباسورد الأدمن لعرض المفاتيح.</div>
+  </div>
+
+  <div class="card">
+    <h2>اختبار الـ API مباشرة (Playground)</h2>
+    <div class="row" style="margin-bottom:8px">
+      <input id="testKey" placeholder="الصق مفتاح الشركة yv_...">
+    </div>
+    <div class="row">
+      <input id="testMsg" value="انت مين؟ واكتب نبذة سريعة عن خدماتك للشركات." placeholder="رسالة الاختبار">
+      <button onclick="testApi()">إرسال لـ Yovia API</button>
+    </div>
+    <pre id="testOut" style="display:none"></pre>
+  </div>
+
+  <div class="card">
+    <h2>كود الربط الجاهز للشركات (Integration Docs)</h2>
+    <div class="tabs">
+      <button class="active" onclick="showDoc('curl', this)">cURL</button>
+      <button onclick="showDoc('python', this)">Python</button>
+      <button onclick="showDoc('js', this)">JavaScript</button>
+    </div>
+    <pre id="docCode"></pre>
+  </div>
+</div>
+
 <script>
-const H=()=>({'Content-Type':'application/json','x-admin-key':document.getElementById('pw').value});
-const U=a=>'/api/plan?action='+a;
-function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
-async function load(){
-  const r=await fetch(U('key_list'),{headers:H()});const j=await r.json();
-  const el=document.getElementById('list');
-  if(!j.ok){el.textContent=j.error||'خطأ';return}
-  el.innerHTML=j.keys.map(k=>'<div class="card"><b>'+esc(k.label||'بدون اسم')+'</b> '+(k.revoked?'(موقوف)':'')+
-  '<div class="m"><span style="direction:ltr;display:inline-block">'+esc(k.key_prefix)+'…</span> | النهارده: '+k.used_today+'/'+k.daily_limit+'</div>'+
-  '<div class="row"><button class="d" onclick="rv(\''+k.id+'\','+(!k.revoked)+')">'+(k.revoked?'تشغيل':'إيقاف')+'</button>'+
-  '<button onclick="lim(\''+k.id+'\')">تغيير الحد</button></div></div>').join('')||'مفيش مفاتيح';
+const H = () => ({ 'Content-Type': 'application/json', 'x-admin-key': document.getElementById('pw').value });
+const U = a => '/api/plan?action=' + a;
+let allKeys = [];
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
-async function mk(){
-  const r=await fetch(U('key_create'),{method:'POST',headers:H(),body:JSON.stringify({label:lb.value,daily_limit:+lm.value})});
-  const j=await r.json();
-  document.getElementById('new').innerHTML=j.ok?'<div class="card">انسخ المفتاح دلوقتي، مش هيظهر تاني:<code>'+esc(j.key)+'</code></div>':esc(j.error);
+
+function copyText(txt, btn) {
+  navigator.clipboard.writeText(txt).then(() => {
+    const old = btn.textContent;
+    btn.textContent = 'تم النسخ ✓';
+    setTimeout(() => (btn.textContent = old), 1500);
+  });
+}
+
+function renderList() {
+  const el = document.getElementById('list');
+  const q = (document.getElementById('q').value || '').trim().toLowerCase();
+  const rows = q
+    ? allKeys.filter(k => (k.label || '').toLowerCase().includes(q) || (k.key_prefix || '').toLowerCase().includes(q))
+    : allKeys;
+
+  if (!rows.length) {
+    el.innerHTML = '<div class="m">لا توجد مفاتيح مطابقة.</div>';
+    return;
+  }
+
+  el.innerHTML = rows.map(k =>
+    '<div class="card" style="margin:8px 0">' +
+      '<div class="row" style="justify-content:space-between">' +
+        '<div><b>' + esc(k.label || 'بدون اسم') + '</b>' +
+          '<span class="badge ' + (k.revoked ? 'off' : '') + '">' + (k.revoked ? 'موقوف' : 'نشط') + '</span>' +
+        '</div>' +
+        '<div class="row">' +
+          '<button class="sec" onclick="lim(\'' + k.id + '\',' + k.daily_limit + ')">تعديل الحد</button>' +
+          '<button class="' + (k.revoked ? 'ok' : 'd') + '" onclick="rv(\'' + k.id + '\',' + (!k.revoked) + ')">' + (k.revoked ? 'تفعيل' : 'إيقاف') + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="m"><span style="direction:ltr;display:inline-block">' + esc(k.key_prefix) + '…</span> | الاستهلاك اليوم: <b>' + k.used_today + '</b> / ' + k.daily_limit + '</div>' +
+    '</div>'
+  ).join('');
+}
+
+async function load() {
+  const r = await fetch(U('key_list'), { headers: H() });
+  const j = await r.json();
+  const el = document.getElementById('list');
+  if (!j.ok) {
+    document.getElementById('stats').style.display = 'none';
+    el.textContent = j.error || 'خطأ في الدخول';
+    return;
+  }
+  allKeys = j.keys || [];
+  document.getElementById('stats').style.display = 'grid';
+  document.getElementById('st-total').textContent = allKeys.length;
+  document.getElementById('st-active').textContent = allKeys.filter(k => !k.revoked).length;
+  document.getElementById('st-used').textContent = allKeys.reduce((s, k) => s + (k.used_today || 0), 0);
+  renderList();
+}
+
+async function mk() {
+  const lb = document.getElementById('lb');
+  const lm = document.getElementById('lm');
+  const r = await fetch(U('key_create'), {
+    method: 'POST',
+    headers: H(),
+    body: JSON.stringify({ label: lb.value, daily_limit: +lm.value })
+  });
+  const j = await r.json();
+  const box = document.getElementById('new');
+  if (j.ok) {
+    box.innerHTML =
+      '<div class="card" style="border-color:#10b981">' +
+        '<div>انسخ المفتاح دلوقتي للعميل — لن يظهر مرة أخرى:</div>' +
+        '<code>' + esc(j.key) + '</code>' +
+        '<button class="ok" onclick="copyText(\'' + esc(j.key) + '\', this)">نسخ المفتاح</button>' +
+      '</div>';
+    document.getElementById('testKey').value = j.key;
+  } else {
+    box.innerHTML = '<div class="m" style="color:#f87171">' + esc(j.error || 'فشل إنشاء المفتاح') + '</div>';
+  }
   load();
 }
-async function rv(id,rev){await fetch(U('key_revoke'),{method:'POST',headers:H(),body:JSON.stringify({id:id,revoked:rev})});load()}
-async function lim(id){const v=prompt('الحد اليومي الجديد');if(!v)return;await fetch(U('key_limit'),{method:'POST',headers:H(),body:JSON.stringify({id:id,daily_limit:+v})});load()}
+
+async function rv(id, rev) {
+  await fetch(U('key_revoke'), { method: 'POST', headers: H(), body: JSON.stringify({ id, revoked: rev }) });
+  load();
+}
+
+async function lim(id, cur) {
+  const v = prompt('الحد اليومي الجديد للطلبات:', String(cur || 1000));
+  if (!v) return;
+  await fetch(U('key_limit'), { method: 'POST', headers: H(), body: JSON.stringify({ id, daily_limit: +v }) });
+  load();
+}
+
+async function testApi() {
+  const key = document.getElementById('testKey').value.trim();
+  const msg = document.getElementById('testMsg').value.trim();
+  const out = document.getElementById('testOut');
+  out.style.display = 'block';
+  out.textContent = 'جاري الإرسال...';
+  try {
+    const r = await fetch('/v1/chat/completions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key },
+      body: JSON.stringify({ model: 'yovia-1', messages: [{ role: 'user', content: msg }] })
+    });
+    const j = await r.json();
+    out.textContent = JSON.stringify(j, null, 2);
+  } catch (e) {
+    out.textContent = String(e);
+  }
+}
+
+function showDoc(kind, btn) {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  const base = location.origin;
+  const docs = {
+    curl: `curl -X POST "${base}/v1/chat/completions" \\\n  -H "Authorization: Bearer yv_YOUR_COMPANY_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"model":"yovia-1","messages":[{"role":"user","content":"مرحبا يوفيا"}]}'`,
+    python: `import requests\n\nr = requests.post(\n    "${base}/v1/chat/completions",\n    headers={"Authorization": "Bearer yv_YOUR_COMPANY_KEY"},\n    json={\n        "model": "yovia-1",\n        "messages": [{"role": "user", "content": "مرحبا يوفيا"}]\n    },\n    timeout=30\n)\nprint(r.json()["reply"])`,
+    js: `const res = await fetch("${base}/v1/chat/completions", {\n  method: "POST",\n  headers: {\n    "Content-Type": "application/json",\n    "Authorization": "Bearer yv_YOUR_COMPANY_KEY"\n  },\n  body: JSON.stringify({\n    model: "yovia-1",\n    messages: [{ role: "user", content: "مرحبا يوفيا" }]\n  })\n});\nconst data = await res.json();\nconsole.log(data.reply);`
+  };
+  document.getElementById('docCode').textContent = docs[kind] || docs.curl;
+}
+
+showDoc('curl');
 </script>
 </body>
 </html>

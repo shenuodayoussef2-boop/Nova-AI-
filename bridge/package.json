@@ -1,0 +1,11 @@
+{
+  "name": "yovia-claude-antigravity-bridge",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bridge connecting Claude, Antigravity/Gemini, and Yovia-1 for collaboration, synthetic data generation, and local HTTP orchestration.",
+  "scripts": {
+    "start": "node bridge.mjs serve",
+    "health": "node bridge.mjs health"
+  }
+}

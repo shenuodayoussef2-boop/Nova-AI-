@@ -1,5 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "rewrites": [
+    {
+      "source": "/v1/chat/completions",
+      "destination": "/api/plan?action=v1"
+    },
+    {
+      "source": "/v1/models",
+      "destination": "/api/models"
+    }
+  ],
   "functions": {
     "api/chat.js": {
       "maxDuration": 60

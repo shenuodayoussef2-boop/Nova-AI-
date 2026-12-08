@@ -455,7 +455,12 @@ async function handleKeyAdmin(req, res, action) {
   return res.status(400).json({ ok: false, error: 'action غير معروف' });
 }
 
-// ---- موديل Yovia-1 (Hugging Face Space خاص) لمفتاح الأونر بس، وأي فشل بيرجع لـ Groq ----
+// ---- موديل Yovia-1 (سيرفر خاص self-hosted أو Hugging Face Space) لجميع مفاتيح الشركات ----
+const YOVIA_MODEL_URL = (process.env.YOVIA_MODEL_URL || '').replace(/\/+$/, '');
+const YOVIA_SERVER_SECRET = process.env.YOVIA_SERVER_SECRET || '';
+const YOVIA_MODEL_ID = process.env.YOVIA_MODEL_ID || 'yovia-1';
+const YOVIA_STRICT_SELF_HOSTED = String(process.env.YOVIA_STRICT_SELF_HOSTED || '').toLowerCase() === 'true';
+
 const HF_TOKEN = process.env.HF_TOKEN;
 const HF_SPACE_URL = (process.env.HF_SPACE_URL || 'https://novaaistudio2026-yovia-1-server.hf.space').replace(/\/+$/, '');
 const HF_API_NAME = process.env.HF_API_NAME || 'chat';
@@ -463,14 +468,47 @@ const HF_HISTORY_FORMAT = process.env.HF_HISTORY_FORMAT || 'messages'; // messag
 const HF_TIMEOUT_MS = parseInt(process.env.HF_TIMEOUT_MS || '25000', 10);
 const OWNER_KEY_LABEL = (process.env.OWNER_KEY_LABEL || 'owner').toLowerCase();
 
-// ---- هوية Yovia-1: رسالة نظام ثابتة قبل كل سؤال (عشان النموذج ميقولش Qwen) ----
+// ---- هوية Yovia-1: رسالة نظام ثابتة قبل كل سؤال ----
 const YOVIA_SYSTEM = process.env.YOVIA_SYSTEM || [
-  'أنت Yovia 1 (يوفيا 1)، مساعد ذكاء اصطناعي مصري من تطوير يوسف شنوده في شركة Yovia.',
+  'أنت Yovia 1 (يوفيا 1)، مساعد ذكاء اصطناعي مصري من تطوير يوسف شنوده في شركة Yovia AI.',
   'اسمك يوفيا فقط. لو حد سألك انت مين أو مين صنعك، قول إنك Yovia 1 وإن يوسف شنوده هو اللي عملك وطورك.',
-  'ممنوع تقول إنك Qwen أو إنك من Alibaba أو علي بابا أو أي شركة تانية، وممنوع تقول إن في فريق تقني وراك. يوسف هو مطورك لوحده.',
-  'رد دايمًا بالعامية المصرية الواضحة والمختصرة، من غير خلط لغات وبجمل سليمة.'
+  'ممنوع تنسب نفسك لأي نموذج أو شركة تانية. يوسف شنوده هو مطورك في Yovia AI.',
+  'رد دايمًا بالعامية المصرية الواضحة والمختصرة أو الفصحى حسب طلب المستخدم.'
 ].join('\n');
-const YOVIA_REMINDER = '[تذكير: انت Yovia 1 من تطوير يوسف شنوده، مش Qwen ومش من Alibaba، وردك بالمصري]';
+const YOVIA_REMINDER = '[تذكير: انت Yovia 1 من تطوير يوسف شنوده في Yovia AI]';
+
+async function callSelfHostedServer(clean, opts) {
+  if (!YOVIA_MODEL_URL) return null;
+  const msgs = clean.some(m => m.role === 'system')
+    ? clean
+    : [{ role: 'system', content: YOVIA_SYSTEM }].concat(clean);
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), HF_TIMEOUT_MS);
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (YOVIA_SERVER_SECRET) headers.Authorization = 'Bearer ' + YOVIA_SERVER_SECRET;
+    const r = await fetch(YOVIA_MODEL_URL + '/v1/chat/completions', {
+      method: 'POST',
+      headers,
+      signal: ctrl.signal,
+      body: JSON.stringify({
+        model: YOVIA_MODEL_ID,
+        messages: msgs,
+        temperature: (opts && typeof opts.temperature === 'number') ? opts.temperature : 0.6,
+        max_tokens: (opts && Number(opts.max_tokens)) || 1024,
+        stream: false
+      })
+    });
+    if (!r.ok) return null;
+    const j = await r.json().catch(() => null);
+    const content = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+    return typeof content === 'string' && content.trim() ? content.trim() : null;
+  } catch (e) {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 async function isOwnerKey(hash) {
   try {
@@ -534,7 +572,10 @@ async function handleV1(req, res) {
   const auth = req.headers.authorization || '';
   const raw = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!/^yv_[0-9a-f]{48}$/.test(raw)) return res.status(401).json({ error: 'مفتاح API غلط أو ناقص' });
-  if (!GROQ_KEY) return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
+  const strictSelfHosted = YOVIA_STRICT_SELF_HOSTED || (!GROQ_KEY && !!(YOVIA_MODEL_URL || HF_TOKEN));
+  if (!strictSelfHosted && !GROQ_KEY && !YOVIA_MODEL_URL && !HF_TOKEN) {
+    return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
+  }
 
   const msgs = req.body && req.body.messages;
   if (!Array.isArray(msgs) || !msgs.length || msgs.length > 40) return res.status(400).json({ error: 'messages لازم تكون قايمة من 1 إلى 40 رسالة' });
@@ -553,21 +594,40 @@ async function handleV1(req, res) {
     return res.status(401).json({ error: 'مفتاح API غلط أو ناقص' });
   }
 
-  // مفتاح الأونر بس: جرّب موديل Yovia-1 الأول
-  if (await isOwnerKey(sha256(raw))) {
-    const mine = await callYovia1(clean);
-    if (mine) return res.status(200).json({ reply: mine, used_today: out.used, daily_limit: out.limit, model: 'yovia-1' });
+  const formatV1Response = (text, modelName) => ({
+    id: 'chatcmpl-' + crypto.randomBytes(8).toString('hex'),
+    object: 'chat.completion',
+    created: Math.floor(Date.now() / 1000),
+    model: modelName,
+    reply: text,
+    used_today: out.used,
+    daily_limit: out.limit,
+    choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }]
+  });
+
+  // كل مفاتيح الشركات بتشتغل أولاً على نموذج Yovia-1 الخاص (Self-Hosted أو HF Space)
+  const selfHostedReply = await callSelfHostedServer(clean, req.body);
+  if (selfHostedReply) return res.status(200).json(formatV1Response(selfHostedReply, YOVIA_MODEL_ID));
+
+  if (HF_TOKEN) {
+    const spaceReply = await callYovia1(clean);
+    if (spaceReply) return res.status(200).json(formatV1Response(spaceReply, YOVIA_MODEL_ID));
+  }
+
+  // في الوضع المستقل الصارم ممنوع استدعاء أي موديل خارجي
+  if (strictSelfHosted) {
+    return res.status(503).json({ error: 'سيرفر نموذج Yovia-1 الخاص غير متاح حالياً، جرب بعد قليل' });
   }
 
   const g = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
-    body: JSON.stringify({ model: GROQ_MODEL, messages: clean, max_tokens: 1024 })
+    body: JSON.stringify({ model: GROQ_MODEL, messages: clean, max_tokens: Math.min(Number(req.body && req.body.max_tokens) || 1024, 2048) })
   });
   if (g.status === 429) return res.status(503).json({ error: 'الضغط عالي، جرب بعد دقيقة' });
   const d = await g.json().catch(() => null);
   if (!g.ok || !d || !d.choices || !d.choices[0]) return res.status(502).json({ error: 'مشكلة مؤقتة في النموذج، جرب تاني' });
-  return res.status(200).json({ reply: d.choices[0].message.content, used_today: out.used, daily_limit: out.limit, model: 'groq' });
+  return res.status(200).json(formatV1Response(d.choices[0].message.content, 'yovia-fallback'));
 }
 
 // ===== الربط الآمن (Yovia Access): لكل مستخدم حسابه، مدمج هنا من غير ملفات جديدة =====

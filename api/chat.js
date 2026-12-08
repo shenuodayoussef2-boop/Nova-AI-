@@ -704,17 +704,26 @@ module.exports = async function handler(req, res) {
       groqPayload.reasoning_effort = 'low';
     }
 
-    // ---- Multi-provider router: Groq -> Gemini -> OpenRouter (keys from env, missing ones are skipped)
-    const providers = [
+    // ---- Multi-provider router: Self-hosted Yovia-1 first, optional fallback unless YOVIA_STRICT_SELF_HOSTED=true
+    const yoviaModelUrl = (process.env.YOVIA_MODEL_URL || '').replace(/\/+$/, '');
+    const strictSelfHosted = String(process.env.YOVIA_STRICT_SELF_HOSTED || '').toLowerCase() === 'true';
+    const selfHostedProvider = yoviaModelUrl
+      ? [{
+          name: 'yovia',
+          url: `${yoviaModelUrl}/v1/chat/completions`,
+          key: process.env.YOVIA_SERVER_SECRET || 'yovia-internal',
+          model: process.env.YOVIA_MODEL_ID || 'yovia-1'
+        }]
+      : [];
+    const externalProviders = strictSelfHosted ? [] : [
       { name: 'groq', url: GROQ_URL, key: GROQ_API_KEY, model: GROQ_MODEL },
       { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: process.env.GEMINI_API_KEY || '', model: process.env.GEMINI_MODEL || 'gemini-3.8-flash' },
       // openrouter: مفيش موديل افتراضي خالص. لازم OPENROUTER_MODEL في env، وإلا المزوّد ده بيتشال
       // عشان السِّلَج الفري القديم اتشال وبقى كل نداء بيرجع 404.
-      { name: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_MODEL) ? process.env.OPENROUTER_API_KEY : '', model: process.env.OPENROUTER_MODEL || '' }
-      ,{ name: 'cloudflare', url: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID || ''}/ai/v1/chat/completions`, key: (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) || '', model: process.env.CLOUDFLARE_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }
-    ].filter(p => p.key);
-    const cfp = providers.find(p => p.name === 'cloudflare');
-    if (cfp) cfp.key = process.env.CLOUDFLARE_API_TOKEN;
+      { name: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_MODEL) ? process.env.OPENROUTER_API_KEY : '', model: process.env.OPENROUTER_MODEL || '' },
+      { name: 'cloudflare', url: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID || ''}/ai/v1/chat/completions`, key: (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) ? process.env.CLOUDFLARE_API_TOKEN : '', model: process.env.CLOUDFLARE_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }
+    ];
+    const providers = selfHostedProvider.concat(externalProviders).filter(p => p.key);
 
     let groqResponse = null;
     let lastDetails = '';

@@ -769,10 +769,51 @@ async function tryAltProviders(messages, maxTokens) {
   return null;
 }
 
+async function callSelfHostedAgent(messages, maxTokens) {
+  const baseUrl = (process.env.YOVIA_MODEL_URL || '').replace(/\/+$/, '');
+  if (!baseUrl) return null;
+  try {
+    const headers = { 'Content-Type': 'application/json' };
+    if (process.env.YOVIA_SERVER_SECRET) headers.Authorization = 'Bearer ' + process.env.YOVIA_SERVER_SECRET;
+    const model = process.env.YOVIA_MODEL_ID || 'yovia-1';
+    const r = await fetch(baseUrl + '/v1/chat/completions', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        model,
+        messages: textOnly(trimHistory(messages, model, maxTokens, false)),
+        max_tokens: Math.max(Number(maxTokens) || 1024, 512),
+        temperature: 0.5,
+        stream: false
+      }),
+      signal: AbortSignal.timeout(30000)
+    });
+    const j = await r.json().catch(() => ({}));
+    const m = j && j.choices && j.choices[0] && j.choices[0].message;
+    if (r.ok && m && m.content) {
+      return { role: 'assistant', content: String(m.content), __provider: 'yovia:' + model };
+    }
+  } catch (e) {
+    console.error('agent self-hosted yovia error', e && e.message);
+  }
+  return null;
+}
+
 async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
-  let lastErr = null;
+  const strictSelfHosted = String(process.env.YOVIA_STRICT_SELF_HOSTED || '').toLowerCase() === 'true';
   const imgs = Array.isArray(images) ? images.filter(Boolean).slice(0, 3) : [];
   const useVision = imgs.length > 0;
+  if (!useVision && !forceTool && process.env.YOVIA_MODEL_URL) {
+    const selfRes = await callSelfHostedAgent(messages, maxTokens);
+    if (selfRes) return selfRes;
+    if (strictSelfHosted) throw new Error('yovia self-hosted server unavailable');
+  }
+  if (strictSelfHosted) {
+    const selfRes = await callSelfHostedAgent(messages, maxTokens);
+    if (selfRes) return selfRes;
+    throw new Error('yovia self-hosted server unavailable');
+  }
+  let lastErr = null;
   // مفيش صور: سلسلة الموديلات العادية. فيه صور: موديل واحد بيشوف الصور.
   const chain = useVision ? [process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b'] : MODEL_CHAIN;
   if (useVision) { tools = null; allowTools = false; forceTool = null; }

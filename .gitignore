@@ -1,0 +1,6 @@
+
+__pycache__/
+*.pyc
+bridge/.env
+bridge/logs/
+training/artifacts/
