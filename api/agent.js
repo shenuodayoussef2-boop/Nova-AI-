@@ -620,10 +620,18 @@ const _sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // مزوّدين احتياطيين بنفس واجهة OpenAI: بنجربهم لو Groq كله وصل حده أو وقع
 function altProviders() {
   return [
-    { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: process.env.GEMINI_API_KEY || '', model: process.env.GEMINI_MODEL || 'gemini-3.8-flash' },
+    { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: process.env.GEMINI_API_KEY || '', model: process.env.GEMINI_MODEL || 'gemini-2.5-flash' },
     { name: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_MODEL) ? process.env.OPENROUTER_API_KEY : '', model: process.env.OPENROUTER_MODEL || '' },
     { name: 'cloudflare', url: 'https://api.cloudflare.com/client/v4/accounts/' + (process.env.CLOUDFLARE_ACCOUNT_ID || '') + '/ai/v1/chat/completions', key: (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) ? process.env.CLOUDFLARE_API_TOKEN : '', model: process.env.CLOUDFLARE_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }
   ].filter(p => p.key && p.model);
+}
+// جيميني: الخط البديلة الأولى. أسماء موديلات جوجل بتتغير، فبنجرب قائمة قصيرة
+// وبنسجّل اللي اشتغل عشان الطلبات اللي بعدها تروح عليه على طول.
+let _geminiModel = '';
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-flash-latest', 'gemini-1.5-flash'];
+function geminiModels() {
+  const list = [process.env.GEMINI_MODEL || '', _geminiModel].concat(GEMINI_MODELS);
+  return Array.from(new Set(list.filter(Boolean)));
 }
 function textOnly(messages) {
   return (Array.isArray(messages) ? messages : []).map(m => ({
@@ -766,7 +774,7 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
           // مفيش أدوات متاحة لكن الموديل نادى أداة: بناخد اللي كتبه كنص عادي بدل ما نفشل
           m.content = m.tool_calls.map(t => String((t && t.function && t.function.arguments) || '')).filter(Boolean).join('\n').slice(0, 4000);
         }
-        if (m && (m.content || (m.tool_calls && m.tool_calls.length))) return m;
+        if (m && (m.content || (m.tool_calls && m.tool_calls.length))) { m.__provider = model; return m; }
         lastErr = new Error('empty reply from ' + model); lastErr.status = 502;
         break;
       }
@@ -804,20 +812,29 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
   // Groq كله وقع أو وصل حده: بنجرب مزوّد احتياطي قبل ما نقول للمستخدم إن الخدمة مشغولة
   if (!useVision) {
     for (const p of altProviders()) {
-      try {
-        const body = { model: p.model, messages: textOnly(trimHistory(messages, p.model, maxTokens, true)), max_tokens: maxTokens || 1500, temperature: 0.5 };
-        const r = await fetch(p.url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + p.key },
-          body: JSON.stringify(body),
-          signal: AbortSignal.timeout(25000)
-        });
-        const j = await r.json().catch(() => ({}));
-        const m = j && j.choices && j.choices[0] && j.choices[0].message;
-        if (r.ok && m && m.content) return { role: 'assistant', content: String(m.content) };
-        console.error('agent alt provider failed', p.name, r.status);
-      } catch (e) {
-        console.error('agent alt provider error', p.name, e && e.message);
+      const models = p.name === 'gemini' ? geminiModels() : [p.model];
+      for (const model of models) {
+        try {
+          const body = { model, messages: textOnly(trimHistory(messages, model, maxTokens, true)), max_tokens: maxTokens || 1500, temperature: 0.5 };
+          const r = await fetch(p.url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + p.key },
+            body: JSON.stringify(body),
+            signal: AbortSignal.timeout(25000)
+          });
+          const j = await r.json().catch(() => ({}));
+          const m = j && j.choices && j.choices[0] && j.choices[0].message;
+          if (r.ok && m && m.content) {
+            if (p.name === 'gemini') _geminiModel = model;
+            console.log('agent served by', p.name, model);
+            return { role: 'assistant', content: String(m.content), __provider: p.name + ':' + model };
+          }
+          const em = String((j && j.error && (j.error.message || j.error.status)) || '').slice(0, 140);
+          console.error('agent alt provider failed', p.name, model, r.status, em);
+          if (r.status === 401 || r.status === 403) break; // مفتاح غلط أو ممنوع: مفيش فايدة نجرب موديلات تانية
+        } catch (e) {
+          console.error('agent alt provider error', p.name, model, e && e.message);
+        }
       }
     }
   }
@@ -1588,6 +1605,7 @@ module.exports = async function handler(req, res) {
     const infoIntent = /إنفوجرافيك|انفوجرافيك|انفوجراف|infographic/i.test(lq);
     const maxTok = (wantsBuild(lq) || fileIntent) ? 3800 : 1800;
     let reply = '';
+    let providerUsed = '';
     let savedNotice = '';
     if (userId && req.headers.authorization) {
       try {
@@ -1606,6 +1624,7 @@ module.exports = async function handler(req, res) {
       const stepTools = haveFile ? [] : (fileIntent ? allTools.filter(t => t.function.name === 'create_file') : tools.filter(t => !(infoIntent && (t.function.name === 'generate_image' || t.function.name === 'build_website'))));
       const msg = await groq(messages, !last, stepTools, maxTok, (fileIntent && !haveFile && step === 0) ? 'create_file' : undefined, images);
       if (!msg) break;
+      if (msg.__provider) providerUsed = msg.__provider;
       const calls = msg.tool_calls || [];
       if (!calls.length) { reply = (msg.content || '').trim(); break; }
       messages.push({ role: 'assistant', content: msg.content || '', tool_calls: calls });
@@ -1621,6 +1640,7 @@ module.exports = async function handler(req, res) {
       try {
         const fin = await groq([...messages, { role: 'user', content: 'أجب الآن مباشرة بناءً على نتائج الأدوات فقط، بدون أي أداة جديدة.' }], false, null, maxTok, null, images);
         reply = ((fin && fin.content) || '').trim();
+        if (fin && fin.__provider) providerUsed = fin.__provider;
       } catch {}
     }
     reply = String(reply || '').replace(/【[^】]*】/g, '').trim();
@@ -1681,7 +1701,7 @@ module.exports = async function handler(req, res) {
     if (toolCtx.links.length) reply += '\n\n' + toolCtx.links.join('\n\n');
     let savedKeys = [];
     if (userId) savedKeys = await memExtract(userId, history, facts);
-    const out = { reply, artifacts };
+    const out = { reply, artifacts, provider: providerUsed };
     if (userId && body.debug_memory) out.memory_debug = { user: userId.slice(0, 8), loaded: facts.length, saved: savedKeys, errors: MEM_DEBUG.errors };
     return res.status(200).json(out);
   } catch (e) {
