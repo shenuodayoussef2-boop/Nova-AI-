@@ -1525,6 +1525,18 @@ module.exports = async function handler(req, res) {
       out.models = ((j && j.models) || []).map(m => m.name).filter(n => /gemini/.test(n)).slice(0, 60);
       out.err = (j && j.error && j.error.message) || null;
     } catch (e) { out.fetchErr = e && e.message; }
+    out.tests = [];
+    for (const model of ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-3.5-flash']) {
+      try {
+        const r2 = await fetch('https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+          body: JSON.stringify({ model, messages: [{ role: 'user', content: 'قل: تم' }], max_tokens: 20, temperature: 0.5 })
+        });
+        const t = await r2.text();
+        out.tests.push({ model, status: r2.status, body: t.slice(0, 300) });
+      } catch (e) { out.tests.push({ model, err: String(e && e.message).slice(0, 200) }); }
+    }
     return res.status(200).json(out);
   }
   const rl = require('./_ratelimit');
