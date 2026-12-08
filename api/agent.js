@@ -1515,6 +1515,18 @@ module.exports = async function handler(req, res) {
     try { return await agNightRun(res); } catch (e) { return res.status(500).json({ error: 'night run failed' }); }
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
+  if (req.query && req.query.probe === 'gemini') {
+    const key = process.env.GEMINI_API_KEY || '';
+    const out = { hasKey: !!key, keyLen: key.length, modelEnv: process.env.GEMINI_MODEL || null };
+    try {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
+      const j = await r.json().catch(() => ({}));
+      out.status = r.status;
+      out.models = ((j && j.models) || []).map(m => m.name).filter(n => /gemini/.test(n)).slice(0, 60);
+      out.err = (j && j.error && j.error.message) || null;
+    } catch (e) { out.fetchErr = e && e.message; }
+    return res.status(200).json(out);
+  }
   const rl = require('./_ratelimit');
   rl.cors(req, res);
   if (!rl.limit(req, res, { name: 'agent', limit: 60, windowMs: 60000 })) return;
