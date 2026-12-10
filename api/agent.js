@@ -672,12 +672,13 @@ async function weeklyReport(userId, days) {
   lines.push('');
   lines.push('_التقرير ده اتبني من شغلك جوه التطبيق. الأرقام من المهام المسجلة بس، ومفيش أي رقم مخترع._');
   let replyLine;
+  const nm = (n) => (n === 1 ? 'مهمة واحدة' : (n === 2 ? 'مهمتين' : n + ' مهام'));
   if (!tasks.length) replyLine = 'مفيش مهام اتسجلت في آخر ' + back + ' يوم، والملف تحت فيه ده بالظبط.';
   else {
-    replyLine = 'خلصت ' + done + ' من ' + tasks.length + ' مهمة في آخر ' + back + ' يوم';
-    if (waiting) replyLine += '، و' + waiting + ' مستنية موافقتك';
-    if (running > 0) replyLine += '، و' + running + ' لسه شغالة أو مخططة';
-    if (failed) replyLine += '، و' + failed + ' فشلت';
+    replyLine = 'خلصت ' + done + ' من أصل ' + nm(tasks.length) + ' في آخر ' + back + ' يوم';
+    if (waiting) replyLine += '، و' + nm(waiting) + ' مستنية موافقتك';
+    if (running > 0) replyLine += '، و' + nm(running) + ' لسه شغالة أو مخططة';
+    if (failed) replyLine += '، و' + nm(failed) + ' فشلت';
     replyLine += '. التفاصيل كلها في الملف تحت.';
   }
   return { content: lines.join('\n'), tasks: tasks.length, done: done, waiting: waiting, failed: failed, replyLine: replyLine };
