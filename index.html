@@ -3425,7 +3425,7 @@ document.addEventListener('DOMContentLoaded',authInit);
       return !!(r.data&&r.data.ok);
     }catch(e){return false;}
   };
-  var ST={pending:['قيد الانتظار',''],waiting_approval:['بانتظار موافقتك','wait'],done:['تم','done'],failed:['فشل','fail'],scheduled:['مجدولة','wait'],planned:['مخططة','']};
+  var ST={pending:['قيد الانتظار',''],waiting_approval:['بانتظار موافقتك','wait'],done:['تم','done'],failed:['فشل','fail'],skipped:['اتخطّت',''],scheduled:['مجدولة','wait'],planned:['مخططة','']};
   function chip(s){var x=ST[s]||['—',''];return '<span class="ag-chip '+x[1]+'">'+x[0]+'</span>';}
   function agNice(v){
     var t=String(v==null?'':v);
@@ -3462,7 +3462,7 @@ document.addEventListener('DOMContentLoaded',authInit);
       h+='<b>'+esc(s.title)+'</b>'+chip(s.status);
       if(s.output)h+='<div class="ag-step-out">'+esc(agNice(s.output).slice(0,700))+'</div>';
       if(s.status==='waiting_approval'&&!s.approved&&t.role!=='viewer'){
-        h+='<div style="margin-top:8px;display:flex;gap:8px"><button class="ag-act" data-approve="'+esc(s.id)+'" data-taskid="'+esc(t.id)+'">موافقة وتنفيذ</button>';
+        h+='<div style="margin-top:8px;display:flex;gap:8px"><button class="ag-act" data-approve="'+esc(s.id)+'" data-taskid="'+esc(t.id)+'" data-code="'+esc(s.code||'')+'">موافقة وتنفيذ</button>';
         h+='<button class="ag-act ghost" data-skip="'+esc(s.id)+'" data-taskid="'+esc(t.id)+'">تخطّي</button></div>';
       }
       h+='</div></div>';
@@ -3546,7 +3546,7 @@ document.addEventListener('DOMContentLoaded',authInit);
   }
   function bindActs(scope){
     scope.querySelectorAll('[data-approve]').forEach(function(b){
-      b.onclick=function(){approveStep(b.getAttribute('data-taskid'),b.getAttribute('data-approve'));};
+      b.onclick=function(){approveStep(b.getAttribute('data-taskid'),b.getAttribute('data-approve'),b.getAttribute('data-code'));};
     });
     scope.querySelectorAll('[data-skip]').forEach(function(b){
       b.onclick=function(){skipStep(b.getAttribute('data-taskid'),b.getAttribute('data-skip'));};
@@ -3625,12 +3625,12 @@ document.addEventListener('DOMContentLoaded',authInit);
       toast('اتشاركت مع '+email);
     }catch(e){ if(e&&e.needLogin)loginPrompt(e.message); else showErr(e.message); }
   }
-  async function approveStep(taskId,stepId){
-    try{ var r=await agApi('approve',{task_id:taskId,step_id:stepId}); renderTask(r.task); agTabTo('home'); await runLoop(taskId); }
+  async function approveStep(taskId,stepId,code){
+    try{ var r=await agApi('approve',{task_id:taskId,step_id:stepId,code:code||''}); renderTask(r.task); agTabTo('home'); await runLoop(taskId); }
     catch(e){ toast(e.message); }
   }
   async function skipStep(taskId,stepId){
-    try{ await agApi('approve',{task_id:taskId,step_id:stepId}); await runLoop(taskId); }
+    try{ var r=await agApi('skip',{task_id:taskId,step_id:stepId}); renderTask(r.task); await runLoop(taskId); }
     catch(e){ toast(e.message); }
   }
   async function openTask(id){

@@ -1022,7 +1022,7 @@ function agOut(t, steps) {
     owner_me: !!(me.userId && t.user_id === me.userId),
     role: agRoleOf(steps, me.email, t.user_id, me.userId),
     members: agMembers(steps).filter(m => m.role !== 'owner'),
-    steps: (steps || []).filter(s => String(s.tool || '').indexOf('__') !== 0).map(s => ({ id: s.id, idx: s.idx, title: s.title, tool: s.tool, status: s.status, needs_approval: !!s.needs_approval, approved: !!s.approved, output: s.output || '' }))
+    steps: (steps || []).filter(s => String(s.tool || '').indexOf('__') !== 0).map(s => ({ id: s.id, idx: s.idx, title: s.title, tool: s.tool, status: s.status, needs_approval: !!s.needs_approval, approved: !!s.approved, code: (s.args && s.args.action && s.args.action.hash) ? String(s.args.action.hash).slice(0, 8) : '', output: s.output || '' }))
   };
 }
 function agJson(txt) {
@@ -1447,10 +1447,40 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     const stepId = String(body.step_id || '');
     const target = loaded.steps.find(s => s.id === stepId);
     if (!target) return res.status(404).json({ error: 'الخطوة غير موجودة.' });
+    // الموافقة مسموحة بس للخطوة اللي لسه مستنية قرار. خطوة خلصت مينفعش تترجع تتنفّذ.
+    if (target.status !== 'pending' && target.status !== 'waiting_approval') return res.status(400).json({ error: 'الخطوة دي خلصت أو اتقفلت. لو محتاج تنفّذ التعديل تاني اطلب تعديل جديد.' });
+    // خطوات التعديل على المواقع: الموافقة لازم تجيب كود الطلب اللي المستخدم شافه في المعاينة.
+    // ده بيقفل التبويبات القديمة اللي لسه بتبعت approve من زرار «تخطّي» بعد ما الصفحة اتحدّثت.
+    if (target.args && target.args.action && target.args.action.hash) {
+      const code = String(body.code || '').trim().toLowerCase();
+      if (code !== String(target.args.action.hash).slice(0, 8)) {
+        return res.status(409).json({ error: 'الصفحة اللي عندك قديمة: الموافقة لازم تيجي من المعاينة اللي فيها كود الطلب. حدّث الصفحة ووافق من جديد — مفيش أي تعديل اتنفّذ.' });
+      }
+    }
     await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(stepId), { approved: true, status: 'pending', updated_at: new Date().toISOString() });
     await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'running', updated_at: new Date().toISOString() });    const again = await agLoadById(loaded.task.id);
     if (!again) return res.status(404).json({ error: 'المهمة غير موجودة.' });
     return res.status(200).json({ task: agOut(again.task, again.steps) });
+  }
+
+  if (action === 'skip') {
+    const loaded = await agLoadById(String(body.task_id || ''));
+    if (!loaded) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+    const roleS = agRoleOf(loaded.steps, userEmail, loaded.task.user_id, userId);
+    if (roleS !== 'owner' && roleS !== 'approver') return res.status(403).json({ error: 'التخطّي لصاحب المهمة أو الموافق بس.' });
+    const stepIdS = String(body.step_id || '');
+    const tgt = loaded.steps.find(s => s.id === stepIdS);
+    if (!tgt) return res.status(404).json({ error: 'الخطوة غير موجودة.' });
+    if (tgt.status !== 'pending' && tgt.status !== 'waiting_approval') return res.status(400).json({ error: 'الخطوة دي مش مستنية قرار.' });
+    // التخطّي بيلغي الخطوة من غير موافقة ومن غير تنفيذ
+    await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(stepIdS), { status: 'skipped', approved: false, output: 'اتخطّت بطلب منك — مش هتتنفّذ.', updated_at: new Date().toISOString() });
+    const restS = await agLoadById(loaded.task.id);
+    if (restS && !restS.steps.some(s => s.status === 'pending' || s.status === 'waiting_approval')) {
+      await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'done', updated_at: new Date().toISOString() });
+    }
+    const finS = await agLoadById(loaded.task.id);
+    if (!finS) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+    return res.status(200).json({ task: agOut(finS.task, finS.steps) });
   }
 
   if (action === 'run') {
@@ -1508,7 +1538,10 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
       const refuse = async (why) => {
         await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: 'failed', output: why, updated_at: new Date().toISOString() });        const f1 = await agLoadById(loaded.task.id);
         if (!f1) return res.status(404).json({ error: 'المهمة غير موجودة.' });
-        return res.status(200).json({ task: agOut(f1.task, f1.steps) });
+        if (!f1.steps.some(s => s.status === 'pending' || s.status === 'waiting_approval')) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'failed', updated_at: new Date().toISOString() });
+        const f1b = await agLoadById(loaded.task.id);
+        if (!f1b) return res.status(404).json({ error: 'المهمة غير موجودة.' });
+        return res.status(200).json({ task: agOut(f1b.task, f1b.steps) });
       };
       if (Date.parse(act.expires_at) < Date.now()) return await refuse('انتهت صلاحية الموافقة (١٠ دقايق). اطلب التعديل تاني.');
       if (agHashAction(act) !== act.hash) return await refuse('الطلب اتغيّر بعد الموافقة، مرفوض.');
@@ -1522,7 +1555,7 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
         : ('الموقع رفض الطلب: ' + String((j && j.error) || raw).slice(0, 600));
       await agPatch('yovia_agent_steps', 'id=eq.' + encodeURIComponent(step.id), { status: ok ? 'done' : 'failed', output: out.slice(0, 4000), updated_at: new Date().toISOString() });      const after2 = await agLoadById(loaded.task.id);
       if (!after2) return res.status(404).json({ error: 'المهمة غير موجودة.' });
-      if (!after2.steps.some(s => s.status === 'pending' || s.status === 'waiting_approval')) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: 'done', updated_at: new Date().toISOString() });      const fin3 = await agLoadById(loaded.task.id);
+      if (!after2.steps.some(s => s.status === 'pending' || s.status === 'waiting_approval')) await agPatch('yovia_agent_tasks', 'id=eq.' + encodeURIComponent(loaded.task.id), { status: ok ? 'done' : 'failed', updated_at: new Date().toISOString() });      const fin3 = await agLoadById(loaded.task.id);
       if (!fin3) return res.status(404).json({ error: 'المهمة غير موجودة.' });
       return res.status(200).json({ task: agOut(fin3.task, fin3.steps) });
     }
