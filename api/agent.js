@@ -746,7 +746,9 @@ async function runTool(name, args, artifacts, userId, ctx) {
     if (name === 'remember_work') {
       if (!userId) return 'memory needs login';
       const map = [['work_company', 'company'], ['work_clients', 'clients'], ['work_style', 'style'], ['work_offer', 'offer'], ['work_contact', 'contact']];
-      const srcTokens = userTokens(ctx && ctx.userText);
+      const srcText = String((ctx && ctx.userText) || '');
+      if (/(قال لي|قالت لي|بعتلي|بعتلنا|رسالة من|جالي من|جالى من|كلام العميل|العميل كتب|كتب لي|فوروارد|forwarded|«|»|\bمنقول\b)/i.test(srcText) || /(^|\n)\s*>/.test(srcText)) return 'refused: النص ده منقول عن حد تاني، مش معلومات عن المستخدم نفسه. متحفظش منه حاجة.';
+      const srcTokens = userTokens(srcText);
       const saved = [];
       const rejected = [];
       for (const pair of map) {
@@ -1895,6 +1897,7 @@ module.exports = async function handler(req, res) {
         '\nقواعد الذاكرة: لو المستخدم ذكر معلومة دائمة عن نفسه (اسمه، شغله، مدينته، سنّه، اهتماماته، تفضيلاته، مشاريعه) احفظها فورًا بأداة remember بمفتاح قصير، وحدّث نفس المفتاح لو المعلومة اتغيرت. لا تحفظ أسئلة أو كلام مؤقت أو أخبار أو طلبات. لو طلب ينسى كل ما تعرفه عنه استخدم forget_all_memory وأكد له أنك نسيت.';
       const scope = workScope(lastU ? lastU.content : '');
       const inScope = workFacts.filter(f => scope.indexOf(String(f.key)) !== -1);
+      MEM_DEBUG.scope = { scope: scope, injected: inScope.map(f => f.key), hidden: workFacts.length - inScope.length };
       const hidden = workFacts.length - inScope.length;
       workBlock = '\n\n[ملف شغل المستخدم — أهم جزء في الرد] (الحقول اللي ليها علاقة بالطلب ده بس):\n' +
         (inScope.length ? inScope.map(f => '- ' + (WORK_KEYS[f.key] || f.key) + ': ' + f.value).join('\n') : '(لسه فاضي)') +
@@ -1917,7 +1920,9 @@ module.exports = async function handler(req, res) {
     // طلبات العملاء المحتملين والتقرير الأسبوعي بيبنوا الملف بنفسهم، فمنسيبش create_file ياخد الدور
     const fileIntent = wantsFile(lq) && !/تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly|عميل|عملاء|ليدز|leads|prospect/i.test(lq);
     // لو الكلام فيه معلومة عن شغله، بنجبر الموديل يسجّلها بدل ما يقول إنه حفظها وهو محفظهاش
-    const workSignal = !!userId && /شركتي|شركتنا|مشروعي|مشروعنا|شغلي|عميلي|عملائي|عملائنا|أكبر عميل|اكبر عميل|بنعمل|بنقدم|أسلوبي|اسلوبي|بكتب|بنكتب|رقمي|تليفوني|واتسابي|إيميلي|ايميلي/i.test(lq);
+    // نص منقول أو مقتبس عن حد تاني (عميل، إيميل، رسالة) مينفعش يتعلم منه حاجة عن المستخدم
+    const quotedText = /(قال لي|قالت لي|بعتلي|بعتلنا|رسالة من|جالي من|جالى من|كلام العميل|العميل كتب|كتب لي|فوروارد|forwarded|«|»|\bمنقول\b)/i.test(lq) || /(^|\n)\s*>/.test(lq);
+    const workSignal = !!userId && !quotedText && /شركتي|شركتنا|مشروعي|مشروعنا|شغلي|عميلي|عملائي|عملائنا|أكبر عميل|اكبر عميل|بنعمل|بنقدم|أسلوبي|اسلوبي|بكتب|بنكتب|رقمي|تليفوني|واتسابي|إيميلي|ايميلي/i.test(lq);
     const forceWorkTool = '';
     const infoIntent = /إنفوجرافيك|انفوجرافيك|انفوجراف|infographic/i.test(lq);
     const maxTok = (wantsBuild(lq) || fileIntent) ? 3800 : 1800;
@@ -2044,7 +2049,7 @@ module.exports = async function handler(req, res) {
     let savedKeys = [];
     if (userId) savedKeys = await memExtract(userId, history, facts);
     const out = { reply, artifacts, provider: providerUsed };
-    if (userId && body.debug_memory) out.memory_debug = { user: userId.slice(0, 8), loaded: facts.length, saved: savedKeys, errors: MEM_DEBUG.errors };
+    if (userId && body.debug_memory) out.memory_debug = { user: userId.slice(0, 8), loaded: facts.length, saved: savedKeys, scope: MEM_DEBUG.scope || null, errors: MEM_DEBUG.errors };
     return res.status(200).json(out);
   } catch (e) {
     console.error('agent error', e && e.message);
