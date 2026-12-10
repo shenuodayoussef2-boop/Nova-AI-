@@ -583,7 +583,10 @@ function calc(expr) {
 function hostOf(u) {
   try { return new URL(u).hostname.replace(/^www\./, '').toLowerCase(); } catch { return ''; }
 }
-const LEAD_SKIP_HOSTS = /(^|\.)(wikipedia\.org|youtube\.com|pinterest\.com|tiktok\.com|twitter\.com|x\.com|amazon\.[a-z.]+|booking\.com|tripadvisor\.[a-z.]+|yellowpages\.com)$/;
+const LEAD_SKIP_HOSTS = /(^|\.)(wikipedia\.org|youtube\.com|pinterest\.com|tiktok\.com|twitter\.com|x\.com|amazon\.[a-z.]+|booking\.com|tripadvisor\.[a-z.]+|yellowpages\.com|facebook\.com|instagram\.com)$/;
+// صفحات الأدلة والمقالات مش عملاء: بنستبعدها عشان القايمة تبقى أماكن حقيقية
+const LEAD_AGG_HOSTS = /(dalil|drs-guide|bookimed|edchub|misrconnect|localegypt|vezeeta|yelp|foursquare|olx|dubizzle|propertyfinder|aqarmap|bayut|contactcars|fawry|noon\.com|jumia)/i;
+const LEAD_LIST_TITLE = /أفضل|افضل|أشهر|اشهر|دليل|قائمة|أسعار|اسعار|تكلفة|كم تكلّف|مراكز|بالقرب منك|top \d|best \d|list of|directory|review|reviews|compare/i;
 async function findLeads(niche, location, count) {
   const n = Math.max(5, Math.min(30, Number(count) || 15));
   const nish = String(niche || '').trim().slice(0, 80);
@@ -592,9 +595,10 @@ async function findLeads(niche, location, count) {
   const where = loc ? ' ' + loc : '';
   const queries = [
     nish + where + ' شركات',
-    nish + where + ' أفضل',
+    nish + where + ' موقع رسمي',
     nish + where + ' contact email website',
-    nish + where + ' صفحة تواصل'
+    nish + where + ' صفحة تواصل',
+    nish + where + ' احجز موعد'
   ];
   const seen = new Set();
   const rows = [];
@@ -606,12 +610,16 @@ async function findLeads(niche, location, count) {
     for (const x of res.results) {
       if (rows.length >= n) break;
       const host = hostOf(x.url);
-      if (!host || seen.has(host) || LEAD_SKIP_HOSTS.test(host)) continue;
+      if (!host || seen.has(host) || LEAD_SKIP_HOSTS.test(host) || LEAD_AGG_HOSTS.test(host)) continue;
+      const rawTitle = String(x.title || '');
+      if (LEAD_LIST_TITLE.test(rawTitle)) continue;
       seen.add(host);
-      const name = String(x.title || host).replace(/\s*[|–-]\s*[^|]{0,40}$/, '').replace(/\s+/g, ' ').trim().slice(0, 90) || host;
+      const name = rawTitle.replace(/\s*[|–-]\s*[^|]{0,40}$/, '').replace(/\s+/g, ' ').trim().slice(0, 90) || host;
       rows.push({ name: name, url: String(x.url || '').slice(0, 300), host: host, snippet: String(x.snippet || '').replace(/\s+/g, ' ').trim().slice(0, 200) });
     }
   }
+  // اللي عنده وصف مختصر الأول، عشان القايمة تبقى مفيدة
+  rows.sort((a, b) => (b.snippet ? 1 : 0) - (a.snippet ? 1 : 0));
   return { rows: rows, niche: nish, location: loc };
 }
 
