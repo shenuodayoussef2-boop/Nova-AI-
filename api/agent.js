@@ -1898,7 +1898,9 @@ module.exports = async function handler(req, res) {
     }
     reply = String(reply || '').replace(/【[^】]*】/g, '').trim();
     // حماية: لو الطلب كان ملف (عملاء محتملين أو تقرير أسبوعي) ومفيش ملف اتكون فعلاً، مينفعش الرد يقول إنه جاهز
-    const wantedFileReply = /عميل|عملاء|ليدز|leads|prospect|تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly/i.test(lq);
+    // لازم الطلب يكون طلب ملف فعلاً (كلمة ملف/اكسل/وورد) + موضوع من مواضيع الملفات، عشان الرسايل العادية اللي فيها كلمة "عميل" متتقلبش
+    const askedForFile = /(ملف|اكسل|إكسل|شيت|جدول|excel|xlsx|docx|وورد|word)/i.test(lq);
+    const wantedFileReply = askedForFile && /عميل|عملاء|ليدز|leads|prospect|تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly/i.test(lq);
     if (wantedFileReply && !artifacts.some(a => a.type === 'file')) {
       reply = 'مقدرتش أطلع الملف دلوقتي — مفيش نتائج كفاية من البحث أو حصل خطأ في الطلب. جرّب صيغة أضيق (نوع النشاط + مدينة) وأنا أعيد المحاولة على طول.';
     }
