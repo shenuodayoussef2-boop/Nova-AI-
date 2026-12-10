@@ -187,6 +187,10 @@ a{color:var(--brand-a);text-decoration:none}
 .code-btns{display:flex;gap:4px}
 .open-code{font-size:11.5px;font-weight:500;color:#8b8fa4;padding:4px 10px;border-radius:6px;transition:background .15s,color .15s}
 .open-code:hover{background:rgba(255,255,255,.09);color:#fff}
+.mem-row{margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px}
+.mem-row .mem-val{width:100%;box-sizing:border-box;margin:6px 0;resize:vertical}
+.mem-btns{display:flex;gap:8px}
+.mem-btns .btn{padding:6px 14px;font-size:13px}
 .yfile-card{display:flex;align-items:center;gap:12px;margin:.9em 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
 .yfile-ic{font-size:28px}.yfile-name{flex:1;font-weight:600;word-break:break-word}.yfile-name small{display:block;font-weight:400;opacity:.6;font-size:12px}
 .yfile-btn{padding:8px 14px;border-radius:8px;background:var(--brand-a);color:#fff;font-weight:600;font-size:13px;cursor:pointer;border:0}
@@ -809,6 +813,11 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
 
         <!-- Data -->
         <div class="panel" data-panel="data">
+          <div class="field">
+            <label class="field-label">الذاكرة — اللي يوفيا فاكره عنك</label>
+            <p class="field-desc" id="memHint">سجّل دخولك عشان تشوف اللي محفوظ عنك وتعدّله أو تمسحه.</p>
+            <div id="memList"></div>
+          </div>
           <div class="field">
             <label class="field-label">تصدير المحادثات</label>
             <button class="btn" id="exportBtn">
@@ -2555,6 +2564,49 @@ function init(){
   $('#settingsModal').addEventListener('click',e=>{if(e.target===$('#settingsModal'))closeSettings();});
   $('#settingsSaveBtn').addEventListener('click',()=>{save();closeSettings();updateModeUI();renderModelDropdown();renderChat();toast('تم الحفظ');});
 
+  /* الذاكرة: المستخدم يشوف اللي محفوظ عنه ويعدّله أو يمسحه */
+  async function memApi(payload){
+    let token=null; try{token=await getYoviaAccessToken();}catch(e){}
+    if(!token) throw new Error('سجّل الدخول الأول عشان تشوف ذاكرتك.');
+    const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(Object.assign({mode:'agent',action:'memory'},payload||{}))});
+    let j=null; try{j=await r.json();}catch(e){}
+    if(!r.ok) throw new Error((j&&j.error)||'مقدرتش أنفّذ الطلب دلوقتي.');
+    return j||{};
+  }
+  function memEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+  async function memPanelLoad(){
+    const box=$('#memList'), hint=$('#memHint');
+    if(!box) return;
+    box.innerHTML='<p class="field-desc">جاري التحميل…</p>';
+    try{
+      const j=await memApi({});
+      const fields=(j&&j.fields)||[];
+      if(hint) hint.textContent=fields.length?'دي المعلومات اللي يوفيا فاكرها عنك. عدّل أي حقل واضغط حفظ، أو امسحه خالص.':'مفيش حاجة محفوظة عنك لحد دلوقتي.';
+      box.innerHTML=fields.length?fields.map(f=>'<div class="mem-row" data-k="'+memEsc(f.key)+'"><label class="field-label">'+memEsc(f.label||f.key)+'</label><textarea class="input-text mem-val" rows="2">'+memEsc(f.value)+'</textarea><div class="mem-btns"><button class="btn" type="button" data-mem-save>حفظ</button><button class="btn danger" type="button" data-mem-del>مسح</button></div></div>').join(''):'';
+    }catch(e){
+      if(hint) hint.textContent='سجّل دخولك عشان تشوف اللي محفوظ عنك وتعدّله أو تمسحه.';
+      box.innerHTML='';
+    }
+  }
+  document.addEventListener('click',async e=>{
+    const sv=e.target.closest('[data-mem-save]'), dl=e.target.closest('[data-mem-del]');
+    if(!sv&&!dl) return;
+    const row=(sv||dl).closest('.mem-row'); if(!row) return;
+    const key=row.getAttribute('data-k');
+    try{
+      if(sv){
+        const val=(row.querySelector('.mem-val')||{}).value||'';
+        await memApi({set:key,value:val});
+        toast('اتحفظ التعديل');
+      }else{
+        if(!confirm('تمسح «'+key+'» من ذاكرتك؟')) return;
+        await memApi({del:key});
+        toast('اتمسح');
+      }
+      memPanelLoad();
+    }catch(err){ toast((err&&err.message)||'مقدرتش أنفّذ الطلب',true); }
+  });
+
   /* Tabs */
   $$('.st-tab').forEach(tab=>{
     tab.addEventListener('click',()=>{
@@ -2562,6 +2614,7 @@ function init(){
       $$('.panel').forEach(p=>p.classList.remove('active'));
       tab.classList.add('active');
       $(`.panel[data-panel="${tab.dataset.tab}"]`).classList.add('active');
+      if(tab.dataset.tab==='data') memPanelLoad();
     });
   });
 

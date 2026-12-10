@@ -36,3 +36,30 @@ t('ملف موجود + رد فاضي', '', 'اعمللي تقرير الأسبو
 t('رد فاضي بدون طلب ملف', '', 'ازيك', [], 'same');
 
 console.log('guards: ' + n + ' cases passed');
+
+// ===== نطاق ملف الشغل: مش بنحقن كل الحقول في كل رد =====
+const { workScope, cameFromUser, userTokens } = require('../api/agent').__test;
+function scope(name, q, expect) {
+  const got = workScope(q).join(',');
+  assert.strictEqual(got, expect, name + ' -> ' + got);
+  n++;
+}
+scope('رسالة عادية', 'ازيك عامل ايه', 'work_company,work_offer');
+scope('كتابة رسالة', 'اكتبلي رسالة اعتذار لعميل عن تأخير الطلب', 'work_style,work_offer,work_company,work_contact');
+scope('عملاء محتملين', 'هاتلي ملف عملاء محتملين في القاهرة', 'work_offer,work_clients,work_company');
+scope('سؤال عن شغله', 'إيه اسم شركتي؟', 'work_company,work_clients,work_style,work_offer,work_contact');
+scope('تقرير أسبوعي', 'اعمللي تقرير الأسبوع', 'work_company,work_clients,work_style,work_offer,work_contact');
+assert.ok(workScope('ازيك').length < workScope('اعمللي تقرير الأسبوع').length, 'الطلب العادي بياخد حقول أقل');
+
+// ===== قيد المصدر: الذاكرة بتتكتب بس من كلام المستخدم =====
+function src(name, value, text, expect) {
+  const got = cameFromUser(value, userTokens(text));
+  assert.strictEqual(got, expect, name + ' -> ' + got);
+  n++;
+}
+src('قيمة من كلامه', 'شركة الأمل للأثاث', 'شركتي اسمها شركة الأمل للأثاث', true);
+src('قيمة مخترعة', 'شركة النور للتصدير', 'شركتي بتشتغل في الأثاث', false);
+src('نص مقتبس من عميل', 'عميل اسمه محمد كامل', 'حوّلي رسالة العميل دي: عميل اسمه محمد كامل عايز عرض سعر', true);
+src('قيمة إنجليزية مخترعة', 'Nile Stars Export', 'شركتي في الأثاث', false);
+src('رسالة فاضية', 'شركة الأمل', '', false);
+console.log('guards+memory: ' + n + ' cases passed');
