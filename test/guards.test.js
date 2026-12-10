@@ -77,3 +77,29 @@ quoted('اقتباس بعلامة >', '> شركتنا في التصدير\nعا�
 quoted('قول منسوب', 'قال لي عميل إنه محتاج عرض سعر', true);
 quoted('رسالة منقولة', 'رسالة من شركة الأمل: محتاجين عرض سعر', true);
 console.log('all: ' + n + ' cases passed');
+
+// ===== المسودة: مفيش إرسال، ومفيش رقم أو توقيع مخترع =====
+const { draftProblems, guardSendClaim } = require('../api/agent').__test;
+const allowed = 'شركتي ورشتنا للأثاث، رقمي 01000000000، سعر المتر 1200 جنيه';
+function draft(name, text, expectClean) {
+  const probs = draftProblems(text, allowed);
+  assert.strictEqual(probs.length === 0, expectClean, name + ' -> ' + JSON.stringify(probs));
+  n++;
+}
+draft('مسودة نضيفة بأرقام من كلامه', 'عزيزي العميل، سعر المتر 1200 جنيه، وتقدر تكلمني على 01000000000.', true);
+draft('مسودة بمكان ناقص', 'عزيزي [اسم العميل]، هبعتلك السعر [السعر] خلال [المدة].', true);
+draft('توقيع فريق يوفيا', 'مع خالص التحية، فريق يوفيا', false);
+draft('توقيع فريق الدعم', 'مع خالص التحية، فريق الدعم', false);
+draft('خصم مخترع', 'خصم 15% لو دفعت النهاردة', false);
+draft('سعر مخترع', 'السعر 950 جنيه', false);
+draft('مسودة فاضية', '   ', false);
+
+function claim(name, reply, expectChanged) {
+  const got = guardSendClaim(reply);
+  assert.strictEqual(got !== reply, expectChanged, name + ' -> ' + got.slice(0, 60));
+  n++;
+}
+claim('رد بيدعي إرسال', 'أرسلت الرسالة للعميل.', true);
+claim('رد بيدعي إرسال بالإنجليزي', 'Message sent to the client.', true);
+claim('مسودة عادية', 'دي مسودة للمراجعة، قولي لو تحب أعدّل أي حاجة.', false);
+console.log('all: ' + n + ' cases passed');

@@ -187,6 +187,14 @@ a{color:var(--brand-a);text-decoration:none}
 .code-btns{display:flex;gap:4px}
 .open-code{font-size:11.5px;font-weight:500;color:#8b8fa4;padding:4px 10px;border-radius:6px;transition:background .15s,color .15s}
 .open-code:hover{background:rgba(255,255,255,.09);color:#fff}
+.ydraft-card{margin:.9em 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
+.ydraft-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.ydraft-title{font-weight:600;display:flex;flex-direction:column}
+.ydraft-title small{font-weight:400;opacity:.7;font-size:12px}
+.ydraft-body{white-space:pre-wrap;margin:8px 0;padding:10px;border-radius:8px;background:rgba(0,0,0,.18);font-family:inherit;font-size:14px;line-height:1.8;max-height:340px;overflow:auto}
+.ydraft-btns{display:flex;gap:8px}
+.ydraft-btns .btn{padding:6px 14px;font-size:13px}
+.ydraft-note{margin:8px 0 0;font-size:12px;opacity:.75}
 .mem-row{margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px}
 .mem-row .mem-val{width:100%;box-sizing:border-box;margin:6px 0;resize:vertical}
 .mem-btns{display:flex;gap:8px}
@@ -1572,6 +1580,13 @@ function renderMarkdown(src){
         }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز الصورة، جرّب تاني.</p>';
         continue;
       }
+      if(lang==='yovia-draft'){
+        let dr=null;try{dr=JSON.parse(buf.join('\n'));}catch(e){}
+        if(dr){
+          out+='<div class="ydraft-card" data-ydraft="'+esc(encodeURIComponent(JSON.stringify(dr)))+'"><div class="ydraft-head"><span class="ydraft-ic">📝</span><span class="ydraft-title">مسودة'+(dr.to?' لـ '+esc(String(dr.to)):'')+'<small>لسه ما اتبعتتش — راجعها الأول</small></span></div><pre class="ydraft-body">'+esc(String(dr.text||''))+'</pre><div class="ydraft-btns"><button class="btn" type="button" data-draft-copy>نسخ النص</button><button class="btn primary" type="button" data-draft-ok>موافق على النص</button></div><p class="ydraft-note" data-draft-note></p></div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز المسودة، جرّب تاني.</p>';
+        continue;
+      }
       if(lang==='yovia-tone'){
         let to=null;try{to=JSON.parse(buf.join('\n'));}catch(e){}
         out+='<p class="ypost-note">🎙️ حفظت أسلوبك'+(to&&to.tone?' ('+esc(String(to.tone).slice(0,120))+')':'')+' وهطبّقه على الردود الجاية.</p>';
@@ -2048,6 +2063,7 @@ async function agentChat(messages,handlers){
     if(a.type==='image')out+='\n\n[🖼️ افتح الصورة]('+a.url+')';
     if(a.type==='html')out+='\n\n```html\n'+a.html+'\n```';
     if(a.type==='file')out+='\n\n```yovia-file\n'+JSON.stringify({kind:a.kind,title:a.title,content:a.content,sheets:a.sheets})+'\n```';
+    if(a.type==='draft')out+='\n\n```yovia-draft\n'+JSON.stringify({to:a.to,text:a.text})+'\n```';
   });
   handlers.onToken(out);
   handlers.onDone();
@@ -2563,6 +2579,26 @@ function init(){
   $('#settingsCloseBtn').addEventListener('click',closeSettings);
   $('#settingsModal').addEventListener('click',e=>{if(e.target===$('#settingsModal'))closeSettings();});
   $('#settingsSaveBtn').addEventListener('click',()=>{save();closeSettings();updateModeUI();renderModelDropdown();renderChat();toast('تم الحفظ');});
+
+  /* المسودة: نسخ أو موافقة — مفيش إرسال من التطبيق */
+  document.addEventListener('click',async e=>{
+    const cp=e.target.closest('[data-draft-copy]'), ok=e.target.closest('[data-draft-ok]');
+    if(!cp&&!ok) return;
+    const card=(cp||ok).closest('.ydraft-card'); if(!card) return;
+    let dr=null; try{dr=JSON.parse(decodeURIComponent(card.getAttribute('data-ydraft')));}catch(err){}
+    const note=card.querySelector('[data-draft-note]');
+    if(cp){
+      const txt=String((dr&&dr.text)||'');
+      try{ await navigator.clipboard.writeText(txt); if(note)note.textContent='اتنسخ النص ✓'; }
+      catch(err){ if(note)note.textContent='مقدرتش أنسخ تلقائيًا — حدد النص وانسخه يدوي.'; }
+      return;
+    }
+    if(ok){
+      try{ localStorage.setItem('yovia_draft_ok_'+Date.now(), JSON.stringify({to:(dr&&dr.to)||'',text:String((dr&&dr.text)||'').slice(0,2000)})); }catch(err){}
+      if(note)note.textContent='تمت الموافقة على النص ✓ — مفيش حاجة اتبعتت. الإرسال هيتفتح لما توصل حسابك.';
+      ok.disabled=true;
+    }
+  });
 
   /* الذاكرة: المستخدم يشوف اللي محفوظ عنه ويعدّله أو يمسحه */
   async function memApi(payload){
