@@ -646,7 +646,9 @@ async function weeklyReport(userId, days) {
   const statusAr = { done: 'خلصت', waiting_approval: 'مستنية موافقتك', failed: 'فشلت', running: 'شغالة', planned: 'متخططة', scheduled: 'مجدولة', pending: 'لسه' };
   const lines = [];
   lines.push('# التقرير الأسبوعي — آخر ' + back + ' يوم');
-  lines.push('التاريخ: ' + cairoToday());
+  let nowAr = cairoToday();
+  try { nowAr = new Date().toLocaleString('ar-EG', { timeZone: 'Africa/Cairo', dateStyle: 'full', timeStyle: 'short' }); } catch {}
+  lines.push('التاريخ: ' + nowAr);
   lines.push('');
   lines.push('## الملخص');
   lines.push('- عدد المهام اللي طلبتها: ' + tasks.length);
