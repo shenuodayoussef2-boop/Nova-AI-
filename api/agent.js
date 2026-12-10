@@ -671,7 +671,16 @@ async function weeklyReport(userId, days) {
   else lines.push('- مفيش حاجة مستنية موافقتك.');
   lines.push('');
   lines.push('_التقرير ده اتبني من شغلك جوه التطبيق. الأرقام من المهام المسجلة بس، ومفيش أي رقم مخترع._');
-  return { content: lines.join('\n'), tasks: tasks.length, done: done, waiting: waiting, failed: failed };
+  let replyLine;
+  if (!tasks.length) replyLine = 'مفيش مهام اتسجلت في آخر ' + back + ' يوم، والملف تحت فيه ده بالظبط.';
+  else {
+    replyLine = 'خلصت ' + done + ' من ' + tasks.length + ' مهمة في آخر ' + back + ' يوم';
+    if (waiting) replyLine += '، و' + waiting + ' مستنية موافقتك';
+    if (running > 0) replyLine += '، و' + running + ' لسه شغالة أو مخططة';
+    if (failed) replyLine += '، و' + failed + ' فشلت';
+    replyLine += '. التفاصيل كلها في الملف تحت.';
+  }
+  return { content: lines.join('\n'), tasks: tasks.length, done: done, waiting: waiting, failed: failed, replyLine: replyLine };
 }
 
 async function runTool(name, args, artifacts, userId, ctx) {
@@ -732,7 +741,8 @@ async function runTool(name, args, artifacts, userId, ctx) {
       if (!userId) return 'report needs login';
       const rep = await weeklyReport(userId, args.days);
       artifacts.push({ type: 'file', kind: 'docx', title: ('التقرير الأسبوعي - ' + new Date().toLocaleDateString('ar-EG', { timeZone: 'Africa/Cairo' })).slice(0, 100), content: rep.content, sheets: [] });
-      return 'weekly report file created and a download button was shown. مهام: ' + rep.tasks + '، خلصت: ' + rep.done + '، مستنية موافقة: ' + rep.waiting + '، فشلت: ' + rep.failed + '. لخّصها في ٣ سطور.';
+      if (ctx) ctx.forcedReply = rep.replyLine;
+      return 'weekly report file created and a download button was shown. مهام: ' + rep.tasks + '، خلصت: ' + rep.done + '، مستنية موافقة: ' + rep.waiting + '، فشلت: ' + rep.failed + '. The reply text is already written for you; do not restate numbers.';
     }
     if (name === 'forget_all_memory') return userId ? await memForget(userId) : 'memory needs login';
     return 'unknown tool';
@@ -1898,6 +1908,7 @@ module.exports = async function handler(req, res) {
         if (fin && fin.__provider) providerUsed = fin.__provider;
       } catch {}
     }
+    if (toolCtx && toolCtx.forcedReply) reply = toolCtx.forcedReply; // أرقام التقرير بتتكتب من الكود مش من الموديل
     reply = String(reply || '').replace(/【[^】]*】/g, '').trim();
     // حماية: لو الطلب كان ملف (عملاء محتملين أو تقرير أسبوعي) ومفيش ملف اتكون فعلاً، مينفعش الرد يقول إنه جاهز
     // لازم الطلب يكون طلب ملف فعلاً (كلمة ملف/اكسل/وورد) + موضوع من مواضيع الملفات، عشان الرسايل العادية اللي فيها كلمة "عميل" متتقلبش
