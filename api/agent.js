@@ -602,6 +602,7 @@ async function findLeads(niche, location, count) {
   ];
   const seen = new Set();
   const rows = [];
+  const loose = [];
   for (const q of queries) {
     if (rows.length >= n) break;
     let res = null;
@@ -610,17 +611,21 @@ async function findLeads(niche, location, count) {
     for (const x of res.results) {
       if (rows.length >= n) break;
       const host = hostOf(x.url);
-      if (!host || seen.has(host) || LEAD_SKIP_HOSTS.test(host) || LEAD_AGG_HOSTS.test(host)) continue;
+      if (!host || seen.has(host) || LEAD_SKIP_HOSTS.test(host)) continue;
       const rawTitle = String(x.title || '');
-      if (LEAD_LIST_TITLE.test(rawTitle)) continue;
-      seen.add(host);
       const name = rawTitle.replace(/\s*[|–-]\s*[^|]{0,40}$/, '').replace(/\s+/g, ' ').trim().slice(0, 90) || host;
-      rows.push({ name: name, url: String(x.url || '').slice(0, 300), host: host, snippet: String(x.snippet || '').replace(/\s+/g, ' ').trim().slice(0, 200) });
+      const row = { name: name, url: String(x.url || '').slice(0, 300), host: host, snippet: String(x.snippet || '').replace(/\s+/g, ' ').trim().slice(0, 200) };
+      seen.add(host);
+      if (LEAD_AGG_HOSTS.test(host) || LEAD_LIST_TITLE.test(rawTitle)) { loose.push(row); continue; }
+      rows.push(row);
     }
   }
-  // اللي عنده وصف مختصر الأول، عشان القايمة تبقى مفيدة
-  rows.sort((a, b) => (b.snippet ? 1 : 0) - (a.snippet ? 1 : 0));
-  return { rows: rows, niche: nish, location: loc };
+  // لو الفلترة الصارمة ما جابتش كفاية، بنكمّل من المرشحين الأوسع بدل ما نرجع فاضي
+  let picked = rows.slice();
+  if (picked.length < 3) picked = picked.concat(loose.slice(0, 6 - picked.length));
+  picked = picked.slice(0, n);
+  picked.sort((a, b) => (b.snippet ? 1 : 0) - (a.snippet ? 1 : 0));
+  return { rows: picked, niche: nish, location: loc, loose: picked.length - rows.length };
 }
 
 // التقرير الأسبوعي: من شغل المستخدم نفسه جوه التطبيق + ملف شغله
@@ -1892,6 +1897,11 @@ module.exports = async function handler(req, res) {
       } catch {}
     }
     reply = String(reply || '').replace(/【[^】]*】/g, '').trim();
+    // حماية: لو الطلب كان ملف (عملاء محتملين أو تقرير أسبوعي) ومفيش ملف اتكون فعلاً، مينفعش الرد يقول إنه جاهز
+    const wantedFileReply = /عميل|عملاء|ليدز|leads|prospect|تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly/i.test(lq);
+    if (wantedFileReply && !artifacts.some(a => a.type === 'file')) {
+      reply = 'مقدرتش أطلع الملف دلوقتي — مفيش نتائج كفاية من البحث أو حصل خطأ في الطلب. جرّب صيغة أضيق (نوع النشاط + مدينة) وأنا أعيد المحاولة على طول.';
+    }
     if (workSaved.length) reply = (reply ? reply + '\n\n' : '') + '(حفظت في ملف شغلك: ' + workSaved.join('، ') + ' — هستخدمها في كل رد من غير ما تسألني تاني.)';
 
     // لو الطلب بوست سوشيال ميديا بصورة ومجاش كارت الصورة من الموديل، بنبنيه من نص الرد
