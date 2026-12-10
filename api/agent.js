@@ -971,12 +971,14 @@ function agWriteAction(args) {
   if (path.charAt(0) !== '/' || path.indexOf('//') === 0 || path.length > 400) return { error: 'مسار غير صالح.' };
   let pj = '';
   try { pj = JSON.stringify(payload === null ? null : payload); } catch (e) { return { error: 'بيانات غير صالحة.' }; }
-  if (pj && pj.length > 20000) return { error: 'البيانات كبيرة.' };
+  // لازم المستخدم يشوف كل اللي هيتكتب بالظبط قبل الموافقة، فبنرفض أي بيانات أطول من اللي بيتعرض
+  if (pj && pj.length > 4000) return { error: 'البيانات كبيرة أكتر من إنها تتعرض كاملة للمراجعة (الحد ٤٠٠٠ حرف). قلّل البيانات أو قسّمها على أكتر من طلب.' };
   const action = { label: label, method: method, path: path, payload: payload, summary: summary, expires_at: new Date(Date.now() + 10 * 60000).toISOString() };
   action.hash = agHashAction(action);
   const preview = ['تعديل على موقعك — محتاج موافقتك', 'الاتصال: ' + label, 'العملية: ' + method + ' ' + path,
-    'هيتغير: ' + (summary || 'تنفيذ الطلب ده على الموقع'), 'البيانات اللي هتتبعت:',
-    (pj || '(بدون بيانات)').slice(0, 700), 'الموافقة تنفّذ الطلب ده مرة واحدة بس، وصلاحيتها ١٠ دقايق.',
+    'هيتغير: ' + (summary || 'تنفيذ الطلب ده على الموقع'),
+    'البيانات اللي هتتبعت بالكامل (' + (pj ? pj.length : 0) + ' حرف):',
+    (pj || '(بدون بيانات)'), 'الموافقة تنفّذ الطلب ده مرة واحدة بس، وصلاحيتها ١٠ دقايق.',
     'كود الطلب: ' + action.hash.slice(0, 8)].join('\n');
   return { action: action, preview: preview };
 }
