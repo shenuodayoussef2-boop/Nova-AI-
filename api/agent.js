@@ -1820,7 +1820,7 @@ module.exports = async function handler(req, res) {
     const fileIntent = wantsFile(lq) && !/تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly|عميل|عملاء|ليدز|leads|prospect/i.test(lq);
     // لو الكلام فيه معلومة عن شغله، بنجبر الموديل يسجّلها بدل ما يقول إنه حفظها وهو محفظهاش
     const workSignal = !!userId && /شركتي|شركتنا|مشروعي|مشروعنا|شغلي|عميلي|عملائي|عملائنا|أكبر عميل|اكبر عميل|بنعمل|بنقدم|أسلوبي|اسلوبي|بكتب|بنكتب|رقمي|تليفوني|واتسابي|إيميلي|ايميلي/i.test(lq);
-    const forceWorkTool = workSignal ? 'remember_work' : '';
+    const forceWorkTool = '';
     const infoIntent = /إنفوجرافيك|انفوجرافيك|انفوجراف|infographic/i.test(lq);
     const maxTok = (wantsBuild(lq) || fileIntent) ? 3800 : 1800;
     let reply = '';
@@ -1855,6 +1855,26 @@ module.exports = async function handler(req, res) {
         messages.push({ role: 'tool', tool_call_id: c.id, content: typeof result === 'string' ? result.slice(0, ['site_get', 'owner_dashboard'].indexOf(c.function.name) !== -1 ? 5000 : 2500) : JSON.stringify(result).slice(0, 2500) });
       }
     }
+    // لو الكلام فيه معلومة عن شغله، بنسحبها بسؤال صغير مستقل ونسجلها — من غير ما نعتمد إن الموديل هيفتكر ينادي الأداة
+    let workSaved = [];
+    if (userId && workSignal) {
+      try {
+        const ex = await groq([
+          { role: 'system', content: 'استخرج معلومات شغل المستخدم من رسالته. أعد JSON فقط بالشكل: {"company":"","clients":"","style":"","offer":"","contact":""}. املأ الحقل اللي المستخدم قاله فعلاً بكلامه هو، وسيب أي حقل مش مذكور نص فاضي. ممنوع تخترع أي معلومة. company: اسم النشاط وإيه اللي بيعمله. clients: أسماء عملائه أو وصفهم. style: أسلوبه في الكتابة والكلام. offer: خدماته أو منتجاته. contact: رقم أو إيميل أو حساب قاله.' },
+          { role: 'user', content: String(lq).slice(0, 800) }
+        ], false, null, 350);
+        const j = agJson(ex && ex.content);
+        if (j && typeof j === 'object') {
+          const map = [['work_company', 'company'], ['work_clients', 'clients'], ['work_style', 'style'], ['work_offer', 'offer'], ['work_contact', 'contact']];
+          for (const pair of map) {
+            const v = String(j[pair[1]] || '').trim();
+            if (v.length < 2) continue;
+            const r2 = await memSave(userId, pair[0], v, 1500);
+            if (r2 === 'saved') workSaved.push(WORK_KEYS[pair[0]]);
+          }
+        }
+      } catch (e) {}
+    }
     if (!reply && !artifacts.length) {
       // آخر محاولة: إجابة نهائية بدون أدوات من اللي اتجمع
       try {
@@ -1864,6 +1884,7 @@ module.exports = async function handler(req, res) {
       } catch {}
     }
     reply = String(reply || '').replace(/【[^】]*】/g, '').trim();
+    if (workSaved.length) reply = (reply ? reply + '\n\n' : '') + '(حفظت في ملف شغلك: ' + workSaved.join('، ') + ' — هستخدمها في كل رد من غير ما تسألني تاني.)';
 
     // لو الطلب بوست سوشيال ميديا بصورة ومجاش كارت الصورة من الموديل، بنبنيه من نص الرد
     // نفسه عشان زرار تنزيل PNG يظهر دايمًا. الكارت بيتحول PNG في المتصفح بمقاس المنصة.
