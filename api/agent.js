@@ -1739,6 +1739,19 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
   return res.status(400).json({ error: 'action غير معروف' });
 }
 
+// ===== حماية "ملف وهمي": الرد مينفعش يقول إن في ملف جاهز وهو مش موجود =====
+const NO_FILE_LINE = 'مقدرتش أطلع الملف دلوقتي — مفيش نتائج كفاية من البحث أو حصل خطأ في الطلب. جرّب صيغة أضيق (نوع النشاط + مدينة) وأنا أعيد المحاولة على طول.';
+// جمل بتقول إن الملف نفسه جاهز/موجود (مش أي كلام فيه كلمة ملف)
+const FILE_CLAIM_RE = /(الملف\s+(جاهز|تحت|اتعمل|اتكوّن|موجود|هتلاقيه|بتاعك)|زرار\s*(ال)?تنزيل|اضغط\s*(على\s*)?(زرار\s*)?(ال)?تنزيل|تنزيل\s*الملف|حمّل\s*الملف|تم\s*(إنشاء|انشاء)\s*الملف|الملف\s*اللي\s*تحت|download\s*(the\s*)?file|file\s*is\s*ready)/i;
+const FILE_WORD_RE = /(ملف|اكسل|إكسل|شيت|جدول|excel|xlsx|docx|وورد|word)/i;
+// بترجع نص الرد بعد الحماية: بتستبدل الرد بس لو كان بيدّعي ملف مش موجود، أو كان فاضي والطلب كان ملف
+function guardNoFileReply(reply, lq, artifacts) {
+  const text = String(reply == null ? '' : reply);
+  if ((artifacts || []).some(a => a && a.type === 'file')) return text;
+  if (FILE_CLAIM_RE.test(text)) return NO_FILE_LINE;
+  if (!text.trim() && FILE_WORD_RE.test(String(lq == null ? '' : lq))) return NO_FILE_LINE;
+  return text;
+}
 module.exports = async function handler(req, res) {
   if (req.method === 'GET') {
     const cron = String(req.headers['x-vercel-cron'] || '') || String((req.query && req.query.cron) || '');
@@ -1912,12 +1925,7 @@ module.exports = async function handler(req, res) {
     if (toolCtx && toolCtx.forcedReply) reply = toolCtx.forcedReply; // أرقام التقرير بتتكتب من الكود مش من الموديل
     reply = String(reply || '').replace(/【[^】]*】/g, '').trim();
     // حماية: لو الطلب كان ملف (عملاء محتملين أو تقرير أسبوعي) ومفيش ملف اتكون فعلاً، مينفعش الرد يقول إنه جاهز
-    // لازم الطلب يكون طلب ملف فعلاً (كلمة ملف/اكسل/وورد) + موضوع من مواضيع الملفات، عشان الرسايل العادية اللي فيها كلمة "عميل" متتقلبش
-    const askedForFile = /(ملف|اكسل|إكسل|شيت|جدول|excel|xlsx|docx|وورد|word)/i.test(lq);
-    const wantedFileReply = askedForFile && /عميل|عملاء|ليدز|leads|prospect|تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly/i.test(lq);
-    if (wantedFileReply && !artifacts.some(a => a.type === 'file')) {
-      reply = 'مقدرتش أطلع الملف دلوقتي — مفيش نتائج كفاية من البحث أو حصل خطأ في الطلب. جرّب صيغة أضيق (نوع النشاط + مدينة) وأنا أعيد المحاولة على طول.';
-    }
+    reply = guardNoFileReply(reply, lq, artifacts);
     if (workSaved.length) reply = (reply ? reply + '\n\n' : '') + '(حفظت في ملف شغلك: ' + workSaved.join('، ') + ' — هستخدمها في كل رد من غير ما تسألني تاني.)';
 
     // لو الطلب بوست سوشيال ميديا بصورة ومجاش كارت الصورة من الموديل، بنبنيه من نص الرد
@@ -1986,3 +1994,6 @@ module.exports = async function handler(req, res) {
     return res.status(busy ? 429 : 500).json({ error: busy ? 'الخدمة مشغولة دلوقتي. جرّب تبعت الرسالة تاني بعد لحظات.' : 'حصلت مشكلة، جرب تاني.' });
   }
 };
+
+// للاختبارات المحلية بس (test/guards.test.js)
+module.exports.__test = { guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE };
