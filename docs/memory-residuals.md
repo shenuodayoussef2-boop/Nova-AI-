@@ -22,3 +22,16 @@ There is no send path in the app. `guardSendClaim` prefixes a correction to any 
 claims something was sent. Publishing from the user's accounts is not built and needs his yes.
 
 Tests for all of this: `node test/guards.test.js` (39 cases).
+
+## How each piece is proven (and what is not)
+- Unit level, no network: `node test/guards.test.js` (39 cases) covers the no-file guard, the
+  per-request scope, the source check, the quoted-text rule, the draft checks and the send guard.
+- Integration level with a fake model: `node test/chat.draft.test.js` runs the real handler with
+  a stubbed model and proves a draft with an invented number or a Yovia signature is sent back
+  for rewrite and never shown, a clean draft is shown once, and a reply claiming it sent
+  something gets the correction line prepended.
+- Client level with a mocked response: the draft card, its bracketed placeholders, the copy and
+  approve buttons and the approve note were rendered in the real chat UI from a canned reply
+  (no model call, no message spent).
+- Live only, still unproven: whether the real model chooses draft_message by itself and writes
+  brackets instead of inventing a reason. That needs one real message and waits for quota.
