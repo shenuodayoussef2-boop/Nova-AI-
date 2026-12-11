@@ -1899,8 +1899,9 @@ module.exports = async function handler(req, res) {
           // حد الباقة اليومي: رسالة عادية جوه الشات، مش خطأ أحمر
           const cap = (lim.lim != null) ? lim.lim : 20;
           const planName = String(lim.plan || 'FREE').toUpperCase();
-          const limitMsg = 'وصلت للحد اليومي من الرسائل (' + cap + ' رسالة على باقة ' + planName + '). '
-            + 'الحد بيرجع لوحده بعد منتصف الليل، ولو عايز تكمّل دلوقتي تقدر ترقّي باقتك من نافذة الباقات. 🌙';
+          const limitMsg = 'وصلت لحد رسايلك اليومي (' + cap + ' رسالة على باقة ' + planName + '). '+
+            'الحد بيتحسب على آخر ٢٤ ساعة، فبيرجع بالتدريج كل ما رسايلك القديمة تخرج من النافذة دي — مش مرة واحدة عند منتصف الليل. '+
+            'ولو مستعجل تقدر ترقّي باقتك من نافذة الباقات. 🌙';
           return body && body.mode === 'agent'
             ? res.status(429).json({ error: limitMsg })
             : res.status(200).json({ reply: limitMsg });

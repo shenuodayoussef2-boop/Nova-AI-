@@ -484,7 +484,7 @@ module.exports = async function handler(req, res) {
     if (userId) {
       const lim = await planLimitCheck(userId);
       if (lim && lim.ok === false) {
-        return res.status(429).json({ error: lim.error || 'وصلت للحد اليومي لباقتك. الحد بيتجدد بكرة.' });
+        return res.status(429).json({ error: 'وصلت لحد رسايلك اليومي على باقة ' + String(lim.plan || 'FREE').toUpperCase() + ' (' + ((lim.lim != null) ? lim.lim : 20) + ' رسالة). الحد بيتحسب على آخر ٢٤ ساعة وبيرجع بالتدريج، مش مرة واحدة عند منتصف الليل.' });
       }
     }
 
