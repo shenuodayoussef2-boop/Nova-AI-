@@ -1864,12 +1864,35 @@ async function readFileAsText(file){
       r.readAsDataURL(file);
     });
   }
+  if(file.size>2*1024*1024)return `[ملف كبير: ${file.name} — ${fmtSize(file.size)}]`;
+  // Excel: بنقراه في المتصفح ونحوّله CSV، بدل ما الموديل يشوف اسم الملف بس
+  if(/\.(xlsx|xls)$/i.test(file.name)){
+    try{
+      if(!window.XLSX)await yfLoad('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+      const buf=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsArrayBuffer(file);});
+      const wb=XLSX.read(buf,{type:'array'});
+      const parts=[];
+      wb.SheetNames.slice(0,3).forEach(n=>{
+        const csv=XLSX.utils.sheet_to_csv(wb.Sheets[n]);
+        parts.push('--- شيت '+n+' ---\n'+csv);
+      });
+      const text=parts.join('\n\n');
+      const capped=text.slice(0,30000);
+      return `--- محتوى ${file.name} (اتحوّل من Excel) ---\n${capped}\n--- نهاية الملف ---`+(text.length>capped.length?'\n[الملف أطول من كده: بعتلّه أول '+capped.length+' حرف. لو محتاج تفصيل أكتر قولّي.]':'');
+    }catch(e){
+      return `[مقدرتش أقرا ملف Excel: ${file.name}. حوّله CSV أو ابعته صورة.]`;
+    }
+  }
   if(file.size>500*1024)return `[ملف كبير: ${file.name} — ${fmtSize(file.size)}]`;
   const isText=/\.(txt|md|csv|json|js|ts|jsx|tsx|html|css|py|java|cpp|php|xml|yml|yaml|log|sql)$/i.test(file.name);
-  if(!isText)return `[ملف مرفق: ${file.name} — ${fmtSize(file.size)}]`;
+  if(!isText){
+    const kind=/\.(pdf)$/i.test(file.name)?'PDF':(/\.(docx?|rtf)$/i.test(file.name)?'Word':'');
+    if(kind)return `[مش قادر أقرا ${kind}: ${file.name}. حوّله PDF لصورة أو ابعته نص/Excel.]`;
+    return `[ملف مرفق: ${file.name} — ${fmtSize(file.size)}]`;
+  }
   return new Promise(resolve=>{
     const r=new FileReader();
-    r.onload=()=>resolve(`--- محتوى ${file.name} ---\n${String(r.result).slice(0,8000)}\n--- نهاية الملف ---`);
+    r.onload=()=>{const t=String(r.result);const cap=t.slice(0,24000);resolve(`--- محتوى ${file.name} ---\n${cap}\n--- نهاية الملف ---`+(t.length>cap.length?'\n[الملف أطول: ده أول '+cap.length+' حرف.]':''));};
     r.onerror=()=>resolve(`[خطأ في قراءة ${file.name}]`);
     r.readAsText(file);
   });

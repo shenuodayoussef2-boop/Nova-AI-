@@ -1880,6 +1880,10 @@ function guardSendClaim(reply) {
   return '⚠️ توضيح: مفيش أي رسالة اتبعتت من هنا — أنا بجهّز مسودات للمراجعة بس، والإرسال بيتم منك.\n\n' + t;
 }
 
+// ===== مرفق مش مقروء: مفيش تحليل ولا ملفات وهمية =====
+const UNREADABLE_RE = /\[(مش قادر أقرا|ملف مرفق:)/;
+function unreadableAttachment(lq) { return UNREADABLE_RE.test(String(lq || '')); }
+
 // ===== حماية "ملف وهمي": الرد مينفعش يقول إن في ملف جاهز وهو مش موجود =====
 const NO_FILE_LINE = 'مقدرتش أطلع الملف دلوقتي — مفيش نتائج كفاية من البحث أو حصل خطأ في الطلب. جرّب صيغة أضيق (نوع النشاط + مدينة) وأنا أعيد المحاولة على طول.';
 // جمل بتقول إن الملف نفسه جاهز/موجود (مش أي كلام فيه كلمة ملف)
@@ -2077,6 +2081,11 @@ module.exports = async function handler(req, res) {
     if (toolCtx && toolCtx.forcedReply) reply = toolCtx.forcedReply; // أرقام التقرير بتتكتب من الكود مش من الموديل
     reply = String(reply || '').replace(/【[^】]*】/g, '').trim();
     // حماية: لو الطلب كان ملف (عملاء محتملين أو تقرير أسبوعي) ومفيش ملف اتكون فعلاً، مينفعش الرد يقول إنه جاهز
+    if (unreadableAttachment(lq)) {
+      // المرفق نفسه مقروءش: مفيش تحليل ولا ملف بديل، وكلام صريح بدل التخمين
+      artifacts.length = 0;
+      reply = 'مقدرتش أقرا الملف اللي بعتّه — النوع ده مش مدعوم عندي لسه. حوّله CSV أو Excel، أو ابعته صورة واضحة للجدول، وأنا أحلله على طول.';
+    }
     reply = guardNoFileReply(reply, lq, artifacts);
     reply = guardSendClaim(reply);
     if (workSaved.length) reply = (reply ? reply + '\n\n' : '') + '(حفظت في ملف شغلك: ' + workSaved.join('، ') + ' — هستخدمها في كل رد من غير ما تسألني تاني.)';
@@ -2149,4 +2158,4 @@ module.exports = async function handler(req, res) {
 };
 
 // للاختبارات المحلية بس (test/guards.test.js)
-module.exports.__test = { guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems };
+module.exports.__test = { guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment };

@@ -122,3 +122,11 @@ assert.strictEqual(styleProfile(HIS_STYLE).egyptian, true);
 assert.strictEqual(styleProfile(HIS_STYLE).short, true);
 assert.ok(styleProfile(HIS_STYLE).phrases.includes('يا فندم'));
 console.log('all: ' + n + ' cases passed');
+
+// ===== مرفق مش مقروء: بيتعرف عليه ومبيتحولش لتحليل ولا ملف =====
+const { unreadableAttachment } = require('../api/agent').__test;
+assert.strictEqual(unreadableAttachment('[مش قادر أقرا PDF: تقرير.pdf. حوّله PDF لصورة أو ابعته نص/Excel.]'), true); n++;
+assert.strictEqual(unreadableAttachment('حلّل الملف: [ملف مرفق: data.bin — 2 KB]'), true); n++;
+assert.strictEqual(unreadableAttachment('--- محتوى sales.csv ---\nproduct,qty\nA,10\n--- نهاية الملف ---'), false); n++;
+assert.strictEqual(unreadableAttachment('ازيك يا يوفيا'), false); n++;
+console.log('all: ' + n + ' cases passed');
