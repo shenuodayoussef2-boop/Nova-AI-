@@ -56,9 +56,9 @@ async function getPlanLimit(userId) {
   const prof = await getJson('profiles?select=plan&id=eq.' + encodeURIComponent(userId) + '&limit=1');
   const plan = (Array.isArray(prof) && prof[0] && prof[0].plan) ? String(prof[0].plan) : 'free';
   const rows = await getJson('plans?select=daily_messages&code=eq.' + encodeURIComponent(plan) + '&limit=1');
-  let lim = (Array.isArray(rows) && rows[0] && rows[0].daily_messages) ? Number(rows[0].daily_messages) : FALLBACK_LIM;
-  if (!isFinite(lim) || lim <= 0) lim = FALLBACK_LIM;
-  return { plan: String(plan).toUpperCase(), lim: lim };
+  const fromTable = (Array.isArray(rows) && rows[0] && rows[0].daily_messages) ? Number(rows[0].daily_messages) : null;
+  const lim = (isFinite(fromTable) && fromTable > 0) ? fromTable : FALLBACK_LIM;
+  return { plan: String(plan).toUpperCase(), lim: lim, source: (fromTable ? 'plans' : 'fallback') };
 }
 
 async function readState(userId) {
@@ -115,11 +115,11 @@ async function peekQuota(userId) {
   if (!SUPABASE_URL || !SERVICE_KEY || !userId) {
     return { ok: true, plan: 'FREE', lim: FALLBACK_LIM, remaining: FALLBACK_LIM, used: 0, reset_at: resetAt, degraded: true };
   }
-  const { plan, lim } = await getPlanLimit(userId);
+  const { plan, lim, source } = await getPlanLimit(userId);
   const today = cairoDay();
   const st = await readState(userId);
   const used = (st.day === today) ? st.used : 0;
-  return { ok: used < lim, plan: plan, lim: lim, remaining: Math.max(0, lim - used), used: used, reset_at: resetAt };
+  return { ok: used < lim, plan: plan, lim: lim, remaining: Math.max(0, lim - used), used: used, reset_at: resetAt, limit_source: source };
 }
 
 // '١٢:٠٠ ص' بتوقيت القاهرة
