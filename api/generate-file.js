@@ -445,11 +445,11 @@ async function groq(messages, allowTools, tools, maxTokens) {
 // ---------- حدود الباقة اليومية (المستخدمين المسجلين) ----------
 // بيستخدم SUPABASE_SERVICE_KEY الموجود، من غير متغيرات جديدة.
 // لو الفحص نفسه وقع (مشكلة اتصال) بنعدّي الرسالة عادي عشان الخدمة متقفش.
-async function planLimitCheck(userId) {
+async function planLimitCheck(userId, auth) {
   try {
     if (!userId) return null;
     const q = require('./_quota');
-    return await q.checkQuota(userId);
+    return await q.checkQuota(userId, auth);
   } catch (e) { console.error('plan limit', e && e.message); return null; }
 }
 module.exports = async function handler(req, res) {
@@ -476,7 +476,7 @@ module.exports = async function handler(req, res) {
 
     // فحص حد الباقة للمسجلين (الضيوف لهم منطقهم فوق)
     if (userId) {
-      const lim = await planLimitCheck(userId);
+      const lim = await planLimitCheck(userId, auth);
       if (lim && lim.ok === false) {
         const q = require('./_quota');
         return res.status(429).json({ error: q.limitMessage(lim), locked: true, quota: { plan: lim.plan, lim: lim.lim, reset_at: lim.reset_at, remaining: 0 } });

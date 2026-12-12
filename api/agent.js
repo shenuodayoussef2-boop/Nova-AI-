@@ -1095,11 +1095,11 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
 // بيستخدم SUPABASE_SERVICE_KEY الموجود، من غير متغيرات جديدة.
 // لو الفحص نفسه وقع (مشكلة اتصال) بنعدّي الرسالة عادي عشان الخدمة متقفش.
 // العدّاد بقى في السيرفر (api/_quota.js) عشان يقفل ويفتح في وقت معلن للمستخدم
-async function planLimitCheck(userId) {
+async function planLimitCheck(userId, auth) {
   try {
     if (!userId) return null;
     const q = require('./_quota');
-    return await q.checkQuota(userId);
+    return await q.checkQuota(userId, auth);
   } catch (e) { console.error('plan limit', e && e.message); return null; }
 }
 
@@ -1495,7 +1495,7 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
   if (action === 'quota') {
     // قراءة بس: الشات بيسأل بعد وقت التجديد هل فتح تاني
     const q = require('./_quota');
-    const info = await q.peekQuota(userId);
+    const info = await q.peekQuota(userId, req.headers.authorization || '');
     return res.status(200).json({ quota: info, locked: !info.ok, message: info.ok ? '' : q.limitMessage(info) });
   }
 
@@ -1940,7 +1940,7 @@ module.exports = async function handler(req, res) {
       const readOnly = body && body.mode === 'agent' &&
         ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota'].indexOf(String(body.action || 'list')) !== -1;
       if (!readOnly) {
-        const lim = await planLimitCheck(userId);
+        const lim = await planLimitCheck(userId, auth);
         if (lim && lim.ok === false) {
           // حد الباقة اليومي: رسالة عادية جوه الشات + وقت التجديد، والشات بيفتح لوحده بعده
           const q = require('./_quota');

@@ -5,6 +5,7 @@
 // وبيرجع لوحده لما اليوم بتوقيت القاهرة يتغير — من غير ما نعتمد على دالة مش شايفينها.
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SERVICE_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+const PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const FALLBACK_LIM = 20;
 const KEY_DAY = 'sys_quota_day';
 const KEY_USED = 'sys_quota_used';
@@ -45,9 +46,14 @@ function cairoNextMidnight(d) {
 }
 
 // بيقرأ وبيرجع الحالة كمان، عشان لو القراءة فشلت نعرف ليه (تشخيص، من غير أي بيانات)
-async function getJsonStatus(path) {
+// userAuth: لو موجود بنقرأ بتوكن المستخدم نفسه (الباقات وصفه هو)، لأن مفاتيح السيرفر
+// مش معاها صلاحية على الجدولين دول. الذاكرة بتفضل بمفتاح السيرفر.
+async function getJsonStatus(path, userAuth) {
   try {
-    const r = await fetch(SUPABASE_URL + '/rest/v1/' + path, { headers: sbHeaders() });
+    const headers = userAuth
+      ? { apikey: PUBLISHABLE_KEY || SERVICE_KEY, Authorization: userAuth }
+      : sbHeaders();
+    const r = await fetch(SUPABASE_URL + '/rest/v1/' + path, { headers: headers });
     let body = null;
     try { body = await r.json(); } catch (e) { body = null; }
     return { status: r.status, body: body };
@@ -57,10 +63,10 @@ async function getJsonStatus(path) {
 // نفس أرقام كارت الأسعار، بتشتغل لو جدول الباقات مش مقروء للسيرفر
 const PLAN_LIMITS = { free: 20, go: 170, pro: 600, ultra: 400 };
 
-async function getPlanLimit(userId) {
-  const prof = await getJsonStatus('profiles?select=plan&id=eq.' + encodeURIComponent(userId) + '&limit=1');
+async function getPlanLimit(userId, userAuth) {
+  const prof = await getJsonStatus('profiles?select=plan&id=eq.' + encodeURIComponent(userId) + '&limit=1', userAuth);
   const plan = (Array.isArray(prof.body) && prof.body[0] && prof.body[0].plan) ? String(prof.body[0].plan) : 'free';
-  const pl = await getJsonStatus('plans?select=daily_messages&code=eq.' + encodeURIComponent(plan) + '&limit=1');
+  const pl = await getJsonStatus('plans?select=daily_messages&code=eq.' + encodeURIComponent(plan) + '&limit=1', userAuth);
   const fromTable = (Array.isArray(pl.body) && pl.body[0] && pl.body[0].daily_messages) ? Number(pl.body[0].daily_messages) : null;
   const fromMap = PLAN_LIMITS[String(plan).toLowerCase()] || null;
   // أرقام كارت الأسعار هي المصدر لحد ما يتقرر غير كده: الرقم المنشور هو اللي المستخدم شايفه.
@@ -101,12 +107,12 @@ async function writeState(userId, day, used) {
 }
 
 // بيقرأ العدّاد ويخصم رسالة لو مسموح. بيرجع دايماً reset_at عشان الشات يعرض وقت التجديد.
-async function checkQuota(userId) {
+async function checkQuota(userId, userAuth) {
   const resetAt = cairoNextMidnight();
   if (!SUPABASE_URL || !SERVICE_KEY || !userId) {
     return { ok: true, plan: 'FREE', lim: FALLBACK_LIM, remaining: FALLBACK_LIM, used: 0, reset_at: resetAt, degraded: true };
   }
-  const pl = await getPlanLimit(userId);
+  const pl = await getPlanLimit(userId, userAuth);
   const plan = pl.plan, lim = pl.lim;
   const today = cairoDay();
   const st = await readState(userId);
@@ -124,12 +130,12 @@ async function checkQuota(userId) {
 }
 
 // للقراءة بس، من غير خصم (شاشة الحالة / فتح المحادثة من جديد)
-async function peekQuota(userId) {
+async function peekQuota(userId, userAuth) {
   const resetAt = cairoNextMidnight();
   if (!SUPABASE_URL || !SERVICE_KEY || !userId) {
     return { ok: true, plan: 'FREE', lim: FALLBACK_LIM, remaining: FALLBACK_LIM, used: 0, reset_at: resetAt, degraded: true };
   }
-  const pl = await getPlanLimit(userId);
+  const pl = await getPlanLimit(userId, userAuth);
   const plan = pl.plan, lim = pl.lim;
   const today = cairoDay();
   const st = await readState(userId);

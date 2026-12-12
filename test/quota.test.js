@@ -15,8 +15,10 @@ assert.strictEqual(q.cairoNextMidnight(new Date('2026-12-12T21:00:00Z')), '2026-
 let store = {};
 let plan = 'free';
 let lim = 20;
+let seenAuth = {};
 globalThis.fetch = async (url, opts = {}) => {
   const u = String(url);
+  if (u.includes('/plans?') || u.includes('/profiles?')) seenAuth[u.includes('/plans?') ? 'plans' : 'profiles'] = (opts.headers || {}).Authorization || null;
   const ok = (b) => ({ ok: true, status: 200, json: async () => b });
   if (u.includes('/profiles?')) return ok([{ plan: plan }]);
   if (u.includes('/plans?')) return ok([{ daily_messages: lim }]);
@@ -61,6 +63,12 @@ globalThis.fetch = async (url, opts = {}) => {
   // رسالة الحد بتقول الوقت
   const msg = q.limitMessage({ plan: 'FREE', lim: 20, reset_at: '2026-12-12T22:00:00.000Z' });
   assert.ok(/20 رسالة/.test(msg) && /بتوقيت القاهرة/.test(msg) && /هتشتغل تاني لوحدها/.test(msg), msg); n++;
+
+  // قراءة الباقات والبروفايل بتمشي بتوكن المستخدم، مش بمفتاح السيرفر
+  store = {}; plan = 'free'; lim = 20;
+  await q.checkQuota('u3', 'Bearer user-token');
+  assert.strictEqual(seenAuth.plans, 'Bearer user-token', 'الباقات بتتقرأ بتوكن المستخدم');
+  assert.strictEqual(seenAuth.profiles, 'Bearer user-token', 'البروفايل بيتقرأ بتوكن المستخدم'); n++;
 
   console.log('quota: ' + n + ' cases passed');
 })().catch(e => { console.error('FAIL', e && e.message); process.exit(1); });
