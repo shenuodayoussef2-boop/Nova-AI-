@@ -1566,7 +1566,7 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
       if (saved !== 'saved') return res.status(500).json({ error: 'مقدرتش أحفظ التعديل دلوقتي. جرّب تاني.' });
       return res.status(200).json({ ok: true, key: k, value: v });
     }
-    const rows = (await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&select=key,value,updated_at&order=updated_at.desc&limit=50')) || [];
+    const rows = ((await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&select=key,value,updated_at&order=updated_at.desc&limit=50')) || []).filter(r => String(r.key || '').indexOf('sys_') !== 0);
     return res.status(200).json({ fields: rows.map(r => ({ key: r.key, label: labelOf(r.key), value: r.value, updated_at: r.updated_at })) });
   }
 
@@ -2070,8 +2070,8 @@ module.exports = async function handler(req, res) {
     const fileIntent = wantsFile(intentText) && !/تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly|عميل|عملاء|ليدز|leads|prospect/i.test(intentText);
     // لو الكلام فيه معلومة عن شغله، بنجبر الموديل يسجّلها بدل ما يقول إنه حفظها وهو محفظهاش
     // نص منقول أو مقتبس عن حد تاني (عميل، إيميل، رسالة) مينفعش يتعلم منه حاجة عن المستخدم
-    const quotedText = /(قال لي|قالت لي|بعتلي|بعتلنا|رسالة من|جالي من|جالى من|كلام العميل|العميل كتب|كتب لي|فوروارد|forwarded|«|»|\bمنقول\b)/i.test(lq) || /(^|\n)\s*>/.test(lq);
-    const workSignal = !!userId && !quotedText && /شركتي|شركتنا|مشروعي|مشروعنا|شغلي|عميلي|عملائي|عملائنا|أكبر عميل|اكبر عميل|بنعمل|بنقدم|أسلوبي|اسلوبي|بكتب|بنكتب|رقمي|تليفوني|واتسابي|إيميلي|ايميلي/i.test(lq);
+    const quotedText = /(قال لي|قالت لي|بعتلي|بعتلنا|رسالة من|جالي من|جالى من|كلام العميل|العميل كتب|كتب لي|فوروارد|forwarded|«|»|\bمنقول\b)/i.test(intentText) || /(^|\n)\s*>/.test(intentText);
+    const workSignal = !!userId && !quotedText && /شركتي|شركتنا|مشروعي|مشروعنا|شغلي|عميلي|عملائي|عملائنا|أكبر عميل|اكبر عميل|بنعمل|بنقدم|أسلوبي|اسلوبي|بكتب|بنكتب|رقمي|تليفوني|واتسابي|إيميلي|ايميلي/i.test(intentText);
     const forceWorkTool = '';
     const infoIntent = /إنفوجرافيك|انفوجرافيك|انفوجراف|infographic/i.test(lq);
     const maxTok = (wantsBuild(lq) || fileIntent) ? 3800 : 1800;
@@ -2087,7 +2087,7 @@ module.exports = async function handler(req, res) {
         }
       } catch (e) {}
     }
-    const toolCtx = { links: [], auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: lq, workText: workFactsText, styleText: workStyleText };
+    const toolCtx = { links: [], auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: intentText, workText: workFactsText, styleText: workStyleText };
 
     for (let step = 0; step < MAX_STEPS; step++) {
       const last = step === MAX_STEPS - 1;
@@ -2113,7 +2113,7 @@ module.exports = async function handler(req, res) {
       try {
         const ex = await groq([
           { role: 'system', content: 'استخرج معلومات شغل المستخدم من رسالته. أعد JSON فقط بالشكل: {"company":"","clients":"","style":"","offer":"","contact":""}. املأ الحقل اللي المستخدم قاله فعلاً بكلامه هو، وسيب أي حقل مش مذكور نص فاضي. ممنوع تخترع أي معلومة. company: اسم النشاط وإيه اللي بيعمله. clients: أسماء عملائه أو وصفهم. style: أسلوبه في الكتابة والكلام. offer: خدماته أو منتجاته. contact: رقم أو إيميل أو حساب قاله.' },
-          { role: 'user', content: String(lq).slice(0, 800) }
+          { role: 'user', content: String(intentText || '').slice(0, 800) }
         ], false, null, 350);
         const j = agJson(ex && ex.content);
         if (j && typeof j === 'object') {
