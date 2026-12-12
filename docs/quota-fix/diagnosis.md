@@ -67,3 +67,19 @@ select * from public.plans order by code;
 ```
 With that output, either the existing function gets a two-line reset fix, or the staged
 replacement in `migration-staged.sql` gets its import step filled in.
+
+## Update: the app now runs its own counter (2026-12-12 night)
+The live chat path no longer calls `check_message_limit`. `api/_quota.js` keeps a per-user daily
+counter in the app's own storage (`user_memory` keys `sys_quota_day` / `sys_quota_used`, hidden
+from the memory panel and the prompt), rolls it over on the Cairo day, and returns an explicit
+`reset_at` (next Cairo midnight). The locked chat shows the limit, the renewal time, "اشترك الآن"
+and "محادثة جديدة", and re-checks the server on load and at the reset time, so it unlocks by itself.
+
+What this does NOT fix: the limit value. `limit_source` in the quota payload reports where the
+number came from, and in production it reads `fallback` — the read of `plans.daily_messages` with
+the server key does not succeed, so the enforced number is the constant 20 in `_quota.js`, not the
+table's 50. Until that read is fixed, editing the plans table changes nothing.
+
+`api/chat.js` still calls `yovia_consume_message`, but `streamChat` in index.html is dead code and
+nothing calls it, so the old counter has no live path. The staged SQL migration in this folder is
+now optional: it would replace the old function, which the app no longer uses.
