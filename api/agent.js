@@ -1015,7 +1015,9 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
   const chain = useVision ? [process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b'] : MODEL_CHAIN;
   if (useVision) { tools = null; allowTools = false; forceTool = null; }
   let workMessages = allowTools ? messages : flattenToolHistory(messages);
+  let giveUp = false; // مفتاح غلط أو موديلين وقعوا: منكملش السلسلة، بنروح للاحتياطي
   for (const model of chain) {
+   if (giveUp) break;
    for (let attempt = 0; attempt < 2; attempt++) {
     let msgs = workMessages;
     if (useVision) {
@@ -1068,7 +1070,9 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
       const err = new Error((errMsg || 'groq failed') + ' [' + model + ']');
       err.status = r.status;
       lastErr = err;
-      if (r.status === 401) throw err; // مفتاح غلط: مفيش فايدة من باقي الموديلات
+      if (r.status === 401) { lastErr = err; giveUp = true; break; } // مفتاح غلط: منكملش موديلات، بنروح للاحتياطي
+      // بعد موديلين وقعوا بـ 429 مش بنستهلك الوقت في الباقي: بنجرّب المزوّد الاحتياطي
+      if (r.status === 429 && MODEL_CHAIN.indexOf(model) >= 1) { lastErr = err; giveUp = true; break; }
     } catch (e) {
       if (e && e.status === 401) throw e;
       lastErr = lastErr && lastErr.status ? lastErr : e;
@@ -1490,6 +1494,16 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     if (!tone) return res.status(400).json({ error: 'اكتب وصف الأسلوب الأول.' });
     const saved = await memSave(userId, 'social_tone', tone);
     return res.status(200).json({ ok: saved === 'saved', tone: tone, saved: saved });
+  }
+
+  if (action === 'health') {
+    // تشخيص: إيه المزوّدين المضبوطين على السيرفر (بدون أي مفتاح)
+    const alts = altProviders().map(p => p.name);
+    return res.status(200).json({
+      providers: { groq: !!GROQ_API_KEY, gemini: alts.indexOf('gemini') !== -1, openrouter: alts.indexOf('openrouter') !== -1, cloudflare: alts.indexOf('cloudflare') !== -1 },
+      groq_models: MODEL_CHAIN.length,
+      vision_model: process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b'
+    });
   }
 
   if (action === 'quota') {
@@ -1950,7 +1964,7 @@ module.exports = async function handler(req, res) {
       // القراءة بس (شاشة الاستخدام وقائمة المهام) ممنوعة تخصم رسالة وممنوعة تتقفل عند الحد:
       // check_message_limit بيخصم رسالة كل نداء، فبنعدّي القراءة من غير خصم ولا حجب.
       const readOnly = body && body.mode === 'agent' &&
-        ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota'].indexOf(String(body.action || 'list')) !== -1;
+        ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health'].indexOf(String(body.action || 'list')) !== -1;
       if (!readOnly) {
         const lim = await planLimitCheck(userId, auth);
         if (lim && lim.ok === false) {
