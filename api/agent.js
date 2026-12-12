@@ -77,7 +77,7 @@ function cameFromUser(value, srcTokens) {
 async function memLoad(userId) {
   try {
     if (!KB_KEY || !SUPABASE_URL || !userId) { MEM_DEBUG.errors.push('missing env or user'); return []; }
-    const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory?select=key,value&user_id=eq.' + encodeURIComponent(userId) + '&order=updated_at.desc&limit=50', { headers: memHeaders() });
+    const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory?select=key,value&user_id=eq.' + encodeURIComponent(userId) + '&key=not.like.sys_*&order=updated_at.desc&limit=50', { headers: memHeaders() });
     if (!r.ok) { await memErr('load', r); return []; }
     const rows = await r.json().catch(() => []);
     return Array.isArray(rows) ? rows : [];
@@ -1094,16 +1094,12 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
 // ---------- حدود الباقة اليومية (المستخدمين المسجلين) ----------
 // بيستخدم SUPABASE_SERVICE_KEY الموجود، من غير متغيرات جديدة.
 // لو الفحص نفسه وقع (مشكلة اتصال) بنعدّي الرسالة عادي عشان الخدمة متقفش.
+// العدّاد بقى في السيرفر (api/_quota.js) عشان يقفل ويفتح في وقت معلن للمستخدم
 async function planLimitCheck(userId) {
   try {
-    if (!KB_KEY || !SUPABASE_URL || !userId) return null;
-    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/check_message_limit', {
-      method: 'POST',
-      headers: { apikey: KB_KEY, Authorization: 'Bearer ' + KB_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_user_id: userId })
-    });
-    if (!r.ok) { console.error('plan limit rpc', r.status); return null; }
-    return await r.json().catch(() => null);
+    if (!userId) return null;
+    const q = require('./_quota');
+    return await q.checkQuota(userId);
   } catch (e) { console.error('plan limit', e && e.message); return null; }
 }
 
@@ -1494,6 +1490,13 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     if (!tone) return res.status(400).json({ error: 'اكتب وصف الأسلوب الأول.' });
     const saved = await memSave(userId, 'social_tone', tone);
     return res.status(200).json({ ok: saved === 'saved', tone: tone, saved: saved });
+  }
+
+  if (action === 'quota') {
+    // قراءة بس: الشات بيسأل بعد وقت التجديد هل فتح تاني
+    const q = require('./_quota');
+    const info = await q.peekQuota(userId);
+    return res.status(200).json({ quota: info, locked: !info.ok, message: info.ok ? '' : q.limitMessage(info) });
   }
 
   if (action === 'memory') {
@@ -1935,20 +1938,17 @@ module.exports = async function handler(req, res) {
       // القراءة بس (شاشة الاستخدام وقائمة المهام) ممنوعة تخصم رسالة وممنوعة تتقفل عند الحد:
       // check_message_limit بيخصم رسالة كل نداء، فبنعدّي القراءة من غير خصم ولا حجب.
       const readOnly = body && body.mode === 'agent' &&
-        ['usage', 'list', 'get', 'tasks', 'tone', 'memory'].indexOf(String(body.action || 'list')) !== -1;
+        ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota'].indexOf(String(body.action || 'list')) !== -1;
       if (!readOnly) {
         const lim = await planLimitCheck(userId);
         if (lim && lim.ok === false) {
-          // حد الباقة اليومي: رسالة عادية جوه الشات، مش خطأ أحمر
-          const cap = (lim.lim != null) ? lim.lim : 20;
-          const planName = String(lim.plan || 'FREE').toUpperCase();
-          // ملاحظة: نافذة تجديد الحد مش معروفة لنا بالظبط (مش منتصف الليل بالقاهرة ولا يوم UTC)،
-          // فالجملة بتقول إنه بيتجدد تلقائيًا من غير ما تحدد وقت مش مضمون.
-          const limitMsg = 'وصلت لحد رسايلك (' + cap + ' رسالة على باقة ' + planName + '). '+
-            'الحد بيتجدد تلقائيًا، ولو مستعجل تقدر ترقّي باقتك من نافذة الباقات، أو كلّمنا لو حسيت إنه واقف. 🌙';
+          // حد الباقة اليومي: رسالة عادية جوه الشات + وقت التجديد، والشات بيفتح لوحده بعده
+          const q = require('./_quota');
+          const limitMsg = q.limitMessage(lim);
+          const quotaInfo = { plan: lim.plan, lim: lim.lim, reset_at: lim.reset_at, remaining: 0 };
           return body && body.mode === 'agent'
-            ? res.status(429).json({ error: limitMsg })
-            : res.status(200).json({ reply: limitMsg });
+            ? res.status(429).json({ error: limitMsg, locked: true, quota: quotaInfo })
+            : res.status(200).json({ reply: limitMsg, locked: true, quota: quotaInfo });
         }
       }
     }

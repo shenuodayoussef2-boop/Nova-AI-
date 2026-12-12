@@ -187,6 +187,12 @@ a{color:var(--brand-a);text-decoration:none}
 .code-btns{display:flex;gap:4px}
 .open-code{font-size:11.5px;font-weight:500;color:#8b8fa4;padding:4px 10px;border-radius:6px;transition:background .15s,color .15s}
 .open-code:hover{background:rgba(255,255,255,.09);color:#fff}
+.quota-lock{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 14px 0;padding:12px 14px;border-radius:12px;border:1px solid rgba(240,179,74,.45);background:rgba(240,179,74,.10)}
+.quota-lock[hidden]{display:none}
+.quota-lock-ic{font-size:18px}
+.quota-lock-txt{flex:1;min-width:220px;font-size:13.5px;line-height:1.7}
+.quota-lock-acts{display:flex;gap:8px}
+.quota-lock-acts .btn{padding:7px 14px;font-size:13px;white-space:nowrap}
 .ydraft-card{margin:.9em 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
 .ydraft-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .ydraft-title{font-weight:600;display:flex;flex-direction:column}
@@ -565,6 +571,15 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
     </header>
+
+    <div class="quota-lock" id="quotaLock" hidden>
+      <div class="quota-lock-ic">⏳</div>
+      <div class="quota-lock-txt" id="quotaLockTxt"></div>
+      <div class="quota-lock-acts">
+        <button class="btn primary" id="quotaSubBtn" type="button">اشترك الآن</button>
+        <button class="btn" id="quotaNewBtn" type="button">محادثة جديدة</button>
+      </div>
+    </div>
 
     <div class="chat-scroll" id="chatScroll">
       <div class="chat-inner" id="chatInner"></div>
@@ -2042,6 +2057,53 @@ async function streamChat(messages, handlers) {
    Send Message — يوجّه حسب الوضع
    ============================================================ */
 
+/* ---------- حد الرسايل: بانر + تجديد تلقائي في وقت معلن ---------- */
+let quotaLockTimer=null;
+function quotaFmt(iso){
+  try{ return new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'}).format(new Date(iso)); }catch(e){ return ''; }
+}
+function showQuotaLock(q){
+  const el=$('#quotaLock'); if(!el) return;
+  const plan=(q&&q.plan)?String(q.plan).toUpperCase():'FREE';
+  const lim=(q&&q.lim)||20;
+  const when=q&&q.reset_at?quotaFmt(q.reset_at):'';
+  const head=(plan==='FREE')?('خلص حدك اليومي المجاني ('+lim+' رسالة).'):('خلص حد رسايلك اليومي على باقة '+plan+' ('+lim+' رسالة).');
+  $('#quotaLockTxt').innerHTML=esc(head)+(when?(' هيرجع تلقائيًا الساعة <b>'+esc(when)+'</b> بتوقيت القاهرة، والمحادثة دي هتشتغل تاني لوحدها.'):'');
+  el.hidden=false;
+  try{localStorage.setItem('yovia_quota_lock',JSON.stringify({plan:plan,lim:lim,reset_at:(q&&q.reset_at)||''}));}catch(e){}
+  scheduleQuotaUnlock(q&&q.reset_at);
+}
+function hideQuotaLock(){
+  const el=$('#quotaLock'); if(el) el.hidden=true;
+  try{localStorage.removeItem('yovia_quota_lock');}catch(e){}
+  if(quotaLockTimer){clearTimeout(quotaLockTimer);quotaLockTimer=null;}
+}
+function scheduleQuotaUnlock(iso){
+  if(quotaLockTimer){clearTimeout(quotaLockTimer);quotaLockTimer=null;}
+  const at=Date.parse(iso||'');
+  if(!at||!isFinite(at))return;
+  const wait=Math.max(1500,Math.min(at-Date.now()+1500,2147483000));
+  quotaLockTimer=setTimeout(checkQuotaUnlock,wait);
+}
+async function checkQuotaUnlock(){
+  let token=null; try{token=await getYoviaAccessToken();}catch(e){}
+  if(!token)return;
+  try{
+    const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({mode:'agent',action:'quota'})});
+    const j=await r.json();
+    if(j&&j.locked===false){ hideQuotaLock(); toast('الحد اتجدد — كمّل عادي'); }
+    else if(j&&j.quota){ showQuotaLock(j.quota); }
+  }catch(e){ /* مش هنزعج المستخدم: أول رسالة بتعيد المحاولة */ }
+}
+(function initQuotaLock(){
+  let saved=null; try{saved=JSON.parse(localStorage.getItem('yovia_quota_lock')||'null');}catch(e){}
+  if(!saved)return;
+  const at=Date.parse(saved.reset_at||'');
+  if(at&&at>Date.now())showQuotaLock(saved); else checkQuotaUnlock();
+})();
+$('#quotaSubBtn').addEventListener('click',()=>{ const b=$('#subscriptionsBtn'); if(b)b.click(); });
+$('#quotaNewBtn').addEventListener('click',()=>{ const b=$('#newChatBtn'); if(b)b.click(); hideQuotaLock(); });
+
 async function agentChat(messages,handlers){
   const token=await getYoviaAccessToken();
   let res;
@@ -2059,6 +2121,7 @@ async function agentChat(messages,handlers){
   let data={};
   try{data=await res.json();}catch(e){}
   if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
+  if(data&&data.locked){ showQuotaLock(data.quota||{}); } else if(data&&data.quota&&data.quota.ok!==false){ hideQuotaLock(); }
   let out=data.reply||'';
   (data.artifacts||[]).forEach(a=>{
     if(a.type==='image')out+='\n\n[🖼️ افتح الصورة]('+a.url+')';

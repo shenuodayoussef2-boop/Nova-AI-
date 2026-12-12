@@ -1,0 +1,64 @@
+'use strict';
+// اختبارات العدّاد اليومي الجديد: اليوم بتوقيت القاهرة، وقت التجديد، والفتح التلقائي.
+const assert = require('assert');
+process.env.SUPABASE_URL = 'https://sb.test';
+process.env.SUPABASE_SERVICE_KEY = 'svc';
+const q = require('../api/_quota');
+let n = 0;
+
+// 1) اليوم والتجديد بتوقيت القاهرة
+assert.strictEqual(q.cairoDay(new Date('2026-12-12T21:30:00Z')), '2026-12-12'); n++;
+assert.strictEqual(q.cairoDay(new Date('2026-12-12T22:30:00Z')), '2026-12-13', 'بعد 22:00 UTC يبقى يوم جديد في القاهرة'); n++;
+assert.strictEqual(q.cairoNextMidnight(new Date('2026-12-12T21:00:00Z')), '2026-12-12T22:00:00.000Z'); n++;
+
+// 2) العدّاد مع قاعدة بيانات وهمية
+let store = {};
+let plan = 'free';
+let lim = 20;
+globalThis.fetch = async (url, opts = {}) => {
+  const u = String(url);
+  const ok = (b) => ({ ok: true, status: 200, json: async () => b });
+  if (u.includes('/profiles?')) return ok([{ plan: plan }]);
+  if (u.includes('/plans?')) return ok([{ daily_messages: lim }]);
+  if (u.includes('/user_memory?') && (!opts.method || opts.method === 'GET')) {
+    return ok(Object.keys(store).map(k => ({ key: k, value: store[k] })));
+  }
+  if (u.includes('/user_memory?on_conflict')) {
+    JSON.parse(opts.body).forEach(r => { store[r.key] = r.value; });
+    return { ok: true, status: 201, json: async () => ({}), text: async () => '' };
+  }
+  return ok([]);
+};
+
+(async () => {
+  const r1 = await q.checkQuota('u1');
+  assert.strictEqual(r1.ok, true); assert.strictEqual(r1.remaining, 19); n++;
+
+  // استهلاك 20 رسالة: بعدها لازم يتقفل
+  for (let i = 0; i < 19; i++) await q.checkQuota('u1');
+  const blocked = await q.checkQuota('u1');
+  assert.strictEqual(blocked.ok, false, 'بعد 20 رسالة لازم يقفل');
+  assert.ok(blocked.reset_at, 'القفل لازم يقول وقت التجديد'); n++;
+
+  // قراءة بس مش بتخصم
+  const peek = await q.peekQuota('u1');
+  assert.strictEqual(peek.ok, false); assert.strictEqual(peek.remaining, 0); n++;
+
+  // يوم جديد: بنحط اليوم القديم في التخزين، والعدّاد لازم يفتح لوحده
+  store[q.KEY_DAY] = '2026-01-01';
+  const reopened = await q.checkQuota('u1');
+  assert.strictEqual(reopened.ok, true, 'يوم جديد = فتح تلقائي');
+  assert.strictEqual(reopened.remaining, 19); n++;
+  assert.strictEqual(store[q.KEY_DAY], q.cairoDay(), 'التخزين بقى على يوم النهاردة'); n++;
+
+  // الحد بيتقرأ من جدول الباقات، مش رقم ثابت في الكود
+  plan = 'pro'; lim = 500; store = {};
+  const pro = await q.checkQuota('u2');
+  assert.strictEqual(pro.lim, 500); assert.strictEqual(pro.remaining, 499); assert.strictEqual(pro.plan, 'PRO'); n++;
+
+  // رسالة الحد بتقول الوقت
+  const msg = q.limitMessage({ plan: 'FREE', lim: 20, reset_at: '2026-12-12T22:00:00.000Z' });
+  assert.ok(/20 رسالة/.test(msg) && /بتوقيت القاهرة/.test(msg) && /هتشتغل تاني لوحدها/.test(msg), msg); n++;
+
+  console.log('quota: ' + n + ' cases passed');
+})().catch(e => { console.error('FAIL', e && e.message); process.exit(1); });

@@ -447,17 +447,11 @@ async function groq(messages, allowTools, tools, maxTokens) {
 // لو الفحص نفسه وقع (مشكلة اتصال) بنعدّي الرسالة عادي عشان الخدمة متقفش.
 async function planLimitCheck(userId) {
   try {
-    if (!KB_KEY || !SUPABASE_URL || !userId) return null;
-    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/check_message_limit', {
-      method: 'POST',
-      headers: { apikey: KB_KEY, Authorization: 'Bearer ' + KB_KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_user_id: userId })
-    });
-    if (!r.ok) { console.error('plan limit rpc', r.status); return null; }
-    return await r.json().catch(() => null);
+    if (!userId) return null;
+    const q = require('./_quota');
+    return await q.checkQuota(userId);
   } catch (e) { console.error('plan limit', e && e.message); return null; }
 }
-
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   try {
@@ -484,7 +478,8 @@ module.exports = async function handler(req, res) {
     if (userId) {
       const lim = await planLimitCheck(userId);
       if (lim && lim.ok === false) {
-        return res.status(429).json({ error: 'وصلت لحد رسايلك على باقة ' + String(lim.plan || 'FREE').toUpperCase() + ' (' + ((lim.lim != null) ? lim.lim : 20) + ' رسالة). الحد بيتجدد تلقائيًا، ولو مستعجل تقدر ترقّي باقتك من نافذة الباقات.' });
+        const q = require('./_quota');
+        return res.status(429).json({ error: q.limitMessage(lim), locked: true, quota: { plan: lim.plan, lim: lim.lim, reset_at: lim.reset_at, remaining: 0 } });
       }
     }
 
