@@ -44,26 +44,33 @@ function cairoNextMidnight(d) {
   return guess.toISOString();
 }
 
-async function getJson(path) {
+// بيقرأ وبيرجع الحالة كمان، عشان لو القراءة فشلت نعرف ليه (تشخيص، من غير أي بيانات)
+async function getJsonStatus(path) {
   try {
     const r = await fetch(SUPABASE_URL + '/rest/v1/' + path, { headers: sbHeaders() });
-    if (!r.ok) return null;
-    return await r.json();
-  } catch (e) { return null; }
+    let body = null;
+    try { body = await r.json(); } catch (e) { body = null; }
+    return { status: r.status, body: body };
+  } catch (e) { return { status: 0, body: null }; }
 }
 
+// نفس أرقام كارت الأسعار، بتشتغل لو جدول الباقات مش مقروء للسيرفر
+const PLAN_LIMITS = { free: 20, go: 170, pro: 600, ultra: 400 };
+
 async function getPlanLimit(userId) {
-  const prof = await getJson('profiles?select=plan&id=eq.' + encodeURIComponent(userId) + '&limit=1');
-  const plan = (Array.isArray(prof) && prof[0] && prof[0].plan) ? String(prof[0].plan) : 'free';
-  const rows = await getJson('plans?select=daily_messages&code=eq.' + encodeURIComponent(plan) + '&limit=1');
-  const fromTable = (Array.isArray(rows) && rows[0] && rows[0].daily_messages) ? Number(rows[0].daily_messages) : null;
-  const lim = (isFinite(fromTable) && fromTable > 0) ? fromTable : FALLBACK_LIM;
-  return { plan: String(plan).toUpperCase(), lim: lim, source: (fromTable ? 'plans' : 'fallback') };
+  const prof = await getJsonStatus('profiles?select=plan&id=eq.' + encodeURIComponent(userId) + '&limit=1');
+  const plan = (Array.isArray(prof.body) && prof.body[0] && prof.body[0].plan) ? String(prof.body[0].plan) : 'free';
+  const pl = await getJsonStatus('plans?select=daily_messages&code=eq.' + encodeURIComponent(plan) + '&limit=1');
+  const fromTable = (Array.isArray(pl.body) && pl.body[0] && pl.body[0].daily_messages) ? Number(pl.body[0].daily_messages) : null;
+  const fromMap = PLAN_LIMITS[String(plan).toLowerCase()] || null;
+  const lim = (isFinite(fromTable) && fromTable > 0) ? fromTable : (fromMap || FALLBACK_LIM);
+  const source = (isFinite(fromTable) && fromTable > 0) ? 'plans' : (fromMap ? 'code-map' : 'fallback');
+  return { plan: String(plan).toUpperCase(), lim: lim, source: source, read_status: { profiles: prof.status, plans: pl.status } };
 }
 
 async function readState(userId) {
-  const rows = await getJson('user_memory?select=key,value&user_id=eq.' + encodeURIComponent(userId) +
-    '&key=in.(' + KEY_DAY + ',' + KEY_USED + ')&limit=5');
+  const rows = (await getJsonStatus('user_memory?select=key,value&user_id=eq.' + encodeURIComponent(userId) +
+    '&key=in.(' + KEY_DAY + ',' + KEY_USED + ')&limit=5')).body;
   const out = { day: '', used: 0 };
   (Array.isArray(rows) ? rows : []).forEach(r => {
     if (r.key === KEY_DAY) out.day = String(r.value || '');
@@ -93,7 +100,8 @@ async function checkQuota(userId) {
   if (!SUPABASE_URL || !SERVICE_KEY || !userId) {
     return { ok: true, plan: 'FREE', lim: FALLBACK_LIM, remaining: FALLBACK_LIM, used: 0, reset_at: resetAt, degraded: true };
   }
-  const { plan, lim } = await getPlanLimit(userId);
+  const pl = await getPlanLimit(userId);
+  const plan = pl.plan, lim = pl.lim;
   const today = cairoDay();
   const st = await readState(userId);
   let used = (st.day === today) ? st.used : 0; // يوم جديد = عدّاد جديد، ده التجديد نفسه
@@ -115,11 +123,12 @@ async function peekQuota(userId) {
   if (!SUPABASE_URL || !SERVICE_KEY || !userId) {
     return { ok: true, plan: 'FREE', lim: FALLBACK_LIM, remaining: FALLBACK_LIM, used: 0, reset_at: resetAt, degraded: true };
   }
-  const { plan, lim, source } = await getPlanLimit(userId);
+  const pl = await getPlanLimit(userId);
+  const plan = pl.plan, lim = pl.lim;
   const today = cairoDay();
   const st = await readState(userId);
   const used = (st.day === today) ? st.used : 0;
-  return { ok: used < lim, plan: plan, lim: lim, remaining: Math.max(0, lim - used), used: used, reset_at: resetAt, limit_source: source };
+  return { ok: used < lim, plan: plan, lim: lim, remaining: Math.max(0, lim - used), used: used, reset_at: resetAt, limit_source: pl.source, read_status: pl.read_status };
 }
 
 // '١٢:٠٠ ص' بتوقيت القاهرة
