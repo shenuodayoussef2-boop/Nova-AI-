@@ -1881,7 +1881,7 @@ function guardSendClaim(reply) {
 }
 
 // ===== مرفق مش مقروء: مفيش تحليل ولا ملفات وهمية =====
-const UNREADABLE_RE = /\[(مش قادر أقرا|ملف مرفق:)/;
+const UNREADABLE_RE = /\[(مش قادر أقرا|مقدرتش أقرا|ملف مرفق:)/;
 function unreadableAttachment(lq) { return UNREADABLE_RE.test(String(lq || '')); }
 
 // ===== حماية "ملف وهمي": الرد مينفعش يقول إن في ملف جاهز وهو مش موجود =====

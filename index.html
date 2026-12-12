@@ -1870,7 +1870,8 @@ async function readFileAsText(file){
     try{
       if(!window.XLSX)await yfLoad('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
       const buf=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsArrayBuffer(file);});
-      const wb=XLSX.read(buf,{type:'array'});
+      const bytes=buf instanceof ArrayBuffer?new Uint8Array(buf):buf;
+      const wb=XLSX.read(bytes,{type:'array'});
       const parts=[];
       wb.SheetNames.slice(0,3).forEach(n=>{
         const csv=XLSX.utils.sheet_to_csv(wb.Sheets[n]);
