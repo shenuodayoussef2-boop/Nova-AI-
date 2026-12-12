@@ -2096,10 +2096,11 @@ async function checkQuotaUnlock(){
   }catch(e){ /* مش هنزعج المستخدم: أول رسالة بتعيد المحاولة */ }
 }
 (function initQuotaLock(){
+  // بنرسم القفل المحفوظ بسرعة، وبعدها بنسأل السيرفر على طول:
+  // ممكن يكون المستخدم اشترك أو الحد اتجدد، والقفل لازم يختفي من غير ما يستنى الوقت.
   let saved=null; try{saved=JSON.parse(localStorage.getItem('yovia_quota_lock')||'null');}catch(e){}
-  if(!saved)return;
-  const at=Date.parse(saved.reset_at||'');
-  if(at&&at>Date.now())showQuotaLock(saved); else checkQuotaUnlock();
+  if(saved) showQuotaLock(saved);
+  checkQuotaUnlock();
 })();
 $('#quotaSubBtn').addEventListener('click',()=>{ const b=$('#subscriptionsBtn'); if(b)b.click(); });
 $('#quotaNewBtn').addEventListener('click',()=>{ const b=$('#newChatBtn'); if(b)b.click(); hideQuotaLock(); });
