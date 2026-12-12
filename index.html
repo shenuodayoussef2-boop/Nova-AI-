@@ -1868,7 +1868,15 @@ async function readFileAsText(file){
   // Excel: بنقراه في المتصفح ونحوّله CSV، بدل ما الموديل يشوف اسم الملف بس
   if(/\.(xlsx|xls)$/i.test(file.name)){
     try{
-      if(!window.XLSX)await yfLoad('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
+      if(!window.XLSX){
+        // لودر مستقل: yfLoad عايش في سكوب تاني، ومينفعش نعتمد عليه هنا
+        await new Promise((res,rej)=>{
+          const sc=document.createElement('script');
+          sc.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+          sc.onload=()=>res(); sc.onerror=()=>rej(new Error('xlsx load failed'));
+          document.head.appendChild(sc);
+        });
+      }
       const buf=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsArrayBuffer(file);});
       const bytes=buf instanceof ArrayBuffer?new Uint8Array(buf):buf;
       const wb=XLSX.read(bytes,{type:'array'});
