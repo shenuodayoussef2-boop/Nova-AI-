@@ -51,10 +51,12 @@ globalThis.fetch = async (url, opts = {}) => {
   assert.strictEqual(reopened.remaining, 19); n++;
   assert.strictEqual(store[q.KEY_DAY], q.cairoDay(), 'التخزين بقى على يوم النهاردة'); n++;
 
-  // الحد بيتقرأ من جدول الباقات، مش رقم ثابت في الكود
+  // الرقم المنشور في كارت الأسعار هو المفروض، والجدول بيتقرأ للتشخيص بس
   plan = 'pro'; lim = 500; store = {};
   const pro = await q.checkQuota('u2');
-  assert.strictEqual(pro.lim, 500); assert.strictEqual(pro.remaining, 499); assert.strictEqual(pro.plan, 'PRO'); n++;
+  assert.strictEqual(pro.lim, 600, 'الحد المفروض = رقم الكارت، مش رقم الجدول');
+  assert.strictEqual(pro.table_says, 500, 'اختلاف الجدول بيتبلّغ مش بيتطبق');
+  assert.strictEqual(pro.limit_source, 'code-map'); assert.strictEqual(pro.plan, 'PRO'); n++;
 
   // رسالة الحد بتقول الوقت
   const msg = q.limitMessage({ plan: 'FREE', lim: 20, reset_at: '2026-12-12T22:00:00.000Z' });
