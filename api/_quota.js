@@ -112,7 +112,7 @@ async function checkQuota(userId) {
   const st = await readState(userId);
   let used = (st.day === today) ? st.used : 0; // يوم جديد = عدّاد جديد، ده التجديد نفسه
   if (used >= lim) {
-    return { ok: false, plan: plan, lim: lim, remaining: 0, used: used, reset_at: resetAt };
+    return { ok: false, plan: plan, lim: lim, remaining: 0, used: used, reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says };
   }
   used += 1;
   const saved = await writeState(userId, today, used);
@@ -120,7 +120,7 @@ async function checkQuota(userId) {
     // لو الحفظ فشل منسمحش بالرسالة: من غير عدّاد مش عارفين نحسب
     return { ok: false, plan: plan, lim: lim, remaining: 0, used: used, reset_at: resetAt, error: 'quota store failed' };
   }
-  return { ok: true, plan: plan, lim: lim, remaining: Math.max(0, lim - used), used: used, reset_at: resetAt };
+  return { ok: true, plan: plan, lim: lim, remaining: Math.max(0, lim - used), used: used, reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says };
 }
 
 // للقراءة بس، من غير خصم (شاشة الحالة / فتح المحادثة من جديد)
