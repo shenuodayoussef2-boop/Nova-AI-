@@ -63,9 +63,15 @@ async function getPlanLimit(userId) {
   const pl = await getJsonStatus('plans?select=daily_messages&code=eq.' + encodeURIComponent(plan) + '&limit=1');
   const fromTable = (Array.isArray(pl.body) && pl.body[0] && pl.body[0].daily_messages) ? Number(pl.body[0].daily_messages) : null;
   const fromMap = PLAN_LIMITS[String(plan).toLowerCase()] || null;
-  const lim = (isFinite(fromTable) && fromTable > 0) ? fromTable : (fromMap || FALLBACK_LIM);
-  const source = (isFinite(fromTable) && fromTable > 0) ? 'plans' : (fromMap ? 'code-map' : 'fallback');
-  return { plan: String(plan).toUpperCase(), lim: lim, source: source, read_status: { profiles: prof.status, plans: pl.status } };
+  // أرقام كارت الأسعار هي المصدر لحد ما يتقرر غير كده: الرقم المنشور هو اللي المستخدم شايفه.
+  // جدول الباقات بيتقرأ للتشخيص بس (table_says) عشان أي اختلاف يبان بدل ما يفضل مستخبي.
+  const lim = fromMap || FALLBACK_LIM;
+  const source = fromMap ? 'code-map' : 'fallback';
+  return {
+    plan: String(plan).toUpperCase(), lim: lim, source: source,
+    table_says: (isFinite(fromTable) && fromTable > 0) ? fromTable : null,
+    read_status: { profiles: prof.status, plans: pl.status }
+  };
 }
 
 async function readState(userId) {
@@ -128,7 +134,7 @@ async function peekQuota(userId) {
   const today = cairoDay();
   const st = await readState(userId);
   const used = (st.day === today) ? st.used : 0;
-  return { ok: used < lim, plan: plan, lim: lim, remaining: Math.max(0, lim - used), used: used, reset_at: resetAt, limit_source: pl.source, read_status: pl.read_status };
+  return { ok: used < lim, plan: plan, lim: lim, remaining: Math.max(0, lim - used), used: used, reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says, read_status: pl.read_status };
 }
 
 // '١٢:٠٠ ص' بتوقيت القاهرة
