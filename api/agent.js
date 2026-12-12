@@ -1497,6 +1497,22 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
   }
 
   if (action === 'health') {
+    // probe=1: بنبعت طلب صغير جدًا لكل موديل مرشح ونرجّع حالته (تشخيص بس، بيتنادى بإيدينا)
+    if (body && body.probe) {
+      const candidates = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant']));
+      const results = [];
+      for (const m of candidates) {
+        try {
+          const r = await fetch(GROQ_URL, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_API_KEY },
+            body: JSON.stringify({ model: m, messages: [{ role: 'user', content: 'hi' }], max_completion_tokens: 1 }),
+            signal: AbortSignal.timeout(12000) });
+          let msg = '';
+          try { const j = await r.json(); msg = String((j && j.error && (j.error.message || j.error.code)) || '').slice(0, 120); } catch (e) {}
+          results.push({ model: m, status: r.status, error: msg });
+        } catch (e) { results.push({ model: m, status: 0, error: String(e && e.message || '').slice(0, 80) }); }
+      }
+      return res.status(200).json({ probe: results });
+    }
     // تشخيص: إيه المزوّدين المضبوطين على السيرفر (بدون أي مفتاح)
     const alts = altProviders().map(p => p.name);
     return res.status(200).json({
