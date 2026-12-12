@@ -103,3 +103,22 @@ claim('رد بيدعي إرسال', 'أرسلت الرسالة للعميل.', t
 claim('رد بيدعي إرسال بالإنجليزي', 'Message sent to the client.', true);
 claim('مسودة عادية', 'دي مسودة للمراجعة، قولي لو تحب أعدّل أي حاجة.', false);
 console.log('all: ' + n + ' cases passed');
+
+// ===== الأسلوب: المسودة لازم تكون بصوته =====
+const { styleProfile, draftStyleProblems } = require('../api/agent').__test;
+const HIS_STYLE = 'ردود قصيرة بالمصري، يستخدم "يا فندم"';
+const formalLong = 'عميلنا العزيز، نعتذر لك بشدة عن التأخير الذي حدث في تنفيذ طلبكم الكريم، ونؤكد لك أننا نعمل على إتمامه في أقرب وقت ممكن، ونشكركم على تفهمكم وصبركم، ونحيطكم علماً بأننا سنواصل التواصل معكم. مع خالص الشكر والاحترام، فريق الشركة.';
+const hisDraft = 'يا فندم، معلش على التأخير في طلبك — بنخلصه [المدة]. أي حاجة كلمني.';
+function sty(name, text, expectClean) {
+  const probs = draftStyleProblems(text, HIS_STYLE);
+  assert.strictEqual(probs.length === 0, expectClean, name + ' -> ' + JSON.stringify(probs));
+  n++;
+}
+sty('مسودة بأسلوبه', hisDraft, true);
+sty('مسودة قصيرة بالمصري من غير جملته', 'مساء الخير، عايز أعرف ميعاد التوريد [التاريخ].', true);
+sty('مسودة فصحى طويلة', formalLong, false);
+assert.strictEqual(draftStyleProblems(formalLong, '').length, 0, 'مفيش أسلوب محفوظ: مفيش حكم'); n++;
+assert.strictEqual(styleProfile(HIS_STYLE).egyptian, true);
+assert.strictEqual(styleProfile(HIS_STYLE).short, true);
+assert.ok(styleProfile(HIS_STYLE).phrases.includes('يا فندم'));
+console.log('all: ' + n + ' cases passed');

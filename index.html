@@ -195,6 +195,7 @@ a{color:var(--brand-a);text-decoration:none}
 .ydraft-btns{display:flex;gap:8px}
 .ydraft-btns .btn{padding:6px 14px;font-size:13px}
 .ydraft-note{margin:8px 0 0;font-size:12px;opacity:.75}
+.ydraft-warn{margin:8px 0 0;font-size:12.5px;color:#f0b34a}
 .mem-row{margin:10px 0;padding:10px;border:1px solid var(--border);border-radius:10px}
 .mem-row .mem-val{width:100%;box-sizing:border-box;margin:6px 0;resize:vertical}
 .mem-btns{display:flex;gap:8px}
@@ -1583,7 +1584,7 @@ function renderMarkdown(src){
       if(lang==='yovia-draft'){
         let dr=null;try{dr=JSON.parse(buf.join('\n'));}catch(e){}
         if(dr){
-          out+='<div class="ydraft-card" data-ydraft="'+esc(encodeURIComponent(JSON.stringify(dr)))+'"><div class="ydraft-head"><span class="ydraft-ic">📝</span><span class="ydraft-title">مسودة'+(dr.to?' لـ '+esc(String(dr.to)):'')+'<small>لسه ما اتبعتتش — راجعها الأول</small></span></div><pre class="ydraft-body">'+esc(String(dr.text||''))+'</pre><div class="ydraft-btns"><button class="btn" type="button" data-draft-copy>نسخ النص</button><button class="btn primary" type="button" data-draft-ok>موافق على النص</button></div><p class="ydraft-note" data-draft-note></p></div>';
+          out+='<div class="ydraft-card" data-ydraft="'+esc(encodeURIComponent(JSON.stringify(dr)))+'"><div class="ydraft-head"><span class="ydraft-ic">📝</span><span class="ydraft-title">مسودة'+(dr.to?' لـ '+esc(String(dr.to)):'')+'<small>لسه ما اتبعتتش — راجعها الأول</small></span></div><pre class="ydraft-body">'+esc(String(dr.text||''))+'</pre><div class="ydraft-btns"><button class="btn" type="button" data-draft-copy>نسخ النص</button><button class="btn primary" type="button" data-draft-ok>موافق على النص</button></div><p class="ydraft-note" data-draft-note></p>'+(dr.styleWarning?'<p class="ydraft-warn">⚠️ المسودة دي مش بأسلوبك بالظبط (أطول أو أفصح من كلامك) — راجعها أو قولي أعيدها بأسلوبك.</p>':'')+'</div>';
         }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز المسودة، جرّب تاني.</p>';
         continue;
       }
