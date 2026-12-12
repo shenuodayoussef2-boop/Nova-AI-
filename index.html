@@ -1916,6 +1916,51 @@ async function readFileAsText(file){
       r.readAsDataURL(file);
     });
   }
+  if(file.size>8*1024*1024)return `[ملف كبير: ${file.name} — ${fmtSize(file.size)}]`;
+  // PDF: بنقراه في المتصفح بـ pdf.js (مجاني، من غير أي مفتاح)
+  if(/\.pdf$/i.test(file.name)){
+    try{
+      if(!window.pdfjsLib){
+        await new Promise((res,rej)=>{
+          const sc=document.createElement('script');
+          sc.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+          sc.onload=()=>res(); sc.onerror=()=>rej(new Error('pdf.js load failed'));
+          document.head.appendChild(sc);
+        });
+      }
+      window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+      const buf=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsArrayBuffer(file);});
+      const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(buf)}).promise;
+      const pages=Math.min(pdf.numPages,25);
+      const chunks=[];
+      for(let i=1;i<=pages;i++){
+        const page=await pdf.getPage(i);
+        const tc=await page.getTextContent();
+        chunks.push('--- صفحة '+i+' ---\n'+tc.items.map(it=>it.str).join(' '));
+      }
+      const text=chunks.join('\n\n');
+      const cap=text.slice(0,24000);
+      return `--- محتوى ${file.name} (PDF، ${pdf.numPages} صفحة) ---\n${cap}\n--- نهاية الملف ---`+(text.length>cap.length?'\n[الملف أطول: ده أول '+cap.length+' حرف من '+pages+' صفحة.]':'');
+    }catch(e){ return `[مقدرتش أقرا PDF: ${file.name}. لو الملف صور ممسوحة، ابعته صورة واضحة وأنا أقراها.]`; }
+  }
+  // Word: mammoth بيطلع النص من docx
+  if(/\.docx$/i.test(file.name)){
+    try{
+      if(!window.mammoth){
+        await new Promise((res,rej)=>{
+          const sc=document.createElement('script');
+          sc.src='https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js';
+          sc.onload=()=>res(); sc.onerror=()=>rej(new Error('mammoth load failed'));
+          document.head.appendChild(sc);
+        });
+      }
+      const buf=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsArrayBuffer(file);});
+      const out=await window.mammoth.extractRawText({arrayBuffer:buf});
+      const text=String(out&&out.value||'');
+      const cap=text.slice(0,24000);
+      return `--- محتوى ${file.name} (Word) ---\n${cap}\n--- نهاية الملف ---`+(text.length>cap.length?'\n[الملف أطول: ده أول '+cap.length+' حرف.]':'');
+    }catch(e){ return `[مقدرتش أقرا Word: ${file.name}. حوّله PDF أو ابعته نص.]`; }
+  }
   if(file.size>2*1024*1024)return `[ملف كبير: ${file.name} — ${fmtSize(file.size)}]`;
   // Excel: بنقراه في المتصفح ونحوّله CSV، بدل ما الموديل يشوف اسم الملف بس
   if(/\.(xlsx|xls)$/i.test(file.name)){
@@ -1948,9 +1993,8 @@ async function readFileAsText(file){
   if(file.size>500*1024)return `[ملف كبير: ${file.name} — ${fmtSize(file.size)}]`;
   const isText=/\.(txt|md|csv|json|js|ts|jsx|tsx|html|css|py|java|cpp|php|xml|yml|yaml|log|sql)$/i.test(file.name);
   if(!isText){
-    const kind=/\.(pdf)$/i.test(file.name)?'PDF':(/\.(docx?|rtf)$/i.test(file.name)?'Word':'');
-    if(kind)return `[مش قادر أقرا ${kind}: ${file.name}. حوّله PDF لصورة أو ابعته نص/Excel.]`;
-    return `[ملف مرفق: ${file.name} — ${fmtSize(file.size)}]`;
+    const kind=/\.(doc|rtf)$/i.test(file.name)?'Word القديم (doc)':'النوع ده';
+    return `[مش قادر أقرا ${kind}: ${file.name}. حوّله docx أو PDF أو CSV، أو ابعته صورة وأنا أقراها.]`;
   }
   return new Promise(resolve=>{
     const r=new FileReader();
