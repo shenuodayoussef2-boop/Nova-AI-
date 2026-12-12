@@ -1513,6 +1513,20 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
           results.push({ model: m, status: r.status, error: msg });
         } catch (e) { results.push({ model: m, status: 0, error: String(e && e.message || '').slice(0, 80) }); }
       }
+      // نفس الفكرة للمزوّد الاحتياطي: نتأكد إن مفتاحه شغال فعلًا في الإنتاج
+      for (const alt of altProviders()) {
+        const models = alt.name === 'gemini' ? geminiModels().slice(0, 2) : [alt.model];
+        for (const m of models) {
+          try {
+            const r = await fetch(alt.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + alt.key },
+              body: JSON.stringify({ model: m, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 }),
+              signal: AbortSignal.timeout(12000) });
+            let msg = '';
+            try { const j = await r.json(); msg = String((j && j.error && (j.error.message || j.error.status)) || '').slice(0, 100); } catch (e) {}
+            results.push({ model: alt.name + ':' + m, status: r.status, error: msg });
+          } catch (e) { results.push({ model: alt.name + ':' + m, status: 0, error: String(e && e.message || '').slice(0, 80) }); }
+        }
+      }
       return res.status(200).json({ probe: results });
     }
     // تشخيص: إيه المزوّدين المضبوطين على السيرفر (بدون أي مفتاح)
