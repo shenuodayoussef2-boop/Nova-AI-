@@ -130,3 +130,9 @@ assert.strictEqual(unreadableAttachment('حلّل الملف: [ملف مرفق: 
 assert.strictEqual(unreadableAttachment('--- محتوى sales.csv ---\nproduct,qty\nA,10\n--- نهاية الملف ---'), false); n++;
 assert.strictEqual(unreadableAttachment('ازيك يا يوفيا'), false); n++;
 console.log('all: ' + n + ' cases passed');
+
+// ===== أرقام الملف: القاعدة بتظهر بس لما فيه بلوك محسوب =====
+const { computedBlockRule } = require('../api/agent').__test;
+assert.ok(computedBlockRule('--- حسابات محسوبة بالكود على الملف ---').includes('المصدر الوحيد')); n++;
+assert.strictEqual(computedBlockRule('حلّل الملف ده'), ''); n++;
+console.log('all: ' + n + ' cases passed');

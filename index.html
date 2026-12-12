@@ -1854,6 +1854,58 @@ function addFiles(list){
 /* ============================================================
    API — النداء الحقيقي
    ============================================================ */
+
+/* حسابات الملف بتتعمل بالكود هنا، مش في الموديل: مجاميع ومتوسطات وأعلى صفوف */
+function csvParse(text){
+  const rows=[];let row=[],cell='',q=false;
+  const t=String(text||'').replace(/\r\n/g,'\n');
+  for(let i=0;i<t.length;i++){
+    const c=t[i];
+    if(q){ if(c==='"'){ if(t[i+1]==='"'){cell+='"';i++;} else q=false; } else cell+=c; continue; }
+    if(c==='"'){q=true;continue;}
+    if(c===','){row.push(cell);cell='';continue;}
+    if(c==='\n'){row.push(cell);rows.push(row);row=[];cell='';continue;}
+    cell+=c;
+  }
+  if(cell.length||row.length){row.push(cell);rows.push(row);}
+  return rows.filter(r=>r.some(x=>String(x).trim()!==''));
+}
+function num(v){const x=String(v==null?'':v).replace(/[,\s]/g,'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));const n=Number(x);return isFinite(n)&&x!==''?n:null;}
+function csvStats(text){
+  const rows=csvParse(text);
+  if(rows.length<2)return '';
+  const head=rows[0].map(h=>String(h).trim());
+  const body=rows.slice(1);
+  const cols=head.map((h,ci)=>{const vals=body.map(r=>num(r[ci])).filter(v=>v!==null);return {name:h||('عمود '+(ci+1)),idx:ci,vals};});
+  const numeric=cols.filter(c=>c.vals.length>=Math.max(2,Math.floor(body.length*0.6)));
+  if(!numeric.length)return '';
+  const lines=[];
+  lines.push('--- حسابات محسوبة بالكود على الملف (استخدم الأرقام دي زي ما هي، متحسبهاش بنفسك) ---');
+  lines.push('عدد الصفوف (من غير العنوان): '+body.length);
+  numeric.forEach(c=>{
+    const v=c.vals, sum=v.reduce((a,b)=>a+b,0);
+    lines.push('- '+c.name+': مجموع '+sum.toFixed(2)+' | متوسط '+(sum/v.length).toFixed(2)+' | أقل '+Math.min(...v).toFixed(2)+' | أكبر '+Math.max(...v).toFixed(2)+' | عدد القيم '+v.length);
+  });
+  // لو فيه كمية وسعر، بنحسب إجمالي السطر بالكود
+  const qtyCol=numeric.find(c=>/qty|quantity|كمية|كميه|عدد/i.test(c.name));
+  const priceCol=numeric.find(c=>/price|سعر|سعر الوحدة|unit/i.test(c.name));
+  if(qtyCol&&priceCol&&qtyCol!==priceCol){
+    const totals=body.map(r=>{const a=num(r[qtyCol.idx]),b=num(r[priceCol.idx]);return (a!==null&&b!==null)?a*b:null;}).filter(v=>v!==null);
+    if(totals.length){
+      const sum=totals.reduce((a,b)=>a+b,0);
+      lines.push('- إجمالي ('+qtyCol.name+' × '+priceCol.name+') لكل الصفوف: '+sum.toFixed(2)+' | متوسط السطر '+(sum/totals.length).toFixed(2)+' | أعلى سطر '+Math.max(...totals).toFixed(2));
+      const top=body.map((r,i)=>({r,t:totals[i]})).filter(x=>x.t!=null).sort((a,b)=>b.t-a.t).slice(0,5);
+      top.forEach(x=>lines.push('  • أعلى إجمالي: '+x.r.map((c,i)=>head[i]+'='+c).join('، ')+' → '+x.t.toFixed(2)));
+    }
+  }
+  const biggest=numeric.slice().sort((a,b)=>b.vals.reduce((x,y)=>x+y,0)-a.vals.reduce((x,y)=>x+y,0))[0];
+  if(biggest){
+    const top=body.map((r,i)=>({r,v:num(r[biggest.idx])})).filter(x=>x.v!==null).sort((a,b)=>b.v-a.v).slice(0,5);
+    lines.push('- أعلى 5 صفوف حسب '+biggest.name+': '+top.map(x=>x.r.join(' / ')+' → '+x.v).join(' || '));
+  }
+  lines.push('--- نهاية الحسابات ---');
+  return lines.join('\n');
+}
 async function readFileAsText(file){
   if(/^image\//.test(file.type||'')){
     if(file.size>3500*1024)return `[صورة كبيرة: ${file.name} — ${fmtSize(file.size)}. اضغطها قبل الرفع.]`;
@@ -1887,7 +1939,8 @@ async function readFileAsText(file){
       });
       const text=parts.join('\n\n');
       const capped=text.slice(0,30000);
-      return `--- محتوى ${file.name} (اتحوّل من Excel) ---\n${capped}\n--- نهاية الملف ---`+(text.length>capped.length?'\n[الملف أطول من كده: بعتلّه أول '+capped.length+' حرف. لو محتاج تفصيل أكتر قولّي.]':'');
+      const stats=csvStats(XLSX.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]]));
+      return (stats?stats+'\n':'')+`--- محتوى ${file.name} (اتحوّل من Excel) ---\n${capped}\n--- نهاية الملف ---`+(text.length>capped.length?'\n[الملف أطول من كده: بعتلّه أول '+capped.length+' حرف. لو محتاج تفصيل أكتر قولّي.]':'');
     }catch(e){
       return `[مقدرتش أقرا ملف Excel: ${file.name}. حوّله CSV أو ابعته صورة.]`;
     }
@@ -1901,7 +1954,11 @@ async function readFileAsText(file){
   }
   return new Promise(resolve=>{
     const r=new FileReader();
-    r.onload=()=>{const t=String(r.result);const cap=t.slice(0,24000);resolve(`--- محتوى ${file.name} ---\n${cap}\n--- نهاية الملف ---`+(t.length>cap.length?'\n[الملف أطول: ده أول '+cap.length+' حرف.]':''));};
+    r.onload=()=>{
+      const t=String(r.result);const cap=t.slice(0,24000);
+      const stats=(/\.(csv|tsv)$/i.test(file.name)||/^[^\n]*,[^\n]*\n/.test(t))?csvStats(t):'';
+      resolve((stats?stats+'\n':'')+`--- محتوى ${file.name} ---\n${cap}\n--- نهاية الملف ---`+(t.length>cap.length?'\n[الملف أطول: ده أول '+cap.length+' حرف.]':''));
+    };
     r.onerror=()=>resolve(`[خطأ في قراءة ${file.name}]`);
     r.readAsText(file);
   });
