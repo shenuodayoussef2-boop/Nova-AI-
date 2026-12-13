@@ -1528,6 +1528,11 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     return res.status(200).json({ shares: rows.map(r => { let t = ''; try { t = JSON.parse(String(r.value || '')).title || ''; } catch (e) {} return { token: String(r.key).replace('share_', ''), title: t, updated_at: r.updated_at }; }) });
   }
 
+  if (action === 'build') {
+    // بصمة النسخة المنشورة: التطبيق بيقارنها عشان يعرف إن فيه تحديث
+    return res.status(200).json({ build: process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || 'dev' });
+  }
+
   if (action === 'health') {
     // probe=1: بنبعت طلب صغير جدًا لكل موديل مرشح ونرجّع حالته (تشخيص بس، بيتنادى بإيدينا)
     if (body && body.probe) {
@@ -2037,7 +2042,7 @@ module.exports = async function handler(req, res) {
       // القراءة بس (شاشة الاستخدام وقائمة المهام) ممنوعة تخصم رسالة وممنوعة تتقفل عند الحد:
       // check_message_limit بيخصم رسالة كل نداء، فبنعدّي القراءة من غير خصم ولا حجب.
       const readOnly = body && body.mode === 'agent' &&
-        ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'share_list', 'share_revoke', 'share_create'].indexOf(String(body.action || 'list')) !== -1;
+        ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'build', 'share_list', 'share_revoke', 'share_create'].indexOf(String(body.action || 'list')) !== -1;
       if (!readOnly) {
         const lim = await planLimitCheck(userId, auth);
         if (lim && lim.ok === false) {

@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "yovia-ai-pwa-v3";
+const CACHE_NAME = "yovia-ai-pwa-v4";
 
 const APP_SHELL = [
   "/manifest.webmanifest"
@@ -36,6 +36,13 @@ self.addEventListener("activate", (event) => {
       await self.clients.claim();
     })
   );
+});
+
+// Message: skip waiting on demand (زر «حدّث» في التطبيق)
+self.addEventListener("message", (event) => {
+  if (event && event.data && event.data.type === "SKIP_WAITING") {
+    self.skipWaiting();
+  }
 });
 
 // Fetch

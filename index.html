@@ -875,6 +875,10 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
   </div>
 </div>
 
+<div id="updateBar" style="display:none;position:fixed;left:12px;right:12px;bottom:14px;z-index:9998;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:14px;background:#1a2436;border:1px solid rgba(255,255,255,.14);color:#e8edf8;font-family:inherit;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);direction:rtl">
+  <span>نسخة جديدة من يوفيا جاهزة</span>
+  <button id="updateBarBtn" type="button" style="border:0;border-radius:10px;padding:7px 16px;background:#4d9e7a;color:#fff;font-family:inherit;font-size:14px;font-weight:600">حدّث</button>
+</div>
 <div class="modal-backdrop" id="shareModal" style="display:none">
   <div class="modal" style="max-width:520px">
     <div class="modal-head"><h3>مشاركة المحادثة</h3><button class="icon-btn" id="shareClose" type="button">✕</button></div>
@@ -2246,6 +2250,47 @@ function openShareModal(){
   };
 }
 if($('#shareBtn')) $('#shareBtn').addEventListener('click',e=>{e.stopPropagation();openShareModal();});
+
+/* ---------- تحديث النسخة: شريط «نسخة جديدة — حدّث» ---------- */
+(function updateWatch(){
+  const bar=$('#updateBar'), btn=$('#updateBarBtn');
+  if(!bar) return;
+  const show=()=>{ bar.style.display='flex'; };
+  if(btn) btn.addEventListener('click',()=>{
+    let reloaded=false;
+    const go=()=>{ if(reloaded) return; reloaded=true; location.reload(); };
+    if('serviceWorker' in navigator && navigator.serviceWorker.controller){
+      navigator.serviceWorker.addEventListener('controllerchange',go);
+      navigator.serviceWorker.getRegistration().then(r=>{ if(r&&r.waiting) r.waiting.postMessage({type:'SKIP_WAITING'}); }).catch(()=>{});
+      setTimeout(go,1500);
+    } else go();
+  });
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('/sw.js',{scope:'/',updateViaCache:'none'}).then(reg=>{
+      try{ reg.update(); }catch(e){}
+      reg.addEventListener('updatefound',()=>{
+        const nw=reg.installing; if(!nw) return;
+        nw.addEventListener('statechange',()=>{ if(nw.state==='installed'&&navigator.serviceWorker.controller) show(); });
+      });
+      document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ try{ reg.update(); }catch(e){} } });
+    }).catch(()=>{});
+  }
+  // فحص نسخة السيرفر: لو الـbuild اتغير والنسخة اللي مفتوحة قديمة، نعرض الشريط
+  let known=null;
+  const check=async()=>{
+    try{
+      const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mode:'agent',action:'build'})});
+      if(!r.ok) return;
+      const j=await r.json(); const b=String((j&&j.build)||'');
+      if(!b) return;
+      if(known===null){ known=b; return; }
+      if(b!==known){ known=b; show(); }
+    }catch(e){}
+  };
+  setTimeout(check,1500);
+  document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') check(); });
+  setInterval(()=>{ if(document.visibilityState==='visible') check(); }, 300000);
+})();
 if($('#shareClose')) $('#shareClose').addEventListener('click',()=>{ $('#shareModal').style.display='none'; });
 if($('#shareModal')) $('#shareModal').addEventListener('click',e=>{ if(e.target===$('#shareModal')) $('#shareModal').style.display='none'; });
 
