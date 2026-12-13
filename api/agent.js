@@ -1451,6 +1451,10 @@ async function agNightRun(res) {
 }
 async function runAgentMode(req, res, body, userId, auth, userEmail) {
   const action = String(body.action || 'list');
+  // بصمة النسخة: بتتقرأ قبل تسجيل الدخول كمان، عشان شريط «حدّث» يشتغل في أي حالة
+  if (action === 'build') {
+    return res.status(200).json({ build: process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || 'dev' });
+  }
   if (!userId) return res.status(401).json({ error: 'سجّل الدخول أولًا لتستخدم الوكلاء.', need_login: true });
   if (!KB_KEY || !SUPABASE_URL) return res.status(500).json({ error: 'إعدادات قاعدة البيانات ناقصة على الخادم.' });
   AG_ME = { userId: userId, email: userEmail || '' };
@@ -1526,11 +1530,6 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
   if (action === 'share_list') {
     const rows = (await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=like.share_*&select=key,value,updated_at&order=updated_at.desc&limit=20')) || [];
     return res.status(200).json({ shares: rows.map(r => { let t = ''; try { t = JSON.parse(String(r.value || '')).title || ''; } catch (e) {} return { token: String(r.key).replace('share_', ''), title: t, updated_at: r.updated_at }; }) });
-  }
-
-  if (action === 'build') {
-    // بصمة النسخة المنشورة: التطبيق بيقارنها عشان يعرف إن فيه تحديث
-    return res.status(200).json({ build: process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || 'dev' });
   }
 
   if (action === 'health') {
