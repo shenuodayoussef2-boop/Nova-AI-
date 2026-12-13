@@ -193,13 +193,6 @@ a{color:var(--brand-a);text-decoration:none}
 .share-list div:last-child{border-bottom:0}
 .share-link{display:flex;gap:8px;align-items:center;margin:10px 0}
 .share-link input{flex:1;direction:ltr}
-.pill-share{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;background:transparent;color:inherit;cursor:pointer;opacity:.85}
-.pill-share:hover{opacity:1}
-.pill-share svg{width:15px;height:15px;opacity:1}
-.pill-chevron{display:inline-flex;align-items:center;justify-content:center;padding:0;margin:0;border:0;background:transparent;color:inherit;cursor:pointer}
-.pill-chevron svg{width:14px;height:14px;opacity:.6}
-.status-standalone{cursor:pointer}
-.status-standalone .dot{display:block;width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 3px rgba(77,158,122,.20)}
 .quota-lock{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 14px 0;padding:12px 14px;border-radius:12px;border:1px solid rgba(240,179,74,.45);background:rgba(240,179,74,.10)}
 .quota-lock[hidden]{display:none}
 .quota-lock-ic{font-size:18px}
@@ -572,21 +565,17 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
         <h1 id="chatTitle">محادثة جديدة</h1>
         <span id="chatSubtitle">جاهز للمساعدة</span>
       </div>
+      <button class="icon-btn" id="shareBtn" title="مشاركة المحادثة" aria-label="مشاركة المحادثة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+      </button>
       <div style="position:relative">
-        <div class="model-btn" id="modelBtn">
-          <span class="pill-share" id="shareBtn" role="button" tabindex="0" title="مشاركة المحادثة" aria-label="مشاركة المحادثة">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
-          </span>
-          <span class="model-name" id="modelLabel">اختر النموذج</span>
-          <button class="pill-chevron" id="modelChevron" type="button" title="اختيار النموذج" aria-label="اختيار النموذج">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-        </div>
+        <button class="model-btn" id="modelBtn" title="اختيار النموذج" aria-label="اختيار النموذج">
+          <span class="dot" id="statusDot"></span>
+          <span class="model-name" id="modelLabel" style="display:none">اختر النموذج</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
         <div class="dropdown" id="modelDropdown"></div>
       </div>
-      <button class="icon-btn status-standalone" id="statusDotBtn" type="button" title="اختيار النموذج" aria-label="اختيار النموذج">
-        <span class="dot" id="statusDot"></span>
-      </button>
       <button class="icon-btn" id="themeBtn" title="تبديل المظهر">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
@@ -2256,11 +2245,7 @@ function openShareModal(){
     }catch(e){ btn.disabled=false; btn.textContent='إنشاء اللينك'; toast(e.message||'مقدرتش أعمل اللينك',true); }
   };
 }
-if($('#shareBtn')){
-  const openShare=e=>{e.preventDefault();e.stopPropagation();openShareModal();};
-  $('#shareBtn').addEventListener('click',openShare);
-  $('#shareBtn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){openShare(e);}});
-}
+if($('#shareBtn')) $('#shareBtn').addEventListener('click',e=>{e.stopPropagation();openShareModal();});
 if($('#shareClose')) $('#shareClose').addEventListener('click',()=>{ $('#shareModal').style.display='none'; });
 if($('#shareModal')) $('#shareModal').addEventListener('click',e=>{ if(e.target===$('#shareModal')) $('#shareModal').style.display='none'; });
 
@@ -2853,11 +2838,8 @@ function init(){
   });
 
   /* Model dropdown */
-  const toggleModels=e=>{e.stopPropagation();$('#modelDropdown').classList.toggle('show');};
-  // النقطة بره البيل بتفتح قائمة الموديلات
-  if($('#statusDotBtn')) $('#statusDotBtn').addEventListener('click',toggleModels);
-  // والـchevron جوه البيل بيعمل نفس الحاجة، لكن جسم البيل نفسه مش بيفتح حاجة
-  if($('#modelChevron')) $('#modelChevron').addEventListener('click',toggleModels);
+  // النقطة + السهم بقوا زرار واحد لاختيار الموديل
+  $('#modelBtn').addEventListener('click',e=>{e.stopPropagation();$('#modelDropdown').classList.toggle('show');});
   document.addEventListener('click',()=>$('#modelDropdown').classList.remove('show'));
 
   /* Theme toggle */
