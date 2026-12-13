@@ -2259,7 +2259,7 @@ function openShareModalInner(){
   const fit=shareFit(msgs);
   const send=fit.msgs;
   const preview=send.slice(-6).map(m=>'<div><b>'+(m.role==='user'?'أنت':'Yovia')+':</b> '+esc(m.text.slice(0,90))+'</div>').join('');
-  box.innerHTML='<p class="share-warn">⚠️ أي حد معاه اللينك يقدر يقرأ المحادثة دي. الملفات والذاكرة ونتائج الأدوات مش بتتشارك — نص الرسايل بس.</p>'
+  box.innerHTML='<p class="share-warn">⚠️ أي حد معاه اللينك ده يقدر يقرأ الرسايل دي. بيتشارك نص الرسايل زي ما هو — وأي حاجة مكتوبة جوه رسالة بتتشارك معاها: نص ملف لو اتقرأ وحطيته في الرسالة، كلام مقتبس، ومسودة أو ملف كتبهم يوفيا في الرد. اللي مش بيتشارك: الملفات نفسها كمرفقات، والذاكرة اللي التطبيق فاكرها عنك.</p>'
     +'<div class="share-list">'+preview+(send.length>6?'<div>… و'+(send.length-6)+' رسالة كمان</div>':'')+'</div>'
     +'<p style="font-size:13px;opacity:.8">'+(fit.omitted? 'هيتشارك آخر '+send.length+' رسالة من أصل '+msgs.length+' — الباقي أطول من حد المشاركة.' : 'هيتشارك '+send.length+' رسالة من محادثة «'+esc(chat.title||'محادثة')+'».')+'</p>'
     +'<p id="shareErr" style="display:none;font-size:13px;color:#ff9b9b;margin:6px 0 0"></p>'
