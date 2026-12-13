@@ -1498,6 +1498,36 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     return res.status(200).json({ ok: saved === 'saved', tone: tone, saved: saved });
   }
 
+  if (action === 'share_create') {
+    // لقطة من المحادثة زي ما هي: نص بس، بدون ملفات ولا ذاكرة ولا نتائج أدوات
+    const raw = Array.isArray(body.messages) ? body.messages : [];
+    const msgs = raw
+      .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string' && m.text.trim())
+      .slice(0, 200)
+      .map(m => ({ role: m.role, text: String(m.text).slice(0, 4000) }));
+    if (!msgs.length) return res.status(400).json({ error: 'مفيش رسايل تتشارك.' });
+    const total = msgs.reduce((a, m) => a + m.text.length, 0);
+    if (total > 60000) return res.status(400).json({ error: 'المحادثة طويلة أوي للمشاركة. ابدأ محادثة أقصر أو شارك جزء منها.' });
+    const token = crypto.randomBytes(16).toString('hex');
+    const snap = { title: String(body.title || 'محادثة').slice(0, 120), created_at: new Date().toISOString(), messages: msgs };
+    const saved = await memSave(userId, 'share_' + token, JSON.stringify(snap), 60000);
+    if (saved !== 'saved') return res.status(500).json({ error: 'مقدرتش أعمل اللينك دلوقتي. جرّب تاني.' });
+    return res.status(200).json({ ok: true, token: token, count: msgs.length, url: 'https://' + (req.headers['x-forwarded-host'] || req.headers.host) + '/?s=' + token });
+  }
+
+  if (action === 'share_revoke') {
+    const token = String(body.token || '').trim();
+    if (!/^[a-f0-9]{32}$/i.test(token)) return res.status(400).json({ error: 'رابط غير صالح.' });
+    const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.share_' + token, { method: 'DELETE', headers: agH() });
+    if (!r.ok) return res.status(500).json({ error: 'مقدرتش ألغي اللينك دلوقتي. جرّب تاني.' });
+    return res.status(200).json({ ok: true, revoked: token });
+  }
+
+  if (action === 'share_list') {
+    const rows = (await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=like.share_*&select=key,value,updated_at&order=updated_at.desc&limit=20')) || [];
+    return res.status(200).json({ shares: rows.map(r => { let t = ''; try { t = JSON.parse(String(r.value || '')).title || ''; } catch (e) {} return { token: String(r.key).replace('share_', ''), title: t, updated_at: r.updated_at }; }) });
+  }
+
   if (action === 'health') {
     // probe=1: بنبعت طلب صغير جدًا لكل موديل مرشح ونرجّع حالته (تشخيص بس، بيتنادى بإيدينا)
     if (body && body.probe) {
@@ -1953,6 +1983,17 @@ function guardNoFileReply(reply, lq, artifacts) {
 }
 module.exports = async function handler(req, res) {
   if (req.method === 'GET') {
+    // مشاركة محادثة: التوكن وحده يكفي، ومفيش أي بيانات عن صاحب المحادثة
+    const shareToken = String((req.query && req.query.share) || '').trim();
+    if (shareToken) {
+      if (!/^[a-f0-9]{32}$/i.test(shareToken)) return res.status(400).json({ error: 'رابط غير صالح.' });
+      const row = await agSelect('user_memory?key=eq.share_' + shareToken + '&select=value&limit=1');
+      if (!Array.isArray(row) || !row.length) return res.status(404).json({ error: 'الرابط ده مش موجود أو اتلغى.' });
+      let snap = null;
+      try { snap = JSON.parse(String(row[0].value || '')); } catch (e) {}
+      if (!snap) return res.status(404).json({ error: 'الرابط ده مش موجود أو اتلغى.' });
+      return res.status(200).json({ share: { title: snap.title || 'محادثة', created_at: snap.created_at || '', messages: Array.isArray(snap.messages) ? snap.messages : [] } });
+    }
     const cron = String(req.headers['x-vercel-cron'] || '') || String((req.query && req.query.cron) || '');
     if (!cron) return res.status(405).json({ error: 'POST only' });
     try { return await agNightRun(res); } catch (e) { return res.status(500).json({ error: 'night run failed' }); }
@@ -1996,7 +2037,7 @@ module.exports = async function handler(req, res) {
       // القراءة بس (شاشة الاستخدام وقائمة المهام) ممنوعة تخصم رسالة وممنوعة تتقفل عند الحد:
       // check_message_limit بيخصم رسالة كل نداء، فبنعدّي القراءة من غير خصم ولا حجب.
       const readOnly = body && body.mode === 'agent' &&
-        ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health'].indexOf(String(body.action || 'list')) !== -1;
+        ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'share_list', 'share_revoke', 'share_create'].indexOf(String(body.action || 'list')) !== -1;
       if (!readOnly) {
         const lim = await planLimitCheck(userId, auth);
         if (lim && lim.ok === false) {

@@ -187,6 +187,12 @@ a{color:var(--brand-a);text-decoration:none}
 .code-btns{display:flex;gap:4px}
 .open-code{font-size:11.5px;font-weight:500;color:#8b8fa4;padding:4px 10px;border-radius:6px;transition:background .15s,color .15s}
 .open-code:hover{background:rgba(255,255,255,.09);color:#fff}
+.share-warn{background:rgba(240,179,74,.12);border:1px solid rgba(240,179,74,.45);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.7;margin:0 0 12px}
+.share-list{max-height:200px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:0 0 12px;font-size:13px}
+.share-list div{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.share-list div:last-child{border-bottom:0}
+.share-link{display:flex;gap:8px;align-items:center;margin:10px 0}
+.share-link input{flex:1;direction:ltr}
 .quota-lock{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 14px 0;padding:12px 14px;border-radius:12px;border:1px solid rgba(240,179,74,.45);background:rgba(240,179,74,.10)}
 .quota-lock[hidden]{display:none}
 .quota-lock-ic{font-size:18px}
@@ -567,6 +573,9 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
         </button>
         <div class="dropdown" id="modelDropdown"></div>
       </div>
+      <button class="icon-btn" id="shareBtn" title="مشاركة المحادثة">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+      </button>
       <button class="icon-btn" id="themeBtn" title="تبديل المظهر">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
       </button>
@@ -863,6 +872,13 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
       <button class="btn" id="settingsCloseBtn">إغلاق</button>
       <button class="btn primary" id="settingsSaveBtn">حفظ</button>
     </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="shareModal" style="display:none">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head"><h3>مشاركة المحادثة</h3><button class="icon-btn" id="shareClose" type="button">✕</button></div>
+    <div class="modal-body" id="shareBody"></div>
   </div>
 </div>
 
@@ -2189,6 +2205,68 @@ async function streamChat(messages, handlers) {
 /* ============================================================
    Send Message — يوجّه حسب الوضع
    ============================================================ */
+
+/* ---------- مشاركة المحادثة: لقطة نصية بلينك، وإلغاء في أي وقت ---------- */
+async function shareApi(payload){
+  let token=null; try{token=await getYoviaAccessToken();}catch(e){}
+  if(!token) throw new Error('سجّل الدخول الأول عشان تشارك محادثة.');
+  const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(Object.assign({mode:'agent'},payload))});
+  let j=null; try{j=await r.json();}catch(e){}
+  if(!r.ok) throw new Error((j&&j.error)||'مقدرتش أنفّذ الطلب دلوقتي.');
+  return j||{};
+}
+function shareMessagesOf(chat){
+  return (chat&&chat.messages||[]).filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.text==='string'&&m.text.trim()).map(m=>({role:m.role,text:m.text}));
+}
+function openShareModal(){
+  const chat=currentChat();
+  const msgs=shareMessagesOf(chat);
+  const box=$('#shareBody'), modal=$('#shareModal');
+  if(!msgs.length){ toast('مفيش رسايل في المحادثة دي تشاركها',true); return; }
+  const preview=msgs.slice(0,6).map(m=>'<div><b>'+(m.role==='user'?'أنت':'Yovia')+':</b> '+esc(m.text.slice(0,90))+'</div>').join('');
+  box.innerHTML='<p class="share-warn">⚠️ أي حد معاه اللينك يقدر يقرأ المحادثة دي. الملفات والذاكرة ونتائج الأدوات مش بتتشارك — نص الرسايل بس.</p>'
+    +'<div class="share-list">'+preview+(msgs.length>6?'<div>… و'+(msgs.length-6)+' رسالة كمان</div>':'')+'</div>'
+    +'<p style="font-size:13px;opacity:.8">هيتشارك '+msgs.length+' رسالة من محادثة «'+esc(chat.title||'محادثة')+'».</p>'
+    +'<button class="btn primary" id="shareCreateBtn" type="button">إنشاء اللينك</button>';
+  modal.style.display='flex';
+  $('#shareCreateBtn').onclick=async()=>{
+    const btn=$('#shareCreateBtn'); btn.disabled=true; btn.textContent='جاري الإنشاء…';
+    try{
+      const j=await shareApi({action:'share_create',title:chat.title||'محادثة',messages:msgs});
+      box.innerHTML='<p class="share-warn">⚠️ أي حد معاه اللينك ده يقدر يقرأ المحادثة. تقدر تلغيه في أي وقت.</p>'
+        +'<div class="share-link"><input class="input-text" id="shareUrl" readonly value="'+esc(j.url)+'"><button class="btn" id="shareCopy" type="button">نسخ</button></div>'
+        +'<p style="font-size:13px;opacity:.8">'+j.count+' رسالة. اللينك مش محتاج حساب عشان يتفتح.</p>'
+        +'<button class="btn danger" id="shareRevoke" type="button">إلغاء المشاركة</button>';
+      $('#shareCopy').onclick=async()=>{try{await navigator.clipboard.writeText(j.url);toast('اتنسخ اللينك');}catch(e){toast('انسخه يدوي من الخانة',true);}};
+      $('#shareRevoke').onclick=async()=>{
+        try{ await shareApi({action:'share_revoke',token:j.token}); toast('اتلغى اللينك — مش هيفتح لحد'); $('#shareModal').style.display='none'; }
+        catch(e){ toast(e.message||'مقدرتش ألغي اللينك',true); }
+      };
+    }catch(e){ btn.disabled=false; btn.textContent='إنشاء اللينك'; toast(e.message||'مقدرتش أعمل اللينك',true); }
+  };
+}
+if($('#shareBtn')) $('#shareBtn').addEventListener('click',openShareModal);
+if($('#shareClose')) $('#shareClose').addEventListener('click',()=>{ $('#shareModal').style.display='none'; });
+if($('#shareModal')) $('#shareModal').addEventListener('click',e=>{ if(e.target===$('#shareModal')) $('#shareModal').style.display='none'; });
+
+/* وضع القراءة: ?s=توكن — بيستبدل التطبيق كله بعرض للقراءة بس */
+(function shareViewBoot(){
+  const m=/[?&]s=([a-f0-9]{32})/i.exec(location.search);
+  if(!m) return;
+  const token=m[1];
+  const wrap=document.createElement('div');
+  wrap.id='shareView';
+  wrap.style.cssText='position:fixed;inset:0;z-index:9999;background:#0b0f17;color:#e8edf8;overflow:auto;direction:rtl;font-family:Tahoma,Arial,sans-serif;padding:20px';
+  wrap.innerHTML='<div style="max-width:760px;margin:0 auto"><h2 style="margin:0 0 4px">محادثة مشتركة</h2><p style="opacity:.7;margin:0 0 16px">قراءة بس — مفيش رد ولا إرسال.</p><p id="shareLoad" style="opacity:.8">جاري التحميل…</p></div>';
+  document.body.appendChild(wrap);
+  fetch('/api/agent?share='+token).then(r=>r.json().then(j=>({ok:r.ok,j}))).then(({ok,j})=>{
+    const host=wrap.querySelector('div');
+    if(!ok||!j||!j.share){ host.innerHTML='<h2>الرابط مش موجود</h2><p style="opacity:.75">يمكن صاحب المحادثة ألغى المشاركة، أو الرابط غلط.</p>'; return; }
+    const sh=j.share;
+    host.innerHTML='<h2 style="margin:0 0 4px">'+esc(sh.title||'محادثة')+'</h2><p style="opacity:.7;margin:0 0 16px">قراءة بس — مفيش رد ولا إرسال. '+sh.messages.length+' رسالة</p>'
+      + sh.messages.map(m=>'<div style="margin:0 0 12px"><div style="font-size:12px;opacity:.65;margin-bottom:4px">'+(m.role==='user'?'صاحب المحادثة':'Yovia')+'</div><div style="white-space:pre-wrap;background:rgba(255,255,255,.05);padding:10px 12px;border-radius:10px;line-height:1.8">'+esc(m.text)+'</div></div>').join('');
+  }).catch(()=>{ const host=wrap.querySelector('div'); host.innerHTML='<h2>مقدرتش أحمّل المحادثة</h2><p style="opacity:.75">جرّب تحدّث الصفحة.</p>'; });
+})();
 
 /* ---------- حد الرسايل: بانر + تجديد تلقائي في وقت معلن ---------- */
 let quotaLockTimer=null;

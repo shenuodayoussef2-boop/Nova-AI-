@@ -3,7 +3,7 @@
 // الاختبارات دي شغالة على نفس الكود اللي بيتنشر، وآخر مرة واحد منها كان هيمسك خطأ
 // خلّى كل رسالة في الشات ترجع 500 (متغير بيتقرأ قبل تعريفه).
 const { execFileSync } = require('child_process');
-const files = ['test/guards.test.js', 'test/chat.draft.test.js', 'test/quota.test.js', 'test/fallback.test.js'];
+const files = ['test/guards.test.js', 'test/chat.draft.test.js', 'test/quota.test.js', 'test/fallback.test.js', 'test/share.test.js'];
 let failed = 0;
 for (const f of files) {
   try {
