@@ -467,6 +467,13 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
 </style>
 </head>
 <body>
+<script>
+/* جامع أخطاء التشغيل: بيسجّل أي خطأ من أول لحظة، وبيتعرض بس لو ?debug=1 */
+window.__bootErrs=[];
+window.addEventListener('error',function(e){try{window.__bootErrs.push(String(e.message||'')+' @'+String(e.filename||'').split('/').pop()+':'+e.lineno);}catch(x){}});
+window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.push('promise: '+String((e.reason&&e.reason.message)||e.reason));}catch(x){}});
+</script>
+
 
 <div class="auth-overlay" id="authOverlay">
   <div class="auth-card">
@@ -2234,6 +2241,17 @@ function shareMessagesOf(chat){
   return (chat&&chat.messages||[]).filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.text==='string'&&m.text.trim()).map(m=>({role:m.role,text:m.text}));
 }
 function openShareModal(){
+  try{ openShareModalInner(); }
+  catch(err){
+    const modal=$('#shareModal'), box=$('#shareBody');
+    if(modal&&box){
+      box.innerHTML='<p class="share-warn">حصل خطأ وأنا بفتح المشاركة.</p><p style="font-size:13px;opacity:.85">'+esc(String((err&&err.message)||err))+'</p>';
+      modal.style.display='flex';
+    }
+    try{ toast('مقدرتش أفتح المشاركة',true); }catch(e){}
+  }
+}
+function openShareModalInner(){
   const chat=currentChat();
   const msgs=shareMessagesOf(chat);
   const box=$('#shareBody'), modal=$('#shareModal');
@@ -2268,7 +2286,19 @@ function openShareModal(){
     }
   };
 }
-if($('#shareBtn')) $('#shareBtn').addEventListener('click',e=>{e.stopPropagation();openShareModal();});
+window.openShareModal=openShareModal;
+// ربط المشاركة بطريقة ما تتأثرش بأي خطأ في أي جزء تاني من السكريبت
+(function bindShare(){
+  const open=e=>{ if(e){e.preventDefault();e.stopPropagation();} try{ openShareModal(); }catch(err){ try{toast('مقدرتش أفتح المشاركة',true);}catch(x){} } };
+  document.addEventListener('click',e=>{
+    const t=e.target;
+    if(t&&t.closest&&t.closest('#shareBtn')) open(e);
+  },true);
+  const attach=()=>{ const b=$('#shareBtn'); if(b&&!b.__bound){ b.__bound=true; b.addEventListener('click',open); } };
+  attach();
+  document.addEventListener('DOMContentLoaded',attach);
+  setTimeout(attach,600);
+})();
 
 /* ---------- تحديث النسخة: شريط «نسخة جديدة — حدّث» ---------- */
 (function updateWatch(){
@@ -4286,5 +4316,15 @@ document.addEventListener('DOMContentLoaded',authInit);
 })();
 </script>
 
+<script>
+(function debugPanel(){
+  if(!/[?&]debug=1/.test(location.search)) return;
+  const box=document.createElement('div');
+  box.style.cssText='position:fixed;left:8px;right:8px;bottom:8px;z-index:10000;background:#111a29;color:#e8edf8;border:1px solid #2a3a55;border-radius:12px;padding:10px 12px;font:12px/1.5 monospace;direction:ltr;max-height:40vh;overflow:auto';
+  const errs=(window.__bootErrs||[]);
+  box.innerHTML='<b>errors:</b><br>'+(errs.length?errs.map(esc).join('<br>'):'none');
+  document.body.appendChild(box);
+})();
+</script>
 </body>
 </html>
