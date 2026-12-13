@@ -546,6 +546,10 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
         <span>الاشتراكات والباقات</span>
       </button>
+      <button class="side-item" id="sideShareBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+        <span>مشاركة المحادثة</span>
+      </button>
       <button class="side-item" id="settingsBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.35.44.62.83.74H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>الإعدادات</span>
@@ -886,7 +890,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
   <span>نسخة جديدة من يوفيا جاهزة</span>
   <button id="updateBarBtn" type="button" style="border:0;border-radius:10px;padding:7px 16px;background:#4d9e7a;color:#fff;font-family:inherit;font-size:14px;font-weight:600">حدّث</button>
 </div>
-<div class="modal-backdrop" id="shareModal" style="display:none">
+<div class="modal-backdrop" id="shareModal">
   <div class="modal" style="max-width:520px">
     <div class="modal-head"><h3>مشاركة المحادثة</h3><button class="icon-btn" id="shareClose" type="button">✕</button></div>
     <div class="modal-body" id="shareBody"></div>
@@ -2246,7 +2250,7 @@ function openShareModal(){
     const modal=$('#shareModal'), box=$('#shareBody');
     if(modal&&box){
       box.innerHTML='<p class="share-warn">حصل خطأ وأنا بفتح المشاركة.</p><p style="font-size:13px;opacity:.85">'+esc(String((err&&err.message)||err))+'</p>';
-      modal.style.display='flex';
+      modal.classList.add('show');
     }
     try{ toast('مقدرتش أفتح المشاركة',true); }catch(e){}
   }
@@ -2264,7 +2268,7 @@ function openShareModalInner(){
     +'<p style="font-size:13px;opacity:.8">'+(fit.omitted? 'هيتشارك آخر '+send.length+' رسالة من أصل '+msgs.length+' — الباقي أطول من حد المشاركة.' : 'هيتشارك '+send.length+' رسالة من محادثة «'+esc(chat.title||'محادثة')+'».')+'</p>'
     +'<p id="shareErr" style="display:none;font-size:13px;color:#ff9b9b;margin:6px 0 0"></p>'
     +'<button class="btn primary" id="shareCreateBtn" type="button">إنشاء اللينك</button>';
-  modal.style.display='flex';
+  modal.classList.add('show');
   $('#shareCreateBtn').onclick=async()=>{
     const btn=$('#shareCreateBtn'); btn.disabled=true; btn.textContent='جاري الإنشاء…';
     try{
@@ -2275,7 +2279,7 @@ function openShareModalInner(){
         +'<button class="btn danger" id="shareRevoke" type="button">إلغاء المشاركة</button>';
       $('#shareCopy').onclick=async()=>{try{await navigator.clipboard.writeText(j.url);toast('اتنسخ اللينك');}catch(e){toast('انسخه يدوي من الخانة',true);}};
       $('#shareRevoke').onclick=async()=>{
-        try{ await shareApi({action:'share_revoke',token:j.token}); toast('اتلغى اللينك — مش هيفتح لحد'); $('#shareModal').style.display='none'; }
+        try{ await shareApi({action:'share_revoke',token:j.token}); toast('اتلغى اللينك — مش هيفتح لحد'); $('#shareModal').classList.remove('show'); }
         catch(e){ toast(e.message||'مقدرتش ألغي اللينك',true); }
       };
     }catch(e){
@@ -2340,8 +2344,8 @@ window.openShareModal=openShareModal;
   document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible') check(); });
   setInterval(()=>{ if(document.visibilityState==='visible') check(); }, 300000);
 })();
-if($('#shareClose')) $('#shareClose').addEventListener('click',()=>{ $('#shareModal').style.display='none'; });
-if($('#shareModal')) $('#shareModal').addEventListener('click',e=>{ if(e.target===$('#shareModal')) $('#shareModal').style.display='none'; });
+if($('#shareClose')) $('#shareClose').addEventListener('click',()=>{ $('#shareModal').classList.remove('show'); });
+if($('#shareModal')) $('#shareModal').addEventListener('click',e=>{ if(e.target===$('#shareModal')) $('#shareModal').classList.remove('show'); });
 
 /* وضع القراءة: ?s=توكن — بيستبدل التطبيق كله بعرض للقراءة بس */
 (function shareViewBoot(){
@@ -2760,6 +2764,7 @@ function init(){
 
   /* Sidebar */
   $('#menuBtn').addEventListener('click',openMobileSidebar);
+  if($('#sideShareBtn')) $('#sideShareBtn').addEventListener('click',()=>{ closeMobileSidebar(); setTimeout(()=>openShareModal(),120); });
   $('#collapseBtn').addEventListener('click',()=>{if(window.innerWidth<=900)closeMobileSidebar();else $('#sidebar').classList.add('collapsed');});
   $('#overlay').addEventListener('click',closeMobileSidebar);
   $('#newChatBtn').addEventListener('click',()=>{createChat();closeMobileSidebar();$('#input').focus();});
