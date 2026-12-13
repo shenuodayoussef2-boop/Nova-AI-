@@ -2219,6 +2219,17 @@ async function shareApi(payload){
   if(!r.ok) throw new Error((j&&j.error)||'مقدرتش أنفّذ الطلب دلوقتي.');
   return j||{};
 }
+const SHARE_CHAR_CAP=180000;
+function shareFit(msgs){
+  // بناخد من آخر رسالة لورا لحد الحد، عشان المحادثات الطويلة تتشارك بدل ما تفشل
+  const out=[]; let total=0;
+  for(let i=msgs.length-1;i>=0;i--){
+    const t=String(msgs[i].text||'').slice(0,4000);
+    if(total+t.length>SHARE_CHAR_CAP) break;
+    out.unshift({role:msgs[i].role,text:t}); total+=t.length;
+  }
+  return {msgs:out,omitted:msgs.length-out.length,total:total};
+}
 function shareMessagesOf(chat){
   return (chat&&chat.messages||[]).filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.text==='string'&&m.text.trim()).map(m=>({role:m.role,text:m.text}));
 }
@@ -2227,16 +2238,19 @@ function openShareModal(){
   const msgs=shareMessagesOf(chat);
   const box=$('#shareBody'), modal=$('#shareModal');
   if(!msgs.length){ toast('مفيش رسايل في المحادثة دي تشاركها',true); return; }
-  const preview=msgs.slice(0,6).map(m=>'<div><b>'+(m.role==='user'?'أنت':'Yovia')+':</b> '+esc(m.text.slice(0,90))+'</div>').join('');
+  const fit=shareFit(msgs);
+  const send=fit.msgs;
+  const preview=send.slice(-6).map(m=>'<div><b>'+(m.role==='user'?'أنت':'Yovia')+':</b> '+esc(m.text.slice(0,90))+'</div>').join('');
   box.innerHTML='<p class="share-warn">⚠️ أي حد معاه اللينك يقدر يقرأ المحادثة دي. الملفات والذاكرة ونتائج الأدوات مش بتتشارك — نص الرسايل بس.</p>'
-    +'<div class="share-list">'+preview+(msgs.length>6?'<div>… و'+(msgs.length-6)+' رسالة كمان</div>':'')+'</div>'
-    +'<p style="font-size:13px;opacity:.8">هيتشارك '+msgs.length+' رسالة من محادثة «'+esc(chat.title||'محادثة')+'».</p>'
+    +'<div class="share-list">'+preview+(send.length>6?'<div>… و'+(send.length-6)+' رسالة كمان</div>':'')+'</div>'
+    +'<p style="font-size:13px;opacity:.8">'+(fit.omitted? 'هيتشارك آخر '+send.length+' رسالة من أصل '+msgs.length+' — الباقي أطول من حد المشاركة.' : 'هيتشارك '+send.length+' رسالة من محادثة «'+esc(chat.title||'محادثة')+'».')+'</p>'
+    +'<p id="shareErr" style="display:none;font-size:13px;color:#ff9b9b;margin:6px 0 0"></p>'
     +'<button class="btn primary" id="shareCreateBtn" type="button">إنشاء اللينك</button>';
   modal.style.display='flex';
   $('#shareCreateBtn').onclick=async()=>{
     const btn=$('#shareCreateBtn'); btn.disabled=true; btn.textContent='جاري الإنشاء…';
     try{
-      const j=await shareApi({action:'share_create',title:chat.title||'محادثة',messages:msgs});
+      const j=await shareApi({action:'share_create',title:chat.title||'محادثة',messages:send});
       box.innerHTML='<p class="share-warn">⚠️ أي حد معاه اللينك ده يقدر يقرأ المحادثة. تقدر تلغيه في أي وقت.</p>'
         +'<div class="share-link"><input class="input-text" id="shareUrl" readonly value="'+esc(j.url)+'"><button class="btn" id="shareCopy" type="button">نسخ</button></div>'
         +'<p style="font-size:13px;opacity:.8">'+j.count+' رسالة. اللينك مش محتاج حساب عشان يتفتح.</p>'
@@ -2246,7 +2260,12 @@ function openShareModal(){
         try{ await shareApi({action:'share_revoke',token:j.token}); toast('اتلغى اللينك — مش هيفتح لحد'); $('#shareModal').style.display='none'; }
         catch(e){ toast(e.message||'مقدرتش ألغي اللينك',true); }
       };
-    }catch(e){ btn.disabled=false; btn.textContent='إنشاء اللينك'; toast(e.message||'مقدرتش أعمل اللينك',true); }
+    }catch(e){
+      btn.disabled=false; btn.textContent='إنشاء اللينك';
+      const msg=e&&e.message?e.message:'مقدرتش أعمل اللينك';
+      const er=$('#shareErr'); if(er){ er.textContent=msg; er.style.display='block'; }
+      toast(msg,true);
+    }
   };
 }
 if($('#shareBtn')) $('#shareBtn').addEventListener('click',e=>{e.stopPropagation();openShareModal();});

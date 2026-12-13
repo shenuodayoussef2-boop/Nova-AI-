@@ -1511,10 +1511,10 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
       .map(m => ({ role: m.role, text: String(m.text).slice(0, 4000) }));
     if (!msgs.length) return res.status(400).json({ error: 'مفيش رسايل تتشارك.' });
     const total = msgs.reduce((a, m) => a + m.text.length, 0);
-    if (total > 60000) return res.status(400).json({ error: 'المحادثة طويلة أوي للمشاركة. ابدأ محادثة أقصر أو شارك جزء منها.' });
+    if (total > 200000) return res.status(400).json({ error: 'المحادثة طويلة أوي للمشاركة (' + total + ' حرف). جرّب محادثة أقصر.' });
     const token = crypto.randomBytes(16).toString('hex');
     const snap = { title: String(body.title || 'محادثة').slice(0, 120), created_at: new Date().toISOString(), messages: msgs };
-    const saved = await memSave(userId, 'share_' + token, JSON.stringify(snap), 60000);
+    const saved = await memSave(userId, 'share_' + token, JSON.stringify(snap), 220000);
     if (saved !== 'saved') return res.status(500).json({ error: 'مقدرتش أعمل اللينك دلوقتي. جرّب تاني.' });
     return res.status(200).json({ ok: true, token: token, count: msgs.length, url: 'https://' + (req.headers['x-forwarded-host'] || req.headers.host) + '/?s=' + token });
   }
