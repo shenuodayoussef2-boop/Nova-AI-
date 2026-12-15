@@ -95,6 +95,7 @@ body.light .p-ultra{background:#fff4e0;color:#b07800}
     <a href="#overview" class="active"><span class="dot"></span>نظرة عامة</a>
     <a href="#subs"><span class="dot"></span>المشتركون</a>
     <a href="#activity"><span class="dot"></span>النشاط اليومي</a>
+    <a href="#feedback"><span class="dot"></span>ملاحظات المستخدمين</a>
     <a href="#errors"><span class="dot"></span>أخطاء السيرفر</a>
   </div>
 </div>
@@ -130,6 +131,11 @@ body.light .p-ultra{background:#fff4e0;color:#b07800}
       <h2>آخر النشاط</h2>
       <ul class="activity" id="activityList"><li class="empty">بيحمل...</li></ul>
     </div>
+  </div>
+
+  <div class="panel" id="feedback">
+    <h2>ملاحظات المستخدمين</h2>
+    <ul class="activity" id="feedbackList"><li class="empty">بيحمل...</li></ul>
   </div>
 
   <div class="panel" id="errors">
@@ -221,6 +227,11 @@ function render(d){
     '<li><span class="time">' + esc(a.time) + '</span>' + esc(a.text) + '</li>'
   ).join('');
   $('activityList').innerHTML = acts || '<li class="empty">مفيش نشاط مسجل النهارده</li>';
+
+  const flist = (d.feedback || []).map(f =>
+    '<li><span class="time">' + esc(fmtTime(f.at)) + '</span><span>' + esc(f.text) + (f.email ? ' — <span class="muted">' + esc(f.email) + '</span>' : '') + '</span></li>'
+  ).join('');
+  $('feedbackList').innerHTML = flist || '<li class="empty">مفيش ملاحظات لسه</li>';
 
   const elist = (d.errors || []).map(e =>
     '<li><span class="time">' + esc(e.time) + '</span><span class="err">' + esc(e.text) + '</span></li>'

@@ -1452,6 +1452,18 @@ async function agNightRun(res) {
 async function runAgentMode(req, res, body, userId, auth, userEmail) {
   const action = String(body.action || 'list');
   // بصمة النسخة: بتتقرأ قبل تسجيل الدخول كمان، عشان شريط «حدّث» يشتغل في أي حالة
+  if (action === 'feedback') {
+    // ملاحظات المستخدم: بتتخزن في user_memory بمفتاح feedback_ والأدمن بيقراها من الداشبورد
+    if (!userId) return res.status(401).json({ error: 'سجّل الدخول الأول عشان تبعت ملاحظات.' });
+    const text = String((body && body.text) || '').trim().slice(0, 4000);
+    if (text.length < 5) return res.status(400).json({ error: 'اكتب ملاحظتك الأول.' });
+    const key = 'feedback_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7);
+    const payload = JSON.stringify({ text: text, email: userEmail || '', ts: new Date().toISOString(), ua: String(req.headers['user-agent'] || '').slice(0, 160) });
+    const saved = await memSave(userId, key, payload, 4000);
+    if (saved !== 'saved') return res.status(500).json({ error: 'مقدرتش أحفظ الملاحظة دلوقتي. جرّب تاني.' });
+    return res.status(200).json({ ok: true });
+  }
+
   if (action === 'build') {
     return res.status(200).json({ build: process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || 'dev' });
   }
@@ -2041,7 +2053,7 @@ module.exports = async function handler(req, res) {
       // القراءة بس (شاشة الاستخدام وقائمة المهام) ممنوعة تخصم رسالة وممنوعة تتقفل عند الحد:
       // check_message_limit بيخصم رسالة كل نداء، فبنعدّي القراءة من غير خصم ولا حجب.
       const readOnly = body && body.mode === 'agent' &&
-        ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'build', 'share_list', 'share_revoke', 'share_create'].indexOf(String(body.action || 'list')) !== -1;
+        ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'build', 'feedback', 'share_list', 'share_revoke', 'share_create'].indexOf(String(body.action || 'list')) !== -1;
       if (!readOnly) {
         const lim = await planLimitCheck(userId, auth);
         if (lim && lim.ok === false) {

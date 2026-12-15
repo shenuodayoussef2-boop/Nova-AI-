@@ -380,6 +380,24 @@ async function handleAdmin(req, res) {
     text: a.text
   }));
 
+  // 7) ملاحظات المستخدمين (بتتخزن في user_memory بمفتاح feedback_)
+  let feedback = [];
+  {
+    const r = await sbRest('/user_memory?key=like.feedback_*&select=user_id,value,updated_at&order=updated_at.desc&limit=50');
+    if (r.ok && Array.isArray(r.data)) {
+      const emailBy = {};
+      for (const u of users) emailBy[u.id] = u.email;
+      feedback = r.data.map(row => {
+        let t = '', em = emailBy[row.user_id] || '';
+        try { const j = JSON.parse(String(row.value || '')); t = String(j.text || ''); if (j.email) em = j.email; }
+        catch (e) { t = String(row.value || ''); }
+        return { email: em, text: t, at: row.updated_at };
+      });
+    } else {
+      notes.push('ملاحظات المستخدمين مش متقريّة.');
+    }
+  }
+
   return res.status(200).json({
     ok: true,
     totals: {
@@ -393,6 +411,7 @@ async function handleAdmin(req, res) {
     subscribers: subscribers,
     activity: activityOut,
     errors: errors,
+    feedback: feedback,
     notes: notes
   });
 }

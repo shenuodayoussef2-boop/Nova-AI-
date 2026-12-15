@@ -193,6 +193,17 @@ a{color:var(--brand-a);text-decoration:none}
 .share-list div:last-child{border-bottom:0}
 .share-link{display:flex;gap:8px;align-items:center;margin:10px 0}
 .share-link input{flex:1;direction:ltr}
+.profile-menu{position:absolute;bottom:calc(100% + 8px);inset-inline-start:8px;min-width:190px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-md);box-shadow:var(--shadow-lg);padding:6px;display:none;z-index:60}
+.profile-menu.show{display:block}
+.pm-item{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;background:transparent;color:var(--text-dim);font-family:inherit;font-size:13.5px;text-align:start;border-radius:var(--r-sm);cursor:pointer}
+.pm-item:hover{background:var(--surface-2);color:var(--text)}
+.pm-item svg{width:16px;height:16px;flex:0 0 auto}
+.pm-item + .pm-item{margin-top:2px}
+.fb-area{width:100%;min-height:120px;resize:vertical;background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);color:var(--text);font-family:inherit;font-size:14px;padding:10px 12px;line-height:1.6}
+.privacy-body{padding:16px 18px 20px;overflow:auto;font-size:13.5px;line-height:1.9;color:var(--text-dim)}
+.privacy-body h4{font-size:14px;color:var(--text);margin:0 0 6px}
+.privacy-body p{margin:0 0 10px}
+.privacy-body ul{margin:0 0 12px;padding-inline-start:18px}
 .quota-lock{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 14px 0;padding:12px 14px;border-radius:12px;border:1px solid rgba(240,179,74,.45);background:rgba(240,179,74,.10)}
 .quota-lock[hidden]{display:none}
 .quota-lock-ic{font-size:18px}
@@ -550,7 +561,12 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.35.44.62.83.74H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         <span>الإعدادات</span>
       </button>
-      <div class="user">
+      <div class="user" style="position:relative">
+        <div class="profile-menu" id="profileMenu">
+          <button class="pm-item" id="pmPrivacy" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg><span>الخصوصية</span></button>
+          <button class="pm-item" id="pmFeedback" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span>ابعت ملاحظاتك</span></button>
+          <button class="pm-item" id="pmLogout" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></svg><span>تسجيل الخروج</span></button>
+        </div>
         <div class="avatar-sm" id="userAvatar" title="تسجيل الدخول">م</div>
         <div class="user-info">
           <div class="user-name">مستخدم Yovia</div>
@@ -886,6 +902,40 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
   <span>نسخة جديدة من يوفيا جاهزة</span>
   <button id="updateBarBtn" type="button" style="border:0;border-radius:10px;padding:7px 16px;background:#4d9e7a;color:#fff;font-family:inherit;font-size:14px;font-weight:600">حدّث</button>
 </div>
+<div class="modal-backdrop" id="privacyModal">
+  <div class="modal" style="max-height:min(680px,90dvh)">
+    <div class="modal-head"><h3>الخصوصية</h3><button class="icon-btn" id="privacyClose" type="button" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="privacy-body">
+      <h4>إيه اللي بيتخزن فين</h4>
+      <ul>
+        <li>محادثاتك محفوظة في المتصفح على جهازك نفسه. مش مرفوعة على السيرفر.</li>
+        <li>حسابك: الإيميل والباقة، في قاعدة بيانات Supabase.</li>
+        <li>الذاكرة: الحاجات اللي يوفيا فاكرها عنك (اسم شركتك، أسلوبك) محفوظة في قاعدة بيانات مربوطة بحسابك، وتقدر تمسحها من الإعدادات.</li>
+        <li>عدّاد الرسايل اليومي: رقم اليوم وعدد الرسايل، مربوطين بحسابك.</li>
+      </ul>
+      <h4>الرسايل بتروح فين</h4>
+      <p>عشان يوفيا يرد، نص رسالتك (مع آخر رسايل المحادثة) بيتبعت لمزوّد الموديل اللي بيولّد الرد — Groq، ولو مش متاح بيتبعت لمزوّد احتياطي (Google Gemini). إحنا مش بندرّب موديلات على رسايلك.</p>
+      <h4>المشاركة</h4>
+      <p>مفيش أي حاجة بتتشارك غير لما تدوس على أيقونة المشاركة بنفسك. ساعتها بيتعمل لينك لقطة من المحادثة، أي حد معاه اللينك يقدر يقرأها من غير حساب، وتقدر تلغيه في أي وقت.</p>
+      <h4>الملفات</h4>
+      <p>الملف اللي بترفعه بيتقرأ في المتصفح عندك، ونصه بيتحط في رسالتك عشان يوفيا يشتغل عليه. الملف نفسه مش بيتخزن عندنا.</p>
+      <p style="opacity:.75">مفيش إعلانات، ومفيش بيع بيانات.</p>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="feedbackModal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head"><h3>ابعت ملاحظاتك</h3><button class="icon-btn" id="fbClose" type="button" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div style="padding:16px 18px 18px">
+      <p style="font-size:13px;color:var(--text-dim);margin:0 0 10px">اكتب اللي شايفه غلط أو ناقص. بتوصلني أنا شخصيًا.</p>
+      <textarea class="fb-area" id="fbText" placeholder="مثال: عايز أعدل الرسالة قبل ما تتبعت…"></textarea>
+      <p id="fbState" style="font-size:13px;min-height:18px;margin:8px 0 0"></p>
+      <button class="btn primary" id="fbSend" type="button" style="margin-top:6px">ابعت</button>
+    </div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="shareModal">
   <div class="modal" style="max-width:520px">
     <div class="modal-head"><h3>مشاركة المحادثة</h3><button class="icon-btn" id="shareClose" type="button">✕</button></div>
@@ -2286,6 +2336,58 @@ function openShareModalInner(){
     }
   };
 }
+/* ---------- منيو صورة البروفايل: الخصوصية / الملاحظات / الخروج ---------- */
+function openFeedback(){
+  const m=$('#feedbackModal'); if(!m) return;
+  const st=$('#fbState'); if(st){ st.textContent=''; }
+  m.classList.add('show');
+  setTimeout(()=>{ const t=$('#fbText'); if(t) t.focus(); },80);
+}
+async function sendFeedback(){
+  const ta=$('#fbText'), btn=$('#fbSend'), st=$('#fbState');
+  const text=(ta&&ta.value||'').trim();
+  if(!st) return;
+  if(text.length<5){ st.textContent='اكتب ملاحظتك الأول.'; st.style.color='#ff9b9b'; return; }
+  if(btn){ btn.disabled=true; btn.textContent='بيتبعت…'; }
+  st.textContent=''; st.style.color='';
+  try{
+    let tok=null; try{ tok=await getYoviaAccessToken(); }catch(e){}
+    if(!tok) throw new Error('سجّل الدخول الأول عشان تبعت ملاحظات.');
+    const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tok},body:JSON.stringify({mode:'agent',action:'feedback',text:text})});
+    let j=null; try{ j=await r.json(); }catch(e){}
+    if(!r.ok) throw new Error((j&&j.error)||'مقدرتش أبعت الملاحظة دلوقتي.');
+    if(ta) ta.value='';
+    st.textContent='وصلت. شكرًا — هقراها بنفسي.';
+    st.style.color='#8fd3ae';
+  }catch(err){
+    st.textContent=(err&&err.message)||'مقدرتش أبعت الملاحظة دلوقتي.';
+    st.style.color='#ff9b9b';
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent='ابعت'; }
+  }
+}
+(function profileMenu(){
+  const av=$('#userAvatar'), menu=$('#profileMenu');
+  if(!av||!menu) return;
+  const close=()=>menu.classList.remove('show');
+  av.addEventListener('click',e=>{
+    e.stopPropagation();
+    if(typeof yoviaUser!=='undefined' && !yoviaUser){ return; } // مسجلش دخول: سايب السلوك القديم يفتح تسجيل الدخول
+    menu.classList.toggle('show');
+  });
+  document.addEventListener('click',e=>{ if(!menu.contains(e.target) && e.target!==av) close(); });
+  if($('#pmPrivacy')) $('#pmPrivacy').addEventListener('click',()=>{ close(); $('#privacyModal').classList.add('show'); });
+  if($('#pmFeedback')) $('#pmFeedback').addEventListener('click',()=>{ close(); openFeedback(); });
+  if($('#pmLogout')) $('#pmLogout').addEventListener('click',()=>{ close(); const l=$('#logoutBtn'); if(l) l.click(); });
+  if($('#privacyClose')) $('#privacyClose').addEventListener('click',()=>$('#privacyModal').classList.remove('show'));
+  if($('#fbClose')) $('#fbClose').addEventListener('click',()=>$('#feedbackModal').classList.remove('show'));
+  if($('#fbSend')) $('#fbSend').addEventListener('click',sendFeedback);
+  ['privacyModal','feedbackModal'].forEach(id=>{
+    const m=document.getElementById(id);
+    if(m) m.addEventListener('click',e=>{ if(e.target===m) m.classList.remove('show'); });
+  });
+})();
+
 window.openShareModal=openShareModal;
 // ربط المشاركة بطريقة ما تتأثرش بأي خطأ في أي جزء تاني من السكريبت
 (function bindShare(){
