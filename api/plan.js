@@ -58,11 +58,17 @@ async function tgApi(method, payload) {
 
 async function handleGet(req, res, user) {
   if (!user) return res.status(200).json({ plan: 'FREE' });
-  let r = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(user.id) + '&select=plan,expires_at,period');
+  let r = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(user.id) + '&select=plan,expires_at,period,activated_at');
   if (!r.ok) r = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(user.id) + '&select=plan,expires_at');
   const row = Array.isArray(r.data) ? r.data[0] : null;
   if (!row) return res.status(200).json({ plan: 'FREE' });
-  const period = row.period === 'yearly' ? 'yearly' : 'monthly';
+  let period = row.period === 'yearly' ? 'yearly' : 'monthly';
+  // لو المدة المدفوعة سنة، الوسم يبقى سنوي حتى لو العمود لسه قديم
+  // (التبديل لسنوي بيضيف الأيام الفاضلة، فالمدة بتعدي ٢٠٠ يوم)
+  if (row.activated_at && row.expires_at) {
+    const span = (new Date(row.expires_at).getTime() - new Date(row.activated_at).getTime()) / 86400000;
+    if (span > 200) period = 'yearly';
+  }
   if (row.expires_at && new Date(row.expires_at) < new Date()) {
     return res.status(200).json({ plan: 'FREE', expired: true, expires_at: row.expires_at, period: period });
   }
