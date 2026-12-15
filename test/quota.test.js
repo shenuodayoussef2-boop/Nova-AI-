@@ -13,6 +13,7 @@ assert.strictEqual(q.cairoNextMidnight(new Date('2026-12-12T21:00:00Z')), '2026-
 
 // 2) العدّاد مع قاعدة بيانات وهمية
 let store = {};
+let subRow = null; // صف الباقة الفعلية في yovia_subscriptions
 let plan = 'free';
 let lim = 20;
 let seenAuth = {};
@@ -22,6 +23,7 @@ globalThis.fetch = async (url, opts = {}) => {
   const ok = (b) => ({ ok: true, status: 200, json: async () => b });
   if (u.includes('/profiles?')) return ok([{ plan: plan }]);
   if (u.includes('/plans?')) return ok([{ daily_messages: lim }]);
+  if (u.includes('/yovia_subscriptions?')) return ok(subRow ? [subRow] : []);
   if (u.includes('/user_memory?') && (!opts.method || opts.method === 'GET')) {
     return ok(Object.keys(store).map(k => ({ key: k, value: store[k] })));
   }
@@ -82,6 +84,24 @@ globalThis.fetch = async (url, opts = {}) => {
   assert.strictEqual(m2.month_used, 2, 'شهر جديد = عدّاد شهر جديد، ومش أقل من عدّاد النهارده'); n++;
   const pk = await q.peekQuota('u4');
   assert.strictEqual(pk.month_used, 2, 'القراءة بس بترجع عدّاد الشهر زي ما هو من غير ما تخصم'); n++;
+
+  // الباقة الفعلية من yovia_subscriptions: عمود profiles.plan مش بيتحدّث عند التفعيل
+  store = {}; plan = 'free'; lim = 20; subRow = { plan: 'GO', expires_at: '2099-01-01T00:00:00.000Z' };
+  const go = await q.checkQuota('u5');
+  assert.strictEqual(go.plan, 'GO', 'حساب GO بيتقرأ GO مش FREE'); n++;
+  assert.strictEqual(go.lim, 170, 'حد GO اللي في الكود'); n++;
+  assert.strictEqual(go.plan_source, 'subscription'); n++;
+  // باقة منتهية بترجع FREE
+  store = {}; subRow = { plan: 'GO', expires_at: '2020-01-01T00:00:00.000Z' };
+  const exp = await q.checkQuota('u6');
+  assert.strictEqual(exp.plan, 'FREE', 'باقة منتهية = FREE'); n++;
+  assert.strictEqual(exp.lim, 20); n++;
+  assert.strictEqual(exp.plan_source, 'subscription-expired'); n++;
+  // مفيش صف باقة خالص: بنرجع لعمود البروفايل
+  store = {}; subRow = null; plan = 'pro';
+  const pf = await q.checkQuota('u7');
+  assert.strictEqual(pf.plan, 'PRO'); n++;
+  assert.strictEqual(pf.plan_source, 'profile'); n++;
 
   console.log('quota: ' + n + ' cases passed');
 })().catch(e => { console.error('FAIL', e && e.message); process.exit(1); });

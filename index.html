@@ -687,6 +687,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       <p class="u-line" id="uToday"></p>
       <p class="u-line" id="uLeft"></p>
       <p class="u-line u-muted" id="uMonth"></p>
+      <p class="u-line u-muted" id="uExpiry"></p>
       <p class="u-line u-muted" id="uReset"></p>
     </div>
     <p class="subs-current" id="subsCurrent" style="display:none"></p>
@@ -2799,6 +2800,11 @@ async function loadUsageBlock(){
     const mUsed=Number(q.month_used)||0;
     const mLim=(q.month_limit!=null)?Number(q.month_limit):null;
     set('#uMonth','الشهر ده: '+mUsed+' رسالة'+(mLim?(' من '+mLim):' — مفيش حد شهري محدد'));
+    if(q.expires_at){
+      let exp='';
+      try{ exp=new Date(q.expires_at).toLocaleDateString('ar-EG',{day:'numeric',month:'numeric',year:'numeric'}); }catch(e){}
+      set('#uExpiry',exp?('باقتك '+plan+' بتنتهي في '+exp):'');
+    }else set('#uExpiry','');
     if(q.reset_at){
       let when='';
       try{ when=new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'}).format(new Date(q.reset_at)); }catch(e){}
@@ -2816,6 +2822,13 @@ function openSubscriptions(){
   updateSubscriptionUI();
   $('#subscriptionsModal').classList.add('show');
   try{ loadUsageBlock(); }catch(e){}
+  // الباقة الحالية بتيجي من السيرفر بعد فتح النافذة، فلما توصل بنعيد رسم الكروت
+  // عشان «الباقة الحالية» تتحط على الباقة الصح مش على FREE الافتراضية
+  Promise.resolve().then(()=>refreshCurrentPlan()).then(()=>{
+    const cur=window.yoviaCurrentPlan||'FREE';
+    if(cur!=='FREE' && selectedSubscriptionPlan==='FREE') selectedSubscriptionPlan=cur;
+    try{ updateSubscriptionUI(); }catch(e){}
+  }).catch(()=>{});
 }
 function closeSubscriptions(){$('#subscriptionsModal').classList.remove('show');}
 

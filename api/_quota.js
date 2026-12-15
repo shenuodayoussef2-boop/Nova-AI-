@@ -71,8 +71,26 @@ async function getJsonStatus(path, userAuth) {
 const PLAN_LIMITS = { free: 20, go: 170, pro: 600, ultra: 400 };
 
 async function getPlanLimit(userId, userAuth) {
+  // الباقة الفعلية هي اللي في yovia_subscriptions (نفس اللي شاشة الباقات بتقراه)،
+  // ولما تنتهي بترجع FREE. عمود profiles.plan مش بيتحدّث عند التفعيل، فبيبقى FREE
+  // لكل الناس — وده اللي كان بيخلي حساب GO يتحسبله حد FREE.
+  const sub = await getJsonStatus('yovia_subscriptions?select=plan,expires_at&user_id=eq.' + encodeURIComponent(userId) + '&limit=1', userAuth);
+  const subRow = (Array.isArray(sub.body) && sub.body[0]) ? sub.body[0] : null;
   const prof = await getJsonStatus('profiles?select=plan&id=eq.' + encodeURIComponent(userId) + '&limit=1', userAuth);
-  const plan = (Array.isArray(prof.body) && prof.body[0] && prof.body[0].plan) ? String(prof.body[0].plan) : 'free';
+  const profPlan = (Array.isArray(prof.body) && prof.body[0] && prof.body[0].plan) ? String(prof.body[0].plan) : '';
+  let plan = '';
+  let planSource = 'none';
+  let expiresAt = null;
+  if (subRow && subRow.plan) {
+    expiresAt = subRow.expires_at || null;
+    const live = !expiresAt || new Date(expiresAt) > new Date();
+    plan = live ? String(subRow.plan) : 'free';
+    planSource = live ? 'subscription' : 'subscription-expired';
+  } else if (profPlan) {
+    plan = profPlan;
+    planSource = 'profile';
+  }
+  if (!plan) plan = 'free';
   const pl = await getJsonStatus('plans?select=daily_messages&code=eq.' + encodeURIComponent(plan) + '&limit=1', userAuth);
   const fromTable = (Array.isArray(pl.body) && pl.body[0] && pl.body[0].daily_messages) ? Number(pl.body[0].daily_messages) : null;
   const fromMap = PLAN_LIMITS[String(plan).toLowerCase()] || null;
@@ -82,8 +100,9 @@ async function getPlanLimit(userId, userAuth) {
   const source = fromMap ? 'code-map' : 'fallback';
   return {
     plan: String(plan).toUpperCase(), lim: lim, source: source,
+    plan_source: planSource, expires_at: expiresAt,
     table_says: (isFinite(fromTable) && fromTable > 0) ? fromTable : null,
-    read_status: { profiles: prof.status, plans: pl.status }
+    read_status: { profiles: prof.status, plans: pl.status, subscriptions: sub.status }
   };
 }
 
@@ -135,7 +154,7 @@ async function checkQuota(userId, userAuth) {
   let monthUsed = (st.month === month) ? st.monthUsed : 0; // شهر جديد = عدّاد شهر جديد
   if (monthUsed < used) monthUsed = used; // عدّاد الشهر بدأ بعد اليومي: منعرضش رقم أقل من النهارده
   if (used >= lim) {
-    return { ok: false, plan: plan, lim: lim, lim_set: pl.source === 'code-map', remaining: 0, used: used, month: month, month_used: monthUsed, month_limit: null, reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says };
+    return { ok: false, plan: plan, lim: lim, lim_set: pl.source === 'code-map', remaining: 0, used: used, month: month, month_used: monthUsed, month_limit: null, reset_at: resetAt, limit_source: pl.source, plan_source: pl.plan_source, expires_at: pl.expires_at, table_says: pl.table_says };
   }
   used += 1;
   monthUsed += 1;
@@ -144,7 +163,7 @@ async function checkQuota(userId, userAuth) {
     // لو الحفظ فشل منسمحش بالرسالة: من غير عدّاد مش عارفين نحسب
     return { ok: false, plan: plan, lim: lim, remaining: 0, used: used, reset_at: resetAt, error: 'quota store failed' };
   }
-  return { ok: true, plan: plan, lim: lim, lim_set: pl.source === 'code-map', remaining: Math.max(0, lim - used), used: used, month: month, month_used: monthUsed, month_limit: null, reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says };
+  return { ok: true, plan: plan, lim: lim, lim_set: pl.source === 'code-map', remaining: Math.max(0, lim - used), used: used, month: month, month_used: monthUsed, month_limit: null, reset_at: resetAt, limit_source: pl.source, plan_source: pl.plan_source, expires_at: pl.expires_at, table_says: pl.table_says };
 }
 
 // للقراءة بس، من غير خصم (شاشة الحالة / فتح المحادثة من جديد)
