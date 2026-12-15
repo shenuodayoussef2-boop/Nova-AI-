@@ -876,17 +876,17 @@ function ctxForModel(model) {
 // حد التوكنز للطلب الواحد (مش حد السياق): الباقة المجانية بتحسب توكنز الدقيقة،
 // فالطلب الكبير جدًا بيترفض بـ 429 حتى لو الموديل نفسه يستوعبه. بنقصّ لغاية الحد ده.
 const MODEL_INPUT_BUDGET = {
-  'openai/gpt-oss-120b': 6000,
-  'openai/gpt-oss-20b': 6000,
-  'qwen/qwen3.8-27b': 5000,
-  'llama-3.3-70b-instruct': 5000,
-  'llama-3.1-8b-instant': 5000
+  'openai/gpt-oss-120b': 3500,
+  'openai/gpt-oss-20b': 3500,
+  'qwen/qwen3.8-27b': 3000,
+  'llama-3.3-70b-instruct': 3000,
+  'llama-3.1-8b-instant': 3000
 };
 function inputBudgetFor(model) {
   const k = String(model || '');
   if (MODEL_INPUT_BUDGET[k]) return MODEL_INPUT_BUDGET[k];
-  if (/gpt-oss/i.test(k)) return 6000;
-  return 5000;
+  if (/gpt-oss/i.test(k)) return 3500;
+  return 3000;
 }
 // تقدير تقريبي للتوكنز: العربي بياخد حوالي ٣ حروف للتوكن، فبنحسب على ٣ وبناخد هامش
 function approxTokens(x) {
@@ -1017,6 +1017,99 @@ async function callSelfHostedAgent(messages, maxTokens) {
   return null;
 }
 
+// ---------- ميزانية توكنز الدقيقة على Groq المجاني ----------
+// كل موديل له حد توكنز في الدقيقة (gpt-oss-120b = 8000). الطلب بيحسب (المدخلات + max_tokens)،
+// فلو بعتنا طلب كبير أو كذا خطوة ورا بعض في نفس الدقيقة بيترفض بـ 429 والرد بيفشل.
+// بنسجل اللي استخدمناه لكل موديل في آخر ٦٠ ثانية، وبنقلل حجم الطلب أو بنستنى النافذة تفضى.
+const MODEL_TPM = {
+  'openai/gpt-oss-120b': 8000,
+  'openai/gpt-oss-20b': 8000,
+  'qwen/qwen3.8-27b': 6000,
+  'llama-3.3-70b-instruct': 6000,
+  'llama-3.1-8b-instant': 6000
+};
+function tpmFor(model) {
+  const env = Number(process.env.GROQ_TPM || 0);
+  if (env > 0) return env;
+  const k = String(model || '');
+  if (MODEL_TPM[k]) return MODEL_TPM[k];
+  if (/gpt-oss/i.test(k)) return 8000;
+  return 6000;
+}
+const TPM_WINDOW_MS = 60000;
+const _tpmLog = new Map();
+function _tpmRows(model) {
+  const now = Date.now();
+  const rows = (_tpmLog.get(model) || []).filter(r => now - r.t < TPM_WINDOW_MS);
+  _tpmLog.set(model, rows);
+  return rows;
+}
+function tpmUsed(model) { return _tpmRows(model).reduce((a, r) => a + r.n, 0); }
+function tpmAdd(model, n) {
+  const rows = _tpmRows(model);
+  const v = Math.max(0, Math.round(Number(n) || 0));
+  if (v) rows.push({ t: Date.now(), n: v });
+  _tpmLog.set(model, rows);
+}
+// بنستخدم ٨٥٪ من الحد بس، عشان الطلبات المتوازية على نفس الموديل ما تخبطش
+function tpmLeft(model) { return Math.max(0, Math.floor(tpmFor(model) * 0.85) - tpmUsed(model)); }
+function tpmFreeInMs(model) {
+  const rows = _tpmRows(model);
+  if (!rows.length) return 0;
+  const oldest = rows.reduce((a, r) => (r.t < a.t ? r : a), rows[0]);
+  return Math.max(0, TPM_WINDOW_MS - (Date.now() - oldest.t) + 200);
+}
+// تأخير Groq اللي بيرجعه في رسالة 429 ("Please try again in 4.32s" أو "in 9m31.1s")
+function retryAfterMs(errMsg, headerVal) {
+  const h = Number(headerVal);
+  if (isFinite(h) && h > 0) return Math.min(25000, Math.max(800, h * 1000));
+  const s = String(errMsg || '');
+  let ms = 0;
+  const two = s.match(/try again in\s+([0-9]+)m([0-9.]+)s/i);
+  const one = s.match(/try again in\s+([0-9.]+)s/i);
+  if (two) ms = (parseInt(two[1], 10) * 60 + parseFloat(two[2])) * 1000;
+  else if (one) ms = parseFloat(one[1]) * 1000;
+  if (!ms) ms = 2500;
+  return Math.max(800, Math.min(25000, ms));
+}
+// طابور: أقصى طلبين لـ Groq في نفس الوقت على النسخة دي، عشان الطلبات ما تتراكمش
+const MAX_CONCURRENT_GROQ = 2;
+let _groqActive = 0;
+const _groqWaiters = [];
+function groqRelease() {
+  const next = _groqWaiters.shift();
+  if (next) next();
+  else _groqActive = Math.max(0, _groqActive - 1);
+}
+async function groqSlot(deadline) {
+  if (_groqActive < MAX_CONCURRENT_GROQ) { _groqActive++; return true; }
+  return await new Promise((resolve) => {
+    let done = false;
+    const grant = () => { if (done) return; done = true; clearTimeout(timer); _groqActive++; resolve(true); };
+    const timer = setTimeout(() => {
+      if (done) return;
+      done = true;
+      const i = _groqWaiters.indexOf(grant);
+      if (i >= 0) _groqWaiters.splice(i, 1);
+      resolve(false);
+    }, Math.max(0, Math.min(15000, (deadline || Date.now() + 15000) - Date.now())));
+    _groqWaiters.push(grant);
+  });
+}
+// طابور لكل مستخدم: تبويبين مفتوحين في نفس الوقت ما يبعتوش طلبين ورا بعض على نفس الحساب
+const _userQueues = new Map();
+function withUserQueue(key, fn) {
+  const prev = _userQueues.get(key) || Promise.resolve();
+  const run = prev.then(fn, fn);
+  const safe = run.then(() => {}, () => {});
+  _userQueues.set(key, safe);
+  safe.then(() => { if (_userQueues.get(key) === safe) _userQueues.delete(key); });
+  return run;
+}
+// الوقت المتاح للطلب الحالي (الدالة ليها 60 ثانية على Vercel)
+let CALL_START = 0;
+function callDeadline() { return (CALL_START || Date.now()) + 52000; }
+
 async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
   const strictSelfHosted = String(process.env.YOVIA_STRICT_SELF_HOSTED || '').toLowerCase() === 'true';
   const imgs = Array.isArray(images) ? images.filter(Boolean).slice(0, 3) : [];
@@ -1036,9 +1129,18 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
   const chain = useVision ? [process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b'] : MODEL_CHAIN;
   if (useVision) { tools = null; allowTools = false; forceTool = null; }
   let workMessages = allowTools ? messages : flattenToolHistory(messages);
-  let giveUp = false; // مفتاح غلط أو موديلين وقعوا: منكملش السلسلة، بنروح للاحتياطي
-  for (const model of chain) {
+  let giveUp = false; // مفتاح غلط: منكملش السلسلة، بنروح للاحتياطي
+  const deadline = callDeadline();
+  const wantTok = Math.max(300, Number(maxTokens) || 1500);
+  let waitedMs = 0;
+  for (let ci = 0; ci < chain.length; ci++) {
+   const model = chain[ci];
+   // آخر موديل في السلسلة بياخد محاولة أخيرة حتى لو الميزانية محسوبة مقفولة،
+   // عشان الرد مايفشلش لمجرد إن التقدير قال مفيش مكان
+   const lastResort = ci === chain.length - 1;
    if (giveUp) break;
+   // لو شباك الدقيقة للموديل ده اتقفل، بنروح للموديل اللي بعده: كل موديل له حصته لوحده
+   if (!lastResort && tpmLeft(model) < 600) { lastErr = new Error('tpm window full [' + model + ']'); lastErr.status = 429; continue; }
    for (let attempt = 0; attempt < 2; attempt++) {
     let msgs = workMessages;
     if (useVision) {
@@ -1048,15 +1150,34 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
         ? { role: 'user', content: [{ type: 'text', text: String(m.content || '') || 'قيّم التصميم في الصورة المرفقة.' }].concat(imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))) }
         : m));
     }
-    msgs = trimHistory(msgs, model, maxTokens, false);
+    msgs = trimHistory(msgs, model, wantTok, attempt > 0);
+    // حجم الطلب عند Groq = المدخلات + max_tokens، ولازم يبقى جوه الباقي من حد الدقيقة
+    const estIn = msgs.reduce((a, m) => a + approxTokens(m.content) + 6, 0);
+    let outTok = lastResort ? Math.min(wantTok, 1200) : Math.min(wantTok, Math.floor(tpmLeft(model) - estIn));
+    if (!lastResort && outTok < 350) {
+      // مفيش مكان كفاية في الدقيقة دي: بنستنى النافذة تفضى لو لسه فيه وقت، وإلا الموديل اللي بعده
+      const roomMs = Math.max(0, Math.min(deadline - Date.now() - 9000, 16000 - waitedMs));
+      const wait = (ci === 0 && waitedMs === 0) ? Math.min(tpmFreeInMs(model), roomMs) : 0;
+      if (wait > 1200) {
+        await _sleep(wait);
+        waitedMs += wait;
+        const est2 = msgs.reduce((a, m) => a + approxTokens(m.content) + 6, 0);
+        outTok = Math.min(wantTok, Math.floor(tpmLeft(model) - est2));
+      }
+      if (outTok < 350) { lastErr = new Error('tpm window full [' + model + ']'); lastErr.status = 429; break; }
+    }
     const payload = Object.assign({
       model,
       messages: msgs,
-      max_completion_tokens: maxTokens || 1500,
+      max_completion_tokens: outTok,
       temperature: 0.5
     }, modelParams(model));
     if (useVision) payload.reasoning_effort = 'none';
     if (allowTools && tools && tools.length) { payload.tools = tools; payload.tool_choice = forceTool ? { type: 'function', function: { name: forceTool } } : 'auto'; }
+    // بنحجز التوكنز قبل ما نبعت، عشان أي طلب تاني في نفس اللحظة يشوف الباقي الصح
+    tpmAdd(model, estIn + outTok);
+    const gotSlot = await groqSlot(deadline);
+    if (!gotSlot) { lastErr = new Error('groq busy [' + model + ']'); lastErr.status = 429; break; }
     try {
       const r = await fetch(GROQ_URL, {
         method: 'POST',
@@ -1071,6 +1192,13 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
           // مفيش أدوات متاحة لكن الموديل نادى أداة: بناخد اللي كتبه كنص عادي بدل ما نفشل
           m.content = m.tool_calls.map(t => String((t && t.function && t.function.arguments) || '')).filter(Boolean).join('\n').slice(0, 4000);
         }
+        // بنظبط الحجز بالاستهلاك الحقيقي بدل التقدير، عشان الحجز ما ياخدش شباك الدقيقة كله
+        {
+          const real = (j && j.usage && typeof j.usage.total_tokens === 'number')
+            ? j.usage.total_tokens
+            : estIn + approxTokens((m && m.content) || '') + (m && m.tool_calls ? approxTokens(m.tool_calls) : 0);
+          tpmAdd(model, real - (estIn + outTok));
+        }
         if (m && (m.content || (m.tool_calls && m.tool_calls.length))) { m.__provider = model; return m; }
         lastErr = new Error('empty reply from ' + model); lastErr.status = 502;
         break;
@@ -1078,7 +1206,7 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
       const errMsg = String((j.error && j.error.message) || '');
       if (/request too large|too large|context length|maximum context/i.test(errMsg)) {
         // المحادثة طويلة على الموديل ده: بنقصّها بقوة ونعيد نفس الموديل مرة واحدة
-        workMessages = trimHistory(workMessages, model, maxTokens, true);
+        workMessages = trimHistory(workMessages, model, wantTok, true);
         lastErr = new Error('context trimmed for ' + model); lastErr.status = 502;
         continue;
       }
@@ -1091,19 +1219,26 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
       const err = new Error((errMsg || 'groq failed') + ' [' + model + ']');
       err.status = r.status;
       lastErr = err;
-      if (r.status === 401) { lastErr = err; giveUp = true; break; } // مفتاح غلط: منكملش موديلات، بنروح للاحتياطي
-      // بعد موديلين وقعوا بـ 429 مش بنستهلك الوقت في الباقي: بنجرّب المزوّد الاحتياطي
-      if (r.status === 429 && MODEL_CHAIN.indexOf(model) >= 1) { lastErr = err; giveUp = true; break; }
+      if (r.status === 401) { giveUp = true; break; } // مفتاح غلط: منكملش موديلات، بنروح للاحتياطي
+      if (r.status === 429) {
+        // بنستنى المدة اللي Groq نفسه بيرجعها بدل ما الرد يفشل، لو لسه فيه وقت للطلب
+        let ra = '';
+        try { ra = r.headers && r.headers.get ? String(r.headers.get('retry-after') || '') : ''; } catch (e) {}
+        const want = retryAfterMs(errMsg, ra);
+        const roomMs = Math.max(0, deadline - Date.now() - 8000) - waitedMs;
+        if (ci === 0 && attempt === 0 && want <= roomMs && waitedMs < 18000) {
+          workMessages = trimHistory(workMessages, model, wantTok, true);
+          await _sleep(want);
+          waitedMs += want;
+          continue;
+        }
+        break; // الموديل ده شباكه مقفول دلوقتي: بنجرب اللي بعده على طول
+      }
     } catch (e) {
       if (e && e.status === 401) throw e;
       lastErr = lastErr && lastErr.status ? lastErr : e;
-    }
-    // 429 = حد الموديل. بنستنى لحظة ونعيد نفس الموديل مرة واحدة، وبعدها ننتقل للي بعده
-    if (attempt === 0 && lastErr && lastErr.status === 429) {
-      // 429 غالبًا معناها إن الطلب أكبر من حد التوكنز في الدقيقة: بنقصّ بقوة ونعيد نفس الموديل
-      workMessages = trimHistory(workMessages, model, maxTokens, true);
-      await _sleep(700 + Math.floor(Math.random() * 600));
-      continue;
+    } finally {
+      groqRelease();
     }
     break;
    }
@@ -2089,7 +2224,9 @@ module.exports = async function handler(req, res) {
 
     // وضع الوكلاء: نفس الدالة، مسار منفصل
     if (body && body.mode === 'agent') {
-      return await runAgentMode(req, res, body, userId, req.headers.authorization || '', userEmail);
+      // طابور لكل مستخدم: تبويبين أو رسالتين ورا بعض ما يبعتوش طلبين متزامنين على نفس الحساب
+      const qKey = userId ? ('u:' + userId) : ('ip:' + String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'anon').split(',')[0].trim());
+      return await withUserQueue(qKey, () => { CALL_START = Date.now(); return runAgentMode(req, res, body, userId, req.headers.authorization || '', userEmail); });
     }
     const pulled = pullImages(body.messages);
     const images = pulled.images;
