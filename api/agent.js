@@ -1221,6 +1221,8 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
       lastErr = err;
       if (r.status === 401) { giveUp = true; break; } // مفتاح غلط: منكملش موديلات، بنروح للاحتياطي
       if (r.status === 429) {
+        // الطلب اللي اترفض بـ 429 مش بيتحسب على الحصة، فبنشيل حجزه من الميزانية
+        tpmAdd(model, -(estIn + outTok));
         // بنستنى المدة اللي Groq نفسه بيرجعها بدل ما الرد يفشل، لو لسه فيه وقت للطلب
         let ra = '';
         try { ra = r.headers && r.headers.get ? String(r.headers.get('retry-after') || '') : ''; } catch (e) {}
