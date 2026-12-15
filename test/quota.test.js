@@ -91,6 +91,7 @@ globalThis.fetch = async (url, opts = {}) => {
   assert.strictEqual(go.plan, 'GO', 'حساب GO بيتقرأ GO مش FREE'); n++;
   assert.strictEqual(go.lim, 170, 'حد GO اللي في الكود'); n++;
   assert.strictEqual(go.plan_source, 'subscription'); n++;
+  assert.strictEqual(go.expires_at, '2099-01-01T00:00:00.000Z', 'وقت الانتهاء بيوصل للشاشة'); n++;
   // باقة منتهية بترجع FREE
   store = {}; subRow = { plan: 'GO', expires_at: '2020-01-01T00:00:00.000Z' };
   const exp = await q.checkQuota('u6');

@@ -189,7 +189,8 @@ async function peekQuota(userId, userAuth) {
     ok: used < lim, plan: plan, lim: lim, lim_set: pl.source === 'code-map',
     remaining: Math.max(0, lim - used), used: used,
     month: month, month_used: monthUsed, month_limit: null,
-    reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says, read_status: pl.read_status
+    reset_at: resetAt, limit_source: pl.source, plan_source: pl.plan_source, expires_at: pl.expires_at,
+    table_says: pl.table_says, read_status: pl.read_status
   };
 }
 
