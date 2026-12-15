@@ -2968,7 +2968,9 @@ function openPayScreen(){
   const n=$('#payNumber'); if(n) n.textContent=num||'—';
   const keep=$('#payKeepLine');
   if(keep) keep.innerHTML=(p.fromPlan!=='FREE'&&p.leftDays>0)
-    ? ('وفاضل من باقتك الحالية <b>'+p.leftDays+' يوم</b> هتتضاف في آخر المدة الجديدة.')
+    ? (p.samePlan
+        ? ('وفاضل من باقتك الحالية <b>'+p.leftDays+' يوم</b> هتتضاف في آخر المدة الجديدة.')
+        : ('الباقة الجديدة بتبدأ من دلوقتي. فاضل من باقتك الحالية <b>'+p.leftDays+' يوم</b>، والأيام دي مش بتتحوّل لرصيد — لو عايز تستنى لحد ما تخلص، اقفل الصفحة والباقة القديمة هتفضل شغالة زي ما هي.'))
     : '';
   const st=$('#payState'); if(st){ st.textContent=''; st.style.color=''; }
   const nm=$('#payReceiptName'); if(nm) nm.textContent='';
@@ -3117,6 +3119,7 @@ function initSubscriptions(){
       if(ms>0) leftDays=Math.ceil(ms/86400000);
     }
     pendingPurchase={
+      samePlan:(selectedSubscriptionPlan===curPlan),
       plan:selectedSubscriptionPlan,
       period:selectedSubscriptionPeriod,
       method:selectedSubscriptionMethod,

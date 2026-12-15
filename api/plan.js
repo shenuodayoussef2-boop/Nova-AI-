@@ -169,9 +169,12 @@ async function handleRequest(req, res, user) {
   try {
     const cur = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(user.id) + '&select=plan,expires_at&limit=1');
     const curRow = Array.isArray(cur.data) ? cur.data[0] : null;
-    if (curRow && curRow.expires_at) {
+    // الأيام الفاضلة بتتحفظ لما المستخدم بيبدّل الفترة على نفس الباقة بس.
+    // لو بيغيّر الباقة نفسها، المدة الجديدة بتبدأ من دلوقتي — وإلا سنة فاضلة على باقة
+    // تتحول لسنة على باقة أغلى بسعر شهر واحد.
+    if (curRow && curRow.expires_at && String(curRow.plan || '').toUpperCase() === plan) {
       const left = Math.ceil((new Date(curRow.expires_at).getTime() - Date.now()) / 86400000);
-      if (left > 0 && left < 400) leftover = left; // نفس الباقة أو غيرها: الأيام المدفوعة بتتحفظ
+      if (left > 0 && left < 400) leftover = left;
     }
   } catch (e) {}
   const days = periodDays + leftover;
