@@ -133,6 +133,7 @@ async function checkQuota(userId, userAuth) {
   const st = await readState(userId);
   let used = (st.day === today) ? st.used : 0; // يوم جديد = عدّاد جديد، ده التجديد نفسه
   let monthUsed = (st.month === month) ? st.monthUsed : 0; // شهر جديد = عدّاد شهر جديد
+  if (monthUsed < used) monthUsed = used; // عدّاد الشهر بدأ بعد اليومي: منعرضش رقم أقل من النهارده
   if (used >= lim) {
     return { ok: false, plan: plan, lim: lim, lim_set: pl.source === 'code-map', remaining: 0, used: used, month: month, month_used: monthUsed, month_limit: null, reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says };
   }
@@ -158,7 +159,7 @@ async function peekQuota(userId, userAuth) {
   const month = cairoMonth();
   const st = await readState(userId);
   const used = (st.day === today) ? st.used : 0;
-  const monthUsed = (st.month === month) ? st.monthUsed : 0;
+  const monthUsed = Math.max((st.month === month) ? st.monthUsed : 0, used);
   return {
     ok: used < lim, plan: plan, lim: lim, lim_set: pl.source === 'code-map',
     remaining: Math.max(0, lim - used), used: used,

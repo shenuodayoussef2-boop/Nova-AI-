@@ -2802,7 +2802,7 @@ async function loadUsageBlock(){
     if(q.reset_at){
       let when='';
       try{ when=new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'}).format(new Date(q.reset_at)); }catch(e){}
-      set('#uReset',when?('العدّاد بيرجع زي ما كان الساعة '+when+' بتوقيت القاهرة'):'');
+      set('#uReset',when?('العدّاد بيتجدد الساعة '+when+' بتوقيت القاهرة'):'');
     }else set('#uReset','');
     box.classList.add('show');
   }catch(e){
