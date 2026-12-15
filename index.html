@@ -2782,7 +2782,7 @@ function updateSubscriptionUI(){
     const curPlan=window.yoviaCurrentPlan||'FREE';
     const curPeriod=window.yoviaCurrentPeriod||'monthly';
     if(plan===curPlan && selectedSubscriptionPeriod===curPeriod) button.textContent='الباقة الحالية';
-    else if(plan===curPlan) button.textContent='بدّل لـ '+(selectedSubscriptionPeriod==='yearly'?'سنوي':'شهري');
+    else if(plan===curPlan && curPlan!=='FREE') button.textContent='بدّل لـ '+(selectedSubscriptionPeriod==='yearly'?'سنوي':'شهري');
     else button.textContent=plan===selectedSubscriptionPlan?'تم الاختيار':`اختيار ${plan}`;
   });
   const total=subscriptionPrices[selectedSubscriptionPlan][selectedSubscriptionPeriod];
