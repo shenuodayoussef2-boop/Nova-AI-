@@ -9,6 +9,10 @@ const PUBLISHABLE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const FALLBACK_LIM = 20;
 const KEY_DAY = 'sys_quota_day';
 const KEY_USED = 'sys_quota_used';
+// عدّاد الشهر: بيتحسب من نفس اللحظة اللي بنحسب فيها اليومي، عشان صفحة الاستخدام
+// تعرض رقم حقيقي مش تخمين. مفاتيح منفصلة عشان اليومي ما يتلخبطش.
+const KEY_MONTH = 'sys_month';
+const KEY_MONTH_USED = 'sys_month_used';
 
 function sbHeaders(extra) {
   return Object.assign({ apikey: SERVICE_KEY, Authorization: 'Bearer ' + SERVICE_KEY }, extra || {});
@@ -21,6 +25,9 @@ function cairoDay(d) {
   }).format(d || new Date());
   return parts; // en-CA gives YYYY-MM-DD
 }
+
+// الشهر بتوقيت القاهرة 'YYYY-MM'
+function cairoMonth(d) { return cairoDay(d).slice(0, 7); }
 
 // إزاحة القاهرة عن UTC في لحظة معينة (مصر فيها توقيت صيفي، فبنحسبها كل مرة)
 function cairoOffsetMs(date) {
@@ -82,21 +89,28 @@ async function getPlanLimit(userId, userAuth) {
 
 async function readState(userId) {
   const rows = (await getJsonStatus('user_memory?select=key,value&user_id=eq.' + encodeURIComponent(userId) +
-    '&key=in.(' + KEY_DAY + ',' + KEY_USED + ')&limit=5')).body;
-  const out = { day: '', used: 0 };
+    '&key=in.(' + KEY_DAY + ',' + KEY_USED + ',' + KEY_MONTH + ',' + KEY_MONTH_USED + ')&limit=8')).body;
+  const out = { day: '', used: 0, month: '', monthUsed: 0 };
   (Array.isArray(rows) ? rows : []).forEach(r => {
     if (r.key === KEY_DAY) out.day = String(r.value || '');
     if (r.key === KEY_USED) out.used = parseInt(String(r.value || '0'), 10) || 0;
+    if (r.key === KEY_MONTH) out.month = String(r.value || '');
+    if (r.key === KEY_MONTH_USED) out.monthUsed = parseInt(String(r.value || '0'), 10) || 0;
   });
   return out;
 }
 
-async function writeState(userId, day, used) {
+async function writeState(userId, day, used, month, monthUsed) {
   try {
+    const now = new Date().toISOString();
     const rows = [
-      { user_id: userId, key: KEY_DAY, value: day, updated_at: new Date().toISOString() },
-      { user_id: userId, key: KEY_USED, value: String(used), updated_at: new Date().toISOString() }
+      { user_id: userId, key: KEY_DAY, value: day, updated_at: now },
+      { user_id: userId, key: KEY_USED, value: String(used), updated_at: now }
     ];
+    if (month) {
+      rows.push({ user_id: userId, key: KEY_MONTH, value: month, updated_at: now });
+      rows.push({ user_id: userId, key: KEY_MONTH_USED, value: String(monthUsed || 0), updated_at: now });
+    }
     const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory?on_conflict=user_id,key', {
       method: 'POST',
       headers: sbHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
@@ -115,18 +129,21 @@ async function checkQuota(userId, userAuth) {
   const pl = await getPlanLimit(userId, userAuth);
   const plan = pl.plan, lim = pl.lim;
   const today = cairoDay();
+  const month = cairoMonth();
   const st = await readState(userId);
   let used = (st.day === today) ? st.used : 0; // يوم جديد = عدّاد جديد، ده التجديد نفسه
+  let monthUsed = (st.month === month) ? st.monthUsed : 0; // شهر جديد = عدّاد شهر جديد
   if (used >= lim) {
-    return { ok: false, plan: plan, lim: lim, remaining: 0, used: used, reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says };
+    return { ok: false, plan: plan, lim: lim, lim_set: pl.source === 'code-map', remaining: 0, used: used, month: month, month_used: monthUsed, month_limit: null, reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says };
   }
   used += 1;
-  const saved = await writeState(userId, today, used);
+  monthUsed += 1;
+  const saved = await writeState(userId, today, used, month, monthUsed);
   if (!saved) {
     // لو الحفظ فشل منسمحش بالرسالة: من غير عدّاد مش عارفين نحسب
     return { ok: false, plan: plan, lim: lim, remaining: 0, used: used, reset_at: resetAt, error: 'quota store failed' };
   }
-  return { ok: true, plan: plan, lim: lim, remaining: Math.max(0, lim - used), used: used, reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says };
+  return { ok: true, plan: plan, lim: lim, lim_set: pl.source === 'code-map', remaining: Math.max(0, lim - used), used: used, month: month, month_used: monthUsed, month_limit: null, reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says };
 }
 
 // للقراءة بس، من غير خصم (شاشة الحالة / فتح المحادثة من جديد)
@@ -138,9 +155,16 @@ async function peekQuota(userId, userAuth) {
   const pl = await getPlanLimit(userId, userAuth);
   const plan = pl.plan, lim = pl.lim;
   const today = cairoDay();
+  const month = cairoMonth();
   const st = await readState(userId);
   const used = (st.day === today) ? st.used : 0;
-  return { ok: used < lim, plan: plan, lim: lim, remaining: Math.max(0, lim - used), used: used, reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says, read_status: pl.read_status };
+  const monthUsed = (st.month === month) ? st.monthUsed : 0;
+  return {
+    ok: used < lim, plan: plan, lim: lim, lim_set: pl.source === 'code-map',
+    remaining: Math.max(0, lim - used), used: used,
+    month: month, month_used: monthUsed, month_limit: null,
+    reset_at: resetAt, limit_source: pl.source, table_says: pl.table_says, read_status: pl.read_status
+  };
 }
 
 // '١٢:٠٠ ص' بتوقيت القاهرة
@@ -159,4 +183,4 @@ function limitMessage(q) {
   return head + ' هيرجع تلقائيًا الساعة ' + when + ' بتوقيت القاهرة، والمحادثة دي هتشتغل تاني لوحدها. تقدر تشترك دلوقتي أو تبدأ محادثة جديدة.';
 }
 
-module.exports = { checkQuota, peekQuota, cairoDay, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED };
+module.exports = { checkQuota, peekQuota, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED };

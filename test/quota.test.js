@@ -70,5 +70,18 @@ globalThis.fetch = async (url, opts = {}) => {
   assert.strictEqual(seenAuth.plans, 'Bearer user-token', 'الباقات بتتقرأ بتوكن المستخدم');
   assert.strictEqual(seenAuth.profiles, 'Bearer user-token', 'البروفايل بيتقرأ بتوكن المستخدم'); n++;
 
+  // عدّاد الشهر لصفحة الاستخدام: بيتجمع مع اليومي، وبيتصفر لوحده لما الشهر يتغير
+  store = {}; plan = 'free'; lim = 20;
+  const m1 = await q.checkQuota('u4');
+  assert.strictEqual(m1.month, q.cairoMonth(), 'الشهر بتوقيت القاهرة'); n++;
+  assert.strictEqual(m1.month_used, 1, 'أول رسالة في الشهر = 1'); n++;
+  assert.strictEqual(m1.month_limit, null, 'مفيش حد شهري معرّف في الكود، فمافيش رقم مخترع'); n++;
+  assert.strictEqual(m1.lim_set, true, 'الحد اليومي معرّف للباقة المجانية'); n++;
+  store[q.KEY_MONTH] = '2020-01'; store[q.KEY_MONTH_USED] = '99';
+  const m2 = await q.checkQuota('u4');
+  assert.strictEqual(m2.month_used, 1, 'شهر جديد = عدّاد شهر جديد'); n++;
+  const pk = await q.peekQuota('u4');
+  assert.strictEqual(pk.month_used, 1, 'القراءة بس بترجع عدّاد الشهر زي ما هو من غير ما تخصم'); n++;
+
   console.log('quota: ' + n + ' cases passed');
 })().catch(e => { console.error('FAIL', e && e.message); process.exit(1); });
