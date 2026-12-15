@@ -674,6 +674,10 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 .pay-num-box{background:var(--bg-soft,#141926);border:1px solid var(--border,#252b3d);border-radius:14px;padding:14px;margin:10px 0;text-align:center}
 .pay-num-label{font-size:11.5px;color:var(--text-dim,#9aa3b8);margin-bottom:6px}
 .pay-num{font-size:26px;font-weight:700;letter-spacing:2px;direction:ltr;font-variant-numeric:tabular-nums}
+/* الشاشة بتسكرول من جوه، والزرار ثابت تحت — عشان ما يختفيش على شاشة قصيرة أو موبايل */
+.pay-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 18px 10px}
+.pay-foot{flex:0 0 auto;padding:10px 18px 16px;border-top:1px solid var(--border);background:var(--surface)}
+.pay-foot .btn{width:100%}
 </style>
 
 <!-- Subscriptions Modal -->
@@ -760,7 +764,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 <div class="modal-backdrop" id="switchConfirmModal">
   <div class="modal" style="max-width:480px">
     <div class="modal-head"><h3>تأكيد التبديل</h3><button class="icon-btn" id="switchCancel" type="button" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-    <div style="padding:16px 18px 18px">
+    <div class="pay-body">
       <p class="pay-line" id="switchLine1"></p>
       <p class="pay-line" id="switchLine2"></p>
       <p class="pay-line" id="switchLine3"></p>
@@ -777,7 +781,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 <div class="modal-backdrop" id="payModal">
   <div class="modal" style="max-width:520px">
     <div class="modal-head"><h3>الدفع والتحويل</h3><button class="icon-btn" id="payClose" type="button" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
-    <div style="padding:16px 18px 18px">
+    <div class="pay-body">
       <p class="pay-line" id="payPlanLine"></p>
       <p class="pay-line" id="payLimitLine"></p>
       <p class="pay-line" id="payAmountLine"></p>
@@ -792,9 +796,11 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       <label class="pay-line" for="payReceipt" style="display:block;margin-top:12px">ارفع صورة التحويل</label>
       <input type="file" id="payReceipt" accept="image/*" style="width:100%;font-family:inherit;font-size:13px" />
       <p class="pay-line" id="payReceiptName" style="opacity:.75"></p>
-      <p class="pay-line" id="payState" style="min-height:18px"></p>
-      <button class="btn primary" id="paySubmit" type="button" style="width:100%;margin-top:6px">بعّت الطلب للمراجعة</button>
-      <p class="pay-line" style="opacity:.7;margin-top:10px">مفيش حاجة بتتفعل لوحدها. الطلب بيروح للمراجعة مع صورة التحويل، والباقة بتتفعل بعد الموافقة.</p>
+      <p class="pay-line" style="opacity:.7">مفيش حاجة بتتفعل لوحدها. الطلب بيروح للمراجعة مع صورة التحويل، والباقة بتتفعل بعد الموافقة.</p>
+    </div>
+    <div class="pay-foot">
+      <p class="pay-line" id="payState" style="min-height:18px;margin:0 0 8px"></p>
+      <button class="btn primary" id="paySubmit" type="button" style="width:100%">بعّت الطلب للمراجعة</button>
     </div>
   </div>
 </div>
