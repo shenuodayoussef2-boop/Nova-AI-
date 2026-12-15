@@ -388,10 +388,10 @@ async function handleAdmin(req, res) {
       const emailBy = {};
       for (const u of users) emailBy[u.id] = u.email;
       feedback = r.data.map(row => {
-        let t = '', em = emailBy[row.user_id] || '';
-        try { const j = JSON.parse(String(row.value || '')); t = String(j.text || ''); if (j.email) em = j.email; }
+        let t = '', em = emailBy[row.user_id] || '', src = 'form';
+        try { const j = JSON.parse(String(row.value || '')); t = String(j.text || ''); if (j.email) em = j.email; if (String(j.source || '') === 'chat') src = 'chat'; }
         catch (e) { t = String(row.value || ''); }
-        return { email: em, text: t, at: row.updated_at };
+        return { email: em, text: t, at: row.updated_at, source: src };
       });
     } else {
       notes.push('ملاحظات المستخدمين مش متقريّة.');

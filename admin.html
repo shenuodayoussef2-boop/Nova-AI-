@@ -62,6 +62,7 @@ body.light .p-ultra{background:#fff4e0;color:#b07800}
 .activity li:last-child{border:none}
 .time{color:var(--muted);font-size:11px;flex-shrink:0;min-width:44px}
 .err{color:var(--bad)}
+.tag{font-size:10px;padding:2px 8px;border-radius:10px;background:var(--accent-dark);color:var(--muted2);white-space:nowrap}
 .empty{color:var(--muted);font-size:12.5px;padding:14px 4px;text-align:center}
 .note{background:var(--accent-dark);border:1px solid var(--border);border-radius:12px;padding:12px 14px;font-size:12px;color:var(--muted2);margin-bottom:14px;line-height:1.9}
 /* بوابة الباسورد */
@@ -229,7 +230,7 @@ function render(d){
   $('activityList').innerHTML = acts || '<li class="empty">مفيش نشاط مسجل النهارده</li>';
 
   const flist = (d.feedback || []).map(f =>
-    '<li><span class="time">' + esc(fmtTime(f.at)) + '</span><span>' + esc(f.text) + (f.email ? ' — <span class="muted">' + esc(f.email) + '</span>' : '') + '</span></li>'
+    '<li><span class="time">' + esc(fmtTime(f.at)) + '</span><span>' + esc(f.text) + (f.email ? ' — <span class="muted">' + esc(f.email) + '</span>' : '') + ' <span class="tag">' + (f.source === 'chat' ? 'من الشات' : 'من الفورم') + '</span></span></li>'
   ).join('');
   $('feedbackList').innerHTML = flist || '<li class="empty">مفيش ملاحظات لسه</li>';
 
