@@ -58,7 +58,7 @@ globalThis.fetch = async (url, opts = {}) => {
   // الرقم المنشور في كارت الأسعار هو المفروض، والجدول بيتقرأ للتشخيص بس
   plan = 'pro'; lim = 500; store = {};
   const pro = await q.checkQuota('u2');
-  assert.strictEqual(pro.lim, 600, 'الحد المفروض = رقم الكارت، مش رقم الجدول');
+  assert.strictEqual(pro.lim, 150, 'الحد المفروض = رقم الكارت الشهري، مش رقم الجدول');
   assert.strictEqual(pro.table_says, 500, 'اختلاف الجدول بيتبلّغ مش بيتطبق');
   assert.strictEqual(pro.limit_source, 'code-map'); assert.strictEqual(pro.plan, 'PRO'); n++;
 
@@ -89,7 +89,7 @@ globalThis.fetch = async (url, opts = {}) => {
   store = {}; plan = 'free'; lim = 20; subRow = { plan: 'GO', expires_at: '2099-01-01T00:00:00.000Z' };
   const go = await q.checkQuota('u5');
   assert.strictEqual(go.plan, 'GO', 'حساب GO بيتقرأ GO مش FREE'); n++;
-  assert.strictEqual(go.lim, 170, 'حد GO اللي في الكود'); n++;
+  assert.strictEqual(go.lim, 50, 'حد GO الشهري من المصدر الوحيد'); n++;
   assert.strictEqual(go.plan_source, 'subscription'); n++;
   assert.strictEqual(go.expires_at, '2099-01-01T00:00:00.000Z', 'وقت الانتهاء بيوصل للشاشة'); n++;
   // باقة منتهية بترجع FREE
@@ -103,6 +103,29 @@ globalThis.fetch = async (url, opts = {}) => {
   const pf = await q.checkQuota('u7');
   assert.strictEqual(pf.plan, 'PRO'); n++;
   assert.strictEqual(pf.plan_source, 'profile'); n++;
+
+  // الأرقام اللي اتأكدت: شهري وسنوي ليهم أرقام مختلفة، ومفيش غير محدود
+  assert.strictEqual(q.limitFor('go','monthly'), 50); n++;
+  assert.strictEqual(q.limitFor('go','yearly'), 400); n++;
+  assert.strictEqual(q.limitFor('pro','monthly'), 150); n++;
+  assert.strictEqual(q.limitFor('pro','yearly'), 608, 'PRO سنوي 608 زي ما اتأكد'); n++;
+  assert.strictEqual(q.limitFor('ultra','yearly'), 400); n++;
+  assert.strictEqual(q.limitFor('free','yearly'), 20); n++;
+  const lm = q.limitsMap();
+  assert.strictEqual(lm.PRO.yearly, 608); n++;
+  // باقة سنوية: العدّاد بياخد رقم السنة مش رقم الشهر
+  store = {}; plan = 'free';
+  const nowMs = Date.now();
+  subRow = { plan: 'PRO', period: 'yearly', activated_at: new Date(nowMs - 5 * 86400000).toISOString(), expires_at: new Date(nowMs + 360 * 86400000).toISOString() };
+  const py = await q.checkQuota('u8');
+  assert.strictEqual(py.plan, 'PRO'); n++;
+  assert.strictEqual(py.period, 'yearly'); n++;
+  assert.strictEqual(py.lim, 608, 'PRO سنوي بياخد 608 في العدّاد'); n++;
+  // ونفس الباقة شهري بتاخد 150
+  store = {}; subRow = { plan: 'PRO', period: 'monthly', activated_at: new Date(nowMs - 5 * 86400000).toISOString(), expires_at: new Date(nowMs + 25 * 86400000).toISOString() };
+  const pm = await q.checkQuota('u9');
+  assert.strictEqual(pm.lim, 150, 'PRO شهري 150'); n++;
+  assert.strictEqual(pm.period, 'monthly'); n++;
 
   console.log('quota: ' + n + ' cases passed');
 })().catch(e => { console.error('FAIL', e && e.message); process.exit(1); });

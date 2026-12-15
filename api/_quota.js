@@ -67,8 +67,26 @@ async function getJsonStatus(path, userAuth) {
   } catch (e) { return { status: 0, body: null }; }
 }
 
-// نفس أرقام كارت الأسعار، بتشتغل لو جدول الباقات مش مقروء للسيرفر
-const PLAN_LIMITS = { free: 20, go: 170, pro: 600, ultra: 400 };
+// المصدر الوحيد لحدود الرسائل: الكروت في الصفحة بتقرأ من هنا عن طريق /api/plan?action=limits،
+// والعدّاد بيحسب من هنا كمان — فمستحيل يختلفوا. الشهري والسنوي ليهم أرقام مختلفة،
+// ومفيش "غير محدود" في أي باقة.
+const PLAN_LIMITS = {
+  free: { monthly: 20, yearly: 20 },
+  go: { monthly: 50, yearly: 400 },
+  pro: { monthly: 150, yearly: 608 },
+  ultra: { monthly: 400, yearly: 400 }
+};
+function limitFor(plan, period) {
+  const p = String(plan || '').toLowerCase();
+  const row = PLAN_LIMITS[p];
+  if (!row) return null;
+  return (period === 'yearly') ? row.yearly : row.monthly;
+}
+function limitsMap() {
+  const out = {};
+  Object.keys(PLAN_LIMITS).forEach(k => { out[k.toUpperCase()] = { monthly: PLAN_LIMITS[k].monthly, yearly: PLAN_LIMITS[k].yearly }; });
+  return out;
+}
 
 async function getPlanLimit(userId, userAuth) {
   // الباقة الفعلية هي اللي في yovia_subscriptions (نفس اللي شاشة الباقات بتقراه)،
@@ -76,9 +94,9 @@ async function getPlanLimit(userId, userAuth) {
   // لكل الناس — وده اللي كان بيخلي حساب GO يتحسبله حد FREE.
   // بنقرأ الباقة بمفتاح السيرفر الأول (نفس اللي شاشة الباقات بتستخدمه)، ولو مش متاح
   // بنقرأ بتوكن المستخدم — عشان RLS ما ترجّعش صف فاضي فنحسبه FREE غلط
-  let sub = await getJsonStatus('yovia_subscriptions?select=plan,expires_at&user_id=eq.' + encodeURIComponent(userId) + '&limit=1');
+  let sub = await getJsonStatus('yovia_subscriptions?select=plan,expires_at,period,activated_at&user_id=eq.' + encodeURIComponent(userId) + '&limit=1');
   if (!(Array.isArray(sub.body) && sub.body.length) && userAuth) {
-    const subU = await getJsonStatus('yovia_subscriptions?select=plan,expires_at&user_id=eq.' + encodeURIComponent(userId) + '&limit=1', userAuth);
+    const subU = await getJsonStatus('yovia_subscriptions?select=plan,expires_at,period,activated_at&user_id=eq.' + encodeURIComponent(userId) + '&limit=1', userAuth);
     if (Array.isArray(subU.body) && subU.body.length) sub = subU;
   }
   const subRow = (Array.isArray(sub.body) && sub.body[0]) ? sub.body[0] : null;
@@ -99,13 +117,19 @@ async function getPlanLimit(userId, userAuth) {
   if (!plan) plan = 'free';
   const pl = await getJsonStatus('plans?select=daily_messages&code=eq.' + encodeURIComponent(plan) + '&limit=1', userAuth);
   const fromTable = (Array.isArray(pl.body) && pl.body[0] && pl.body[0].daily_messages) ? Number(pl.body[0].daily_messages) : null;
-  const fromMap = PLAN_LIMITS[String(plan).toLowerCase()] || null;
-  // أرقام كارت الأسعار هي المصدر لحد ما يتقرر غير كده: الرقم المنشور هو اللي المستخدم شايفه.
+  // الفترة من صف الباقة: العمود period، ولو مش موجود بنستنتجها من طول المدة المدفوعة
+  let period = (subRow && subRow.period === 'yearly') ? 'yearly' : 'monthly';
+  if (subRow && subRow.activated_at && subRow.expires_at) {
+    const span = (new Date(subRow.expires_at).getTime() - new Date(subRow.activated_at).getTime()) / 86400000;
+    if (span > 200) period = 'yearly';
+  }
+  const fromMap = limitFor(plan, period);
+  // أرقام الكروت هي المصدر: الرقم المنشور هو اللي المستخدم شايفه وبيتحسب عليه.
   // جدول الباقات بيتقرأ للتشخيص بس (table_says) عشان أي اختلاف يبان بدل ما يفضل مستخبي.
   const lim = fromMap || FALLBACK_LIM;
   const source = fromMap ? 'code-map' : 'fallback';
   return {
-    plan: String(plan).toUpperCase(), lim: lim, source: source,
+    plan: String(plan).toUpperCase(), lim: lim, source: source, period: period,
     plan_source: planSource, expires_at: expiresAt,
     table_says: (isFinite(fromTable) && fromTable > 0) ? fromTable : null,
     read_status: { profiles: prof.status, plans: pl.status, subscriptions: sub.status }
@@ -160,7 +184,7 @@ async function checkQuota(userId, userAuth) {
   let monthUsed = (st.month === month) ? st.monthUsed : 0; // شهر جديد = عدّاد شهر جديد
   if (monthUsed < used) monthUsed = used; // عدّاد الشهر بدأ بعد اليومي: منعرضش رقم أقل من النهارده
   if (used >= lim) {
-    return { ok: false, plan: plan, lim: lim, lim_set: pl.source === 'code-map', remaining: 0, used: used, month: month, month_used: monthUsed, month_limit: null, reset_at: resetAt, limit_source: pl.source, plan_source: pl.plan_source, expires_at: pl.expires_at, table_says: pl.table_says };
+    return { ok: false, plan: plan, lim: lim, lim_set: pl.source === 'code-map', remaining: 0, used: used, month: month, month_used: monthUsed, month_limit: null, reset_at: resetAt, limit_source: pl.source, period: pl.period, plan_source: pl.plan_source, expires_at: pl.expires_at, table_says: pl.table_says };
   }
   used += 1;
   monthUsed += 1;
@@ -169,7 +193,7 @@ async function checkQuota(userId, userAuth) {
     // لو الحفظ فشل منسمحش بالرسالة: من غير عدّاد مش عارفين نحسب
     return { ok: false, plan: plan, lim: lim, remaining: 0, used: used, reset_at: resetAt, error: 'quota store failed' };
   }
-  return { ok: true, plan: plan, lim: lim, lim_set: pl.source === 'code-map', remaining: Math.max(0, lim - used), used: used, month: month, month_used: monthUsed, month_limit: null, reset_at: resetAt, limit_source: pl.source, plan_source: pl.plan_source, expires_at: pl.expires_at, table_says: pl.table_says };
+  return { ok: true, plan: plan, lim: lim, lim_set: pl.source === 'code-map', remaining: Math.max(0, lim - used), used: used, month: month, month_used: monthUsed, month_limit: null, reset_at: resetAt, limit_source: pl.source, period: pl.period, plan_source: pl.plan_source, expires_at: pl.expires_at, table_says: pl.table_says };
 }
 
 // للقراءة بس، من غير خصم (شاشة الحالة / فتح المحادثة من جديد)
@@ -189,7 +213,7 @@ async function peekQuota(userId, userAuth) {
     ok: used < lim, plan: plan, lim: lim, lim_set: pl.source === 'code-map',
     remaining: Math.max(0, lim - used), used: used,
     month: month, month_used: monthUsed, month_limit: null,
-    reset_at: resetAt, limit_source: pl.source, plan_source: pl.plan_source, expires_at: pl.expires_at,
+    reset_at: resetAt, limit_source: pl.source, period: pl.period, plan_source: pl.plan_source, expires_at: pl.expires_at,
     table_says: pl.table_says, read_status: pl.read_status
   };
 }
@@ -210,4 +234,4 @@ function limitMessage(q) {
   return head + ' هيرجع تلقائيًا الساعة ' + when + ' بتوقيت القاهرة، والمحادثة دي هتشتغل تاني لوحدها. تقدر تشترك دلوقتي أو تبدأ محادثة جديدة.';
 }
 
-module.exports = { checkQuota, peekQuota, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED };
+module.exports = { checkQuota, peekQuota, limitsMap, limitFor, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED };

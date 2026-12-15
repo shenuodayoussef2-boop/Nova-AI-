@@ -2735,13 +2735,29 @@ const subscriptionPrices={
   ULTRA:{monthly:100,yearly:1000}
 };
 
-/* حدود الرسائل: الشهري والسنوي بنفس الحد بالظبط — السنوي مش غير محدود */
+/* حدود الرسائل: بتتجاب من السيرفر (api/_quota.js) عشان الكروت والعدّاد ما يختلفوش أبدًا.
+   القيم اللي تحت احتياطية بس لو الطلب فشل، وبتتكتب بنفس أرقام السيرفر. */
 const subscriptionLimits={
   FREE:{monthly:'مجانًا دائمًا',yearly:'مجانًا دائمًا'},
-  GO:{monthly:'50 رسالة يوميًا',yearly:'50 رسالة يوميًا'},
-  PRO:{monthly:'150 رسالة يوميًا',yearly:'150 رسالة يوميًا'},
+  GO:{monthly:'50 رسالة يوميًا',yearly:'400 رسالة يوميًا'},
+  PRO:{monthly:'150 رسالة يوميًا',yearly:'608 رسالة يوميًا'},
   ULTRA:{monthly:'400 رسالة يوميًا',yearly:'400 رسالة يوميًا'}
 };
+async function loadPlanLimits(){
+  try{
+    const r=await fetch('/api/plan?action=limits');
+    if(!r.ok) return;
+    const d=await r.json();
+    const L=d&&d.limits;
+    if(!L) return;
+    Object.keys(L).forEach(function(plan){
+      const row=L[plan]||{};
+      const txt=function(n){ return plan==='FREE' ? 'مجانًا دائمًا' : (n+' رسالة يوميًا'); };
+      subscriptionLimits[plan]={monthly:txt(row.monthly),yearly:txt(row.yearly)};
+    });
+    try{ updateSubscriptionUI(); }catch(e){}
+  }catch(e){}
+}
 
 /* ←←← حط أرقام محافظك هنا (بدل 01XXXXXXXXXX) */
 const subscriptionPaymentNumbers={
@@ -3138,6 +3154,7 @@ function init(){
 
   /* Subscriptions */
   initSubscriptions();
+  try{ loadPlanLimits(); }catch(e){}
   refreshCurrentPlan();
 
   /* Settings */

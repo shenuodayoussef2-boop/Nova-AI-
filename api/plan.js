@@ -972,6 +972,12 @@ module.exports = async function handler(req, res) {
     }
 
     // لوحة الأدمن: محمية بباسوردها، ومبتلمسش باقي المسارات
+    // حدود الرسائل لكل باقة/فترة: مصدر واحد بتقراه الكروت في الصفحة والعدّاد على السيرفر
+    if (req.method === 'GET' && req.query && req.query.action === 'limits') {
+      const q = require('./_quota');
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
+      return res.status(200).json({ limits: q.limitsMap() });
+    }
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
 
     // الربط الآمن: connect_* (لينك/حفظ/قائمة/حذف) وأدوات الشات user_tool
