@@ -2789,7 +2789,7 @@ const subscriptionLimits={
   FREE:{monthly:'مجانًا دائمًا',yearly:'مجانًا دائمًا'},
   GO:{monthly:'50 رسالة يوميًا',yearly:'400 رسالة يوميًا'},
   PRO:{monthly:'150 رسالة يوميًا',yearly:'608 رسالة يوميًا'},
-  ULTRA:{monthly:'400 رسالة يوميًا',yearly:'400 رسالة يوميًا'}
+  ULTRA:{monthly:'400 رسالة يوميًا',yearly:'رسائل غير محدودة'}
 };
 async function loadPlanLimits(){
   try{
@@ -2800,7 +2800,11 @@ async function loadPlanLimits(){
     if(!L) return;
     Object.keys(L).forEach(function(plan){
       const row=L[plan]||{};
-      const txt=function(n){ return plan==='FREE' ? 'مجانًا دائمًا' : (n+' رسالة يوميًا'); };
+      const txt=function(n){
+        if(plan==='FREE') return 'مجانًا دائمًا';
+        if(n===null||n===undefined) return 'رسائل غير محدودة';
+        return n+' رسالة يوميًا';
+      };
       subscriptionLimits[plan]={monthly:txt(row.monthly),yearly:txt(row.yearly)};
     });
     try{ updateSubscriptionUI(); }catch(e){}
@@ -2851,19 +2855,25 @@ async function loadUsageBlock(){
     if(!q) throw new Error('no quota');
     const plan=String(q.plan||'FREE').toUpperCase();
     const used=Number(q.used)||0;
-    const limSet=q.lim_set!==false && Number(q.lim)>0;
+    const unlimited=(q.unlimited===true)||(q.lim===null);
+    const limSet=!unlimited && q.lim_set!==false && Number(q.lim)>0;
     const lim=Number(q.lim)||0;
     const left=(q.remaining!=null)?Number(q.remaining):(limSet?Math.max(0,lim-used):null);
     const set=(id,txt)=>{ const e=$(id); if(e) e.textContent=txt; };
     set('#uPlan',plan);
-    if(limSet){
+    const bar=$('#uFill');
+    if(unlimited){
+      set('#uToday','استخدمت النهارده '+used+' رسالة');
+      set('#uLeft','الباقة دي مفيش عليها حد يومي — رسايل غير محدودة');
+      if(bar) bar.parentElement.style.display='none';
+    }else if(limSet){
       set('#uToday','استخدمت النهارده '+used+' من '+lim+' رسالة');
       set('#uLeft','فاضل لك '+left+' رسالة');
-      const f=$('#uFill'); if(f) f.style.width=Math.max(0,Math.min(100,Math.round(used/lim*100)))+'%';
+      const f=$('#uFill'); if(f){ f.parentElement.style.display=''; f.style.width=Math.max(0,Math.min(100,Math.round(used/lim*100)))+'%'; }
     }else{
       set('#uToday','استخدمت النهارده '+used+' رسالة');
       set('#uLeft','الحد اليومي للباقة دي مش محدد في الكود');
-      const f=$('#uFill'); if(f) f.style.width='0%';
+      const f=$('#uFill'); if(f){ f.parentElement.style.display=''; f.style.width='0%'; }
     }
     const mUsed=Number(q.month_used)||0;
     const mLim=(q.month_limit!=null)?Number(q.month_limit):null;

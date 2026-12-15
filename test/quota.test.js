@@ -109,7 +109,10 @@ globalThis.fetch = async (url, opts = {}) => {
   assert.strictEqual(q.limitFor('go','yearly'), 400); n++;
   assert.strictEqual(q.limitFor('pro','monthly'), 150); n++;
   assert.strictEqual(q.limitFor('pro','yearly'), 608, 'PRO سنوي 608 زي ما اتأكد'); n++;
-  assert.strictEqual(q.limitFor('ultra','yearly'), 400); n++;
+  assert.strictEqual(q.limitFor('ultra','monthly'), 400); n++;
+  assert.strictEqual(q.limitFor('ultra','yearly'), null, 'ULTRA سنوي مفتوح مش رقم كبير'); n++;
+  assert.strictEqual(q.isUnlimited('ultra','yearly'), true); n++;
+  assert.strictEqual(q.isUnlimited('ultra','monthly'), false); n++;
   assert.strictEqual(q.limitFor('free','yearly'), 20); n++;
   const lm = q.limitsMap();
   assert.strictEqual(lm.PRO.yearly, 608); n++;
@@ -126,6 +129,24 @@ globalThis.fetch = async (url, opts = {}) => {
   const pm = await q.checkQuota('u9');
   assert.strictEqual(pm.lim, 150, 'PRO شهري 150'); n++;
   assert.strictEqual(pm.period, 'monthly'); n++;
+
+  // ULTRA سنوي: مفيش حد خالص — 450 رسالة في نفس اليوم كلها بتعدي
+  store = {}; plan = 'free';
+  subRow = { plan: 'ULTRA', period: 'yearly', activated_at: new Date(nowMs - 5 * 86400000).toISOString(), expires_at: new Date(nowMs + 360 * 86400000).toISOString() };
+  let blockedAt = 0;
+  for (let i = 1; i <= 450; i++) {
+    const r = await q.checkQuota('u10');
+    if (!r.ok) { blockedAt = i; break; }
+    if (r.lim !== null || r.unlimited !== true) { blockedAt = -i; break; }
+  }
+  assert.strictEqual(blockedAt, 0, 'ULTRA سنوي عدّى 450 رسالة من غير قفل'); n++;
+  const uPeek = await q.peekQuota('u10');
+  assert.strictEqual(uPeek.ok, true); n++;
+  assert.strictEqual(uPeek.unlimited, true); n++;
+  assert.strictEqual(uPeek.lim, null, 'مفيش رقم مخترع للحد'); n++;
+  assert.strictEqual(uPeek.remaining, null); n++;
+  assert.strictEqual(uPeek.used, 450, 'العدّاد بيسجل الاستخدام حتى من غير حد'); n++;
+  assert.strictEqual(q.limitsMap().ULTRA.yearly, null); n++;
 
   console.log('quota: ' + n + ' cases passed');
 })().catch(e => { console.error('FAIL', e && e.message); process.exit(1); });
