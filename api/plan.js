@@ -246,9 +246,6 @@ async function handleRequest(req, res, user) {
     }
   } catch (e) {}
 
-  const pending = await sbRest('/yovia_activation_requests?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.pending&select=id');
-  if (pending.data && pending.data[0]) return res.status(409).json({ error: 'عندك طلب مستني المراجعة بالفعل، استنى شوية' });
-
   const cfg = await sbRest('/yovia_plans_cfg?id=eq.' + plan + '&select=monthly_price,yearly_price');
   const cfgRow = cfg.data && cfg.data[0];
   // السعر بيدفع عن المدة الجديدة بس، مش عن الأيام المضافة
@@ -285,6 +282,11 @@ async function handleRequest(req, res, user) {
       return res.status(400).json({ error: receiptCheck.reason || 'صورة التحويل مش مقبولة. ارفع صورة تانية.', receipt_rejected: true });
     }
   }
+
+  // الترتيب: فحص الصورة الأول عشان المستخدم يعرف السبب الحقيقي (صورة غلط/مستخدمة قبل كده)
+  // بدل ما يتقاله "عندك طلب مستني" وهو أصلاً باعت صورة مرفوضة
+  const pending = await sbRest('/yovia_activation_requests?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.pending&select=id');
+  if (pending.data && pending.data[0]) return res.status(409).json({ error: 'عندك طلب مستني المراجعة بالفعل، استنى شوية' });
 
   const text = '🛎️ طلب تفعيل جديد في يوفيا\n'
     + 'الباقة: ' + plan + ' (' + (days === 365 ? 'سنة' : 'شهر') + ')\n'
