@@ -659,6 +659,16 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 .subs-code-row input{flex:1;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-sm);color:var(--text);padding:10px 12px;font-family:'JetBrains Mono',monospace;font-size:14px;letter-spacing:1px;min-width:0}
 .subs-code-row input:focus{outline:none;border-color:var(--brand-a)}
 .subs-current{font-size:12px;color:var(--ok);margin:10px 0 0}
+/* استخدامك: رقم حقيقي من عدّاد السيرفر، ومفيش رقم مخترع لو الحد مش معرّف */
+.subs-usage{background:var(--bg-soft,#141926);border:1px solid var(--border,#252b3d);border-radius:14px;padding:14px 16px;margin:0 0 14px;display:none}
+.subs-usage.show{display:block}
+.subs-usage h4{font-size:13px;margin:0 0 10px;color:var(--text-dim,#9aa3b8);font-weight:600}
+.subs-usage .u-plan{display:inline-block;font-size:11px;padding:2px 10px;border-radius:10px;background:rgba(108,140,255,.16);color:#9fb4ff;margin-inline-start:6px}
+.subs-usage .u-bar{height:8px;border-radius:6px;background:rgba(255,255,255,.08);overflow:hidden;margin:10px 0 8px}
+.subs-usage .u-fill{height:100%;border-radius:6px;background:linear-gradient(90deg,#4d9e7a,#6c8cff);transition:width .3s}
+.subs-usage .u-line{font-size:12.5px;color:var(--text-dim,#9aa3b8);margin:4px 0;line-height:1.7}
+.subs-usage .u-line b{color:var(--text,#e8edf8);font-weight:600}
+.subs-usage .u-muted{font-size:11.5px;opacity:.75}
 </style>
 
 <!-- Subscriptions Modal -->
@@ -671,6 +681,14 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       </button>
     </div>
     <p class="subs-intro">اختر الباقة المناسبة لك واستمتع بحدود استخدام ومزايا أكبر.</p>
+    <div class="subs-usage" id="subsUsage">
+      <h4>استخدامك <span class="u-plan" id="uPlan">FREE</span></h4>
+      <div class="u-bar"><div class="u-fill" id="uFill" style="width:0%"></div></div>
+      <p class="u-line" id="uToday"></p>
+      <p class="u-line" id="uLeft"></p>
+      <p class="u-line u-muted" id="uMonth"></p>
+      <p class="u-line u-muted" id="uReset"></p>
+    </div>
     <p class="subs-current" id="subsCurrent" style="display:none"></p>
     <div class="subs-period" aria-label="مدة الاشتراك">
       <button type="button" class="active" data-period="monthly">شهري</button>
@@ -2751,12 +2769,53 @@ function updateSubscriptionUI(){
   $$('.subs-period button').forEach(b=>b.classList.toggle('active',b.dataset.period===selectedSubscriptionPeriod));
   $$('.subs-methods button').forEach(b=>b.classList.toggle('active',b.dataset.method===selectedSubscriptionMethod));
 }
+// استخدامك الحقيقي: من نفس عدّاد السيرفر اللي بيحسب الحد اليومي (قراءة بس، مش بتخصم رسالة)
+async function loadUsageBlock(){
+  const box=$('#subsUsage'); if(!box) return;
+  try{
+    const t=await getYoviaAccessToken();
+    if(!t){ box.classList.remove('show'); return; }
+    const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({mode:'agent',action:'quota'})});
+    if(!r.ok) throw new Error('read failed');
+    const d=await r.json();
+    const q=(d&&d.quota)||null;
+    if(!q) throw new Error('no quota');
+    const plan=String(q.plan||'FREE').toUpperCase();
+    const used=Number(q.used)||0;
+    const limSet=q.lim_set!==false && Number(q.lim)>0;
+    const lim=Number(q.lim)||0;
+    const left=(q.remaining!=null)?Number(q.remaining):(limSet?Math.max(0,lim-used):null);
+    const set=(id,txt)=>{ const e=$(id); if(e) e.textContent=txt; };
+    set('#uPlan',plan);
+    if(limSet){
+      set('#uToday','استخدمت النهارده '+used+' من '+lim+' رسالة');
+      set('#uLeft','فاضل لك '+left+' رسالة');
+      const f=$('#uFill'); if(f) f.style.width=Math.max(0,Math.min(100,Math.round(used/lim*100)))+'%';
+    }else{
+      set('#uToday','استخدمت النهارده '+used+' رسالة');
+      set('#uLeft','الحد اليومي للباقة دي مش محدد في الكود');
+      const f=$('#uFill'); if(f) f.style.width='0%';
+    }
+    const mUsed=Number(q.month_used)||0;
+    const mLim=(q.month_limit!=null)?Number(q.month_limit):null;
+    set('#uMonth','الشهر ده: '+mUsed+' رسالة'+(mLim?(' من '+mLim):' — مفيش حد شهري محدد'));
+    if(q.reset_at){
+      let when='';
+      try{ when=new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'}).format(new Date(q.reset_at)); }catch(e){}
+      set('#uReset',when?('العدّاد بيرجع زي ما كان الساعة '+when+' بتوقيت القاهرة'):'');
+    }else set('#uReset','');
+    box.classList.add('show');
+  }catch(e){
+    box.classList.remove('show');
+  }
+}
 function openSubscriptions(){
   selectedSubscriptionPlan='FREE';
   selectedSubscriptionPeriod='monthly';
   selectedSubscriptionMethod='vodafone';
   updateSubscriptionUI();
   $('#subscriptionsModal').classList.add('show');
+  try{ loadUsageBlock(); }catch(e){}
 }
 function closeSubscriptions(){$('#subscriptionsModal').classList.remove('show');}
 
