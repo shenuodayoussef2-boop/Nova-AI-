@@ -205,11 +205,32 @@ async function handleRequest(req, res, user) {
     }
   } catch (e) {}
 
+  // فحص الصورة: بنرفض الغلط الواضح بس، والباقي بيروح للمالك مع اللي اتقري من الصورة
+  let receiptCheck = null;
+  if (receiptBuf) {
+    try {
+      const rc = require('./_receipt');
+      receiptCheck = await rc.judge({ buffer: receiptBuf, mime: receiptMime, price: amount, userId: user.id });
+    } catch (e) {
+      receiptCheck = { ok: true, checked: false, uncertain: true, note: 'الفحص التلقائي للصورة مامشاش دلوقتي — راجع الصورة بنفسك.' };
+    }
+    if (receiptCheck && receiptCheck.ok === false) {
+      return res.status(400).json({ error: receiptCheck.reason || 'صورة التحويل مش مقبولة. ارفع صورة تانية.', receipt_rejected: true });
+    }
+  }
+
   const text = '🛎️ طلب تفعيل جديد في يوفيا\n'
     + 'الباقة: ' + plan + ' (' + (days === 365 ? 'سنة' : 'شهر') + ')\n'
     + 'المبلغ المفروض يكون اتحوّل: ' + (amount != null ? amount + ' جنيه' : 'غير معروف') + '\n'
     + 'رقم المحفظة المحوّل منها: ' + wallet + '\n'
-    + 'الإيميل: ' + (user.email || 'مش معروف');
+    + 'الإيميل: ' + (user.email || 'مش معروف')
+    + (receiptCheck ? ('\n\n🧾 فحص صورة التحويل: ' + (receiptCheck.checked === false ? 'مافيش فحص' : (receiptCheck.uncertain ? 'مش متأكد' : 'تمام'))
+        + (receiptCheck.fields ? ('\nالمبلغ: ' + (receiptCheck.fields.amount != null ? receiptCheck.fields.amount + ' جنيه' : 'مش مقروء')
+          + '\nالتاريخ: ' + (receiptCheck.fields.date || 'مش مقروء') + (receiptCheck.fields.time ? (' ' + receiptCheck.fields.time) : '')
+          + '\nالمحوّل من: ' + (receiptCheck.fields.from || 'مش مقروء')
+          + '\nالمستلم: ' + (receiptCheck.fields.to || 'مش مقروء')
+          + '\nالمحفظة: ' + (receiptCheck.fields.wallet || 'مش مقروء')) : '')
+        + '\n' + (receiptCheck.note || '')) : '\n\n🧾 مفيش صورة تحويل مرفقة.');
   const kb = { inline_keyboard: [[
     { text: '✅ قبول', callback_data: 'a:' + reqRow.id },
     { text: '❌ رفض', callback_data: 'r:' + reqRow.id }
