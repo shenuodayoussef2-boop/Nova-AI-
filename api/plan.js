@@ -73,6 +73,45 @@ async function tgPhoto(chatId, buffer, mime, caption, replyMarkup) {
   } catch (e) { tgLastError = 'TG_NETWORK'; return false; }
 }
 
+// ---------- الباقة السابقة: أيام مدفوعة بتتحفظ بدل ما تضيع لما يغيّر باقته ----------
+const PREV_KEY = 'sys_prev_plan';
+async function readPrev(userId) {
+  try {
+    const r = await sbRest('/user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.' + PREV_KEY + '&select=value&limit=1');
+    const row = Array.isArray(r.data) ? r.data[0] : null;
+    if (!row) return null;
+    const o = JSON.parse(String(row.value || '{}'));
+    return (o && o.plan) ? o : null;
+  } catch (e) { return null; }
+}
+async function writePrev(userId, obj) {
+  try {
+    const r = await sbRest('/user_memory?on_conflict=user_id,key', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+      body: JSON.stringify({ user_id: userId, key: PREV_KEY, value: JSON.stringify(obj), updated_at: new Date().toISOString() })
+    });
+    return r.ok;
+  } catch (e) { return false; }
+}
+async function clearPrev(userId) {
+  try { await sbRest('/user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.' + PREV_KEY, { method: 'DELETE' }); } catch (e) {}
+}
+// الأيام المحفوظة بتعدّي مع الوقت: بعد تاريخ انتهائها بتخلص، وبنقولها صريحة
+function prevStatus(prev) {
+  if (!prev || !prev.plan) return null;
+  const untilMs = prev.until ? new Date(prev.until).getTime() : 0;
+  const leftMs = untilMs ? (untilMs - Date.now()) : 0;
+  const days = leftMs > 0 ? Math.ceil(leftMs / 86400000) : 0;
+  return {
+    plan: String(prev.plan).toUpperCase(),
+    period: prev.period === 'yearly' ? 'yearly' : 'monthly',
+    days_left: days,
+    until: prev.until || null,
+    expired: days <= 0
+  };
+}
+
 async function handleGet(req, res, user) {
   if (!user) return res.status(200).json({ plan: 'FREE' });
   let r = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(user.id) + '&select=plan,expires_at,period,activated_at');
@@ -89,7 +128,17 @@ async function handleGet(req, res, user) {
   if (row.expires_at && new Date(row.expires_at) < new Date()) {
     return res.status(200).json({ plan: 'FREE', expired: true, expires_at: row.expires_at, period: period });
   }
-  return res.status(200).json({ plan: row.plan, expires_at: row.expires_at, period: period });
+  // الباقة السابقة: بنرجّعها مع الحالة، وبنمسحها لو بقت هي نفس الباقة الشغالة
+  let previous = null;
+  const prev = await readPrev(user.id);
+  if (prev) {
+    if (String(prev.plan).toUpperCase() === String(row.plan).toUpperCase()) {
+      await clearPrev(user.id); // الطلب ما اتنفذش أو رجع لنفس الباقة: مفيش "سابقة"
+    } else {
+      previous = prevStatus(prev);
+    }
+  }
+  return res.status(200).json({ plan: row.plan, expires_at: row.expires_at, period: period, previous: previous });
 }
 
 // التفعيل بالكود (زي ما هو)
@@ -179,6 +228,24 @@ async function handleRequest(req, res, user) {
   } catch (e) {}
   const days = periodDays + leftover;
 
+  // لو بيغيّر الباقة نفسها: بنحفظ أيام باقته الحالية قبل ما تتحول
+  try {
+    const cur2 = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(user.id) + '&select=plan,expires_at,period&limit=1');
+    const row2 = Array.isArray(cur2.data) ? cur2.data[0] : null;
+    if (row2 && row2.plan && String(row2.plan).toUpperCase() !== plan && row2.expires_at) {
+      const left2 = Math.ceil((new Date(row2.expires_at).getTime() - Date.now()) / 86400000);
+      if (left2 > 0) {
+        await writePrev(user.id, {
+          plan: String(row2.plan).toUpperCase(),
+          period: row2.period === 'yearly' ? 'yearly' : 'monthly',
+          days: left2,
+          until: row2.expires_at,
+          saved_at: new Date().toISOString()
+        });
+      }
+    }
+  } catch (e) {}
+
   const pending = await sbRest('/yovia_activation_requests?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.pending&select=id');
   if (pending.data && pending.data[0]) return res.status(409).json({ error: 'عندك طلب مستني المراجعة بالفعل، استنى شوية' });
 
@@ -250,6 +317,42 @@ async function handleRequest(req, res, user) {
   }
 
   return res.status(200).json({ id: reqRow.id, status: 'pending' });
+}
+
+// الرجوع لباقة سابقة: أيام مدفوعة بالفعل، مفيش دفع جديد ومفيش زيادة عليها
+async function handleSwitchBack(req, res, user) {
+  if (!user) return res.status(401).json({ error: 'سجّل الدخول الأول' });
+  const prev = await readPrev(user.id);
+  const st = prevStatus(prev);
+  if (!st) return res.status(404).json({ error: 'مفيش باقة سابقة محفوظة.' });
+  if (st.expired || st.days_left <= 0) {
+    await clearPrev(user.id);
+    return res.status(400).json({ error: 'الأيام اللي كانت محفوظة من الباقة دي خلصت.' });
+  }
+  const cur = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(user.id) + '&select=plan,expires_at,period&limit=1');
+  const row = Array.isArray(cur.data) ? cur.data[0] : null;
+  const now = new Date();
+  const expires = new Date(now.getTime() + st.days_left * 86400000);
+  // باقته الحالية بتتحفظ بدورها، فالتنقل بين الباقتين بيبقى ممكن في الاتجاهين
+  if (row && row.plan && row.expires_at) {
+    const left = Math.ceil((new Date(row.expires_at).getTime() - now.getTime()) / 86400000);
+    if (left > 0) {
+      await writePrev(user.id, {
+        plan: String(row.plan).toUpperCase(),
+        period: row.period === 'yearly' ? 'yearly' : 'monthly',
+        days: left,
+        until: row.expires_at,
+        saved_at: now.toISOString()
+      });
+    }
+  }
+  const upd = await sbRest('/yovia_subscriptions', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify({ user_id: user.id, plan: st.plan, period: st.period, activated_at: now.toISOString(), expires_at: expires.toISOString() })
+  });
+  if (!upd.ok) return res.status(500).json({ error: 'مقدرتش أرجع الباقة دلوقتي، جرب تاني.' });
+  return res.status(200).json({ ok: true, plan: st.plan, period: st.period, days_left: st.days_left, expires_at: expires.toISOString() });
 }
 
 // المستخدم بيسأل عن حالة طلبه (الواجهة بتنده كل كام ثانية)
@@ -1062,6 +1165,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET') return await handleGet(req, res, user);
     if (req.method === 'POST') {
       if (req.body && req.body.action === 'request') return await handleRequest(req, res, user);
+      if (req.body && req.body.action === 'switch_back') return await handleSwitchBack(req, res, user);
       return await handlePost(req, res, user);
     }
     return res.status(405).json({ error: 'Method not allowed' });

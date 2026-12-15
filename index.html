@@ -699,6 +699,11 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       <p class="u-line u-muted" id="uExpiry"></p>
       <p class="u-line u-muted" id="uReset"></p>
     </div>
+    <div class="subs-usage" id="prevPlanBox">
+      <h4>باقتك السابقة</h4>
+      <p class="u-line" id="prevLine"></p>
+      <button class="btn" id="prevBackBtn" type="button" style="width:100%;margin-top:8px">ارجع للباقة دي</button>
+    </div>
     <p class="subs-current" id="subsCurrent" style="display:none"></p>
     <div class="subs-period" aria-label="مدة الاشتراك">
       <button type="button" class="active" data-period="monthly">شهري</button>
@@ -2926,6 +2931,8 @@ async function refreshCurrentPlan(){
     window.yoviaCurrentPlan=d.plan||'FREE';
     window.yoviaCurrentPeriod=(d.period==='yearly')?'yearly':'monthly';
     window.yoviaCurrentExpiry=d.expires_at||null;
+    window.yoviaPrevious=d.previous||null;
+    try{ renderPrevPlan(); }catch(e){}
     const p=$('#userMode');if(p)p.textContent='باقة '+window.yoviaCurrentPlan;
     const cur=$('#subsCurrent');
     if(cur){
@@ -2944,6 +2951,46 @@ async function refreshCurrentPlan(){
 /* ---------- تأكيد التبديل وشاشة الدفع ---------- */
 let pendingPurchase=null;
 let payReceiptData=null;
+
+function renderPrevPlan(){
+  const box=$('#prevPlanBox'), line=$('#prevLine'), btn=$('#prevBackBtn');
+  if(!box) return;
+  const p=window.yoviaPrevious;
+  if(!p){ box.classList.remove('show'); return; }
+  const per=p.period==='yearly'?'سنوي':'شهري';
+  if(p.expired || !(p.days_left>0)){
+    if(line) line.innerHTML='الأيام اللي كانت محفوظة من باقة <b>'+p.plan+' '+per+'</b> خلصت. مفيش أيام متبقية ترجع لها.';
+    if(btn) btn.style.display='none';
+  }else{
+    let until='';
+    try{ if(p.until) until=new Date(p.until).toLocaleDateString('ar-EG'); }catch(e){}
+    if(line) line.innerHTML='باقة <b>'+p.plan+' '+per+'</b> — محتفظين لك بـ <b>'+p.days_left+' يوم</b>'+(until?(' لحد '+until):'')+'. الرجوع مش بيكلفك حاجة، الأيام دي مدفوعة بالفعل.';
+    if(btn) btn.style.display='';
+  }
+  box.classList.add('show');
+}
+async function switchBack(){
+  const btn=$('#prevBackBtn');
+  if(btn){ btn.disabled=true; btn.textContent='بيرجع…'; }
+  try{
+    const t=await getYoviaAccessToken();
+    if(!t) throw new Error('سجّل دخولك الأول.');
+    const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({action:'switch_back'})});
+    const d=await r.json().catch(function(){return{};});
+    if(!r.ok) throw new Error(d.error||'مقدرتش أرجع الباقة دلوقتي.');
+    toast('رجعت لباقة '+d.plan+' — '+d.days_left+' يوم');
+    window.yoviaCurrentPlan=d.plan;
+    window.yoviaCurrentPeriod=d.period;
+    window.yoviaCurrentExpiry=d.expires_at;
+    try{ refreshCurrentPlan(); }catch(e){}
+    try{ loadUsageBlock(); }catch(e){}
+    try{ updateSubscriptionUI(); }catch(e){}
+  }catch(err){
+    toast((err&&err.message)||'حصل خطأ، جرب تاني',true);
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent='ارجع للباقة دي'; }
+  }
+}
 
 function openSwitchConfirm(){
   const p=pendingPurchase; if(!p) return;
@@ -3094,6 +3141,7 @@ function initSubscriptions(){
     if(nm) nm.textContent=data?'الصورة جاهزة ✓':'مقدرتش أقرا الصورة، جرب صورة تانية';
   });
   if($('#paySubmit')) $('#paySubmit').addEventListener('click',submitPlanRequest);
+  if($('#prevBackBtn')) $('#prevBackBtn').addEventListener('click',switchBack);
   ['switchConfirmModal','payModal'].forEach(id=>{
     const m=document.getElementById(id);
     if(m) m.addEventListener('click',e=>{ if(e.target===m) m.classList.remove('show'); });
