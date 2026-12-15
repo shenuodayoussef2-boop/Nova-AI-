@@ -131,15 +131,28 @@ async function handleRequest(req, res, user) {
   const wallet = String((req.body && req.body.wallet_number) || '').replace(/\s/g, '');
   if (!/^01\d{9}$/.test(wallet)) return res.status(400).json({ error: 'اكتب رقم المحفظة اللي حوّلت منها (11 رقم يبدأ بـ 01)' });
 
-  let days = parseInt(req.body && req.body.days, 10);
-  if (days !== 365) days = 30;
+  // الشهري والسنوي نفس الحدود بالظبط. التبديل بين شهري وسنوي على نفس الباقة مسموح،
+  // والأيام اللي فاضلة من الباقة الحالية بتتضاف في آخر المدة الجديدة بدل ما تضيع.
+  const wantYearly = String((req.body && req.body.period) || '') === 'yearly' || parseInt(req.body && req.body.days, 10) === 365;
+  const periodDays = wantYearly ? 365 : 30;
+  let leftover = 0;
+  try {
+    const cur = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(user.id) + '&select=plan,expires_at&limit=1');
+    const curRow = Array.isArray(cur.data) ? cur.data[0] : null;
+    if (curRow && curRow.expires_at) {
+      const left = Math.ceil((new Date(curRow.expires_at).getTime() - Date.now()) / 86400000);
+      if (left > 0 && left < 400) leftover = left; // نفس الباقة أو غيرها: الأيام المدفوعة بتتحفظ
+    }
+  } catch (e) {}
+  const days = periodDays + leftover;
 
   const pending = await sbRest('/yovia_activation_requests?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.pending&select=id');
   if (pending.data && pending.data[0]) return res.status(409).json({ error: 'عندك طلب مستني المراجعة بالفعل، استنى شوية' });
 
   const cfg = await sbRest('/yovia_plans_cfg?id=eq.' + plan + '&select=monthly_price,yearly_price');
   const cfgRow = cfg.data && cfg.data[0];
-  const amount = cfgRow ? (days === 365 ? cfgRow.yearly_price : cfgRow.monthly_price) : null;
+  // السعر بيدفع عن المدة الجديدة بس، مش عن الأيام المضافة
+  const amount = cfgRow ? (wantYearly ? cfgRow.yearly_price : cfgRow.monthly_price) : null;
 
   const ins = await sbRest('/yovia_activation_requests', {
     method: 'POST',

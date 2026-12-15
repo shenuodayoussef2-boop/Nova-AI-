@@ -2735,12 +2735,12 @@ const subscriptionPrices={
   ULTRA:{monthly:100,yearly:1000}
 };
 
-/* حدود الرسائل: السنوي غير محدود في ULTRA فقط */
+/* حدود الرسائل: الشهري والسنوي بنفس الحد بالظبط — السنوي مش غير محدود */
 const subscriptionLimits={
   FREE:{monthly:'مجانًا دائمًا',yearly:'مجانًا دائمًا'},
   GO:{monthly:'50 رسالة يوميًا',yearly:'50 رسالة يوميًا'},
   PRO:{monthly:'150 رسالة يوميًا',yearly:'150 رسالة يوميًا'},
-  ULTRA:{monthly:'400 رسالة يوميًا',yearly:'رسائل غير محدودة'}
+  ULTRA:{monthly:'400 رسالة يوميًا',yearly:'400 رسالة يوميًا'}
 };
 
 /* ←←← حط أرقام محافظك هنا (بدل 01XXXXXXXXXX) */
@@ -2763,7 +2763,11 @@ function updateSubscriptionUI(){
     const limitEl=card.querySelector('.subs-limit');
     if(limitEl)limitEl.textContent=subscriptionLimits[plan][selectedSubscriptionPeriod];
     const button=card.querySelector('.subs-select');
-    button.textContent=plan===(window.yoviaCurrentPlan||'FREE')?'الباقة الحالية':(plan===selectedSubscriptionPlan?'تم الاختيار':`اختيار ${plan}`);
+    const curPlan=window.yoviaCurrentPlan||'FREE';
+    const curPeriod=window.yoviaCurrentPeriod||'monthly';
+    if(plan===curPlan && selectedSubscriptionPeriod===curPeriod) button.textContent='الباقة الحالية';
+    else if(plan===curPlan) button.textContent='بدّل لـ '+(selectedSubscriptionPeriod==='yearly'?'سنوي':'شهري');
+    else button.textContent=plan===selectedSubscriptionPlan?'تم الاختيار':`اختيار ${plan}`;
   });
   const total=subscriptionPrices[selectedSubscriptionPlan][selectedSubscriptionPeriod];
   $('#subsTotal').textContent=`${total} جنيه`;
@@ -2840,6 +2844,8 @@ async function refreshCurrentPlan(){
     if(!r.ok)return;
     const d=await r.json();
     window.yoviaCurrentPlan=d.plan||'FREE';
+    window.yoviaCurrentPeriod=(d.period==='yearly')?'yearly':'monthly';
+    window.yoviaCurrentExpiry=d.expires_at||null;
     const p=$('#userMode');if(p)p.textContent='باقة '+window.yoviaCurrentPlan;
     const cur=$('#subsCurrent');
     if(cur){
@@ -2887,7 +2893,10 @@ function initSubscriptions(){
       toast('أنت على الباقة المجانية بالفعل');
       return;
     }
-    if(selectedSubscriptionPlan===(window.yoviaCurrentPlan||'FREE')){
+    const curPlan=window.yoviaCurrentPlan||'FREE';
+    const curPeriod=window.yoviaCurrentPeriod||'monthly';
+    const switching=selectedSubscriptionPlan===curPlan && selectedSubscriptionPeriod!==curPeriod;
+    if(selectedSubscriptionPlan===curPlan && selectedSubscriptionPeriod===curPeriod){
       toast('دي باقتك الحالية بالفعل');
       return;
     }
@@ -2895,7 +2904,17 @@ function initSubscriptions(){
     if(!num){toast('طريقة الدفع دي مش متاحة حاليًا، اختار محفظة موبايل');return;}
     const total=subscriptionPrices[selectedSubscriptionPlan][selectedSubscriptionPeriod];
     const period=selectedSubscriptionPeriod==='monthly'?'شهر':'سنة';
-    $('#payInstructions').innerHTML=`حوّل <b>${total} جنيه</b> على ${subscriptionMethodNames[selectedSubscriptionMethod]}: <b>${num}</b> (باقة ${selectedSubscriptionPlan} لمدة ${period}). بعد التحويل اكتب رقم المحفظة اللي حوّلت منها تحت واضغط تفعيل.`;
+    // الأيام اللي فاضلة من الباقة الحالية بتتحفظ: المدة الجديدة بتبدأ دلوقتي والأيام دي بتتضاف في الآخر
+    let leftDays=0;
+    if(window.yoviaCurrentExpiry){
+      const ms=new Date(window.yoviaCurrentExpiry).getTime()-Date.now();
+      if(ms>0) leftDays=Math.ceil(ms/86400000);
+    }
+    const keepLine=(curPlan!=='FREE' && leftDays>0)
+      ? `<br><span style="opacity:.85">المدة الجديدة بتبدأ من دلوقتي، و${leftDays} يوم فاضلين من باقتك الحالية هيتضافوا في الآخر — مش هتخسر حاجة.</span>`
+      : '';
+    const switchLine=switching?`<br><span style="opacity:.85">التبديل من ${curPeriod==='yearly'?'سنوي':'شهري'} لـ ${selectedSubscriptionPeriod==='yearly'?'سنوي':'شهري'} على نفس الباقة.</span>`:'';
+    $('#payInstructions').innerHTML=`حوّل <b>${total} جنيه</b> على ${subscriptionMethodNames[selectedSubscriptionMethod]}: <b>${num}</b> (باقة ${selectedSubscriptionPlan} لمدة ${period}). بعد التحويل اكتب رقم المحفظة اللي حوّلت منها تحت واضغط تفعيل.${switchLine}${keepLine}`;
     $('#subsActivate').style.display='block';
   });
 }
@@ -3759,7 +3778,7 @@ document.addEventListener('DOMContentLoaded',authInit);
 
     btn.disabled=true;
     try{
-      var r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({action:'request',plan:plan,wallet_number:num,days:days})});
+      var r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({action:'request',plan:plan,wallet_number:num,days:days,period:(days===365?'yearly':'monthly')})});
       var d=await r.json().catch(function(){return{};});
       if(!r.ok){toast2(d.error||'حصل خطأ، جرب تاني',true);btn.disabled=false;return;}
 
@@ -3776,7 +3795,9 @@ document.addEventListener('DOMContentLoaded',authInit);
           if(dd.status==='approved'){
             clearInterval(poll);
             window.yoviaCurrentPlan=plan;
+            window.yoviaCurrentPeriod=(days===365?'yearly':'monthly');
             var um=document.getElementById('userMode');if(um)um.textContent='باقة '+plan;
+            try{ refreshCurrentPlan(); }catch(e){}
             toast2('تم تفعيل باقة '+plan+' بنجاح 🎉');
             waitMsg.style.display='none';
             btn.style.display='';btn.disabled=false;
