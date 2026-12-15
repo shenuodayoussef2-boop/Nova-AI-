@@ -2621,6 +2621,38 @@ async function agentChat(messages,handlers){
   handlers.onToken(out);
   handlers.onDone();
 }
+/* ---------- إشعار لما يوفيا تخلص الرد والتاب مش قدامه ---------- */
+function askNotifyPermission(){
+  // بنطلب الإذن وقت الإرسال، مش أول ما الصفحة تفتح
+  try{
+    if(!('Notification' in window)) return;
+    if(Notification.permission==='default'){ Notification.requestPermission().catch(function(){}); }
+  }catch(e){}
+}
+function firstLineOf(text){
+  const lines=String(text||'').split('\n').map(function(l){return l.replace(/[#*_`>\-]+/g,'').trim();}).filter(Boolean);
+  return (lines[0]||'رد يوفيا جاهز').slice(0,140);
+}
+function notifyReply(text){
+  try{
+    if(!('Notification' in window)) return false;
+    if(Notification.permission!=='granted') return false;
+    // لو التاب قدامه ومتركّز عليه: مفيش إشعار
+    if(!document.hidden && document.hasFocus()) return false;
+    const title='يوفيا';
+    const opts={body:firstLineOf(text),tag:'yovia-reply',dir:'rtl',lang:'ar',icon:'https://i.postimg.cc/1z4xZHLd/file-00000000088481f49e95910bcfdca5e0.png',data:{url:'/'}};
+    if(navigator.serviceWorker && navigator.serviceWorker.ready){
+      navigator.serviceWorker.ready.then(function(reg){
+        try{ reg.showNotification(title,opts); }catch(e){}
+      }).catch(function(){});
+      return true;
+    }
+    const n=new Notification(title,opts);
+    n.onclick=function(){ try{ window.focus(); }catch(e){} n.close(); };
+    return true;
+  }catch(e){ return false; }
+}
+
 async function sendMessage(){
   if(isGenerating){stopGeneration();return;}
   const input=$('#input');
@@ -2653,6 +2685,7 @@ async function sendMessage(){
   scrollBottom();
 
   isGenerating=true;updateSendState();
+  try{ askNotifyPermission(); }catch(e){}
 
   const botMsgId=uid();
   const botEl=document.createElement('div');
@@ -2689,6 +2722,7 @@ async function sendMessage(){
     contentEl.innerHTML=renderMarkdown(finalText);
     ypostRenderAll(contentEl);
     yvToneFrom(finalText);
+    try{ notifyReply(finalText); }catch(e){}
     if(!botEl.querySelector('.msg-actions')){
       const body=botEl.querySelector('.msg-body');
       body.insertAdjacentHTML('beforeend',`<div class="msg-actions"><button class="msg-act" data-act="copy" title="نسخ">${ICON.copy}</button><button class="msg-act" data-act="regen" title="إعادة">${ICON.refresh}</button><button class="msg-act" data-act="like" title="إعجاب">${ICON.thumbUp}</button><button class="msg-act" data-act="dislike" title="عدم إعجاب">${ICON.thumbDown}</button></div>`);

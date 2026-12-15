@@ -104,3 +104,37 @@ self.addEventListener("fetch", (event) => {
     );
   }
 });
+
+// إشعار «يوفيا خلصت الرد»: الضغط عليه بيرجّع المستخدم للمحادثة اللي هي فيها
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil((async () => {
+    try {
+      const list = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      for (const c of list) {
+        if (c.url.indexOf(self.location.origin) === 0) {
+          try { await c.focus(); } catch (e) {}
+          return;
+        }
+      }
+      if (self.clients.openWindow) await self.clients.openWindow(target);
+    } catch (e) {}
+  })());
+});
+
+// رد جاي من السيرفر (web push) لو التاب اتقفل: بنعرضه بنفس الشكل
+self.addEventListener("push", (event) => {
+  let data = {};
+  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
+  const title = data.title || "يوفيا";
+  const body = data.body || "رد يوفيا جاهز";
+  event.waitUntil(self.registration.showNotification(title, {
+    body: String(body).slice(0, 140),
+    tag: "yovia-reply",
+    dir: "rtl",
+    lang: "ar",
+    icon: "https://i.postimg.cc/1z4xZHLd/file-00000000088481f49e95910bcfdca5e0.png",
+    data: { url: data.url || "/" }
+  }));
+});
