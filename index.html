@@ -669,6 +669,11 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 .subs-usage .u-line{font-size:12.5px;color:var(--text-dim,#9aa3b8);margin:4px 0;line-height:1.7}
 .subs-usage .u-line b{color:var(--text,#e8edf8);font-weight:600}
 .subs-usage .u-muted{font-size:11.5px;opacity:.75}
+.pay-line{font-size:13px;color:var(--text-dim,#9aa3b8);margin:0 0 8px;line-height:1.8}
+.pay-line b{color:var(--text,#e8edf8)}
+.pay-num-box{background:var(--bg-soft,#141926);border:1px solid var(--border,#252b3d);border-radius:14px;padding:14px;margin:10px 0;text-align:center}
+.pay-num-label{font-size:11.5px;color:var(--text-dim,#9aa3b8);margin-bottom:6px}
+.pay-num{font-size:26px;font-weight:700;letter-spacing:2px;direction:ltr;font-variant-numeric:tabular-nums}
 </style>
 
 <!-- Subscriptions Modal -->
@@ -747,6 +752,49 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
     <div class="subs-footer">
       <div class="subs-total">الإجمالي: <strong id="subsTotal">0 جنيه</strong></div>
       <button type="button" class="btn primary" id="continueSubscription">متابعة الاشتراك</button>
+    </div>
+  </div>
+</div>
+
+<!-- تأكيد التبديل بين الشهري والسنوي -->
+<div class="modal-backdrop" id="switchConfirmModal">
+  <div class="modal" style="max-width:480px">
+    <div class="modal-head"><h3>تأكيد التبديل</h3><button class="icon-btn" id="switchCancel" type="button" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div style="padding:16px 18px 18px">
+      <p class="pay-line" id="switchLine1"></p>
+      <p class="pay-line" id="switchLine2"></p>
+      <p class="pay-line" id="switchLine3"></p>
+      <p class="pay-line" id="switchLine4"></p>
+      <div style="display:flex;gap:10px;margin-top:14px">
+        <button class="btn primary" id="switchConfirmBtn" type="button" style="flex:1">تمام، كمّل</button>
+        <button class="btn" id="switchBackBtn" type="button" style="flex:1">رجوع</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- شاشة الدفع والتحويل -->
+<div class="modal-backdrop" id="payModal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head"><h3>الدفع والتحويل</h3><button class="icon-btn" id="payClose" type="button" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div style="padding:16px 18px 18px">
+      <p class="pay-line" id="payPlanLine"></p>
+      <p class="pay-line" id="payLimitLine"></p>
+      <p class="pay-line" id="payAmountLine"></p>
+      <div class="pay-num-box">
+        <div class="pay-num-label">حوّل على الرقم ده</div>
+        <div class="pay-num" id="payNumber">—</div>
+        <button class="btn" id="payCopyBtn" type="button" style="width:100%;margin-top:8px">انسخ الرقم</button>
+      </div>
+      <p class="pay-line" id="payKeepLine"></p>
+      <label class="pay-line" for="payWallet" style="display:block;margin-top:12px">اكتب رقم المحفظة اللي حوّلت منها</label>
+      <input type="tel" id="payWallet" placeholder="01xxxxxxxxx" dir="ltr" maxlength="11" autocomplete="off" style="width:100%;padding:11px 12px;border-radius:12px;border:1px solid var(--border);background:var(--bg-soft,#141926);color:inherit;font-family:inherit;font-size:15px" />
+      <label class="pay-line" for="payReceipt" style="display:block;margin-top:12px">ارفع صورة التحويل</label>
+      <input type="file" id="payReceipt" accept="image/*" style="width:100%;font-family:inherit;font-size:13px" />
+      <p class="pay-line" id="payReceiptName" style="opacity:.75"></p>
+      <p class="pay-line" id="payState" style="min-height:18px"></p>
+      <button class="btn primary" id="paySubmit" type="button" style="width:100%;margin-top:6px">بعّت الطلب للمراجعة</button>
+      <p class="pay-line" style="opacity:.7;margin-top:10px">مفيش حاجة بتتفعل لوحدها. الطلب بيروح للمراجعة مع صورة التحويل، والباقة بتتفعل بعد الموافقة.</p>
     </div>
   </div>
 </div>
@@ -2877,6 +2925,112 @@ async function refreshCurrentPlan(){
   }catch(e){}
 }
 
+/* ---------- تأكيد التبديل وشاشة الدفع ---------- */
+let pendingPurchase=null;
+let payReceiptData=null;
+
+function openSwitchConfirm(){
+  const p=pendingPurchase; if(!p) return;
+  const per=(v)=>v==='yearly'?'سنوي':'شهري';
+  const set=(id,t)=>{const e=$(id); if(e) e.innerHTML=t;};
+  set('#switchLine1','هتنتقل من باقة <b>'+p.fromPlan+' '+per(p.fromPeriod)+'</b> إلى باقة <b>'+p.plan+' '+per(p.period)+'</b>.');
+  set('#switchLine2','السعر اللي هتدفعه: <b>'+p.price+' جنيه</b>'+(p.period==='yearly'?' للسنة':' للشهر')+'.');
+  set('#switchLine3','حد الرسايل في الباقة الجديدة: <b>'+p.limit+'</b>.');
+  set('#switchLine4', p.leftDays>0
+    ? ('فاضل من باقتك الحالية <b>'+p.leftDays+' يوم</b>. المدة الجديدة بتبدأ من دلوقتي، والأيام دي بتتضاف في آخرها — <b>مش هتخسر أي يوم دفعت فيه</b>.')
+    : 'مفيش أيام فاضلة من باقتك الحالية.');
+  $('#switchConfirmModal').classList.add('show');
+}
+function openPayScreen(){
+  const p=pendingPurchase; if(!p) return;
+  const num=subscriptionPaymentNumbers[p.method]||'';
+  const set=(id,t)=>{const e=$(id); if(e) e.innerHTML=t;};
+  const per=p.period==='yearly'?'سنوي':'شهري';
+  set('#payPlanLine','الباقة: <b>'+p.plan+' '+per+'</b>');
+  set('#payLimitLine','حد الرسايل: <b>'+p.limit+'</b>');
+  set('#payAmountLine','المبلغ: <b>'+p.price+' جنيه</b> — على '+subscriptionMethodNames[p.method]);
+  const n=$('#payNumber'); if(n) n.textContent=num||'—';
+  const keep=$('#payKeepLine');
+  if(keep) keep.innerHTML=(p.fromPlan!=='FREE'&&p.leftDays>0)
+    ? ('وفاضل من باقتك الحالية <b>'+p.leftDays+' يوم</b> هتتضاف في آخر المدة الجديدة.')
+    : '';
+  const st=$('#payState'); if(st){ st.textContent=''; st.style.color=''; }
+  const nm=$('#payReceiptName'); if(nm) nm.textContent='';
+  const w=$('#payWallet'); if(w) w.value='';
+  const rc=$('#payReceipt'); if(rc) rc.value='';
+  payReceiptData=null;
+  $('#payModal').classList.add('show');
+}
+function readReceiptFile(file){
+  // بنصغّر الصورة قبل الرفع: سكرين شوت الموبايل كبير، والطلب ليه حد حجم
+  return new Promise(function(resolve){
+    try{
+      const img=new Image();
+      const url=URL.createObjectURL(file);
+      img.onload=function(){
+        try{
+          const max=1280;
+          let w=img.width,h=img.height;
+          if(w>max||h>max){ const r=Math.min(max/w,max/h); w=Math.round(w*r); h=Math.round(h*r); }
+          const c=document.createElement('canvas'); c.width=w; c.height=h;
+          c.getContext('2d').drawImage(img,0,0,w,h);
+          URL.revokeObjectURL(url);
+          resolve(c.toDataURL('image/jpeg',0.82));
+        }catch(e){ URL.revokeObjectURL(url); resolve(null); }
+      };
+      img.onerror=function(){ URL.revokeObjectURL(url); resolve(null); };
+      img.src=url;
+    }catch(e){ resolve(null); }
+  });
+}
+async function submitPlanRequest(){
+  const p=pendingPurchase; if(!p) return;
+  const st=$('#payState'), btn=$('#paySubmit');
+  const wallet=($('#payWallet')&&$('#payWallet').value||'').replace(/\s/g,'');
+  const transfer=subscriptionPaymentNumbers[p.method]||'';
+  const say=(t,bad)=>{ if(!st) return; st.textContent=t; st.style.color=bad?'#ff9b9b':'#8fd3ae'; };
+  if(!/^01\d{9}$/.test(wallet)){ say('اكتب رقم المحفظة اللي حوّلت منها (11 رقم يبدأ بـ 01)',true); return; }
+  if(transfer && wallet===transfer){ say('الرقم ده هو رقم التحويل نفسه. اكتب رقم المحفظة اللي أنت حوّلت منها، وارفع صورة التحويل.',true); return; }
+  if(!payReceiptData){ say('ارفع صورة التحويل الأول عشان نقدر نراجع الطلب.',true); return; }
+  if(btn){ btn.disabled=true; btn.textContent='بيتبعت…'; }
+  try{
+    const t=await getYoviaAccessToken();
+    if(!t) throw new Error('سجّل دخولك الأول عشان تفعّل الباقة.');
+    const days=p.period==='yearly'?365:30;
+    const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({action:'request',plan:p.plan,wallet_number:wallet,days:days,period:p.period,receipt:payReceiptData})});
+    const d=await r.json().catch(function(){return{};});
+    if(!r.ok) throw new Error(d.error||'مش قادر أبعت الطلب دلوقتي، جرب تاني.');
+    say('وصل الطلب ✅ مع صورة التحويل. الباقة بتتفعل بعد الموافقة، والصفحة هتتحدث لوحدها.',false);
+    const id=d.id;
+    let tries=0;
+    const poll=setInterval(async function(){
+      tries++;
+      try{
+        const t2=await getYoviaAccessToken(); if(!t2) return;
+        const rr=await fetch('/api/plan?action=request_status&id='+encodeURIComponent(id),{headers:{'Authorization':'Bearer '+t2}});
+        const dd=await rr.json().catch(function(){return{};});
+        if(dd.status==='approved'){
+          clearInterval(poll);
+          window.yoviaCurrentPlan=p.plan;
+          window.yoviaCurrentPeriod=p.period;
+          say('تم تفعيل باقة '+p.plan+' 🎉',false);
+          try{ refreshCurrentPlan(); }catch(e){}
+          try{ loadUsageBlock(); }catch(e){}
+          setTimeout(function(){ $('#payModal').classList.remove('show'); }, 1200);
+        } else if(dd.status==='rejected'){
+          clearInterval(poll);
+          say('الطلب اترفض. راجع صورة التحويل أو كلّم الدعم.',true);
+        }
+      }catch(e){}
+      if(tries>80) clearInterval(poll);
+    },6000);
+  }catch(err){
+    say((err&&err.message)||'حصل خطأ، جرب تاني',true);
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent='بعّت الطلب للمراجعة'; }
+  }
+}
+
 function initSubscriptions(){
   $('#subscriptionsBtn').addEventListener('click',()=>{
     openSubscriptions();
@@ -2904,6 +3058,28 @@ function initSubscriptions(){
       updateSubscriptionUI();
     });
   });
+  if($('#switchCancel')) $('#switchCancel').addEventListener('click',()=>$('#switchConfirmModal').classList.remove('show'));
+  if($('#switchBackBtn')) $('#switchBackBtn').addEventListener('click',()=>$('#switchConfirmModal').classList.remove('show'));
+  if($('#switchConfirmBtn')) $('#switchConfirmBtn').addEventListener('click',()=>{ $('#switchConfirmModal').classList.remove('show'); openPayScreen(); });
+  if($('#payClose')) $('#payClose').addEventListener('click',()=>$('#payModal').classList.remove('show'));
+  if($('#payCopyBtn')) $('#payCopyBtn').addEventListener('click',async()=>{
+    const txt=($('#payNumber')&&$('#payNumber').textContent||'').trim();
+    try{ await navigator.clipboard.writeText(txt); toast('الرقم اتنسخ'); }catch(e){ toast('انسخ الرقم من فوق',true); }
+  });
+  if($('#payReceipt')) $('#payReceipt').addEventListener('change',async(e)=>{
+    const f=e.target.files&&e.target.files[0];
+    const nm=$('#payReceiptName');
+    if(!f){ payReceiptData=null; if(nm) nm.textContent=''; return; }
+    if(nm) nm.textContent='بيتجهز…';
+    const data=await readReceiptFile(f);
+    payReceiptData=data;
+    if(nm) nm.textContent=data?'الصورة جاهزة ✓':'مقدرتش أقرا الصورة، جرب صورة تانية';
+  });
+  if($('#paySubmit')) $('#paySubmit').addEventListener('click',submitPlanRequest);
+  ['switchConfirmModal','payModal'].forEach(id=>{
+    const m=document.getElementById(id);
+    if(m) m.addEventListener('click',e=>{ if(e.target===m) m.classList.remove('show'); });
+  });
   $('#continueSubscription').addEventListener('click',()=>{
     if(selectedSubscriptionPlan==='FREE'){
       toast('أنت على الباقة المجانية بالفعل');
@@ -2918,20 +3094,25 @@ function initSubscriptions(){
     }
     const num=subscriptionPaymentNumbers[selectedSubscriptionMethod];
     if(!num){toast('طريقة الدفع دي مش متاحة حاليًا، اختار محفظة موبايل');return;}
-    const total=subscriptionPrices[selectedSubscriptionPlan][selectedSubscriptionPeriod];
-    const period=selectedSubscriptionPeriod==='monthly'?'شهر':'سنة';
     // الأيام اللي فاضلة من الباقة الحالية بتتحفظ: المدة الجديدة بتبدأ دلوقتي والأيام دي بتتضاف في الآخر
     let leftDays=0;
     if(window.yoviaCurrentExpiry){
       const ms=new Date(window.yoviaCurrentExpiry).getTime()-Date.now();
       if(ms>0) leftDays=Math.ceil(ms/86400000);
     }
-    const keepLine=(curPlan!=='FREE' && leftDays>0)
-      ? `<br><span style="opacity:.85">المدة الجديدة بتبدأ من دلوقتي، و${leftDays} يوم فاضلين من باقتك الحالية هيتضافوا في الآخر — مش هتخسر حاجة.</span>`
-      : '';
-    const switchLine=switching?`<br><span style="opacity:.85">التبديل من ${curPeriod==='yearly'?'سنوي':'شهري'} لـ ${selectedSubscriptionPeriod==='yearly'?'سنوي':'شهري'} على نفس الباقة.</span>`:'';
-    $('#payInstructions').innerHTML=`حوّل <b>${total} جنيه</b> على ${subscriptionMethodNames[selectedSubscriptionMethod]}: <b>${num}</b> (باقة ${selectedSubscriptionPlan} لمدة ${period}). بعد التحويل اكتب رقم المحفظة اللي حوّلت منها تحت واضغط تفعيل.${switchLine}${keepLine}`;
-    $('#subsActivate').style.display='block';
+    pendingPurchase={
+      plan:selectedSubscriptionPlan,
+      period:selectedSubscriptionPeriod,
+      method:selectedSubscriptionMethod,
+      price:subscriptionPrices[selectedSubscriptionPlan][selectedSubscriptionPeriod],
+      limit:subscriptionLimits[selectedSubscriptionPlan][selectedSubscriptionPeriod],
+      switching:switching,
+      fromPlan:curPlan,
+      fromPeriod:curPeriod,
+      leftDays:leftDays
+    };
+    if(switching) openSwitchConfirm();
+    else openPayScreen();
   });
 }
 

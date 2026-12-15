@@ -56,6 +56,23 @@ async function tgApi(method, payload) {
   } catch (e) { tgLastError = 'TG_NETWORK'; return null; }
 }
 
+// صورة إثبات التحويل: بتروح لتيليجرام ملزوقة بطلب التفعيل نفسه
+async function tgPhoto(chatId, buffer, mime, caption, replyMarkup) {
+  try {
+    if (typeof FormData !== 'function' || typeof Blob !== 'function') { tgLastError = 'NO_FORMDATA'; return false; }
+    const fd = new FormData();
+    fd.append('chat_id', String(chatId));
+    fd.append('caption', String(caption || '').slice(0, 1000));
+    if (replyMarkup) fd.append('reply_markup', JSON.stringify(replyMarkup));
+    fd.append('photo', new Blob([buffer], { type: mime }), 'receipt.' + (String(mime).indexOf('png') !== -1 ? 'png' : 'jpg'));
+    const r = await fetch('https://api.telegram.org/bot' + TG_TOKEN + '/sendPhoto', { method: 'POST', body: fd });
+    const d = await r.json().catch(() => null);
+    if (d && d.ok) return true;
+    tgLastError = 'TG_' + ((d && d.error_code) || 'UNKNOWN');
+    return false;
+  } catch (e) { tgLastError = 'TG_NETWORK'; return false; }
+}
+
 async function handleGet(req, res, user) {
   if (!user) return res.status(200).json({ plan: 'FREE' });
   let r = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(user.id) + '&select=plan,expires_at,period,activated_at');
@@ -81,6 +98,13 @@ async function handlePost(req, res, user) {
 
   const code = String((req.body && req.body.code) || '').trim().toUpperCase();
   if (!code) return res.status(400).json({ error: 'اكتب الكود الأول' });
+  // رقم موبايل مش كود تفعيل: ده رقم التحويل اللي بتحوّل عليه
+  if (/^01\d{9}$/.test(code.replace(/\s/g, ''))) {
+    return res.status(400).json({
+      error: 'الرقم ده هو رقم التحويل، مش كود تفعيل. حوّل المبلغ على الرقم اللي ظاهر في صفحة الباقات، وبعد التحويل ارفع صورة التحويل واضغط «بعّت الطلب للمراجعة» — والباقة بتتفعل بعد الموافقة.',
+      transfer_number: true
+    });
+  }
 
   const found = await sbRest('/yovia_activation_codes?code=eq.' + encodeURIComponent(code) + '&select=code,plan,days,max_uses,uses');
   const row = found.data && found.data[0];
@@ -167,19 +191,35 @@ async function handleRequest(req, res, user) {
   const reqRow = ins.data && ins.data[0];
   if (!ins.ok || !reqRow) return res.status(500).json({ error: 'حصل خطأ، جرب تاني' });
 
+  // صورة التحويل (اختياري في الطلب، ومطلوبة في الواجهة): بنفكها وبنبعتها مع الطلب
+  let receiptBuf = null, receiptMime = '';
+  try {
+    const raw = String((req.body && req.body.receipt) || '');
+    const m = raw.match(/^data:(image\/(?:png|jpe?g|webp));base64,([A-Za-z0-9+/=\s]+)$/);
+    if (m) {
+      const buf = Buffer.from(m[2].replace(/\s/g, ''), 'base64');
+      if (buf.length > 0 && buf.length <= 3 * 1024 * 1024) { receiptBuf = buf; receiptMime = m[1] === 'image/jpg' ? 'image/jpeg' : m[1]; }
+    }
+  } catch (e) {}
+
   const text = '🛎️ طلب تفعيل جديد في يوفيا\n'
     + 'الباقة: ' + plan + ' (' + (days === 365 ? 'سنة' : 'شهر') + ')\n'
     + 'المبلغ المفروض يكون اتحوّل: ' + (amount != null ? amount + ' جنيه' : 'غير معروف') + '\n'
     + 'رقم المحفظة المحوّل منها: ' + wallet + '\n'
     + 'الإيميل: ' + (user.email || 'مش معروف');
-  const sent = await tgApi('sendMessage', {
-    chat_id: TG_CHAT,
-    text: text,
-    reply_markup: { inline_keyboard: [[
-      { text: '✅ قبول', callback_data: 'a:' + reqRow.id },
-      { text: '❌ رفض', callback_data: 'r:' + reqRow.id }
-    ]] }
-  });
+  const kb = { inline_keyboard: [[
+    { text: '✅ قبول', callback_data: 'a:' + reqRow.id },
+    { text: '❌ رفض', callback_data: 'r:' + reqRow.id }
+  ]] };
+  let sent = null;
+  if (receiptBuf) sent = await tgPhoto(TG_CHAT, receiptBuf, receiptMime, text, kb);
+  if (!sent) {
+    sent = await tgApi('sendMessage', {
+      chat_id: TG_CHAT,
+      text: text + (receiptBuf ? '\n(صورة التحويل مش وصلت)' : '\n(مفيش صورة تحويل مرفقة)'),
+      reply_markup: kb
+    });
+  }
   if (!sent) {
     await sbRest('/yovia_activation_requests?id=eq.' + reqRow.id, { method: 'DELETE' });
     return res.status(500).json({ error: 'مش قادر أوصل الطلب دلوقتي، جرب بعد شوية', code: tgLastError || 'TG_UNKNOWN' });
