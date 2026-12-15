@@ -74,7 +74,13 @@ async function getPlanLimit(userId, userAuth) {
   // الباقة الفعلية هي اللي في yovia_subscriptions (نفس اللي شاشة الباقات بتقراه)،
   // ولما تنتهي بترجع FREE. عمود profiles.plan مش بيتحدّث عند التفعيل، فبيبقى FREE
   // لكل الناس — وده اللي كان بيخلي حساب GO يتحسبله حد FREE.
-  const sub = await getJsonStatus('yovia_subscriptions?select=plan,expires_at&user_id=eq.' + encodeURIComponent(userId) + '&limit=1', userAuth);
+  // بنقرأ الباقة بمفتاح السيرفر الأول (نفس اللي شاشة الباقات بتستخدمه)، ولو مش متاح
+  // بنقرأ بتوكن المستخدم — عشان RLS ما ترجّعش صف فاضي فنحسبه FREE غلط
+  let sub = await getJsonStatus('yovia_subscriptions?select=plan,expires_at&user_id=eq.' + encodeURIComponent(userId) + '&limit=1');
+  if (!(Array.isArray(sub.body) && sub.body.length) && userAuth) {
+    const subU = await getJsonStatus('yovia_subscriptions?select=plan,expires_at&user_id=eq.' + encodeURIComponent(userId) + '&limit=1', userAuth);
+    if (Array.isArray(subU.body) && subU.body.length) sub = subU;
+  }
   const subRow = (Array.isArray(sub.body) && sub.body[0]) ? sub.body[0] : null;
   const prof = await getJsonStatus('profiles?select=plan&id=eq.' + encodeURIComponent(userId) + '&limit=1', userAuth);
   const profPlan = (Array.isArray(prof.body) && prof.body[0] && prof.body[0].plan) ? String(prof.body[0].plan) : '';
