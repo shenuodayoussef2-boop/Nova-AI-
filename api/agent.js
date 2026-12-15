@@ -1612,7 +1612,7 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
       if (saved !== 'saved') return res.status(500).json({ error: 'مقدرتش أحفظ التعديل دلوقتي. جرّب تاني.' });
       return res.status(200).json({ ok: true, key: k, value: v });
     }
-    const rows = ((await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&select=key,value,updated_at&order=updated_at.desc&limit=50')) || []).filter(r => String(r.key || '').indexOf('sys_') !== 0);
+    const rows = ((await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&select=key,value,updated_at&order=updated_at.desc&limit=50')) || []).filter(r => { const k = String(r.key || ''); return k.indexOf('sys_') !== 0 && k.indexOf('feedback_') !== 0 && k.indexOf('share_') !== 0; });
     return res.status(200).json({ fields: rows.map(r => ({ key: r.key, label: labelOf(r.key), value: r.value, updated_at: r.updated_at })) });
   }
 
