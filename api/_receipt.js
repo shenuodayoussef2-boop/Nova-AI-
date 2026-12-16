@@ -1,12 +1,18 @@
 'use strict';
-// فحص إثبات التحويل: صورة بتروح لموديل رؤية مجاني، وبنقارن اللي فيها بالطلب نفسه.
-// القاعدة: القرار النهائي للمالك في تيليجرام. هنا بنفلتر الغلط الواضح بس،
-// ولو الفحص نفسه مامشاش أو مش متأكد، الطلب بيكمّل ومكتوب إنه محتاج مراجعة.
+// فحص إثبات التحويل. القاعدة: القرار النهائي للمالك في تيليجرام، والصورة بتوصل له هناك.
+// خصوصية (16 ديسمبر): صورة التحويل فيها اسم المحوّل ورقم المستلم والمبلغ والتاريخ.
+// ممنوع تطلع على أي طبقة مجانية من Gemini: شروط جوجل للطبقة المجانية بتمنع البيانات
+// الشخصية، والمحتوى المُرسل ممكن يُستخدم لتحسين المنتج ويتراجع بشريًا.
+// الفحص التلقائي بيشتغل بس لو المالك فعّل طبقة مدفوعة صريح: RECEIPT_VISION=paid
+// و GEMINI_PAID_API_KEY موجود. غير كده مفيش أي صورة بتطلع برة التطبيق، والطلب بيروح
+// للمالك بصورته في تيليجرام للمراجعة اليدوية زي ما هو.
 const crypto = require('crypto');
 
 const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY || '';
-const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
+const PAID_KEY = process.env.GEMINI_PAID_API_KEY || '';
+// مفتاح مدفوع + تفعيل صريح، وإلا مفيش أي نداء خارجي
+const VISION_ON = String(process.env.RECEIPT_VISION || '').toLowerCase() === 'paid' && !!PAID_KEY;
 // نفس الرقم اللي في صفحة الباقات
 const TRANSFER_NUMBER = process.env.TRANSFER_NUMBER || '01229010082';
 const GEMINI_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-flash-latest'];
@@ -37,14 +43,14 @@ function sbHeaders(extra) {
 }
 
 async function extractWithGemini(buf, mime) {
-  if (!GEMINI_KEY) return null;
+  if (!VISION_ON || !PAID_KEY) return null;
   const body = {
     contents: [{ parts: [{ text: PROMPT }, { inline_data: { mime_type: mime || 'image/jpeg', data: buf.toString('base64') } }] }],
     generationConfig: { temperature: 0.1, maxOutputTokens: 400, responseMimeType: 'application/json' }
   };
   for (const model of GEMINI_MODELS) {
     try {
-      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(GEMINI_KEY), {
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(PAID_KEY), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
@@ -102,9 +108,13 @@ async function judge(opts) {
     return { ok: false, reason: 'الصورة دي اتبعتت قبل كده في طلب تحويل تاني. ارفع صورة التحويل الجديدة.', checked: true };
   }
 
+  // من غير طبقة مدفوعة مفعّلة: مفيش أي قراءة تلقائية للصورة، والطلب بيكمّل للمراجعة اليدوية
+  if (!VISION_ON) {
+    return { ok: true, checked: false, uncertain: true, manual: true, note: 'الفحص التلقائي مقفول (خصوصية الصورة) — راجع صورة التحويل بنفسك قبل الموافقة.' };
+  }
   const data = await extractWithGemini(buffer, opts.mime);
   if (!data) {
-    return { ok: true, checked: false, uncertain: true, note: 'الفحص التلقائي للصورة مامشاش دلوقتي — راجع الصورة بنفسك.' };
+    return { ok: true, checked: false, uncertain: true, manual: true, note: 'الفحص التلقائي للصورة مامشاش دلوقتي — راجع الصورة بنفسك.' };
   }
 
   const confidence = String(data.confidence || '').toLowerCase() === 'high' ? 'high' : 'low';
@@ -151,4 +161,4 @@ async function judge(opts) {
   return { ok: true, checked: true, uncertain: false, fields: fields, note: 'البيانات المستخرجة من الصورة واضحة.' };
 }
 
-module.exports = { judge, hashOf, normNumber, TRANSFER_NUMBER };
+module.exports = { judge, hashOf, normNumber, TRANSFER_NUMBER, visionEnabled: function () { return VISION_ON; } };
