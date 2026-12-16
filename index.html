@@ -2022,27 +2022,12 @@ function welcomeNode(){
   wrap.className='welcome';
   const hour=new Date().getHours();
   const greet=hour<12?'صباح الخير':'مساء الخير';
-  const suggestions=[
-    {ico:ICON.pen,t:'اكتب رسالة بريد احترافية',s:'بريد لطلب اجتماع مع عميل'},
-    {ico:ICON.chart,t:'حلّل ملفاً ولخّصه',s:'ارفع CSV أو PDF وسأستخرج النقاط'},
-    {ico:ICON.code,t:'اكتب كود لمكوّن واجهة',s:'مكوّن React لجدول قابل للفرز'},
-    {ico:ICON.bulb,t:'اشرح لي مفهوماً معقّداً',s:'الذكاء الاصطناعي التوليدي ببساطة'}
-  ];
   wrap.innerHTML=`
     <div class="welcome-logo">${ICON.bot}</div>
     <h2>${greet} 👋</h2>
     <p>أنا <strong>Yovia</strong> — مساعدك الذكي. اسألني أي شيء وسأساعدك.</p>
     <div class="mode-pill">${ICON.plug}<span>متصل عبر خادم Yovia</span></div>
-    <div class="suggestions">
-      ${suggestions.map(s=>`<button class="sugg" data-prompt="${esc(s.s)}"><span class="s-ico">${s.ico}</span><span><span class="s-title">${esc(s.t)}</span><span class="s-sub">${esc(s.s)}</span></span></button>`).join('')}
-    </div>
-    <div class="uc-strip">${USE_CASES.slice(0,6).map(u=>useCaseCardHtml(u,true)).join('')}</div>`;
-  wrap.querySelectorAll('[data-prompt]').forEach(b=>{
-    b.addEventListener('click',()=>{
-      $('#input').value=b.dataset.prompt;
-      autoResize($('#input'));updateSendState();$('#input').focus();
-    });
-  });
+  `;
   return wrap;
 }
 function scrollBottom(smooth=true){
