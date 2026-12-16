@@ -248,6 +248,17 @@ a{color:var(--brand-a);text-decoration:none}
 .ysite-dot{width:6px;height:6px;border-radius:50%;background:#3d4452;flex:0 0 auto}
 .ysite-addr{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9.5px;color:#c7cdd8}
 .ysite-phone iframe{display:block;width:100%;height:430px;border:0;background:#fff}
+.yjobs-card{margin:.9em 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
+.yjobs-head{font-weight:700;font-size:14px;margin-bottom:8px}
+.yjobs-row{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px solid var(--border)}
+.yjobs-row:first-of-type{border-top:0}
+.yjobs-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.yjobs-main b{font-size:13.5px;font-weight:600;word-break:break-word}
+.yjobs-main small{font-size:11.5px;opacity:.68}
+.yjobs-main em{font-size:11.5px;opacity:.8;font-style:normal;color:var(--brand-a)}
+.yjobs-btns{display:flex;gap:6px;flex:0 0 auto}
+.yjobs-btns button{padding:6px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font-size:12px;font-weight:600;cursor:pointer}
+.yjobs-btns button.del{color:var(--danger);border-color:rgba(201,96,96,.35)}
 .copy-code:hover{background:rgba(255,255,255,.09);color:#fff}
 .code-block pre{margin:0;padding:14px 16px;overflow-x:auto;direction:ltr;text-align:left}
 .code-block code{font-family:'JetBrains Mono',monospace;font-size:12.8px;line-height:1.7;color:#d8dade;white-space:pre}
@@ -1775,6 +1786,21 @@ function renderMarkdown(src){
         }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز المسودة، جرّب تاني.</p>';
         continue;
       }
+      if(lang==='yovia-jobs'){
+        let jl=null;try{jl=JSON.parse(buf.join('\n'));}catch(e){}
+        if(Array.isArray(jl)){
+          if(!jl.length){ out+='<p class="ypost-note">مفيش مهام مجدولة دلوقتي.</p>'; continue; }
+          out+='<div class="yjobs-card"><div class="yjobs-head">🗓️ المهام المجدولة والتذكيرات</div>';
+          jl.forEach(function(j){
+            let when='';
+            try{ when=new Date(j.next).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}); }catch(e){ when=j.next||''; }
+            const paused=j.status==='paused'||j.status==='done';
+            out+='<div class="yjobs-row" data-job="'+esc(j.id)+'" data-status="'+esc(j.status||'')+'"><div class="yjobs-main"><b>'+esc(j.text||'')+'</b><small>'+(j.kind==='reminder'?'تذكير':'مهمة')+' · الجاي: '+esc(when)+(j.status==='paused'?' · موقوفة':'')+(j.status==='done'?' · خلصت':'')+'</small>'+(j.last?'<em>آخر نتيجة: '+esc(String(j.last).slice(0,180))+'</em>':'')+'</div><div class="yjobs-btns">'+(paused?'<button type="button" data-job-resume>تشغيل</button>':'<button type="button" data-job-pause>إيقاف</button>')+'<button type="button" class="del" data-job-del>مسح</button></div></div>';
+          });
+          out+='</div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر عرض المهام.</p>';
+        continue;
+      }
       if(lang==='yovia-site'){
         let so=null;try{so=JSON.parse(buf.join('\n'));}catch(e){}
         if(so&&so.url){
@@ -2653,6 +2679,24 @@ async function agentChat(messages,handlers){
   handlers.onToken(out);
   handlers.onDone();
 }
+/* ---------- المهام المجدولة: تشغيل اللي وقته جه لما التطبيق يفتح ---------- */
+let yvDueBusy=false;
+async function yvRunDue(){
+  if(yvDueBusy)return; yvDueBusy=true;
+  try{
+    const t=await getYoviaAccessToken(); if(!t)return;
+    const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({mode:'agent',action:'run_due'})});
+    const j=await r.json().catch(()=>null);
+    if(j&&Array.isArray(j.results)&&j.results.length){
+      j.results.forEach(function(x){ toast('⏰ '+String(x.result||x.text||'').slice(0,140)); });
+      try{ if(window.Notification&&Notification.permission==='granted'&&document.hidden){ new Notification('يوفيا — مهمة مجدولة',{body:String(j.results[0].result||'').slice(0,120),dir:'rtl'}); } }catch(e){}
+    }
+  }catch(e){}
+  finally{ yvDueBusy=false; }
+}
+setTimeout(yvRunDue,4000);
+setInterval(yvRunDue,60000);
+
 /* ---------- إشعار لما يوفيا تخلص الرد والتاب مش قدامه ---------- */
 function askNotifyPermission(){
   // بنطلب الإذن وقت الإرسال، مش أول ما الصفحة تفتح
@@ -3430,6 +3474,28 @@ function init(){
       if(!w){toast('اسمح بالنوافذ المنبثقة عشان الصفحة تتفتح');return;}
       try{w.document.open();w.document.write(src);w.document.close();}
       catch(err){const url=URL.createObjectURL(new Blob([src],{type:'text/html;charset=utf-8'}));w.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),60000);}
+      return;
+    }
+    const jobBtn=e.target.closest('[data-job-pause],[data-job-resume],[data-job-del]');
+    if(jobBtn){
+      const row=jobBtn.closest('.yjobs-row');
+      const id=row&&row.dataset.job;
+      const op=jobBtn.hasAttribute('data-job-del')?'delete':(jobBtn.hasAttribute('data-job-pause')?'pause':'resume');
+      if(!id)return;
+      (async function(){
+        try{
+          const t=await getYoviaAccessToken();
+          const r=await fetch('/api/agent',{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{'Authorization':'Bearer '+t}:{}),body:JSON.stringify({mode:'agent',action:'job_update',id:id,op:op})});
+          const j=await r.json().catch(()=>({}));
+          if(!r.ok||!j.ok){ toast('مقدرتش أعدّل المهمة، جرّب تاني',true); return; }
+          if(op==='delete'){ row.remove(); return; }
+          row.dataset.status=op==='pause'?'paused':'active';
+          const small=row.querySelector('small');
+          if(small) small.textContent=small.textContent.replace(/ · موقوفة/g,'')+(op==='pause'?' · موقوفة':'');
+          const btns=row.querySelector('.yjobs-btns');
+          if(btns) btns.innerHTML=(op==='pause'?'<button type="button" data-job-resume>تشغيل</button>':'<button type="button" data-job-pause>إيقاف</button>')+'<button type="button" class="del" data-job-del>مسح</button>';
+        }catch(err){ toast('حصلت مشكلة، جرّب تاني',true); }
+      })();
       return;
     }
     const copySite=e.target.closest('.ysite-copy');

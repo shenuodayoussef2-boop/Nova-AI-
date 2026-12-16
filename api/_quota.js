@@ -445,6 +445,141 @@ async function publicSitePage(slug) {
   return { status: 200, body: prepareSiteHtml(site.html) };
 }
 
+// ============================================================
+// المهام المجدولة والتذكيرات (كلها في user_memory، مفتاح sys_job_<id>)
+// {id, kind:'task'|'reminder', text, cadence:{type:'daily'|'weekly'|'once', hour, minute, weekday, at},
+//  next_run, status:'active'|'paused', created, last_run, last_result, seen:bool}
+// الرنر مش مربوط بمُشغّل معيّن: نفس الدالة بتتنادى من cron-job.org أو من cron فيرشل
+// أو من التطبيق نفسه لما يفتح (catch-up)، فالتبديل بينهم إعدادات مش إعادة بناء.
+// ============================================================
+const JOB_KEY = 'sys_job_';
+const JOB_MAX = 30;
+
+function jobId() { return crypto.randomBytes(4).toString('hex'); }
+
+function parseJob(row) {
+  if (!row) return null;
+  let v = null;
+  try { v = JSON.parse(String(row.value || '')); } catch (e) { return null; }
+  if (!v || !v.text) return null;
+  return {
+    id: String(v.id || String(row.key || '').replace(JOB_KEY, '')),
+    kind: v.kind === 'reminder' ? 'reminder' : 'task',
+    text: String(v.text),
+    cadence: v.cadence || { type: 'once', at: v.next_run || '' },
+    next_run: String(v.next_run || ''),
+    status: (v.status === 'paused' || v.status === 'done') ? v.status : 'active',
+    created: String(v.created || ''),
+    last_run: String(v.last_run || ''),
+    last_result: String(v.last_result || ''),
+    seen: v.seen !== false
+  };
+}
+
+async function listJobs(userId) {
+  if (!userId || !SUPABASE_URL || !SERVICE_KEY) return [];
+  const r = await getJsonStatus('user_memory?user_id=eq.' + encodeURIComponent(userId) +
+    '&key=like.' + JOB_KEY + '*&select=key,value&order=updated_at.desc&limit=' + JOB_MAX);
+  const rows = Array.isArray(r.body) ? r.body : [];
+  return rows.map(parseJob).filter(Boolean);
+}
+
+async function saveJob(userId, job) {
+  if (!userId || !SUPABASE_URL || !SERVICE_KEY || !job || !job.id) return false;
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory?on_conflict=user_id,key', {
+      method: 'POST',
+      headers: sbHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify({
+        user_id: userId, key: JOB_KEY + job.id, updated_at: new Date().toISOString(),
+        value: JSON.stringify({
+          id: job.id, kind: job.kind, text: job.text, cadence: job.cadence,
+          next_run: job.next_run, status: job.status, created: job.created || new Date().toISOString(),
+          last_run: job.last_run || '', last_result: job.last_result || '', seen: job.seen !== false
+        })
+      })
+    });
+    return r.ok;
+  } catch (e) { return false; }
+}
+
+async function deleteJob(userId, id) {
+  if (!userId || !/^[a-z0-9]{6,12}$/.test(String(id || '')) || !SUPABASE_URL || !SERVICE_KEY) return false;
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory?user_id=eq.' + encodeURIComponent(userId) +
+      '&key=eq.' + encodeURIComponent(JOB_KEY + id), { method: 'DELETE', headers: sbHeaders({ Prefer: 'return=minimal' }) });
+    return r.ok;
+  } catch (e) { return false; }
+}
+
+// لحظة بتوقيت القاهرة كـ Date (مصر فيها توقيت صيفي فبنحسب الإزاحة كل مرة)
+function cairoAt(y, m, d, hour, minute) {
+  const naive = Date.UTC(y, m - 1, d, hour, minute, 0);
+  let guess = new Date(naive - cairoOffsetMs(new Date(naive)));
+  guess = new Date(naive - cairoOffsetMs(guess));
+  return guess;
+}
+function cairoNowParts(d) {
+  const p = {};
+  new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Africa/Cairo', hour12: false, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', weekday: 'short'
+  }).formatToParts(d || new Date()).forEach(x => { p[x.type] = x.value; });
+  const dows = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+  return { y: Number(p.year), m: Number(p.month), d: Number(p.day), hh: Number(p.hour) % 24, mm: Number(p.minute), dow: dows[p.weekday] == null ? 0 : dows[p.weekday] };
+}
+
+// الحساب الجاي للمهمة (بتوقيت القاهرة). لو النوع once بيرجع نفس الوقت المحفوظ.
+function nextRunFor(cadence, from) {
+  const now = from ? new Date(from) : new Date();
+  const c = cadence || {};
+  if (c.type === 'once') {
+    const at = new Date(String(c.at || ''));
+    return isFinite(at.getTime()) ? at.toISOString() : '';
+  }
+  const hour = Math.max(0, Math.min(23, Number(c.hour == null ? 8 : c.hour)));
+  const minute = Math.max(0, Math.min(59, Number(c.minute == null ? 0 : c.minute)));
+  const nowP = cairoNowParts(now);
+  for (let add = 0; add < 8; add++) {
+    const base = new Date(Date.UTC(nowP.y, nowP.m - 1, nowP.d + add));
+    const y = base.getUTCFullYear(), m = base.getUTCMonth() + 1, d = base.getUTCDate();
+    const cand = cairoAt(y, m, d, hour, minute);
+    if (cand.getTime() <= now.getTime()) continue;
+    if (c.type === 'weekly') {
+      const wd = cairoNowParts(cand).dow;
+      if (wd !== Number(c.weekday == null ? 6 : c.weekday)) continue;
+    }
+    return cand.toISOString();
+  }
+  return '';
+}
+
+// المهام اللي وقتها جه. userId فاضي = كل المستخدمين (للرنر بمفتاح السر)
+async function dueJobs(userId, nowIso, limit) {
+  const now = nowIso ? new Date(nowIso) : new Date();
+  let rows = [];
+  if (userId) {
+    const r = await getJsonStatus('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=like.' + JOB_KEY + '*&select=user_id,key,value&limit=' + JOB_MAX);
+    rows = Array.isArray(r.body) ? r.body : [];
+  } else {
+    if (!SUPABASE_URL || !SERVICE_KEY) return [];
+    const r = await getJsonStatus('user_memory?key=like.' + JOB_KEY + '*&select=user_id,key,value&limit=200');
+    rows = Array.isArray(r.body) ? r.body : [];
+  }
+  const out = [];
+  for (const row of rows) {
+    const job = parseJob(row);
+    if (!job || job.status !== 'active') continue;
+    const at = new Date(job.next_run).getTime();
+    if (!isFinite(at) || at > now.getTime()) continue;
+    out.push(Object.assign({ user_id: row.user_id }, job));
+    if (out.length >= (limit || 20)) break;
+  }
+  return out;
+}
+
 module.exports = { checkQuota, peekQuota, limitsMap, limitFor, isUnlimited, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED,
   // مواقع المستخدمين
+  // المهام المجدولة
+  JOB_KEY, jobId, parseJob, listJobs, saveJob, deleteJob, nextRunFor, dueJobs, cairoNowParts,
   SITE_LIMITS, siteLimitFor, isCompletePage, parseSiteRow, listSites, getSite, writeSite, deleteSite, siteUrl, findSite, planFor, publishNew, prepareSiteHtml, publicSitePage };
