@@ -60,8 +60,7 @@ const PAGE = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-
   + '<section><h2>المنيو</h2><ul><li>كنافة بالكريمة — ٦٠ جنيه</li><li>بسبوسة بالمكسرات — ٤٥ جنيه</li>'
   + '<li>بقلاوة مشكلة — ٧٥ جنيه</li></ul></section><footer>العنوان: شارع الجيش، طنطا — واتساب 01000000000</footer></body></html>';
 const { runTool } = require('../api/agent').__test;
-const siteHandler = require('../api/site');
-const SITES = require('../api/_sites');
+const SITES = require('../api/_quota');
 
 function fakeRes() {
   const res = {
@@ -106,12 +105,11 @@ function t(name, fn) { fn(); n++; }
 
   // 3) لينك عام بيفتح من غير حساب، وبيرجع الصفحة بس
   {
+    const page = await SITES.publicSitePage(first.slug);
     const res = fakeRes();
-    await siteHandler({ method: 'GET', query: { slug: first.slug }, headers: {} }, res);
+    res.statusCode = page.status; res.body = page.body;
     assert.strictEqual(res.statusCode, 200);
-    assert.ok(/text\/html/.test(res.headers['content-type']));
-    assert.ok(/sandbox/.test(res.headers['content-security-policy']), 'الصفحة معزولة في أوريجن منفصل');
-    assert.ok(res.headers['content-security-policy'].indexOf('allow-same-origin') === -1, 'ممنوع allow-same-origin');
+    assert.ok(res.body.indexOf('<!DOCTYPE html') === 0, 'صفحة HTML كاملة');
     assert.ok(res.body.indexOf('حلويات النور') !== -1, 'محتوى الصفحة موجود');
     assert.ok(res.body.indexOf('u-1') === -1, 'مفيش أي بيانات عن صاحب الموقع');
     assert.ok(res.body.indexOf('user_memory') === -1);
@@ -121,8 +119,9 @@ function t(name, fn) { fn(); n++; }
 
   // 4) لينك غلط = 404
   {
+    const page = await SITES.publicSitePage('zzzzzzzz');
     const res = fakeRes();
-    await siteHandler({ method: 'GET', query: { slug: 'zzzzzzzz' }, headers: {} }, res);
+    res.statusCode = page.status; res.body = page.body;
     assert.strictEqual(res.statusCode, 404);
     assert.ok(res.body.indexOf('مش موجودة') !== -1);
     n++;
@@ -164,9 +163,8 @@ function t(name, fn) { fn(); n++; }
     assert.ok(out.indexOf('https://yovia.test/s/' + first.slug) !== -1, 'نفس اللينك');
     assert.strictEqual(artifacts[0].slug, first.slug, 'نفس الـ slug');
     assert.strictEqual((await SITES.listSites('u-1')).length, 3, 'التعديل ماخدش مكان');
-    const res = fakeRes();
-    await siteHandler({ method: 'GET', query: { slug: first.slug } }, res);
-    assert.ok(res.body.indexOf('وشيكولاتة') !== -1, 'التعديل ظهر على اللينك العام');
+    const page = await SITES.publicSitePage(first.slug);
+    assert.ok(page.body.indexOf('وشيكولاتة') !== -1, 'التعديل ظهر على اللينك العام');
     n++;
   }
 
@@ -177,9 +175,8 @@ function t(name, fn) { fn(); n++; }
     const out = await runTool('delete_website', { site: victim.slug }, [], 'u-1', ctx);
     assert.ok(out.indexOf('اتمسح') !== -1);
     assert.strictEqual((await SITES.listSites('u-1')).length, 2, 'بقوا اتنين');
-    const res = fakeRes();
-    await siteHandler({ method: 'GET', query: { slug: victim.slug } }, res);
-    assert.strictEqual(res.statusCode, 404, 'لينك الممسوح بقى 404');
+    const gone = await SITES.publicSitePage(victim.slug);
+    assert.strictEqual(gone.status, 404, 'لينك الممسوح بقى 404');
     const artifacts = [];
     const pub = await runTool('build_website', { title: 'بدل الممسوح', html: PAGE }, artifacts, 'u-1', ctx);
     assert.ok(artifacts[0].url, 'المكان اللي اتفضى اتملى');

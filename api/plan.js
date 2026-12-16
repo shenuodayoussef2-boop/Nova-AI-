@@ -1149,6 +1149,21 @@ module.exports = async function handler(req, res) {
     }
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
 
+    // صفحة الموقع العامة: /s/<slug> بتتحول هنا — من غير تسجيل دخول، وبترجع HTML بس.
+    // مفيش أي بيانات عن صاحب الموقع، والمتصفح بيعزلها في أوريجن منفصل (sandbox من غير
+    // allow-same-origin) فكود الصفحة مش قادر يلمس كوكيز التطبيق ولا توكن الجلسة.
+    if (req.method === 'GET' && req.query && req.query.action === 'public_site') {
+      const q = require('./_quota');
+      const page = await q.publicSitePage(req.query.slug);
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+      res.setHeader('Content-Security-Policy', 'sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-popups-to-escape-sandbox');
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.statusCode = page.status;
+      return res.end(page.body);
+    }
+
     // الربط الآمن: connect_* (لينك/حفظ/قائمة/حذف) وأدوات الشات user_tool
     if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('connect_') === 0) return await cnHandle(req, res, req.query.action);
     if (req.method === 'POST' && req.query && req.query.action === 'user_tool') return await cnUserTool(req, res);

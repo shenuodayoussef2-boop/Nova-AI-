@@ -245,4 +245,206 @@ function limitMessage(q) {
   return head + ' هيرجع تلقائيًا الساعة ' + when + ' بتوقيت القاهرة، والمحادثة دي هتشتغل تاني لوحدها. تقدر تشترك دلوقتي أو تبدأ محادثة جديدة.';
 }
 
-module.exports = { checkQuota, peekQuota, limitsMap, limitFor, isUnlimited, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED };
+// ============================================================
+// مواقع المستخدمين المنشورة (/s/<slug>)
+// كل موقع صف واحد في user_memory بمفتاح sys_site_<slug>، والقيمة JSON:
+// {slug,title,prompt,html,created,updated}
+// الصفحة العامة بتقرا الصف ده بمفتاح السيرفر وبترجع HTML بس — من غير أي بيانات
+// عن صاحب الموقع ولا أي حاجة تانية من حسابه. البادئة sys_ مقصودة عشان قائمة
+// ذاكرة المستخدم في الشات بتستثني مفاتيح sys_ فمش هتتلخبط.
+// الكود هنا في نفس الملف مش في ملف جديد: خطة Vercel المجانية محدودة بعدد دوال api/.
+// ============================================================
+const crypto = require('crypto');
+const SITE_KEY_PREFIX = 'sys_site_';
+const SITE_SLUG_RE = /^[a-z0-9]{8}$/;
+const SITE_MAX_HTML = 400000;
+// حدود عدد المواقع لكل باقة. null = بلا حد.
+const SITE_LIMITS = { FREE: 3, GO: 10, PRO: 30, ULTRA: null };
+
+function siteLimitFor(plan) {
+  const p = String(plan || 'FREE').toUpperCase();
+  return Object.prototype.hasOwnProperty.call(SITE_LIMITS, p) ? SITE_LIMITS[p] : SITE_LIMITS.FREE;
+}
+
+// الصفحة لازم تكون كاملة: بداية HTML ونهاية </html>. الكود المقطوع (حد التوكنز)
+// بيترفض بدل ما يتنشر ويطلع للمستخدم لينك بصفحة ناقصة.
+function isCompletePage(html) {
+  const h = String(html || '');
+  return h.length >= 200 && /<(html|body)[\s>]/i.test(h) && /<\/html\s*>/i.test(h);
+}
+
+function parseSiteRow(row) {
+  if (!row) return null;
+  let v = null;
+  try { v = JSON.parse(String(row.value || '')); } catch (e) { return null; }
+  if (!v || !v.html) return null;
+  return {
+    slug: String(v.slug || String(row.key || '').replace(SITE_KEY_PREFIX, '')),
+    title: String(v.title || 'موقع'),
+    prompt: String(v.prompt || ''),
+    html: String(v.html),
+    created: String(v.created || ''),
+    updated: String(v.updated || row.updated_at || '')
+  };
+}
+
+async function listSites(userId) {
+  if (!userId || !SUPABASE_URL || !SERVICE_KEY) return [];
+  const r = await getJsonStatus('user_memory?user_id=eq.' + encodeURIComponent(userId) +
+    '&key=like.' + SITE_KEY_PREFIX + '*&select=key,value,updated_at&order=updated_at.desc&limit=100');
+  const rows = Array.isArray(r.body) ? r.body : [];
+  return rows.map(parseSiteRow).filter(Boolean);
+}
+
+// للصفحة العامة: بالـ slug بس، من غير ما نعرف صاحب الموقع
+async function getSite(slug) {
+  slug = String(slug || '').toLowerCase();
+  if (!SITE_SLUG_RE.test(slug) || !SUPABASE_URL || !SERVICE_KEY) return null;
+  const r = await getJsonStatus('user_memory?key=eq.' + encodeURIComponent(SITE_KEY_PREFIX + slug) + '&select=key,value&limit=1');
+  const rows = Array.isArray(r.body) ? r.body : [];
+  return parseSiteRow(rows[0]);
+}
+
+async function siteSlugTaken(slug) {
+  const r = await getJsonStatus('user_memory?key=eq.' + encodeURIComponent(SITE_KEY_PREFIX + slug) + '&select=user_id&limit=1');
+  return Array.isArray(r.body) && r.body.length > 0;
+}
+
+async function newSiteSlug() {
+  for (let i = 0; i < 6; i++) {
+    const s = crypto.randomBytes(6).toString('hex').slice(0, 8);
+    if (!(await siteSlugTaken(s))) return s;
+  }
+  return crypto.randomBytes(8).toString('hex').slice(0, 8);
+}
+
+async function writeSite(userId, site) {
+  if (!userId || !SUPABASE_URL || !SERVICE_KEY) return false;
+  const now = new Date().toISOString();
+  const value = JSON.stringify({
+    slug: site.slug,
+    title: String(site.title || 'موقع').slice(0, 100),
+    prompt: String(site.prompt || '').slice(0, 1000),
+    html: String(site.html || ''),
+    created: site.created || now,
+    updated: now
+  });
+  if (value.length > SITE_MAX_HTML) return false;
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory?on_conflict=user_id,key', {
+      method: 'POST',
+      headers: sbHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify({ user_id: userId, key: SITE_KEY_PREFIX + site.slug, value: value, updated_at: now })
+    });
+    return r.ok;
+  } catch (e) { return false; }
+}
+
+async function deleteSite(userId, slug) {
+  if (!userId || !SITE_SLUG_RE.test(String(slug || '')) || !SUPABASE_URL || !SERVICE_KEY) return false;
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory?user_id=eq.' + encodeURIComponent(userId) +
+      '&key=eq.' + encodeURIComponent(SITE_KEY_PREFIX + slug), { method: 'DELETE', headers: sbHeaders({ Prefer: 'return=minimal' }) });
+    return r.ok;
+  } catch (e) { return false; }
+}
+
+function siteUrl(host, slug) {
+  const h = String(host || '').replace(/^https?:\/\//i, '').replace(/\/.*$/, '');
+  return 'https://' + h + '/s/' + slug;
+}
+
+// المستخدم بيكتب اسم الموقع أو اللينك أو جزء منه، مش لازم الـ slug بالظبط
+function findSite(sites, needle) {
+  const n = String(needle || '').trim().toLowerCase();
+  if (!n) return null;
+  const list = Array.isArray(sites) ? sites : [];
+  const bySlug = list.find(s => s.slug === n);
+  if (bySlug) return bySlug;
+  const byUrl = list.find(s => n.indexOf(s.slug) !== -1);
+  if (byUrl) return byUrl;
+  const exactTitle = list.find(s => s.title.toLowerCase() === n);
+  if (exactTitle) return exactTitle;
+  return list.find(s => s.title.toLowerCase().indexOf(n) !== -1 || n.indexOf(s.title.toLowerCase()) !== -1) || null;
+}
+
+// الباقة الفعلية للمواقع: من yovia_subscriptions زي صفحة الباقات، والمنتهية = FREE
+async function planFor(userId, authHeader) {
+  if (!userId) return 'FREE';
+  const q = 'yovia_subscriptions?select=plan,expires_at&user_id=eq.' + encodeURIComponent(userId) + '&limit=1';
+  let r = await getJsonStatus(q);
+  let rows = Array.isArray(r.body) ? r.body : [];
+  if (!rows.length && authHeader) {
+    r = await getJsonStatus(q, authHeader);
+    rows = Array.isArray(r.body) ? r.body : [];
+  }
+  const row = rows[0];
+  if (!row || !row.plan) return 'FREE';
+  if (row.expires_at && new Date(row.expires_at).getTime() <= Date.now()) return 'FREE';
+  return String(row.plan).toUpperCase();
+}
+
+// نشر موقع جديد: بيحترم حد الباقة. التعديل مش بيمر من هنا فمش بياخد مكان.
+async function publishNew(userId, authHeader, opts) {
+  const html = String((opts && opts.html) || '');
+  if (!isCompletePage(html)) return { ok: false, reason: 'html' };
+  const plan = await planFor(userId, authHeader);
+  const lim = siteLimitFor(plan);
+  const sites = await listSites(userId);
+  if (lim !== null && sites.length >= lim) {
+    return { ok: false, reason: 'limit', plan: plan, lim: lim, count: sites.length };
+  }
+  const slug = await newSiteSlug();
+  const ok = await writeSite(userId, { slug: slug, title: opts && opts.title, prompt: opts && opts.prompt, html: html });
+  if (!ok) return { ok: false, reason: 'save', plan: plan, lim: lim, count: sites.length };
+  return { ok: true, slug: slug, plan: plan, lim: lim, count: sites.length + 1 };
+}
+
+// بديل التخزين: الصفحة بتتقدم في أوريجن معزول (sandbox)، فـ localStorage بيرمي خطأ
+// وممكن يكسر كود الصفحة. بنحط بديل في الذاكرة قبل أي سكربت في الصفحة.
+const SITE_STORAGE_SHIM =
+  '<script>(function(){try{var m={};var s={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(m,k)?m[k]:null},' +
+  'setItem:function(k,v){m[String(k)]=String(v)},removeItem:function(k){delete m[String(k)]},clear:function(){m={}},' +
+  'key:function(i){var ks=Object.keys(m);return i<ks.length?ks[i]:null}};' +
+  'try{Object.defineProperty(s,"length",{get:function(){return Object.keys(m).length}})}catch(e){}' +
+  'try{Object.defineProperty(window,"localStorage",{configurable:true,get:function(){return s}})}catch(e){}' +
+  'try{Object.defineProperty(window,"sessionStorage",{configurable:true,get:function(){return s}})}catch(e){}}catch(e){}})();</script>';
+
+function prepareSiteHtml(html) {
+  let out = String(html || '');
+  if (!/<meta[^>]+charset/i.test(out.slice(0, 3000))) {
+    if (/<head[^>]*>/i.test(out)) out = out.replace(/<head[^>]*>/i, function (m) { return m + '<meta charset="utf-8">'; });
+    else out = '<meta charset="utf-8">' + out;
+  }
+  if (!/<meta[^>]+name=["']?viewport/i.test(out.slice(0, 3000)) && /<head[^>]*>/i.test(out)) {
+    out = out.replace(/<head[^>]*>/i, function (m) { return m + '<meta name="viewport" content="width=device-width,initial-scale=1">'; });
+  }
+  if (/<head[^>]*>/i.test(out)) out = out.replace(/<head[^>]*>/i, function (m) { return m + SITE_STORAGE_SHIM; });
+  else if (/<html[^>]*>/i.test(out)) out = out.replace(/<html[^>]*>/i, function (m) { return m + '<head>' + SITE_STORAGE_SHIM + '</head>'; });
+  else out = SITE_STORAGE_SHIM + out;
+  return out;
+}
+
+function siteNotFoundHtml() {
+  return '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">' +
+    '<meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<title>الصفحة مش موجودة — Yovia</title><style>' +
+    'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#0f1116;color:#e8eaf0;' +
+    'font-family:Cairo,system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;text-align:center;padding:24px}' +
+    'h1{font-size:22px;margin:0 0 10px}p{opacity:.7;margin:0 0 18px;font-size:15px}' +
+    'a{color:#7aa2ff;text-decoration:none;font-weight:600}</style></head><body><div>' +
+    '<h1>الصفحة مش موجودة</h1><p>اللينك ده مش شغال، أو صاحبه مسح الموقع.</p>' +
+    '<a href="/">افتح Yovia</a></div></body></html>';
+}
+
+// الصفحة العامة: بترجع {status, body} بس، والهيدرز بتتظبط في api/plan.js
+async function publicSitePage(slug) {
+  let site = null;
+  try { site = await getSite(slug); } catch (e) { site = null; }
+  if (!site) return { status: 404, body: siteNotFoundHtml() };
+  return { status: 200, body: prepareSiteHtml(site.html) };
+}
+
+module.exports = { checkQuota, peekQuota, limitsMap, limitFor, isUnlimited, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED,
+  // مواقع المستخدمين
+  SITE_LIMITS, siteLimitFor, isCompletePage, parseSiteRow, listSites, getSite, writeSite, deleteSite, siteUrl, findSite, planFor, publishNew, prepareSiteHtml, publicSitePage };

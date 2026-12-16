@@ -6,7 +6,7 @@
 // Needs: GROQ_API_KEY, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY (same as chat.js)
 
 const crypto = require('crypto');
-const SITES = require('./_sites');
+const SITES = require('./_quota'); // مواقع المستخدمين (مستضافة هنا عشان حد دوال api/ في الخطة المجانية)
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
