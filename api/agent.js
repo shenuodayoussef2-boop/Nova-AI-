@@ -2433,6 +2433,14 @@ module.exports = async function handler(req, res) {
         }
       } catch (e) {}
     }
+    if (!reply && !artifacts.length) {
+      // آخر محاولة: إجابة نهائية بدون أدوات من اللي اتجمع
+      try {
+        const fin = await groq([...messages, { role: 'user', content: 'أجب الآن مباشرة بناءً على نتائج الأدوات فقط، بدون أي أداة جديدة.' }], false, null, maxTok, null, images);
+        reply = ((fin && fin.content) || '').trim();
+        if (fin && fin.__provider) providerUsed = fin.__provider;
+      } catch {}
+    }
     // شبكة أمان: الموديل رد بكود الصفحة في النص بدل ما ينشرها — بننشرها من السيرفر
     // عشان المستخدم ياخد اللينك العام زي ما وعدناه، بدل ما يلاقي كود في الشات.
     if (userId && toolCtx && !artifacts.some(a => a.type === 'html')) {
@@ -2449,14 +2457,6 @@ module.exports = async function handler(req, res) {
           artifacts.length = 0;
         }
       }
-    }
-    if (!reply && !artifacts.length) {
-      // آخر محاولة: إجابة نهائية بدون أدوات من اللي اتجمع
-      try {
-        const fin = await groq([...messages, { role: 'user', content: 'أجب الآن مباشرة بناءً على نتائج الأدوات فقط، بدون أي أداة جديدة.' }], false, null, maxTok, null, images);
-        reply = ((fin && fin.content) || '').trim();
-        if (fin && fin.__provider) providerUsed = fin.__provider;
-      } catch {}
     }
     if (toolCtx && toolCtx.forcedReply) reply = toolCtx.forcedReply; // أرقام التقرير بتتكتب من الكود مش من الموديل
     reply = String(reply || '').replace(/【[^】]*】/g, '').trim();
