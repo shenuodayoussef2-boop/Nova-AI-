@@ -233,6 +233,15 @@ a{color:var(--brand-a);text-decoration:none}
 .ypost-slot:empty{display:none}
 .ypost-prev{display:block;width:100%;max-width:330px;height:auto;border-radius:12px;margin:12px auto 2px;border:1px solid var(--border)}
 .ypost-note{font-size:12.5px;opacity:.7;margin:6px 0}
+.ysite-card{margin:.9em 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
+.ysite-head{display:flex;align-items:center;gap:12px}
+.ysite-ic{font-size:26px}
+.ysite-name{font-weight:600;display:flex;flex-direction:column;word-break:break-word}
+.ysite-name small{font-weight:400;opacity:.62;font-size:12px}
+.ysite-link-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.ysite-url{flex:1;min-width:190px;direction:ltr;text-align:left;font-size:12.5px;color:var(--brand-a);text-decoration:none;word-break:break-all;background:rgba(0,0,0,.18);padding:8px 10px;border-radius:8px;border:1px solid var(--border)}
+.ysite-copy{padding:8px 12px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font-size:13px;font-weight:600;cursor:pointer}
+.ysite-open{padding:8px 14px;border-radius:8px;background:var(--brand-a);color:#fff;font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap}
 .copy-code:hover{background:rgba(255,255,255,.09);color:#fff}
 .code-block pre{margin:0;padding:14px 16px;overflow-x:auto;direction:ltr;text-align:left}
 .code-block code{font-family:'JetBrains Mono',monospace;font-size:12.8px;line-height:1.7;color:#d8dade;white-space:pre}
@@ -1760,6 +1769,14 @@ function renderMarkdown(src){
         }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز المسودة، جرّب تاني.</p>';
         continue;
       }
+      if(lang==='yovia-site'){
+        let so=null;try{so=JSON.parse(buf.join('\n'));}catch(e){}
+        if(so&&so.url){
+          const u=esc(so.url);
+          out+='<div class="ysite-card"><div class="ysite-head"><span class="ysite-ic">🌐</span><span class="ysite-name">'+esc(so.title||'موقع')+'<small>موقع منشور — أي حد معاه اللينك يقدر يفتحه</small></span></div><div class="ysite-link-row"><a class="ysite-url" href="'+u+'" target="_blank" rel="noopener">'+u+'</a><button class="ysite-copy" type="button">نسخ اللينك</button><a class="ysite-open" href="'+u+'" target="_blank" rel="noopener">افتح الموقع</a></div></div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر نشر الموقع، جرّب تاني.</p>';
+        continue;
+      }
       if(lang==='yovia-tone'){
         let to=null;try{to=JSON.parse(buf.join('\n'));}catch(e){}
         out+='<p class="ypost-note">🎙️ حفظت أسلوبك'+(to&&to.tone?' ('+esc(String(to.tone).slice(0,120))+')':'')+' وهطبّقه على الردود الجاية.</p>';
@@ -2623,7 +2640,7 @@ async function agentChat(messages,handlers){
   let out=data.reply||'';
   (data.artifacts||[]).forEach(a=>{
     if(a.type==='image')out+='\n\n[🖼️ افتح الصورة]('+a.url+')';
-    if(a.type==='html')out+='\n\n```html\n'+a.html+'\n```';
+    if(a.type==='html')out+=a.url?('\n\n```yovia-site\n'+JSON.stringify({title:a.title,url:a.url})+'\n```'):('\n\n```html\n'+a.html+'\n```');
     if(a.type==='file')out+='\n\n```yovia-file\n'+JSON.stringify({kind:a.kind,title:a.title,content:a.content,sheets:a.sheets})+'\n```';
     if(a.type==='draft')out+='\n\n```yovia-draft\n'+JSON.stringify({to:a.to,text:a.text})+'\n```';
   });
@@ -3407,6 +3424,16 @@ function init(){
       const w=window.open(url,'_blank');
       if(!w)toast('اسمح بالنوافذ المنبثقة عشان الصفحة تتفتح');
       setTimeout(()=>URL.revokeObjectURL(url),60000);
+      return;
+    }
+    const copySite=e.target.closest('.ysite-copy');
+    if(copySite){
+      const card=copySite.closest('.ysite-card');
+      const link=card&&card.querySelector('.ysite-url');
+      if(link&&navigator.clipboard)navigator.clipboard.writeText(link.href).then(()=>{
+        copySite.textContent='تم ✓';
+        setTimeout(()=>copySite.textContent='نسخ اللينك',1500);
+      }).catch(()=>{});
       return;
     }
     const copyCode=e.target.closest('.copy-code');

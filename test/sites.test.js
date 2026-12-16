@@ -1,0 +1,237 @@
+'use strict';
+// مواقع المستخدم: البناء بينشر على لينك عام، الحد بيتحسب على الباقة،
+// التعديل بيحافظ على نفس اللينك ومبياخدش مكان، واللينك العام بيفتح من غير حساب
+// وبيرجع الصفحة بس من غير أي بيانات عن صاحبها.
+const assert = require('assert');
+process.env.SUPABASE_URL = 'https://sb.test';
+process.env.SUPABASE_PUBLISHABLE_KEY = 'pub';
+process.env.SUPABASE_SERVICE_KEY = 'svc';
+process.env.GROQ_API_KEY = 'groq';
+
+const rows = []; // { user_id, key, value, updated_at }
+let sub = { plan: 'FREE', expires_at: null };
+
+globalThis.fetch = async (url, opts = {}) => {
+  const u = String(url);
+  const ok = (b, status = 200) => ({ ok: status < 400, status, json: async () => b, text: async () => JSON.stringify(b) });
+  const method = String((opts && opts.method) || 'GET').toUpperCase();
+
+  if (u.includes('/auth/v1/user')) return ok({ id: 'u-1' });
+  if (u.includes('yovia_subscriptions')) return ok(sub && sub.plan ? [sub] : []);
+
+  if (u.includes('user_memory')) {
+    if (method === 'POST') {
+      const parsed = JSON.parse(opts.body);
+      (Array.isArray(parsed) ? parsed : [parsed]).forEach(r => {
+        const found = rows.find(x => x.user_id === r.user_id && x.key === r.key);
+        if (found) { found.value = r.value; found.updated_at = r.updated_at; }
+        else rows.push({ user_id: r.user_id, key: r.key, value: r.value, updated_at: r.updated_at || '' });
+      });
+      return ok({});
+    }
+    if (method === 'DELETE') {
+      const m = /user_id=eq\.([^&]+)/.exec(u);
+      const k = /key=eq\.([^&]+)/.exec(u);
+      for (let i = rows.length - 1; i >= 0; i--) {
+        if (m && rows[i].user_id !== decodeURIComponent(m[1])) continue;
+        if (k && rows[i].key !== decodeURIComponent(k[1])) continue;
+        rows.splice(i, 1);
+      }
+      return ok({});
+    }
+    const kEq = /key=eq\.([^&]+)/.exec(u);
+    const like = /key=like\.([^&]+)/.exec(u);
+    const userEq = /user_id=eq\.([^&]+)/.exec(u);
+    let out = rows.slice();
+    if (userEq) out = out.filter(r => r.user_id === decodeURIComponent(userEq[1]));
+    if (kEq) out = out.filter(r => r.key === decodeURIComponent(kEq[1]));
+    if (like) {
+      const pat = decodeURIComponent(like[1]).replace(/\*/g, '');
+      out = out.filter(r => r.key.indexOf(pat) === 0);
+    }
+    return ok(out.map(r => ({ key: r.key, value: r.value, user_id: r.user_id, updated_at: r.updated_at })));
+  }
+  return ok({});
+};
+
+const PAGE = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>حلويات النور</title>'
+  + '<style>body{font-family:Cairo,sans-serif;background:#fff8f0;color:#3b2a20;margin:0}h1{font-size:34px}</style></head>'
+  + '<body><header><h1>حلويات النور</h1><p>كنافة وبسبوسة طازة كل يوم من الفرن</p></header>'
+  + '<section><h2>المنيو</h2><ul><li>كنافة بالكريمة — ٦٠ جنيه</li><li>بسبوسة بالمكسرات — ٤٥ جنيه</li>'
+  + '<li>بقلاوة مشكلة — ٧٥ جنيه</li></ul></section><footer>العنوان: شارع الجيش، طنطا — واتساب 01000000000</footer></body></html>';
+const { runTool } = require('../api/agent').__test;
+const siteHandler = require('../api/site');
+const SITES = require('../api/_sites');
+
+function fakeRes() {
+  const res = {
+    statusCode: 0, headers: {}, body: '',
+    setHeader(k, v) { this.headers[String(k).toLowerCase()] = v; },
+    status(c) { this.statusCode = c; return this; },
+    end(b) { this.body = String(b || ''); return this; },
+    json(o) { this.body = JSON.stringify(o); return this; },
+    send(b) { this.body = String(b || ''); return this; }
+  };
+  return res;
+}
+
+let n = 0;
+function t(name, fn) { fn(); n++; }
+
+(async () => {
+  const ctx = { auth: 'Bearer tok', host: 'yovia.test', userText: 'اعمللي صفحة لمحل حلويات' };
+
+  // 1) الحدود
+  t('حدود المواقع', () => {
+    assert.strictEqual(SITES.siteLimitFor('FREE'), 3);
+    assert.strictEqual(SITES.siteLimitFor('GO'), 10);
+    assert.strictEqual(SITES.siteLimitFor('PRO'), 30);
+    assert.strictEqual(SITES.siteLimitFor('ULTRA'), null);
+    assert.strictEqual(SITES.siteLimitFor('anything'), 3, 'أي باقة مش معروفة بترجع لحد FREE');
+  });
+
+  // 2) بناء موقع بينشر على لينك عام
+  let first = null;
+  {
+    const artifacts = [];
+    const out = await runTool('build_website', { title: 'حلويات النور', html: PAGE }, artifacts, 'u-1', ctx);
+    assert.strictEqual(artifacts.length, 1, 'كارت واحد');
+    assert.strictEqual(artifacts[0].type, 'html');
+    assert.ok(/^[a-z0-9]{8}$/.test(artifacts[0].slug), 'slug قصير');
+    assert.strictEqual(artifacts[0].url, 'https://yovia.test/s/' + artifacts[0].slug);
+    assert.ok(out.indexOf('اتنشر') !== -1, 'الأداة بتقول إنه اتنشر');
+    first = artifacts[0];
+    n++;
+  }
+
+  // 3) لينك عام بيفتح من غير حساب، وبيرجع الصفحة بس
+  {
+    const res = fakeRes();
+    await siteHandler({ method: 'GET', query: { slug: first.slug }, headers: {} }, res);
+    assert.strictEqual(res.statusCode, 200);
+    assert.ok(/text\/html/.test(res.headers['content-type']));
+    assert.ok(/sandbox/.test(res.headers['content-security-policy']), 'الصفحة معزولة في أوريجن منفصل');
+    assert.ok(res.headers['content-security-policy'].indexOf('allow-same-origin') === -1, 'ممنوع allow-same-origin');
+    assert.ok(res.body.indexOf('حلويات النور') !== -1, 'محتوى الصفحة موجود');
+    assert.ok(res.body.indexOf('u-1') === -1, 'مفيش أي بيانات عن صاحب الموقع');
+    assert.ok(res.body.indexOf('user_memory') === -1);
+    assert.ok(/name="viewport"/.test(res.body), 'viewport موجود');
+    n++;
+  }
+
+  // 4) لينك غلط = 404
+  {
+    const res = fakeRes();
+    await siteHandler({ method: 'GET', query: { slug: 'zzzzzzzz' }, headers: {} }, res);
+    assert.strictEqual(res.statusCode, 404);
+    assert.ok(res.body.indexOf('مش موجودة') !== -1);
+    n++;
+  }
+
+  // 5) حد FREE = ٣ مواقع، الرابع بيترفض
+  {
+    for (let i = 2; i <= 3; i++) {
+      const artifacts = [];
+      await runTool('build_website', { title: 'موقع ' + i, html: PAGE }, artifacts, 'u-1', ctx);
+      assert.ok(artifacts[0].url, 'الموقع ' + i + ' اتنشر');
+    }
+    const artifacts = [];
+    const out = await runTool('build_website', { title: 'موقع 4', html: PAGE }, artifacts, 'u-1', ctx);
+    assert.ok(/LIMIT/.test(out), 'الرابع بيترفض');
+    assert.ok(out.indexOf('3') !== -1, 'الحد مذكور بالرقم');
+    assert.ok(!artifacts[0].url, 'مفيش لينك للرابع');
+    const count = (await SITES.listSites('u-1')).length;
+    assert.strictEqual(count, 3, 'مفيش نشر رابع في التخزين');
+    n++;
+  }
+
+  // 6) قائمة مواقعه بلينكاتها
+  {
+    const artifacts = [];
+    const out = await runTool('list_websites', {}, artifacts, 'u-1', ctx);
+    assert.ok(out.indexOf('من 3') !== -1, 'بيقول كام من كام');
+    assert.ok((out.match(/https:\/\/yovia\.test\/s\//g) || []).length === 3, 'تلات لينكات');
+    n++;
+  }
+
+  // 7) تعديل: بيجيب الكود الحالي، يعدّل، وبيفضل نفس اللينك ومش بياخد مكان
+  {
+    const g = await runTool('get_website', { site: first.slug }, [], 'u-1', ctx);
+    assert.ok(g.indexOf('حلويات النور') !== -1, 'الكود الحالي رجع');
+    const newHtml = PAGE.replace('كنافة وبسبوسة', 'كنافة وبسبوسة وشيكولاتة');
+    const artifacts = [];
+    const out = await runTool('update_website', { site: first.slug, html: newHtml }, artifacts, 'u-1', ctx);
+    assert.ok(out.indexOf('https://yovia.test/s/' + first.slug) !== -1, 'نفس اللينك');
+    assert.strictEqual(artifacts[0].slug, first.slug, 'نفس الـ slug');
+    assert.strictEqual((await SITES.listSites('u-1')).length, 3, 'التعديل ماخدش مكان');
+    const res = fakeRes();
+    await siteHandler({ method: 'GET', query: { slug: first.slug } }, res);
+    assert.ok(res.body.indexOf('وشيكولاتة') !== -1, 'التعديل ظهر على اللينك العام');
+    n++;
+  }
+
+  // 8) مسح موقع بيرجّع المكان
+  {
+    const sites = await SITES.listSites('u-1');
+    const victim = sites.find(s => s.slug !== first.slug);
+    const out = await runTool('delete_website', { site: victim.slug }, [], 'u-1', ctx);
+    assert.ok(out.indexOf('اتمسح') !== -1);
+    assert.strictEqual((await SITES.listSites('u-1')).length, 2, 'بقوا اتنين');
+    const res = fakeRes();
+    await siteHandler({ method: 'GET', query: { slug: victim.slug } }, res);
+    assert.strictEqual(res.statusCode, 404, 'لينك الممسوح بقى 404');
+    const artifacts = [];
+    const pub = await runTool('build_website', { title: 'بدل الممسوح', html: PAGE }, artifacts, 'u-1', ctx);
+    assert.ok(artifacts[0].url, 'المكان اللي اتفضى اتملى');
+    assert.ok(pub.indexOf('اتنشر') !== -1);
+    n++;
+  }
+
+  // 9) باقة أعلى = حد أعلى (GO = ١٠)
+  {
+    sub = { plan: 'GO', expires_at: null };
+    for (let i = 0; i < 4; i++) {
+      const artifacts = [];
+      await runTool('build_website', { title: 'جديد ' + i, html: PAGE }, artifacts, 'u-1', ctx);
+      assert.ok(artifacts[0].url, 'GO بيسمح بأكتر من ٣');
+    }
+    const out = await runTool('list_websites', {}, [], 'u-1', ctx);
+    assert.ok(out.indexOf('من 10') !== -1, 'الحد ١٠ في GO');
+    sub = { plan: 'FREE', expires_at: null };
+    n++;
+  }
+
+  // 10) باقة منتهية بترجع FREE
+  {
+    sub = { plan: 'PRO', expires_at: '2020-01-01T00:00:00Z' };
+    assert.strictEqual(await SITES.planFor('u-1', 'Bearer tok'), 'FREE', 'الباقة المنتهية بترجع FREE');
+    sub = { plan: 'FREE', expires_at: null };
+    n++;
+  }
+
+  // 11) من غير تسجيل دخول: مفيش نشر ومفيش تسريب
+  {
+    const artifacts = [];
+    await runTool('build_website', { title: 'زائر', html: PAGE }, artifacts, '', { host: 'yovia.test' });
+    assert.ok(!artifacts[0].url, 'الزائر مش بينشر');
+    const out = await runTool('list_websites', {}, [], '', { host: 'yovia.test' });
+    assert.ok(out.indexOf('تسجيل دخول') !== -1);
+    n++;
+  }
+
+  // 12) كود مقطوع (حد التوكنز) بيترفض بدل ما يتنشر
+  {
+    const cut = PAGE.slice(0, PAGE.length - 20); // من غير </html>
+    assert.strictEqual(SITES.isCompletePage(cut), false, 'المقطوع مش صفحة كاملة');
+    assert.strictEqual(SITES.isCompletePage(PAGE), true);
+    const before = (await SITES.listSites('u-1')).length;
+    const artifacts = [];
+    const out = await runTool('build_website', { title: 'مقطوع', html: cut }, artifacts, 'u-1', ctx);
+    assert.ok(out.indexOf('ناقصة') !== -1, 'بيرفض المقطوع');
+    assert.strictEqual(artifacts.length, 0, 'مفيش كارت لصفحة مقطوعة');
+    assert.strictEqual((await SITES.listSites('u-1')).length, before, 'مفيش نشر');
+    n++;
+  }
+
+  console.log('sites: ' + n + ' groups passed');
+})().catch(e => { console.error(e && e.stack || e); process.exit(1); });

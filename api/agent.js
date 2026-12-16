@@ -6,6 +6,7 @@
 // Needs: GROQ_API_KEY, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY (same as chat.js)
 
 const crypto = require('crypto');
+const SITES = require('./_sites');
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
@@ -286,6 +287,7 @@ const SYSTEM_BASE = `أنت Yovia، مساعد ذكي ينفذ المهام بن
 - لا تذكر خبرًا أو رقمًا حديثًا لم يظهر في نتائج البحث. لو النتائج فارغة أو غير مرتبطة قل بصراحة إنك لم تجد تقارير موثوقة.
 - لأخبار الحوادث والوفيات والضحايا والحرائق: اذكر فقط ما كتبته المصادر حرفيًا، ولا تضف أعدادًا أو أسبابًا من عندك.
 - لو المستخدم طلب موقعًا أو صفحة أو تطبيقًا استخدم أداة build_website بملف HTML كامل (CSS وJS داخله) بتصميم احترافي حديث، RTL للعربي، متجاوب مع الموبايل، وكل زرار يعمل فعلاً، وصور حقيقية للمنتجات عبر https://loremflickr.com/600/400/KEYWORD?lock=N (KEYWORD كلمة إنجليزية، وN رقم مختلف) مع onerror يضع خلفية متدرجة.
+- كل موقع بيتبني بأداة build_website بيتنشر تلقائيًا على لينك عام، واللينك بيظهر في كارت تحت ردك. قول في سطر واحد إن الموقع اتنشر وإن أي حد معاه اللينك يقدر يفتحه، ومتكتبش اللينك بنفسك لأنه ظاهر. لو طلب تغيير في موقع عمله قبل كده: نادي get_website الأول تجيب الكود الحالي، عدّله كامل، وبعدين update_website بنفس الموقع — التعديل مش بياخد مكان جديد واللينك بيفضل هو هو. لو قال «مواقعي» أو سأل عن مواقعه استخدم list_websites واعرض الأسماء مع اللينكات زي ما رجعت. الحذف بأداة delete_website وبس لما يطلب المسح صراحة. لو الحد خلص قول له رقم الحد بالظبط وإنه يقدر يمسح موقع قديم أو يشترك في باقة أعلى، ومتقولش إن الموقع اتنشر وهو ما اتنشرش. المحتوى المولّد لازم يكون محتوى حقيقي عن النشاط اللي وصفه مش نص تجريبي، وممنوع تحط في الصفحة أي حاجة عن يوفيا أو عن حساب المستخدم.
 - لو طلب ملف PDF أو Word أو Excel (تقرير، سيرة ذاتية، جدول، عرض، فاتورة...) استخدم أداة create_file: pdf وdocx بمحتوى كامل منسق بالماركداون، وxlsx بجداول في sheets. بعدها قل له بجملة قصيرة إن الملف جاهز بزرار التنزيل، ولا تكتب كود HTML ولا تطلب منه يحول الملف بنفسه.
 - لو طلب صورة استخدم generate_image بوصف إنجليزي مفصل.
 - لأسعار العملات استخدم exchange_rate (سعر عالمي، وقد يختلف عن البنك المركزي المصري والسوق المحلي، وضّح ذلك ولا تنسبه للبنك المركزي).
@@ -379,10 +381,18 @@ const TOOLS = [
   { type: 'function', function: { name: 'web_search', description: 'Search the web and news. Returns titles, urls, snippets.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } } },
   { type: 'function', function: { name: 'read_page', description: 'Fetch a public web page and return its text.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } } },
   { type: 'function', function: { name: 'generate_image', description: 'Generate an image from an English prompt.', parameters: { type: 'object', properties: { prompt: { type: 'string' } }, required: ['prompt'] } } },
-  { type: 'function', function: { name: 'build_website', description: 'Deliver a complete single-file HTML website/app.', parameters: { type: 'object', properties: { title: { type: 'string' }, html: { type: 'string' } }, required: ['title', 'html'] } } },
+  { type: 'function', function: { name: 'build_website', description: 'Build a complete single-file HTML website/page for the user and publish it on a public link /s/<slug> that anyone can open without logging in. Use it whenever they describe a page or a site they want.', parameters: { type: 'object', properties: { title: { type: 'string' }, html: { type: 'string' } }, required: ['title', 'html'] } } },
   { type: 'function', function: { name: 'create_file', description: 'Create a real downloadable file (PDF, Word, or Excel) for the user. For pdf and docx put the full document in content using markdown (# headings, - bullets, **bold**, | tables |). For xlsx fill sheets with rows (array of arrays, first row is the header). The user gets a download button.', parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['pdf', 'docx', 'xlsx'] }, title: { type: 'string' }, content: { type: 'string' }, sheets: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } } } } } }, required: ['kind', 'title'] } } },
   { type: 'function', function: { name: 'exchange_rate', description: 'Live currency exchange rate, e.g. USD to EGP.', parameters: { type: 'object', properties: { base: { type: 'string' }, target: { type: 'string' } }, required: ['base', 'target'] } } },
   { type: 'function', function: { name: 'calculate', description: 'Evaluate a math expression with + - * / ( ) numbers only.', parameters: { type: 'object', properties: { expression: { type: 'string' } }, required: ['expression'] } } }
+];
+
+// مواقع المستخدم: بتظهر دايماً للمسجل، عشان "مواقعي" والتعديل يشتغلوا في أي رسالة
+const SITE_PUB_TOOLS = [
+  { type: 'function', function: { name: 'list_websites', description: 'List the signed-in user\'s published websites with their public links and how many slots are used. Use it when they say مواقعي or ask about their sites.', parameters: { type: 'object', properties: {} } } },
+  { type: 'function', function: { name: 'get_website', description: 'Return the full current HTML of one of the user\'s published websites so you can change it. Call it before update_website when they ask for a change.', parameters: { type: 'object', properties: { site: { type: 'string', description: 'site slug, name or link' } }, required: ['site'] } } },
+  { type: 'function', function: { name: 'update_website', description: 'Replace a published website with its full new HTML after the user asked for a change. Pass the complete page, not a diff. Editing never uses a new site slot and keeps the same public link.', parameters: { type: 'object', properties: { site: { type: 'string', description: 'site slug, name or link' }, title: { type: 'string' }, html: { type: 'string', description: 'the complete updated HTML page' } }, required: ['site', 'html'] } } },
+  { type: 'function', function: { name: 'delete_website', description: 'Delete one of the user\'s published websites. Use it only when they clearly ask to delete it.', parameters: { type: 'object', properties: { site: { type: 'string', description: 'site slug, name or link' } }, required: ['site'] } } }
 ];
 
 const SITE_TOOLS = [
@@ -743,8 +753,64 @@ async function runTool(name, args, artifacts, userId, ctx) {
       return 'image created and shown to the user';
     }
     if (name === 'build_website') {
-      artifacts.push({ type: 'html', title: String(args.title || 'موقع'), html: String(args.html || '') });
+      const html = String(args.html || '');
+      const title = String(args.title || 'موقع').slice(0, 80);
+      if (!SITES.isCompletePage(html)) {
+        return 'الصفحة ناقصة. ابنِ الملف كامل من <!DOCTYPE html> لـ </html> بالتصميم والمحتوى كله، وبعدين نادي الأداة تاني.';
+      }
+      let pub = null;
+      if (userId && ctx && ctx.auth) {
+        pub = await SITES.publishNew(userId, ctx.auth, { title: title, html: html, prompt: String((ctx && ctx.userText) || '').slice(0, 500) });
+      }
+      const url = (pub && pub.ok) ? SITES.siteUrl(ctx && ctx.host, pub.slug) : '';
+      artifacts.push({ type: 'html', title: title, html: html, url: url, slug: (pub && pub.ok) ? pub.slug : '' });
+      if (pub && pub.ok) {
+        return 'الموقع اتنشر على لينك عام: ' + url + ' — بيفتح لأي حد من غير تسجيل دخول. اللينك بيظهر في كارت تحت ردك. قول له في سطر واحد إن الموقع اتنشر وإن أي حد معاه اللينك يقدر يفتحه، ومتكتبش اللينك بنفسك لأنه ظاهر. متقولش إن التصميم محتاج تسجيل دخول.';
+      }
+      if (pub && pub.reason === 'limit') {
+        return 'LIMIT: المستخدم وصل لحد عدد المواقع في باقته (' + pub.count + ' موقع من ' + pub.lim + ' في باقة ' + pub.plan + '). مفيش نشر جديد. قول له الحد بالظبط: إنه استخدم ' + pub.count + ' من ' + pub.lim + '، وإنه يقدر يمسح موقع قديم من مواقعه أو يشترك في باقة أعلى عشان يزود. ممنوع تقول إن الموقع اتنشر.';
+      }
+      if (pub && pub.reason === 'save') return 'الموقع اتبنى بس النشر فشل. قول له يحاول تاني بعد شوية، ومتقولش إنه اتنشر.';
       return 'website delivered to the user as a live preview';
+    }
+    if (name === 'list_websites') {
+      if (!userId) return 'لازم تسجيل دخول عشان مواقعك تتسجل وتظهر.';
+      const sites = await SITES.listSites(userId);
+      const plan = await SITES.planFor(userId, ctx && ctx.auth);
+      const lim = SITES.siteLimitFor(plan);
+      const head = 'الباقة ' + plan + ' — ' + sites.length + (lim === null ? ' موقع (بلا حد)' : ' من ' + lim + ' موقع');
+      if (!sites.length) return head + '. مفيش مواقع لسه. لو عايز، اوصف أي صفحة وهو تبنيهالك على طول.';
+      return head + '.\n' + sites.map(s => '- ' + s.title + ' — ' + SITES.siteUrl(ctx && ctx.host, s.slug) + ' (slug: ' + s.slug + ')').join('\n') + '\nاعرض الأسماء واللينكات زي ما هي، ومتخترعش مواقع مش في القائمة.';
+    }
+    if (name === 'get_website') {
+      if (!userId) return 'لازم تسجيل دخول.';
+      const sites = await SITES.listSites(userId);
+      const site = SITES.findSite(sites, args.site);
+      if (!site) return 'مفيش موقع بالاسم ده. المواقع الموجودة: ' + (sites.map(s => s.title + ' (' + s.slug + ')').join(' | ') || 'مفيش ولا واحد').trim();
+      return 'كود الصفحة الحالية للموقع «' + site.title + '» (slug: ' + site.slug + '):\n' + site.html.slice(0, 40000) + '\n\nعدّله زي ما المستخدم طلب، وبعدين نادي update_website بنفس الـ slug والكود الكامل بعد التعديل.';
+    }
+    if (name === 'update_website') {
+      if (!userId) return 'لازم تسجيل دخول.';
+      const html = String(args.html || '');
+      if (!SITES.isCompletePage(html)) return 'الكود الجديد ناقص. ابعت الصفحة كاملة بعد التعديل، ولو المحتوى طويل اختصره شوية عشان الكود يكمل لآخره.';
+      const sites = await SITES.listSites(userId);
+      const site = SITES.findSite(sites, args.site);
+      if (!site) return 'مفيش موقع بالاسم ده. المواقع الموجودة: ' + (sites.map(s => s.title + ' (' + s.slug + ')').join(' | ') || 'مفيش ولا واحد').trim();
+      const title = String(args.title || site.title).slice(0, 80);
+      const ok = await SITES.writeSite(userId, { slug: site.slug, title: title, prompt: site.prompt, html: html, created: site.created });
+      if (!ok) return 'التعديل محصلش، حاول تاني.';
+      const url = SITES.siteUrl(ctx && ctx.host, site.slug);
+      artifacts.push({ type: 'html', title: title, html: html, url: url, slug: site.slug });
+      return 'التعديل اتنشر على نفس اللينك: ' + url + ' — التعديل مبياخدش مكان جديد في حدود الباقة. قول له في سطر واحد إن التعديل نزل على نفس اللينك، ومتكتبش اللينك بنفسك.';
+    }
+    if (name === 'delete_website') {
+      if (!userId) return 'لازم تسجيل دخول.';
+      const sites = await SITES.listSites(userId);
+      const site = SITES.findSite(sites, args.site);
+      if (!site) return 'مفيش موقع بالاسم ده. المواقع الموجودة: ' + (sites.map(s => s.title + ' (' + s.slug + ')').join(' | ') || 'مفيش ولا واحد').trim();
+      const ok = await SITES.deleteSite(userId, site.slug);
+      if (!ok) return 'المسح محصلش، حاول تاني.';
+      return 'اتمسح الموقع «' + site.title + '» ولينكه بقى مش شغال. المكان اللي كان واخده رجع متاح.';
     }
     if (name === 'create_file') {
       const kind = ['pdf', 'docx', 'xlsx'].includes(args.kind) ? args.kind : 'pdf';
@@ -2271,12 +2337,12 @@ module.exports = async function handler(req, res) {
     // نية الطلب بتتحدد من كلام المستخدم بس، مش من محتوى الملف المرفق:
     // اسم ملف .xlsx كان بيخلي النظام يفكر إنه طالب ملف، فيرد بملف بدل ما يحلل.
     const intentText = String(lq || '').replace(/--- محتوى [\s\S]*$/, '').replace(/\[\[img:[\s\S]*?\]\]/g, ' ').trim();
-    const toolIntent = wantsBuild(intentText) || /دولار|يورو|ريال|جنيه|عملة|سعر الصرف|exchange|usd|eur|احسب|حساب|calculate|\d\s*[+\-*/×÷^%]\s*\d|انسى|انس كل|forget|افتح (الرابط|الصفحة)|read_page|https?:\/\/|عميل|عملاء|ليدز|leads|prospect|قائمة عملاء|تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly/i.test(lq);
+    const toolIntent = wantsBuild(intentText) || /مواقعي|مواقعى|موقعي|موقعى|مواقعي|عدّل الموقع|عدل الموقع/i.test(lq) || /دولار|يورو|ريال|جنيه|عملة|سعر الصرف|exchange|usd|eur|احسب|حساب|calculate|\d\s*[+\-*/×÷^%]\s*\d|انسى|انس كل|forget|افتح (الرابط|الصفحة)|read_page|https?:\/\/|عميل|عملاء|ليدز|leads|prospect|قائمة عملاء|تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly/i.test(lq);
     const allTools = userId ? TOOLS.concat(MEMORY_TOOLS, WORK_TOOLS, LEADS_TOOLS, REPORT_TOOLS) : TOOLS;
     const siteIntent = !!userId && /اربط|ربط|وصّل|وصل موقع|داشبورد|لوحة|dashboard|توكن|token|api|اتصال|الموقع بتاعي|موقعي|connect/i.test(lq);
     const ownerIntent = !!userId && /مشتركين|عدد المشتركين|ايرورات|أخطاء يوفيا|اخطاء يوفيا|الادمن|الأدمن|admin|لوحة يوفيا|داشبورد يوفيا|لوحة الأدمن/i.test(lq);
     // أدوات الذاكرة وملف الشغل متاحة في كل رسالة للمستخدم المسجل، عشان أي معلومة عن شغله تتسجل فورًا
-    const alwaysTools = userId ? MEMORY_TOOLS.concat(WORK_TOOLS).concat(DRAFT_TOOLS).concat(FEEDBACK_TOOLS) : [];
+    const alwaysTools = userId ? MEMORY_TOOLS.concat(WORK_TOOLS).concat(DRAFT_TOOLS).concat(FEEDBACK_TOOLS).concat(SITE_PUB_TOOLS) : [];
     const coreTools = toolIntent ? allTools : (web ? [] : allTools.filter(t => t.function.name === 'web_search' || t.function.name === 'calculate'));
     const seenNames = {};
     const baseTools = coreTools.concat(alwaysTools).filter(t => (seenNames[t.function.name] ? false : (seenNames[t.function.name] = 1)));
@@ -2289,7 +2355,7 @@ module.exports = async function handler(req, res) {
     const workSignal = !!userId && !quotedText && /شركتي|شركتنا|مشروعي|مشروعنا|شغلي|عميلي|عملائي|عملائنا|أكبر عميل|اكبر عميل|بنعمل|بنقدم|أسلوبي|اسلوبي|بكتب|بنكتب|رقمي|تليفوني|واتسابي|إيميلي|ايميلي/i.test(intentText);
     const forceWorkTool = '';
     const infoIntent = /إنفوجرافيك|انفوجرافيك|انفوجراف|infographic/i.test(lq);
-    const maxTok = (wantsBuild(lq) || fileIntent) ? 3800 : 1800;
+    const maxTok = (wantsBuild(lq) || fileIntent) ? 5500 : 1800;
     let reply = '';
     let providerUsed = '';
     let savedNotice = '';
@@ -2321,7 +2387,9 @@ module.exports = async function handler(req, res) {
         let args = {};
         try { args = JSON.parse(c.function.arguments || '{}'); } catch {}
         const result = await runTool(c.function.name, args, artifacts, userId, toolCtx);
-        messages.push({ role: 'tool', tool_call_id: c.id, content: typeof result === 'string' ? result.slice(0, ['site_get', 'owner_dashboard'].indexOf(c.function.name) !== -1 ? 5000 : 2500) : JSON.stringify(result).slice(0, 2500) });
+        // كود الموقع الحالي لازم يوصل للموديل كامل، وإلا التعديل بيبني على صفحة ناقصة
+        const toolCap = c.function.name === 'get_website' ? 40000 : (['site_get', 'owner_dashboard'].indexOf(c.function.name) !== -1 ? 5000 : 2500);
+        messages.push({ role: 'tool', tool_call_id: c.id, content: typeof result === 'string' ? result.slice(0, toolCap) : JSON.stringify(result).slice(0, toolCap) });
       }
     }
     // لو الكلام فيه معلومة عن شغله، بنسحبها بسؤال صغير مستقل ونسجلها — من غير ما نعتمد إن الموديل هيفتكر ينادي الأداة
@@ -2443,4 +2511,4 @@ module.exports = async function handler(req, res) {
 };
 
 // للاختبارات المحلية بس (test/guards.test.js)
-module.exports.__test = { guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
+module.exports.__test = { runTool: runTool, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
