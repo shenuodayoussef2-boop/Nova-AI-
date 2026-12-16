@@ -559,13 +559,22 @@ const SITE_PHOTOS = {
   phones: ['photo-1580910051074-3eb694886505', 'photo-1512428559087-560fa5ceab42', 'photo-1772831902679-3f41c106d7a2']
 };
 function sitePhotoUrl(id) { return 'https://images.unsplash.com/' + id + '?w=1200&q=80&auto=format&fit=crop'; }
+const SITE_PHOTO_LABELS = {
+  fashion: 'ملابس وموضة (fashion, clothes, outfits)',
+  coffee: 'كافيه وقهوة (coffee shop, cafe)',
+  bakery: 'مخبوزات وحلويات (bakery, sweets, cake, pastry)',
+  restaurant: 'مطعم وأكل (restaurant, food)',
+  gym: 'جيم ورياضة (gym, fitness)',
+  beauty: 'صالون وتجميل (beauty salon, skincare, spa)',
+  phones: 'موبايلات وإلكترونيات (phones, electronics)'
+};
 function sitePhotosBlock() {
   const lines = Object.keys(SITE_PHOTOS).map(function (k) {
-    return k + ': ' + SITE_PHOTOS[k].map(sitePhotoUrl).join(' | ');
+    return '[' + (SITE_PHOTO_LABELS[k] || k) + ']: ' + SITE_PHOTOS[k].map(sitePhotoUrl).join(' | ');
   });
   return '\n\n[صور حقيقية جاهزة للموقع — استخدمها بالحرف] الصفحة لازم يكون فيها صور حقيقية: صورة كبيرة في الهيرو وصورة لكل كارت أو قسم. '
     + 'الروابط دي متأكدين إنها شغالة (ممنوع تغييرها أو اختراع روابط تانية):\n' + lines.join('\n')
-    + '\nاختار فئة النشاط اللي بيتبني، ولو مفيش فئة مطابقة استخدم أقرب واحدة. كل صورة تتحط جوه تايل فيها تدرج لوني وإيموجي كبير، '
+    + '\nاختار السطر اللي وصفه يطابق نشاط المستخدم بالظبط، وكل صور الصفحة تكون من نفس السطر: ممنوع تخلط فئة بفئة (براند ملابس = سطر الملابس بس، محل حلويات = سطر المخبوزات بس). لو النشاط مش موجود استخدم أقرب سطر واحد بس. صورة الهيرو من نفس السطر ومتكونش lazy. كل صورة تتحط جوه تايل فيها تدرج لوني وإيموجي كبير، '
     + '<img> فيه alt و object-fit:cover و onerror="this.style.display=\'none\'" عشان أي صورة بطيئة أو فاشلة ما توريش أيقونة مكسورة، '
     + 'وكل صورة تحت الهيرو لازم يكون فيها loading="lazy" (الهيرو لأ). ممنوع loremflickr أو picsum أو pollinations.';
 }
