@@ -242,6 +242,12 @@ a{color:var(--brand-a);text-decoration:none}
 .ysite-url{flex:1;min-width:190px;direction:ltr;text-align:left;font-size:12.5px;color:var(--brand-a);text-decoration:none;word-break:break-all;background:rgba(0,0,0,.18);padding:8px 10px;border-radius:8px;border:1px solid var(--border)}
 .ysite-copy{padding:8px 12px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font-size:13px;font-weight:600;cursor:pointer}
 .ysite-open{padding:8px 14px;border-radius:8px;background:var(--brand-a);color:#fff;font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap}
+.ysite-prev{margin-top:12px;display:flex;justify-content:center}
+.ysite-phone{width:min(330px,100%);border:8px solid #1b1f27;border-radius:24px;overflow:hidden;background:#fff;box-shadow:0 12px 34px rgba(0,0,0,.38)}
+.ysite-bar{display:flex;align-items:center;gap:5px;padding:7px 9px;background:#1b1f27;direction:ltr}
+.ysite-dot{width:6px;height:6px;border-radius:50%;background:#3d4452;flex:0 0 auto}
+.ysite-addr{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9.5px;color:#c7cdd8}
+.ysite-phone iframe{display:block;width:100%;height:430px;border:0;background:#fff}
 .copy-code:hover{background:rgba(255,255,255,.09);color:#fff}
 .code-block pre{margin:0;padding:14px 16px;overflow-x:auto;direction:ltr;text-align:left}
 .code-block code{font-family:'JetBrains Mono',monospace;font-size:12.8px;line-height:1.7;color:#d8dade;white-space:pre}
@@ -1773,7 +1779,7 @@ function renderMarkdown(src){
         let so=null;try{so=JSON.parse(buf.join('\n'));}catch(e){}
         if(so&&so.url){
           const u=esc(so.url);
-          out+='<div class="ysite-card"><div class="ysite-head"><span class="ysite-ic">🌐</span><span class="ysite-name">'+esc(so.title||'موقع')+'<small>موقع منشور — أي حد معاه اللينك يقدر يفتحه</small></span></div><div class="ysite-link-row"><a class="ysite-url" href="'+u+'" target="_blank" rel="noopener">'+u+'</a><button class="ysite-copy" type="button">نسخ اللينك</button><a class="ysite-open" href="'+u+'" target="_blank" rel="noopener">افتح الموقع</a></div></div>';
+          out+='<div class="ysite-card"><div class="ysite-head"><span class="ysite-ic">🌐</span><span class="ysite-name">'+esc(so.title||'موقع')+'<small>موقع منشور — أي حد معاه اللينك يقدر يفتحه</small></span></div><div class="ysite-link-row"><a class="ysite-url" href="'+u+'" target="_blank" rel="noopener">'+u+'</a><button class="ysite-copy" type="button">نسخ اللينك</button><a class="ysite-open" href="'+u+'" target="_blank" rel="noopener">افتح الموقع</a></div><div class="ysite-prev"><div class="ysite-phone"><div class="ysite-bar"><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-addr">'+u.replace(/^https?:\/\//,'')+'</span></div><iframe src="'+u+'" loading="lazy" title="معاينة الموقع"></iframe></div></div></div>';
         }else out+='<p class="ypost-note">⚠️ تعذّر نشر الموقع، جرّب تاني.</p>';
         continue;
       }
