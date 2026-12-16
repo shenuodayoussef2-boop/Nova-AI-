@@ -59,7 +59,7 @@ const PAGE = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-
   + '<body><header><h1>حلويات النور</h1><p>كنافة وبسبوسة طازة كل يوم من الفرن</p></header>'
   + '<section><h2>المنيو</h2><ul><li>كنافة بالكريمة — ٦٠ جنيه</li><li>بسبوسة بالمكسرات — ٤٥ جنيه</li>'
   + '<li>بقلاوة مشكلة — ٧٥ جنيه</li></ul></section><footer>العنوان: شارع الجيش، طنطا — واتساب 01000000000</footer></body></html>';
-const { runTool } = require('../api/agent').__test;
+const { runTool, extractHtmlDoc } = require('../api/agent').__test;
 const SITES = require('../api/_quota');
 
 function fakeRes() {
@@ -227,6 +227,17 @@ function t(name, fn) { fn(); n++; }
     assert.ok(out.indexOf('ناقصة') !== -1, 'بيرفض المقطوع');
     assert.strictEqual(artifacts.length, 0, 'مفيش كارت لصفحة مقطوعة');
     assert.strictEqual((await SITES.listSites('u-1')).length, before, 'مفيش نشر');
+    n++;
+  }
+
+  // 13) لو الموديل كتب الصفحة في النص، السيرفر بيستخرجها وينشرها
+  {
+    const fromFence = extractHtmlDoc('اتفضل الموقع:\n```html\n' + PAGE + '\n```\nأي خدمة تانية؟');
+    assert.strictEqual(fromFence, PAGE, 'بيستخرج الصفحة من كود ماركداون');
+    const fromRaw = extractHtmlDoc('خلاص: ' + PAGE);
+    assert.strictEqual(fromRaw, PAGE, 'بيستخرج الصفحة من نص عادي');
+    assert.strictEqual(extractHtmlDoc('مفيش كود هنا'), '', 'مفيش صفحة = مفيش استخراج');
+    assert.strictEqual(extractHtmlDoc(PAGE.slice(0, PAGE.length - 20)), '', 'المقطوع مبيتنشرش');
     n++;
   }
 

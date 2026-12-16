@@ -544,6 +544,20 @@ function cairoToday() {
 const RE_IDENTITY = /(مين|من)\s*(انت|إنت|أنت|صنعك|عملك|طورك|مطورك|مؤسسك|اسسك|أسسك)|انت\s*مين|اسمك|who are you|who made you|who created you|what are you/i;
 const RE_BUILD = /(pdf|docx?|xlsx?|word|excel|وورد|اكسل|إكسل|ملف|تقرير|سيرة ذاتية|ارسم|صورة|صوره|صمم|ابني|اعمل\s*(لي|لى)?\s*(موقع|صفحة|تطبيق|لعبة)|موقع|صفحة هبوط|تطبيق|website|landing page|generate image|draw)/i;
 function wantsBuild(q) { return RE_BUILD.test(q); }
+
+// صفحة HTML كاملة جوه نص رد (لو الموديل كتب الكود بدل ما يستخدم الأداة)
+function extractHtmlDoc(text) {
+  const s = String(text || '');
+  const fence = /```(?:html)?\s*([\s\S]*?)```/i.exec(s);
+  const body = fence ? fence[1] : s;
+  const start = body.search(/<!DOCTYPE html|<html[\s>]/i);
+  if (start === -1) return '';
+  const doc = body.slice(start);
+  const end = doc.search(/<\/html\s*>/i);
+  if (end === -1) return '';
+  const out = doc.slice(0, end + 7);
+  return SITES.isCompletePage(out) ? out : '';
+}
 function wantsFile(q) {
   q = String(q || '');
   return /(pdf|docx?|xlsx?|\bword\b|excel|وورد|اكسل|إكسل)/i.test(q) ||
@@ -2377,7 +2391,13 @@ module.exports = async function handler(req, res) {
       const last = step === MAX_STEPS - 1;
       const haveFile = artifacts.some(x => x.type === 'file');
       const stepTools = haveFile ? [] : ((fileIntent && !forceWorkTool) ? allTools.filter(t => t.function.name === 'create_file') : tools.filter(t => !(infoIntent && (t.function.name === 'generate_image' || t.function.name === 'build_website'))));
-      const forcedTool = (forceWorkTool && step === 0) ? forceWorkTool : ((fileIntent && !haveFile && step === 0) ? 'create_file' : undefined);
+      // طلب موقع جديد: بنجبر الأداة من أول خطوة، لأن الموديل أحيانًا بيرد بكود HTML في النص
+    // من غير ما ينشر — والمستخدم مستني اللينك العام مش كود.
+    const siteBuildIntent = !!userId && !fileIntent && !infoIntent && wantsBuild(intentText) &&
+      /(موقع|صفحة|لاندنج|site|page|تطبيق|لعبة)/i.test(intentText) &&
+      /(اعمل|اعملي|اعمللى|اعمليلى|صمم|ابني|انشئ|أنشئ|عايز|عاوز|محتاج|ممكن)/i.test(intentText) &&
+      !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير|خلي|خلّي|زود|شيل|امسح|احذف)/i.test(intentText);
+    const forcedTool = (forceWorkTool && step === 0) ? forceWorkTool : ((fileIntent && !haveFile && step === 0) ? 'create_file' : ((siteBuildIntent && step === 0 && !artifacts.length) ? 'build_website' : undefined));
       const msg = await groq(messages, !last, stepTools, maxTok, forcedTool, images);
       if (!msg) break;
       if (msg.__provider) providerUsed = msg.__provider;
@@ -2412,6 +2432,23 @@ module.exports = async function handler(req, res) {
           }
         }
       } catch (e) {}
+    }
+    // شبكة أمان: الموديل رد بكود الصفحة في النص بدل ما ينشرها — بننشرها من السيرفر
+    // عشان المستخدم ياخد اللينك العام زي ما وعدناه، بدل ما يلاقي كود في الشات.
+    if (userId && toolCtx && !artifacts.some(a => a.type === 'html')) {
+      const raw = extractHtmlDoc(reply);
+      if (raw) {
+        const t = (String(intentText || '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'موقع');
+        const pub = await SITES.publishNew(userId, toolCtx.auth, { title: t, html: raw, prompt: String(intentText || '').slice(0, 500) });
+        if (pub && pub.ok) {
+          const url = SITES.siteUrl(toolCtx.host, pub.slug);
+          artifacts.push({ type: 'html', title: t, html: raw, url: url, slug: pub.slug });
+          reply = 'الموقع جاهز واتنشر على لينك عام — أي حد معاه اللينك يقدر يفتحه.';
+        } else if (pub && pub.reason === 'limit') {
+          reply = 'وصلت لحد عدد المواقع في باقتك (' + pub.count + ' من ' + pub.lim + '). امسح موقع قديم أو اشترك في باقة أعلى عشان تنشر موقع جديد.';
+          artifacts.length = 0;
+        }
+      }
     }
     if (!reply && !artifacts.length) {
       // آخر محاولة: إجابة نهائية بدون أدوات من اللي اتجمع
@@ -2512,4 +2549,4 @@ module.exports = async function handler(req, res) {
 };
 
 // للاختبارات المحلية بس (test/guards.test.js)
-module.exports.__test = { runTool: runTool, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
+module.exports.__test = { runTool: runTool, extractHtmlDoc: extractHtmlDoc, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
