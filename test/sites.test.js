@@ -59,7 +59,7 @@ const PAGE = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-
   + '<body><header><h1>حلويات النور</h1><p>كنافة وبسبوسة طازة كل يوم من الفرن</p></header>'
   + '<section><h2>المنيو</h2><ul><li>كنافة بالكريمة — ٦٠ جنيه</li><li>بسبوسة بالمكسرات — ٤٥ جنيه</li>'
   + '<li>بقلاوة مشكلة — ٧٥ جنيه</li></ul></section><footer>العنوان: شارع الجيش، طنطا — واتساب 01000000000</footer></body></html>';
-const { runTool, extractHtmlDoc } = require('../api/agent').__test;
+const { runTool, extractHtmlDoc, sitePhotoCategory, sitePhotosBlock } = require('../api/agent').__test;
 const SITES = require('../api/_quota');
 
 function fakeRes() {
@@ -238,6 +238,26 @@ function t(name, fn) { fn(); n++; }
     assert.strictEqual(fromRaw, PAGE, 'بيستخرج الصفحة من نص عادي');
     assert.strictEqual(extractHtmlDoc('مفيش كود هنا'), '', 'مفيش صفحة = مفيش استخراج');
     assert.strictEqual(extractHtmlDoc(PAGE.slice(0, PAGE.length - 20)), '', 'المقطوع مبيتنشرش');
+    n++;
+  }
+
+  // 14) فئة الصور بتتحدد من كلام المستخدم، والبلوك فيه صور فئة واحدة بس
+  {
+    assert.strictEqual(sitePhotoCategory('اعمللي صفحة لبراند ملابس اسمه نور ستايل'), 'fashion');
+    assert.strictEqual(sitePhotoCategory('صفحة لمحل حلويات اسمها حلويات النور'), 'bakery');
+    assert.strictEqual(sitePhotoCategory('اعمللي صفحة لكافيه اسمه قهوة الصبح'), 'coffee');
+    assert.strictEqual(sitePhotoCategory('صفحة لمطعم كشري'), 'restaurant');
+    assert.strictEqual(sitePhotoCategory('جيم القوة'), 'gym');
+    assert.strictEqual(sitePhotoCategory('صالون تجميل'), 'beauty');
+    assert.strictEqual(sitePhotoCategory('محل موبايلات'), 'phones');
+    assert.strictEqual(sitePhotoCategory('ورشة نجارة'), 'general');
+    const fashionBlock = sitePhotosBlock('براند ملابس');
+    const beauty = sitePhotosBlock('صالون تجميل');
+    const fashionIds = (fashionBlock.match(/photo-[a-z0-9-]+/g) || []);
+    const beautyIds = (beauty.match(/photo-[a-z0-9-]+/g) || []);
+    assert.ok(fashionIds.length >= 3, 'فيه صور كفاية');
+    assert.ok(fashionIds.every(id => beautyIds.indexOf(id) === -1), 'مفيش خلط بين فئتين');
+    assert.ok(/images\.unsplash\.com/.test(fashionBlock), 'روابط حقيقية');
     n++;
   }
 
