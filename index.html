@@ -2640,7 +2640,7 @@ async function agentChat(messages,handlers){
   let out=data.reply||'';
   (data.artifacts||[]).forEach(a=>{
     if(a.type==='image')out+='\n\n[🖼️ افتح الصورة]('+a.url+')';
-    if(a.type==='html')out+=a.url?('\n\n```yovia-site\n'+JSON.stringify({title:a.title,url:a.url})+'\n```'):('\n\n```html\n'+a.html+'\n```');
+    if(a.type==='html'&&!a.url)out+='\n\n```html\n'+a.html+'\n```'; // المنشور بياخد كارته من السيرفر جوه الرد
     if(a.type==='file')out+='\n\n```yovia-file\n'+JSON.stringify({kind:a.kind,title:a.title,content:a.content,sheets:a.sheets})+'\n```';
     if(a.type==='draft')out+='\n\n```yovia-draft\n'+JSON.stringify({to:a.to,text:a.text})+'\n```';
   });
@@ -3420,10 +3420,10 @@ function init(){
     if(openCode){
       let src=openCode.closest('.code-block').querySelector('code').textContent;
       if(!/<html[\s>]|<!doctype/i.test(src))src='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>'+src+'</body></html>';
-      const url=URL.createObjectURL(new Blob([src],{type:'text/html;charset=utf-8'}));
-      const w=window.open(url,'_blank');
-      if(!w)toast('اسمح بالنوافذ المنبثقة عشان الصفحة تتفتح');
-      setTimeout(()=>URL.revokeObjectURL(url),60000);
+      const w=window.open('','_blank');
+      if(!w){toast('اسمح بالنوافذ المنبثقة عشان الصفحة تتفتح');return;}
+      try{w.document.open();w.document.write(src);w.document.close();}
+      catch(err){const url=URL.createObjectURL(new Blob([src],{type:'text/html;charset=utf-8'}));w.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),60000);}
       return;
     }
     const copySite=e.target.closest('.ysite-copy');

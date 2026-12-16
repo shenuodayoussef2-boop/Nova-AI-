@@ -382,7 +382,7 @@ const TOOLS = [
   { type: 'function', function: { name: 'read_page', description: 'Fetch a public web page and return its text.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } } },
   { type: 'function', function: { name: 'generate_image', description: 'Generate an image from an English prompt.', parameters: { type: 'object', properties: { prompt: { type: 'string' } }, required: ['prompt'] } } },
   { type: 'function', function: { name: 'build_website', description: 'Build a complete single-file HTML website/page for the user and publish it on a public link /s/<slug> that anyone can open without logging in. Use it whenever they describe a page or a site they want. '
-    + 'The page must look professionally designed, not plain: <meta name="viewport">, lang="ar" dir="rtl" for Arabic, Cairo or Tajawal from Google Fonts, a fixed header with the brand name, a big gradient hero with a large headline and a clear CTA button, at least three sections (about, menu/services/products, testimonials or contact), cards with 16-24px radius, soft shadows and a hover lift, real photos from the ready Unsplash links listed in the system block for the matching category: one large hero photo and one photo per product card or section, each photo inside a tile with a gradient background and a big emoji behind it, the img with alt, object-fit:cover and onerror=\"this.remove()\" so a slow or failed photo never shows a broken icon, and loading=\"lazy\" on every image below the hero; never invent image URLs and never use loremflickr, picsum or pollinations, the user\'s real prices and contact details, and a footer. Real content only, never lorem ipsum. Fully responsive on a phone. Never put anything about Yovia or the user\'s account inside the page.', parameters: { type: 'object', properties: { title: { type: 'string' }, html: { type: 'string' } }, required: ['title', 'html'] } } },
+    + 'The page must look professionally designed, not plain: <meta name="viewport">, lang="ar" dir="rtl" for Arabic, Cairo or Tajawal from Google Fonts, a fixed header with the brand name, a big gradient hero with a large headline and a clear CTA button, at least three sections (about, menu/services/products, testimonials or contact), cards with 16-24px radius, soft shadows and a hover lift, real photos from the ready Unsplash links listed in the system block for the matching category: one large hero photo and one photo per product card or section, each photo inside a tile with a gradient background and a big emoji behind it, the img with alt, object-fit:cover and onerror=\"this.remove()\" so a slow or failed photo never shows a broken icon, and loading=\"lazy\" on every image below the hero; never invent image URLs and never use loremflickr, picsum or pollinations, the user\'s real prices and contact details, and a footer. Real content only, never lorem ipsum. Never invent an address, a phone number or a year: if the user did not give the address use [ضع العنوان هنا], if they gave no phone use [ضع رقم التواصل هنا], and for the footer year use the current Cairo date given to you in the system message. Fully responsive on a phone. Never put anything about Yovia or the user\'s account inside the page.', parameters: { type: 'object', properties: { title: { type: 'string' }, html: { type: 'string' } }, required: ['title', 'html'] } } },
   { type: 'function', function: { name: 'create_file', description: 'Create a real downloadable file (PDF, Word, or Excel) for the user. For pdf and docx put the full document in content using markdown (# headings, - bullets, **bold**, | tables |). For xlsx fill sheets with rows (array of arrays, first row is the header). The user gets a download button.', parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['pdf', 'docx', 'xlsx'] }, title: { type: 'string' }, content: { type: 'string' }, sheets: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } } } } } }, required: ['kind', 'title'] } } },
   { type: 'function', function: { name: 'exchange_rate', description: 'Live currency exchange rate, e.g. USD to EGP.', parameters: { type: 'object', properties: { base: { type: 'string' }, target: { type: 'string' } }, required: ['base', 'target'] } } },
   { type: 'function', function: { name: 'calculate', description: 'Evaluate a math expression with + - * / ( ) numbers only.', parameters: { type: 'object', properties: { expression: { type: 'string' } }, required: ['expression'] } } }
@@ -804,6 +804,8 @@ async function runTool(name, args, artifacts, userId, ctx) {
       }
       const url = (pub && pub.ok) ? SITES.siteUrl(ctx && ctx.host, pub.slug) : '';
       artifacts.push({ type: 'html', title: title, html: html, url: url, slug: (pub && pub.ok) ? pub.slug : '' });
+      if (pub && pub.ok && ctx) ctx.sitePublished = { url: url, title: title, slug: pub.slug };
+      if (pub && !pub.ok && ctx) ctx.sitePublishFail = pub;
       if (pub && pub.ok) {
         return 'الموقع اتنشر على لينك عام: ' + url + ' — بيفتح لأي حد من غير تسجيل دخول. اللينك بيظهر في كارت تحت ردك. قول له في سطر واحد إن الموقع اتنشر وإن أي حد معاه اللينك يقدر يفتحه، ومتكتبش اللينك بنفسك لأنه ظاهر. متقولش إن التصميم محتاج تسجيل دخول.';
       }
@@ -841,6 +843,7 @@ async function runTool(name, args, artifacts, userId, ctx) {
       if (!ok) return 'التعديل محصلش، حاول تاني.';
       const url = SITES.siteUrl(ctx && ctx.host, site.slug);
       artifacts.push({ type: 'html', title: title, html: html, url: url, slug: site.slug });
+      if (ctx) ctx.sitePublished = { url: url, title: title, slug: site.slug, edited: true };
       return 'التعديل اتنشر على نفس اللينك: ' + url + ' — التعديل مبياخدش مكان جديد في حدود الباقة. قول له في سطر واحد إن التعديل نزل على نفس اللينك، ومتكتبش اللينك بنفسك.';
     }
     if (name === 'delete_website') {
@@ -2477,10 +2480,12 @@ module.exports = async function handler(req, res) {
         if (pub && pub.ok) {
           const url = SITES.siteUrl(toolCtx.host, pub.slug);
           artifacts.push({ type: 'html', title: t, html: raw, url: url, slug: pub.slug });
+          if (toolCtx) toolCtx.sitePublished = { url: url, title: t, slug: pub.slug };
           reply = 'الموقع جاهز واتنشر على لينك عام — أي حد معاه اللينك يقدر يفتحه.';
         } else if (pub && pub.reason === 'limit') {
           reply = 'وصلت لحد عدد المواقع في باقتك (' + pub.count + ' من ' + pub.lim + '). امسح موقع قديم أو اشترك في باقة أعلى عشان تنشر موقع جديد.';
           artifacts.length = 0;
+          if (toolCtx) toolCtx.sitePublishFail = pub;
         }
       }
     }
@@ -2491,6 +2496,24 @@ module.exports = async function handler(req, res) {
       // المرفق نفسه مقروءش: مفيش تحليل ولا ملف بديل، وكلام صريح بدل التخمين
       artifacts.length = 0;
       reply = 'مقدرتش أقرا الملف اللي بعتّه — النوع ده مش مدعوم عندي لسه. حوّله CSV أو Excel، أو ابعته صورة واضحة للجدول، وأنا أحلله على طول.';
+    }
+    // الكارت بتاع الموقع بيتكتب من السيرفر مش من الموديل: السيرفر هو اللي عنده اللينك.
+    // ولو النشر محصلش، أي كلام بيقول إنه حصل بيتشال — عشان المستخدم مايدورش على كارت مش موجود.
+    {
+      const pub = toolCtx && toolCtx.sitePublished;
+      const fail = toolCtx && toolCtx.sitePublishFail;
+      reply = String(reply || '').trim();
+      if (pub && pub.url) {
+        reply = reply.replace(/```yovia-site[\s\S]*?```/g, '').trim();
+        if (!/https?:\/\/\S+\/s\//.test(reply)) {
+          reply = (reply ? reply + '\n\n' : '') + (pub.edited ? 'اتعدّل الموقع على نفس اللينك — أي حد معاه اللينك هيشوف التعديل.' : 'الموقع اتنشر على لينك عام — أي حد معاه اللينك يقدر يفتحه.');
+        }
+        reply += '\n\n```yovia-site\n' + JSON.stringify({ title: pub.title || 'موقع', url: pub.url }) + '\n```';
+      } else if (!/https?:\/\//.test(reply) && /(اتنشر|تم نشر|تم إنشاء الموقع|اللينك تحت|الرابط تحت|الكارت تحت|لينك الموقع|الموقع جاهز)/.test(reply)) {
+        reply = (fail && fail.reason === 'limit')
+          ? 'وصلت لحد عدد المواقع في باقتك (' + fail.count + ' من ' + fail.lim + '). امسح موقع قديم أو اشترك في باقة أعلى عشان تنشر موقع جديد.'
+          : 'مقدرتش أنشر الموقع دلوقتي، فمفيش لينك لسه. جرّب تبعته تاني بعد لحظة.';
+      }
     }
     reply = guardNoFileReply(reply, lq, artifacts);
     reply = guardSendClaim(reply);
