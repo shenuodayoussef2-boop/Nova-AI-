@@ -554,6 +554,10 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
     </div>
     <div class="history" id="history"></div>
     <div class="side-bottom">
+      <button class="side-item" id="usecasesBtn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+        <span>استخدامات</span>
+      </button>
       <button class="side-item" id="subscriptionsBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
         <span>الاشتراكات والباقات</span>
@@ -669,6 +673,20 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 .subs-usage .u-line{font-size:12.5px;color:var(--text-dim,#9aa3b8);margin:4px 0;line-height:1.7}
 .subs-usage .u-line b{color:var(--text,#e8edf8);font-weight:600}
 .subs-usage .u-muted{font-size:11.5px;opacity:.75}
+/* صفحة الاستخدامات: كروت بسيطة بنفس ألوان التطبيق */
+.uc-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 16px 18px}
+.uc-intro{font-size:12.5px;color:var(--text-dim);margin:0 0 12px;line-height:1.8}
+.uc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(max-width:560px){.uc-grid{grid-template-columns:1fr}}
+.uc-card{display:flex;flex-direction:column;gap:5px;text-align:right;background:var(--bg-soft,#141926);border:1px solid var(--border,#252b3d);border-radius:14px;padding:12px 13px;cursor:pointer;font-family:inherit;color:inherit;transition:border-color .18s,transform .18s}
+.uc-card:hover,.uc-card:active{border-color:var(--brand-a,#6c8cff);transform:translateY(-1px)}
+.uc-card .uc-t{font-size:13.5px;font-weight:700;color:var(--text,#e8edf8)}
+.uc-card .uc-d{font-size:12px;color:var(--text-dim,#9aa3b8);line-height:1.7}
+.uc-card .uc-e{font-size:11.5px;color:var(--text-dim,#9aa3b8);opacity:.75;line-height:1.6}
+.uc-strip{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;max-width:560px;margin-top:14px}
+@media(max-width:560px){.uc-strip{grid-template-columns:1fr}}
+.uc-strip .uc-card{padding:10px 12px}
+.uc-strip .uc-e{display:none}
 .pay-line{font-size:13px;color:var(--text-dim,#9aa3b8);margin:0 0 8px;line-height:1.8}
 .pay-line b{color:var(--text,#e8edf8)}
 .pay-num-box{background:var(--bg-soft,#141926);border:1px solid var(--border,#252b3d);border-radius:14px;padding:14px;margin:10px 0;text-align:center}
@@ -806,6 +824,17 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
     <div class="pay-foot">
       <p class="pay-line" id="payState" style="min-height:18px;margin:0 0 8px"></p>
       <button class="btn primary" id="paySubmit" type="button" style="width:100%">بعّت الطلب للمراجعة</button>
+    </div>
+  </div>
+</div>
+
+<!-- صفحة الاستخدامات -->
+<div class="modal-backdrop" id="useCasesModal">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-head"><h3>استخدامات</h3><button class="icon-btn" id="useCasesClose" type="button" aria-label="إغلاق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+    <div class="uc-body">
+      <p class="uc-intro">اختار حاجة تبدأ بيها. الطلب هيتكتب في الخانة وتقدر تعدّله قبل ما تبعته.</p>
+      <div class="uc-grid" id="useCasesGrid"></div>
     </div>
   </div>
 </div>
@@ -1944,6 +1973,50 @@ function renderChat(){
   chat.messages.forEach(m=>inner.appendChild(messageNode(m)));
   scrollBottom(false);
 }
+/* ---------- الاستخدامات: طلبات جاهزة تتكتب في الخانة ومتتبعتش لوحدها ---------- */
+const USE_CASES=[
+  {t:'لخصلي نص أو مقال', d:'خد نص طويل وطلّع منه أهم النقاط', e:'مثال: مقال عن التسويق', p:'لخصلي النص ده في ٥ نقاط قصيرة، واكتبلي أهم جملة فيه:\n\n[حط النص هنا]'},
+  {t:'اكتبلي رسالة لعميل', d:'رسالة قصيرة مهذبة وجاهزة للنسخ', e:'مثال: اعتذار عن تأخير', p:'اكتبلي رسالة قصيرة لعميل عن [الموضوع]، بأسلوب مهذب ومباشر، وجاهزة للنسخ.'},
+  {t:'فسّرلي كود أو رسالة خطأ', d:'السبب إيه وإزاي تتحل خطوة بخطوة', e:'مثال: TypeError في جافاسكريبت', p:'فسّرلي الكود أو رسالة الخطأ دي: السبب إيه، وإزاي أحلها خطوة بخطوة:\n\n[حط الكود أو رسالة الخطأ هنا]'},
+  {t:'اعملي خطة مذاكرة', d:'خطة يومية على قد الوقت اللي عندك', e:'مثال: ٥ أيام لمادة', p:'اعملي خطة مذاكرة لمدة [عدد الأيام]، عندي [عدد الساعات] في اليوم، والمواد: [المواد].'},
+  {t:'ترجملي نص', d:'ترجمة طبيعية مش كلمة بكلمة', e:'مثال: إنجليزي لعربي', p:'ترجملي النص ده من [اللغة] إلى [اللغة]، بترجمة طبيعية:\n\n[حط النص هنا]'},
+  {t:'اكتبلي وصف منتج للبيع', d:'وصف يبيع من غير مبالغة', e:'مثال: منتج عناية بالبشرة', p:'اكتبلي وصف منتج للبيع: اسم المنتج [الاسم]، ومميزاته [المميزات]، والسعر [السعر]، ومين بيشتريه [الجمهور].'},
+  {t:'اعملي سيرة ذاتية', d:'CV منظمة من خبرتك', e:'مثال: تقديم على وظيفة', p:'اعملي سيرة ذاتية منظمة: الاسم [الاسم]، الوظيفة اللي بقدم عليها [الوظيفة]، وخبرتي [اكتب خبرتك]، وتعليمي [تعليمك].'},
+  {t:'اقرألي صورة أو فاتورة', d:'ارفع الصورة وهقولك فيها إيه', e:'مثال: فاتورة مشتريات', p:'هرفعلك صورة [فاتورة أو إيصال]، قولي فيها إيه: الأرقام والتاريخ والمجموع، ولو فيه حاجة غلط.'},
+  {t:'اكتبلي بوست فيسبوك', d:'بوست جاهز بالهاشتاجات', e:'مثال: بوست لمشروعك', p:'اكتبلي بوست فيسبوك عن [الموضوع]، بأسلوب بسيط وجذاب، ومعاه ٥ هاشتاجات مناسبة.'},
+  {t:'اسألني أسئلة امتحان', d:'امتحنّي وصححلي إجابتي', e:'مثال: درس في الأحياء', p:'اسألني ٥ أسئلة على درس [اسم الدرس]، سؤال سؤال، وصححلي إجابتي بعد كل سؤال.'}
+];
+function useCaseCardHtml(u, compact){
+  return '<button class="uc-card" type="button" data-uc="'+encodeURIComponent(u.p)+'">'
+    + '<span class="uc-t">'+esc(u.t)+'</span>'
+    + '<span class="uc-d">'+esc(u.d)+'</span>'
+    + (compact?'':'<span class="uc-e">'+esc(u.e)+'</span>')
+    + '</button>';
+}
+function startUseCase(prompt){
+  const m=$('#useCasesModal'); if(m) m.classList.remove('show');
+  createChat();
+  const input=$('#input'); if(!input) return;
+  input.value=prompt; autoResize(input); updateSendState(); input.focus();
+}
+function openUseCases(){
+  const grid=$('#useCasesGrid');
+  if(grid) grid.innerHTML=USE_CASES.map(function(u){return useCaseCardHtml(u,false);}).join('');
+  const m=$('#useCasesModal'); if(m) m.classList.add('show');
+}
+function bindUseCases(){
+  const btn=$('#usecasesBtn'); if(btn) btn.addEventListener('click',function(){ openUseCases(); closeMobileSidebar(); });
+  const cl=$('#useCasesClose'); if(cl) cl.addEventListener('click',function(){ $('#useCasesModal').classList.remove('show'); });
+  const m=$('#useCasesModal'); if(m) m.addEventListener('click',function(e){ if(e.target===m) m.classList.remove('show'); });
+  document.addEventListener('click',function(e){
+    const card=e.target&&e.target.closest?e.target.closest('[data-uc]'):null;
+    if(!card) return;
+    e.preventDefault();
+    let pr=''; try{ pr=decodeURIComponent(card.getAttribute('data-uc')||''); }catch(err){ pr=card.getAttribute('data-uc')||''; }
+    startUseCase(pr);
+  },true);
+}
+
 function welcomeNode(){
   const wrap=document.createElement('div');
   wrap.className='welcome';
@@ -1962,7 +2035,8 @@ function welcomeNode(){
     <div class="mode-pill">${ICON.plug}<span>متصل عبر خادم Yovia</span></div>
     <div class="suggestions">
       ${suggestions.map(s=>`<button class="sugg" data-prompt="${esc(s.s)}"><span class="s-ico">${s.ico}</span><span><span class="s-title">${esc(s.t)}</span><span class="s-sub">${esc(s.s)}</span></span></button>`).join('')}
-    </div>`;
+    </div>
+    <div class="uc-strip">${USE_CASES.slice(0,6).map(u=>useCaseCardHtml(u,true)).join('')}</div>`;
   wrap.querySelectorAll('[data-prompt]').forEach(b=>{
     b.addEventListener('click',()=>{
       $('#input').value=b.dataset.prompt;
@@ -3255,6 +3329,7 @@ function init(){
   $('#collapseBtn').addEventListener('click',()=>{if(window.innerWidth<=900)closeMobileSidebar();else $('#sidebar').classList.add('collapsed');});
   $('#overlay').addEventListener('click',closeMobileSidebar);
   $('#newChatBtn').addEventListener('click',()=>{createChat();closeMobileSidebar();$('#input').focus();});
+  try{ bindUseCases(); }catch(e){}
   $('#searchInput').addEventListener('input',e=>renderHistory(e.target.value));
 
   /* Input */
