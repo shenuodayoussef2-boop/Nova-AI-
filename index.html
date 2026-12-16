@@ -284,6 +284,10 @@ a{color:var(--brand-a);text-decoration:none}
 .send-btn:disabled{opacity:.35;cursor:not-allowed;transform:none;box-shadow:none}
 .send-btn svg{width:18px;height:18px}
 .send-btn.stop{background:var(--danger);box-shadow:0 8px 22px -10px var(--danger)}
+/* حد الرسايل خلص: الزر بيبان مقفول بوضوح وضغطه بيفتح الباقات */
+.send-btn.locked{background:var(--surface-2,#1a2130);color:var(--text-dim,#9aa3b8);border:1px solid var(--border,#252b3d);box-shadow:none;opacity:.9;cursor:pointer}
+.send-btn.locked:hover{transform:none;border-color:var(--brand-a,#6c8cff)}
+.send-btn.locked svg{width:17px;height:17px}
 .composer-hint{text-align:center;font-size:11px;color:var(--text-mute);padding:9px 0 0}
 .composer-hint kbd{font-family:'JetBrains Mono',monospace;font-size:10px;padding:1px 5px;border-radius:4px;background:var(--surface-2);border:1px solid var(--border)}
 .drop-overlay{position:absolute;inset:12px;border:2px dashed var(--brand-a);border-radius:var(--r-xl);background:var(--accent-soft);backdrop-filter:blur(4px);display:grid;place-items:center;z-index:50;opacity:0;pointer-events:none;transition:opacity .2s}
@@ -2052,6 +2056,17 @@ function scrollBottom(smooth=true){
 /* ---------- Send state ---------- */
 function updateSendState(){
   const btn=$('#sendBtn');
+  if(!btn) return;
+  // الحد خلص: قفل واضح، والضغط بيفتح صفحة الباقات، والخانة تفضل شغالة للكتابة
+  if(quotaExhausted && !isGenerating){
+    btn.classList.remove('stop');
+    btn.classList.add('locked');
+    btn.innerHTML=ICON_LOCK;
+    btn.title='خلص حد رسايلك النهارده — اضغط تشوف الباقات';
+    btn.disabled=false;
+    return;
+  }
+  btn.classList.remove('locked');
   if(isGenerating){
     btn.disabled=false;btn.classList.add('stop');btn.innerHTML=ICON.stop;btn.title='إيقاف';return;
   }
@@ -2620,6 +2635,8 @@ if($('#shareModal')) $('#shareModal').addEventListener('click',e=>{ if(e.target=
 
 /* ---------- حد الرسايل: بانر + تجديد تلقائي في وقت معلن ---------- */
 let quotaLockTimer=null;
+let quotaExhausted=false;
+const ICON_LOCK='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
 function quotaFmt(iso){
   try{ return new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',hour:'2-digit',minute:'2-digit'}).format(new Date(iso)); }catch(e){ return ''; }
 }
@@ -2631,11 +2648,15 @@ function showQuotaLock(q){
   const head=(plan==='FREE')?('خلص حدك اليومي المجاني ('+lim+' رسالة).'):('خلص حد رسايلك اليومي على باقة '+plan+' ('+lim+' رسالة).');
   $('#quotaLockTxt').innerHTML=esc(head)+(when?(' هيرجع تلقائيًا الساعة <b>'+esc(when)+'</b> بتوقيت القاهرة، والمحادثة دي هتشتغل تاني لوحدها.'):'');
   el.hidden=false;
+  quotaExhausted=true;
+  try{ updateSendState(); }catch(e){}
   try{localStorage.setItem('yovia_quota_lock',JSON.stringify({plan:plan,lim:lim,reset_at:(q&&q.reset_at)||''}));}catch(e){}
   scheduleQuotaUnlock(q&&q.reset_at);
 }
 function hideQuotaLock(){
   const el=$('#quotaLock'); if(el) el.hidden=true;
+  quotaExhausted=false;
+  try{ updateSendState(); }catch(e){}
   try{localStorage.removeItem('yovia_quota_lock');}catch(e){}
   if(quotaLockTimer){clearTimeout(quotaLockTimer);quotaLockTimer=null;}
 }
@@ -3337,10 +3358,19 @@ function init(){
   input.addEventListener('keydown',e=>{
     if(e.key==='Enter'){
       const shouldSend=state.settings.enterToSend?!e.shiftKey:(e.ctrlKey||e.metaKey);
-      if(shouldSend){e.preventDefault();sendMessage();}
+      if(shouldSend){
+        e.preventDefault();
+        if(quotaExhausted && !isGenerating){ $('#sendBtn').click(); return; }
+        sendMessage();
+      }
     }
   });
   $('#sendBtn').addEventListener('click',()=>{
+    if(quotaExhausted && !isGenerating){
+      const b=$('#subscriptionsBtn'); if(b) b.click();
+      toast('خلص حد رسايلك النهارده — دي الباقات، وهيرجع لوحده الساعة ١٢:٠٠ ص',true);
+      return;
+    }
     if(isGenerating)stopGeneration();else sendMessage();
   });
 
