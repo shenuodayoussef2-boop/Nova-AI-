@@ -3750,6 +3750,11 @@ function showNewPassStep(){
   AU('authNewPass').value='';AU('authNewPass2').value='';updateStrength();
   setTimeout(()=>AU('authNewPass').focus(),50);
 }
+// شاشة كلمة السر الجديدة: بتتفتح لوحدها لما المستخدم يوصل من لينك الاسترجاع في الإيميل
+function enterNewPassStep(){
+  try{ showAuth(); }catch(e){}
+  try{ showNewPassStep(); }catch(e){}
+}
 function showCodeStep(type,email){
   authEmailPending=email;authCodeType=type;
   AU('authStepMain').style.display='none';
@@ -3788,6 +3793,11 @@ function maybeShowNudge(){
   const g=AU('loginNudge');if(g)g.classList.add('show');
 }
 async function authInit(){
+  // لينك الاسترجاع بييجي في العنوان (#...type=recovery). لازم نعرف قبل ما Supabase يفتح session،
+  // وإلا الشات بيفتح على طول وبيتخطى شاشة كلمة السر
+  var recoveryLink=false;
+  try{ recoveryLink=/(^|[#&?])type=recovery/.test(location.hash||'')||/type=recovery/.test(location.search||''); }catch(e){}
+  if(recoveryLink){ newPassPending=true; }
   AU('authSwitch').addEventListener('click',()=>setAuthMode(authMode==='signup'?'login':'signup'));
   AU('authForgot').addEventListener('click',()=>setAuthMode('forgot'));
   AU('authBack').addEventListener('click',()=>{authEmailPending='';setAuthMode('login');});
@@ -3925,10 +3935,19 @@ async function authInit(){
       setGuestUI();
     }else{applyUser(u);}
     c.auth.onAuthStateChange((ev,sess)=>{
+      // أي إشارة استرجاع = شاشة كلمة سر جديدة، مش دخول للشات
+      if(ev==='PASSWORD_RECOVERY'){ enterNewPassStep(); return; }
       if(ev==='SIGNED_OUT'||!sess)setGuestUI();
-      else if(newPassPending){/* waiting for new password */}
+      else if(newPassPending){/* مستني كلمة السر الجديدة */}
       else if(sess.user&&!sess.user.is_anonymous){applyUser(sess.user);hideAuth();}
     });
+    // لو اللينك فتح session قبل ما الليسنر يتسجل، بنعرض الشاشة برضه
+    if(recoveryLink){
+      try{
+        const cur=await c.auth.getSession();
+        if(cur&&cur.data&&cur.data.session) enterNewPassStep();
+      }catch(e){}
+    }
   }catch(e){setGuestUI();}
 }
 document.addEventListener('DOMContentLoaded',authInit);
