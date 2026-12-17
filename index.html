@@ -259,6 +259,10 @@ a{color:var(--brand-a);text-decoration:none}
 .yjobs-btns{display:flex;gap:6px;flex:0 0 auto}
 .yjobs-btns button{padding:6px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font-size:12px;font-weight:600;cursor:pointer}
 .yjobs-btns button.del{color:var(--danger);border-color:rgba(201,96,96,.35)}
+.ydocs-card{flex-wrap:wrap}
+.ydocs-btns{display:flex;gap:6px;flex-wrap:wrap;flex:0 0 auto}
+.ydoc-btn{padding:8px 13px;border-radius:8px;background:var(--brand-a);color:#fff;font-weight:700;font-size:12.5px;cursor:pointer;border:0;white-space:nowrap}
+.ydoc-btn[disabled]{opacity:.6}
 .copy-code:hover{background:rgba(255,255,255,.09);color:#fff}
 .code-block pre{margin:0;padding:14px 16px;overflow-x:auto;direction:ltr;text-align:left}
 .code-block code{font-family:'JetBrains Mono',monospace;font-size:12.8px;line-height:1.7;color:#d8dade;white-space:pre}
@@ -1801,6 +1805,14 @@ function renderMarkdown(src){
         }else out+='<p class="ypost-note">⚠️ تعذّر عرض المهام.</p>';
         continue;
       }
+      if(lang==='yovia-docs'){
+        let da=null;try{da=JSON.parse(buf.join('\n'));}catch(e){}
+        if(Array.isArray(da)&&da.length){
+          const ttl=(da[0]&&da[0].title)||'ملف';
+          out+='<div class="yfile-card ydocs-card"><span class="yfile-ic">📄</span><span class="yfile-name">'+esc(ttl)+'<small>نفس المستند بـ PDF وWord وExcel</small></span><span class="ydocs-btns">'+da.map(function(f){return '<button class="ydoc-btn" type="button" data-ydoc="'+esc(encodeURIComponent(JSON.stringify(f)))+'">'+({pdf:'PDF',docx:'Word',xlsx:'Excel'}[f.kind]||'ملف')+' ⬇</button>';}).join('')+'</span></div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز الملف.</p>';
+        continue;
+      }
       if(lang==='yovia-site'){
         let so=null;try{so=JSON.parse(buf.join('\n'));}catch(e){}
         if(so&&so.url){
@@ -2673,9 +2685,23 @@ async function agentChat(messages,handlers){
   (data.artifacts||[]).forEach(a=>{
     if(a.type==='image')out+='\n\n[🖼️ افتح الصورة]('+a.url+')';
     if(a.type==='html'&&!a.url)out+='\n\n```html\n'+a.html+'\n```'; // المنشور بياخد كارته من السيرفر جوه الرد
-    if(a.type==='file')out+='\n\n```yovia-file\n'+JSON.stringify({kind:a.kind,title:a.title,content:a.content,sheets:a.sheets})+'\n```';
+    /* الملفات بتتجمّع تحت بعضها تحت كارطة واحدة (نفس المستند بـ PDF وWord وExcel) */
     if(a.type==='draft')out+='\n\n```yovia-draft\n'+JSON.stringify({to:a.to,text:a.text})+'\n```';
   });
+  (function(){
+    const files=(data.artifacts||[]).filter(a=>a.type==='file');
+    if(!files.length)return;
+    const groups={};
+    files.forEach((f,i)=>{const k=f.group||('solo'+i);(groups[k]=groups[k]||[]).push(f);});
+    Object.keys(groups).forEach(k=>{
+      const arr=groups[k];
+      if(arr.length>1){
+        out+='\n\n```yovia-docs\n'+JSON.stringify(arr.map(f=>({kind:f.kind,title:f.title,content:f.content,sheets:f.sheets})))+'\n```';
+      }else{
+        out+='\n\n```yovia-file\n'+JSON.stringify({kind:arr[0].kind,title:arr[0].title,content:arr[0].content,sheets:arr[0].sheets})+'\n```';
+      }
+    });
+  })();
   handlers.onToken(out);
   handlers.onDone();
 }
@@ -3454,6 +3480,14 @@ function init(){
       const oldTxt=pb.textContent;pb.disabled=true;pb.textContent='جاري التنزيل...';
       try{await ypostDownload(card);}catch(err){toast('تعذّر تنزيل الصورة، جرّب تاني',true);}
       pb.disabled=false;pb.textContent=oldTxt;
+      return;
+    }
+    const db=e.target.closest('[data-ydoc]');
+    if(db){
+      let df=null;try{df=JSON.parse(decodeURIComponent(db.dataset.ydoc));}catch(x){toast('الملف تالف');return;}
+      const oldD=db.textContent;db.disabled=true;db.textContent='جاري التجهيز...';
+      try{await yfBuild(df);}catch(err){toast('تعذّر إنشاء الملف، جرب تاني',true);}
+      db.disabled=false;db.textContent=oldD;
       return;
     }
     const b=e.target.closest('.yfile-btn');if(!b)return;

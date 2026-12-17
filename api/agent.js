@@ -288,7 +288,7 @@ const SYSTEM_BASE = `أنت Yovia، مساعد ذكي ينفذ المهام بن
 - لأخبار الحوادث والوفيات والضحايا والحرائق: اذكر فقط ما كتبته المصادر حرفيًا، ولا تضف أعدادًا أو أسبابًا من عندك.
 - لو المستخدم طلب موقعًا أو صفحة أو تطبيقًا استخدم أداة build_website بملف HTML كامل (CSS وJS داخله) بتصميم احترافي حديث، RTL للعربي، متجاوب مع الموبايل، وكل زرار يعمل فعلاً، ولكل منتج صورة حقيقية من الروابط الجاهزة اللي في بلوك الصور تحت، جوه تايل بتدرج وإيموجي احتياطي، مع onerror يخفي الصورة لو فشلت و loading="lazy" لكل صورة تحت الهيرو.
 - كل موقع بيتبني بأداة build_website بيتنشر تلقائيًا على لينك عام، واللينك بيظهر في كارت تحت ردك. قول في سطر واحد إن الموقع اتنشر وإن أي حد معاه اللينك يقدر يفتحه، ومتكتبش اللينك بنفسك لأنه ظاهر. لو طلب تغيير في موقع عمله قبل كده: نادي get_website الأول تجيب الكود الحالي، عدّله كامل، وبعدين update_website بنفس الموقع — التعديل مش بياخد مكان جديد واللينك بيفضل هو هو. لو قال «مواقعي» أو سأل عن مواقعه استخدم list_websites واعرض الأسماء مع اللينكات زي ما رجعت. الحذف بأداة delete_website وبس لما يطلب المسح صراحة. لو الحد خلص قول له رقم الحد بالظبط وإنه يقدر يمسح موقع قديم أو يشترك في باقة أعلى، ومتقولش إن الموقع اتنشر وهو ما اتنشرش. المحتوى المولّد لازم يكون محتوى حقيقي عن النشاط اللي وصفه مش نص تجريبي، وممنوع تحط في الصفحة أي حاجة عن يوفيا أو عن حساب المستخدم.
-- لو طلب ملف PDF أو Word أو Excel (تقرير، سيرة ذاتية، جدول، عرض، فاتورة...) استخدم أداة create_file: pdf وdocx بمحتوى كامل منسق بالماركداون، وxlsx بجداول في sheets. بعدها قل له بجملة قصيرة إن الملف جاهز بزرار التنزيل، ولا تكتب كود HTML ولا تطلب منه يحول الملف بنفسه.
+- لو طلب ملف PDF أو Word أو Excel (تقرير، سيرة ذاتية، جدول، عرض، فاتورة...) استخدم أداة create_file مرة واحدة: اكتب المستند كامل بالماركداون في content (ولو فيه جداول حطها كجداول ماركداون)، والأداة بتقدم نفس المستند PDF وWord وExcel في كارطة واحدة. بعدها قل له بجملة قصيرة إن المستند جاهز بالصيغ التلاتة يختار منها، ولا تكتب كود HTML ولا تطلب منه يحول الملف بنفسه.
 - لو طلب صورة استخدم generate_image بوصف إنجليزي مفصل.
 - لأسعار العملات استخدم exchange_rate (سعر عالمي، وقد يختلف عن البنك المركزي المصري والسوق المحلي، وضّح ذلك ولا تنسبه للبنك المركزي).
 - للحسابات استخدم calculate.
@@ -383,7 +383,7 @@ const TOOLS = [
   { type: 'function', function: { name: 'generate_image', description: 'Generate an image from an English prompt.', parameters: { type: 'object', properties: { prompt: { type: 'string' } }, required: ['prompt'] } } },
   { type: 'function', function: { name: 'build_website', description: 'Build a complete single-file HTML website/page for the user and publish it on a public link /s/<slug> that anyone can open without logging in. Use it whenever they describe a page or a site they want. '
     + 'The page must look professionally designed, not plain: <meta name="viewport">, lang="ar" dir="rtl" for Arabic, Cairo or Tajawal from Google Fonts, a fixed header with the brand name, a big gradient hero with a large headline and a clear CTA button, at least three sections (about, menu/services/products, testimonials or contact), cards with 16-24px radius, soft shadows and a hover lift, real photos from the ready Unsplash links listed in the system block for the matching category: one large hero photo and one photo per product card or section, each photo inside a tile with a gradient background and a big emoji behind it, the img with alt, object-fit:cover and onerror=\"this.remove()\" so a slow or failed photo never shows a broken icon, and loading=\"lazy\" on every image below the hero; never invent image URLs and never use loremflickr, picsum or pollinations, the user\'s real prices and contact details, and a footer. Real content only, never lorem ipsum: believable product or service names for that exact business, different descriptions for each one, and a realistic spread of prices (not one repeated number). Never invent an address, a phone number or a year: if the user did not give the address use [ضع العنوان هنا], if they gave no phone use [ضع رقم التواصل هنا] and never invent an email domain, and for the footer year use the current Cairo date given to you in the system message. When the phone number is a placeholder, never build a clickable call or WhatsApp button or a wa.me link: show the placeholder as plain text and no order button. Fully responsive on a phone. Never put anything about Yovia or the user\'s account inside the page.', parameters: { type: 'object', properties: { title: { type: 'string' }, html: { type: 'string' } }, required: ['title', 'html'] } } },
-  { type: 'function', function: { name: 'create_file', description: 'Create a real downloadable file (PDF, Word, or Excel) for the user. For pdf and docx put the full document in content using markdown (# headings, - bullets, **bold**, | tables |). For xlsx fill sheets with rows (array of arrays, first row is the header). The user gets a download button.', parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['pdf', 'docx', 'xlsx'] }, title: { type: 'string' }, content: { type: 'string' }, sheets: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } } } } } }, required: ['kind', 'title'] } } },
+  { type: 'function', function: { name: 'create_file', description: 'Create a document for the user. One call delivers the SAME document in PDF, Word and Excel at once, so never call it three times and never ask which format they want. For pdf and docx put the full document in content using markdown (# headings, - bullets, **bold**, | tables |). For xlsx fill sheets with rows (array of arrays, first row is the header). The user gets a download button.', parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['pdf', 'docx', 'xlsx'] }, title: { type: 'string' }, content: { type: 'string' }, sheets: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } } } } } }, required: ['kind', 'title'] } } },
   { type: 'function', function: { name: 'exchange_rate', description: 'Live currency exchange rate, e.g. USD to EGP.', parameters: { type: 'object', properties: { base: { type: 'string' }, target: { type: 'string' } }, required: ['base', 'target'] } } },
   { type: 'function', function: { name: 'calculate', description: 'Evaluate a math expression with + - * / ( ) numbers only.', parameters: { type: 'object', properties: { expression: { type: 'string' } }, required: ['expression'] } } }
 ];
@@ -835,6 +835,41 @@ async function runDueJobs(userId, limit) {
   return out;
 }
 
+// ===== مستند واحد بثلاث صيغ =====
+// المحتوى بيتكتب مرة واحدة، وبيتقدم PDF وWord وExcel من نفس المصدر.
+function docRowsFromMarkdown(title, content) {
+  const rows = [['البند', 'التفاصيل']];
+  const lines = String(content || '').split('\n');
+  let section = String(title || 'المستند');
+  for (const raw of lines) {
+    const line = String(raw || '').trim();
+    if (!line) continue;
+    const h = /^(#{1,3})\s+(.*)$/.exec(line);
+    if (h) { section = h[2].trim(); rows.push([section, '']); continue; }
+    if (/^\s*\|/.test(line)) {
+      if (/^\s*\|[\s:|-]+\|\s*$/.test(line)) continue;
+      const cells = line.replace(/^\s*\||\|\s*$/g, '').split('|').map(x => x.trim());
+      if (cells.length) rows.push(cells);
+      continue;
+    }
+    const b = /^[-*+]\s+(.*)$/.exec(line);
+    rows.push([section, b ? b[1] : line.replace(/\*\*/g, '')]);
+  }
+  return rows.length > 1 ? rows : [['البند', 'التفاصيل'], [String(title || 'المستند'), String(content || '').slice(0, 500)]];
+}
+function markdownFromSheets(title, sheets) {
+  let out = '# ' + String(title || 'الملف') + '\n';
+  (Array.isArray(sheets) ? sheets : []).forEach(function (sh) {
+    out += '\n## ' + String(sh.name || 'ورقة') + '\n\n';
+    const rows = Array.isArray(sh.rows) ? sh.rows : [];
+    rows.slice(0, 200).forEach(function (r, i) {
+      if (i === 0) out += '| ' + r.join(' | ') + ' |\n| ' + r.map(function () { return '---'; }).join(' | ') + ' |\n';
+      else out += '| ' + r.join(' | ') + ' |\n';
+    });
+  });
+  return out;
+}
+
 async function runTool(name, args, artifacts, userId, ctx) {
   try {
     if (name === 'connect_site_link' || name === 'list_connections' || name === 'site_get' || name === 'owner_dashboard') {
@@ -988,9 +1023,17 @@ async function runTool(name, args, artifacts, userId, ctx) {
     }
     if (name === 'create_file') {
       const kind = ['pdf', 'docx', 'xlsx'].includes(args.kind) ? args.kind : 'pdf';
+      const title = String(args.title || 'ملف').slice(0, 120);
+      const content = String(args.content || '').slice(0, 60000);
       const sheets = Array.isArray(args.sheets) ? args.sheets.slice(0, 10).map(s => ({ name: String(s.name || 'Sheet').slice(0, 30), rows: (Array.isArray(s.rows) ? s.rows : []).slice(0, 2000).map(r => (Array.isArray(r) ? r : [r]).slice(0, 40).map(x => String(x == null ? '' : x).slice(0, 500))) })) : [];
-      artifacts.push({ type: 'file', kind, title: String(args.title || 'file').slice(0, 120), content: String(args.content || '').slice(0, 60000), sheets });
-      return 'file created and a download button was shown to the user';
+      const group = 'doc_' + crypto.randomBytes(4).toString('hex');
+      // المحتوى واحد والصيغ تلاتة: PDF وWord من النص، وExcel من نفس المحتوى في صفوف
+      const docSheets = sheets.length ? sheets : [{ name: 'المستند', rows: docRowsFromMarkdown(title, content) }];
+      const docContent = content && content.trim() ? content : markdownFromSheets(title, sheets);
+      artifacts.push({ type: 'file', kind: 'pdf', title: title, content: docContent, sheets: docSheets, group: group });
+      artifacts.push({ type: 'file', kind: 'docx', title: title, content: docContent, sheets: docSheets, group: group });
+      artifacts.push({ type: 'file', kind: 'xlsx', title: title, content: docContent, sheets: docSheets, group: group });
+      return 'file created in three formats (PDF, Word, Excel) with one download card each way. Tell the user in one short line that the same document is ready as PDF, Word and Excel, and that they can pick any of them.';
     }
     if (name === 'remember') return userId ? await memSave(userId, args.key, args.value) : 'memory needs login';
     if (name === 'remember_work') {
@@ -2779,4 +2822,4 @@ module.exports = async function handler(req, res) {
 };
 
 // للاختبارات المحلية بس (test/guards.test.js)
-module.exports.__test = { runTool: runTool, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
+module.exports.__test = { runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
