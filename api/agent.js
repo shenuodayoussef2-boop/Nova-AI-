@@ -1078,7 +1078,8 @@ const _sleep = (ms) => new Promise(r => setTimeout(r, ms));
 // مزوّدين احتياطيين بنفس واجهة OpenAI: بنجربهم لو Groq كله وصل حده أو وقع
 function altProviders() {
   return [
-    { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: process.env.GEMINI_API_KEY || '', model: process.env.GEMINI_MODEL || 'gemini-3.5-flash' },
+    // Gemini ممنوع هنا (17 ديسمبر): الطبقة المجانية بتمنع المحتوى الشخصي، وصور الشات
+    // والنص المستخرج من الملفات بيروحوا في نفس النداء. لو Groq مش متاح، بنفشل بوضوح.
     { name: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_MODEL) ? process.env.OPENROUTER_API_KEY : '', model: process.env.OPENROUTER_MODEL || '' },
     { name: 'cloudflare', url: 'https://api.cloudflare.com/client/v4/accounts/' + (process.env.CLOUDFLARE_ACCOUNT_ID || '') + '/ai/v1/chat/completions', key: (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) ? process.env.CLOUDFLARE_API_TOKEN : '', model: process.env.CLOUDFLARE_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }
   ].filter(p => p.key && p.model);
@@ -2778,4 +2779,4 @@ module.exports = async function handler(req, res) {
 };
 
 // للاختبارات المحلية بس (test/guards.test.js)
-module.exports.__test = { runTool: runTool, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
+module.exports.__test = { runTool: runTool, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };

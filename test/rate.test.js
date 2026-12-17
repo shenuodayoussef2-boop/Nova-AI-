@@ -91,9 +91,11 @@ function callAgent(text) {
   plan = ['429', '429', '429', '429', '429', '429', '429', '429'];
   const r3 = await callAgent('ازيك تالت');
   globalThis.fetch = orig;
-  assert.strictEqual(r3.code, 200, 'الرد ميفشلش لما Groq كله واقع');
-  assert.ok(/المزوّد الاحتياطي/.test(r3.body.reply || ''), 'الرد جه من جيميني: ' + String(r3.body.reply).slice(0, 60));
-  console.log('3) all groq models 429: answered from the backup provider');
+  // سياسة 17 ديسمبر: ممنوع الرجوع لمزوّد مجاني (Gemini) لما Groq كله واقع
+  assert.strictEqual(geminiCalls, 0, 'مفيش أي نداء لجوجل');
+  assert.ok(r3.code >= 400, 'الطلب بيفشل بوضوح بدل ما يروح لمزوّد ممنوع');
+  assert.ok(/مشغول|مشكلة|تعذّر|جرب/.test(JSON.stringify(r3.body || {})), 'رسالة مفهومة للمستخدم');
+  console.log('3) all groq models 429: fails closed, no free-tier provider');
 
   // 4) حجم الطلب بيتقلل: max_tokens مش بيعدي الباقي من حد الدقيقة
   calls.length = 0; plan = [];

@@ -1,15 +1,17 @@
 'use strict';
-// لما Groq يقع أو يوصل حده، الرد لازم ييجي من المزوّد الاحتياطي بدل رسالة "الخدمة مشغولة".
+// سياسة الخصوصية (17 ديسمبر): لما Groq يقع أو يوصل حده، ممنوع نروح لمزوّد مجاني
+// زي Gemini لأن الطبقة المجانية بتمنع المحتوى الشخصي. الطلب لازم يفشل برسالة واضحة،
+// وممنوع أي صورة أو نص مستخدم يطلع لجوجل.
 const assert = require('assert');
 process.env.SUPABASE_URL = 'https://sb.test';
 process.env.SUPABASE_PUBLISHABLE_KEY = 'pub';
 process.env.SUPABASE_SERVICE_KEY = 'svc';
 process.env.GROQ_API_KEY = 'groq';
-process.env.GEMINI_API_KEY = 'gem';
+process.env.GEMINI_API_KEY = 'gem'; // موجود في البيئة ومع ذلك ممنوع يتستخدم
 delete process.env.YOVIA_MODEL_URL;
 const handler = require('../api/agent');
 
-let groqCalls = 0, geminiCalls = 0;
+let groqCalls = 0, geminiCalls = 0, otherCalls = [];
 globalThis.fetch = async (url, opts = {}) => {
   const u = String(url);
   const ok = (b, status = 200) => ({ ok: status < 400, status, json: async () => b, text: async () => JSON.stringify(b) });
@@ -18,7 +20,8 @@ globalThis.fetch = async (url, opts = {}) => {
   if (u.includes('check_message_limit')) return ok({ ok: true, plan: 'FREE', lim: 20, remaining: 5 });
   if (u.includes('yovia_server_logs')) return ok({});
   if (u.includes('api.groq.com')) { groqCalls++; return ok({ error: { message: 'Rate limit reached for model' } }, 429); }
-  if (u.includes('generativelanguage.googleapis.com')) { geminiCalls++; return ok({ choices: [{ message: { content: 'أهلاً، أنا هنا من المزوّد الاحتياطي.' } }] }); }
+  if (u.includes('generativelanguage.googleapis.com')) { geminiCalls++; return ok({ choices: [{ message: { content: 'لازم مايحصلش' } }] }); }
+  otherCalls.push(u.slice(0, 60));
   return ok([]);
 };
 
@@ -34,8 +37,9 @@ function callAgent(text) {
 
 (async () => {
   const r = await callAgent('ازيك');
-  assert.strictEqual(r.code, 200, 'الطلب ميفشلش لما Groq واقع');
-  assert.ok(/المزوّد الاحتياطي/.test(r.body.reply || ''), 'الرد بييجي من جيميني: ' + (r.body.reply || '').slice(0, 80));
-  assert.ok(groqCalls >= 1 && geminiCalls >= 1, 'Groq اتجرب الأول وبعده جيميني');
-  console.log('fallback: ok (groq calls ' + groqCalls + ', gemini calls ' + geminiCalls + ')');
+  assert.ok(groqCalls >= 1, 'Groq اتجرب');
+  assert.strictEqual(geminiCalls, 0, 'مفيش أي نداء لجوجل');
+  assert.ok(r.code >= 400, 'الطلب بيفشل بوضوح بدل ما يروح لمزوّد ممنوع');
+  assert.ok(/مشغول|مشكلة|تعذّر|جرب/.test(JSON.stringify(r.body || {})), 'رسالة مفهومة للمستخدم');
+  console.log('fallback policy: ok (groq calls ' + groqCalls + ', gemini calls ' + geminiCalls + ')');
 })().catch(e => { console.error('FAIL', e && e.message); process.exit(1); });

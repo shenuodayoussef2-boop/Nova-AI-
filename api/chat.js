@@ -717,7 +717,9 @@ module.exports = async function handler(req, res) {
       : [];
     const externalProviders = strictSelfHosted ? [] : [
       { name: 'groq', url: GROQ_URL, key: GROQ_API_KEY, model: GROQ_MODEL },
-      { name: 'gemini', url: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', key: process.env.GEMINI_API_KEY || '', model: process.env.GEMINI_MODEL || 'gemini-3.8-flash' },
+      // Gemini اتشال من هنا (17 ديسمبر): الطبقة المجانية بتاعة جوجل بتمنع إرسال محتوى شخصي
+      // أو سري، والنص المستخرج من PDF وWord في الشات مش ممكن يتفرّق عن الكلام العادي،
+      // فإرسال أي رسالة ليهم ممكن يكون مخالف. الفشل هنا بيقفل (رسالة صريحة) بدل ما نستخدمه.
       // openrouter: مفيش موديل افتراضي خالص. لازم OPENROUTER_MODEL في env، وإلا المزوّد ده بيتشال
       // عشان السِّلَج الفري القديم اتشال وبقى كل نداء بيرجع 404.
       { name: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_MODEL) ? process.env.OPENROUTER_API_KEY : '', model: process.env.OPENROUTER_MODEL || '' },
@@ -731,7 +733,6 @@ module.exports = async function handler(req, res) {
     const providerDeadline = Date.now() + 40000;
     const VISION_MODELS = {
       groq: process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b',
-      gemini: process.env.GEMINI_VISION_MODEL || 'gemini-3.8-flash',
       openrouter: process.env.OPENROUTER_VISION_MODEL || process.env.OPENROUTER_MODEL || '',
       cloudflare: process.env.CLOUDFLARE_VISION_MODEL || ''
     };
