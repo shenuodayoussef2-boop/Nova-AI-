@@ -3390,16 +3390,55 @@ function init(){
   $('#attachBtn').addEventListener('click',()=>$('#fileInput').click());
   $('#fileInput').addEventListener('change',e=>{addFiles(e.target.files);e.target.value='';});
 
+  /* المايك الحقيقي: بيسجّل بصوت المستخدم فعلاً. مفيش أي كلام بيتكتب من عندنا —
+     لو مفيش نتيجة حقيقية من المتصفح الخانة بتفضل زي ما هي. */
   $('#micBtn').addEventListener('click',function(){
-    this.classList.toggle('recording');
-    if(this.classList.contains('recording')){
-      toast('الاستماع… (محاكاة)');
-      setTimeout(()=>{
-        this.classList.remove('recording');
-        input.value='اكتب لي رسالة بريد احترافية لطلب اجتماع';
-        autoResize(input);updateSendState();input.focus();
-      },1500);
+    const btn=this;
+    const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){
+      toast('المتصفح ده مش بيدعم الكتابة بالصوت. استخدم Chrome أو اكتب رسالتك.',true);
+      return;
     }
+    if(window.__yvRecording){
+      try{window.__yvRec&&window.__yvRec.stop();}catch(e){}
+      return;
+    }
+    if(!window.__yvRec){
+      const rec=new SR();
+      rec.lang='ar-EG';
+      rec.interimResults=false;
+      rec.continuous=false;
+      rec.maxAlternatives=1;
+      rec.onstart=function(){ window.__yvRecording=true; btn.classList.add('recording'); };
+      rec.onresult=function(ev){
+        let txt='';
+        try{
+          for(let i=ev.resultIndex;i<ev.results.length;i++){
+            if(ev.results[i].isFinal) txt+=ev.results[i][0].transcript;
+          }
+        }catch(e){}
+        txt=String(txt||'').trim();
+        if(!txt) return;
+        const cur=String(input.value||'');
+        input.value=(cur.trim()? cur.replace(/\s+$/,'')+' ' : '')+txt;
+        autoResize(input);updateSendState();input.focus();
+      };
+      rec.onerror=function(ev){
+        const code=String((ev&&ev.error)||'');
+        window.__yvRecording=false; btn.classList.remove('recording');
+        if(code==='not-allowed'||code==='service-not-allowed'||code==='audio-capture'||code==='audio_capture'){
+          toast('لازم تسمح للمتصفح بالوصول للمايك عشان تكتب بصوتك. من إعدادات الموقع في المتصفح اختار «سماح» للمايك وجرّب تاني.',true);
+        }else if(code==='no-speech'){
+          toast('مسمعتش حاجة. اضغط المايك تاني واتكلم.',true);
+        }else{
+          toast('تعذّر الاستماع دلوقتي. جرّب تاني أو اكتب رسالتك.',true);
+        }
+      };
+      rec.onend=function(){ window.__yvRecording=false; btn.classList.remove('recording'); };
+      window.__yvRec=rec;
+    }
+    try{ window.__yvRec.start(); }
+    catch(e){ window.__yvRecording=false; btn.classList.remove('recording'); toast('تعذّر تشغيل المايك. جرّب تاني.',true); }
   });
 
   /* Drag & Drop */
