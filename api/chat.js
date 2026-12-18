@@ -514,6 +514,9 @@ module.exports = async function handler(req, res) {
 
     }
 
+    // لو الطلب فشل بعد الخصم، بنرجّع الرسالة للرصيد (مش منطقي تتحسب على المستخدم)
+    const quotaCharged = !isGuest && !isUnlimited;
+
     // ========================================================
     // SYSTEM INSTRUCTION
     // ========================================================
@@ -752,6 +755,7 @@ module.exports = async function handler(req, res) {
 
     if (!groqResponse) {
       if (sawBusy) {
+        if (quotaCharged) { try { await require('./_quota').refundQuota(authUserId); } catch (e) {} }
         return sseChatReply(
           res,
           'الموديل مشغول دلوقتي، جرّب تاني بعد شوية. 🙏'
@@ -759,11 +763,13 @@ module.exports = async function handler(req, res) {
       }
       // صورة اتبعتت ومفيش موديل بيشوف صور رد: رسالة مفهومة بدل 502
       if (hasVision) {
+        if (quotaCharged) { try { await require('./_quota').refundQuota(authUserId); } catch (e) {} }
         return sseChatReply(
           res,
           'وصلتني رسالتك بس مش قادر أفتح الصورة دلوقتي. جرّب تبعت الصورة تاني بعد شوية، أو اكتبلي وصف التصميم وأنا أنقده بالتفصيل.'
         );
       }
+      if (quotaCharged) { try { await require('./_quota').refundQuota(authUserId); } catch (e) {} }
       return send(res, 502, {
         error: 'تعذّر على Yovia الحصول على رد من النموذج حاليًا.',
         code: 'ALL_PROVIDERS_FAILED'
