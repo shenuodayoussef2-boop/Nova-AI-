@@ -912,6 +912,7 @@ async function runTool(name, args, artifacts, userId, ctx) {
         return 'الموقع اتنشر على لينك عام: ' + url + ' — بيفتح لأي حد من غير تسجيل دخول. اللينك بيظهر في كارت تحت ردك. قول له في سطر واحد إن الموقع اتنشر وإن أي حد معاه اللينك يقدر يفتحه، ومتكتبش اللينك بنفسك لأنه ظاهر. متقولش إن التصميم محتاج تسجيل دخول.';
       }
       if (pub && pub.reason === 'limit') {
+        if (!pub.lim) return SITES.upgradeNote('sites', pub.plan);
         return 'LIMIT: المستخدم وصل لحد عدد المواقع في باقته (' + pub.count + ' موقع من ' + pub.lim + ' في باقة ' + pub.plan + '). مفيش نشر جديد. قول له الحد بالظبط: إنه استخدم ' + pub.count + ' من ' + pub.lim + '، وإنه يقدر يمسح موقع قديم من مواقعه أو يشترك في باقة أعلى عشان يزود. ممنوع تقول إن الموقع اتنشر.';
       }
       if (pub && pub.reason === 'save') return 'الموقع اتبنى بس النشر فشل. قول له يحاول تاني بعد شوية، ومتقولش إنه اتنشر.';
@@ -919,6 +920,8 @@ async function runTool(name, args, artifacts, userId, ctx) {
     }
     if (name === 'schedule_task') {
       if (!userId) return 'لازم تسجيل دخول عشان المهمة تتجدول.';
+      const _note = SITES.upgradeNote('schedules', ctx && ctx.plan);
+      if (_note) return _note;
       const text = String(args.text || '').trim().slice(0, 600);
       if (!text) return 'مفيش نص للمهمة.';
       const repeat = ['daily', 'weekly', 'once'].indexOf(String(args.repeat || 'daily')) !== -1 ? String(args.repeat || 'daily') : 'daily';
@@ -939,6 +942,8 @@ async function runTool(name, args, artifacts, userId, ctx) {
     }
     if (name === 'remind_me') {
       if (!userId) return 'لازم تسجيل دخول عشان التذكير يوصلك.';
+      const _note = SITES.upgradeNote('reminders', ctx && ctx.plan);
+      if (_note) return _note;
       const text = String(args.text || '').trim().slice(0, 400);
       if (!text) return 'مفيش نص للتذكير.';
       const hour = Number.isFinite(Number(args.hour)) ? Number(args.hour) : 9;
@@ -1022,6 +1027,8 @@ async function runTool(name, args, artifacts, userId, ctx) {
       return 'اتمسح الموقع «' + site.title + '» ولينكه بقى مش شغال. المكان اللي كان واخده رجع متاح.';
     }
     if (name === 'create_file') {
+      const _note = SITES.upgradeNote('files', ctx && ctx.plan);
+      if (_note) return _note;
       const kind = ['pdf', 'docx', 'xlsx'].includes(args.kind) ? args.kind : 'pdf';
       const title = String(args.title || 'ملف').slice(0, 120);
       const content = String(args.content || '').slice(0, 60000);
@@ -1035,9 +1042,16 @@ async function runTool(name, args, artifacts, userId, ctx) {
       artifacts.push({ type: 'file', kind: 'xlsx', title: title, content: docContent, sheets: docSheets, group: group });
       return 'file created in three formats (PDF, Word, Excel) with one download card each way. Tell the user in one short line that the same document is ready as PDF, Word and Excel, and that they can pick any of them.';
     }
-    if (name === 'remember') return userId ? await memSave(userId, args.key, args.value) : 'memory needs login';
+    if (name === 'remember') {
+      if (!userId) return 'memory needs login';
+      const _note = SITES.upgradeNote('memory', ctx && ctx.plan);
+      if (_note) return _note;
+      return await memSave(userId, args.key, args.value);
+    }
     if (name === 'remember_work') {
       if (!userId) return 'memory needs login';
+      const _noteW = SITES.upgradeNote('memory', ctx && ctx.plan);
+      if (_noteW) return _noteW;
       const map = [['work_company', 'company'], ['work_clients', 'clients'], ['work_style', 'style'], ['work_offer', 'offer'], ['work_contact', 'contact']];
       const srcText = String((ctx && ctx.userText) || '');
       if (/(قال لي|قالت لي|بعتلي|بعتلنا|رسالة من|جالي من|جالى من|كلام العميل|العميل كتب|كتب لي|فوروارد|forwarded|«|»|\bمنقول\b)/i.test(srcText) || /(^|\n)\s*>/.test(srcText)) return 'refused: النص ده منقول عن حد تاني، مش معلومات عن المستخدم نفسه. متحفظش منه حاجة.';
@@ -2616,7 +2630,12 @@ module.exports = async function handler(req, res) {
     }
     // العرض على إرسال ملاحظة لازم يكون اتقال في رد سابق، والموافقة لازم تكون في رسالة المستخدم نفسها
     const feedbackOffered = history.some(m => m && m.role === 'assistant' && /تحب أبعت|أبعت الملاحظ|ابعتها للموقع|أبعت ملاحظة/.test(String(m.content || '')));
-    const toolCtx = { links: [], auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: intentText, workText: workFactsText, styleText: workStyleText, email: userEmail || '', offered: feedbackOffered };
+    // باقة المستخدم ومزاياها: التقييد بيتحسب على السيرفر من yovia_subscriptions
+    let userPlan = 'FREE', userFeatures = SITES.featureFor('FREE');
+    if (userId) {
+      try { userPlan = await SITES.planFor(userId, req.headers.authorization || ''); userFeatures = SITES.featureFor(userPlan); } catch (e) {}
+    }
+    const toolCtx = { plan: userPlan, features: userFeatures, links: [], auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: intentText, workText: workFactsText, styleText: workStyleText, email: userEmail || '', offered: feedbackOffered };
 
     for (let step = 0; step < MAX_STEPS; step++) {
       const last = step === MAX_STEPS - 1;
@@ -2646,7 +2665,7 @@ module.exports = async function handler(req, res) {
     }
     // لو الكلام فيه معلومة عن شغله، بنسحبها بسؤال صغير مستقل ونسجلها — من غير ما نعتمد إن الموديل هيفتكر ينادي الأداة
     let workSaved = [];
-    if (userId && workSignal) {
+    if (userId && workSignal && userFeatures.memory) {
       try {
         const ex = await groq([
           { role: 'system', content: 'استخرج معلومات شغل المستخدم من رسالته. أعد JSON فقط بالشكل: {"company":"","clients":"","style":"","offer":"","contact":""}. املأ الحقل اللي المستخدم قاله فعلاً بكلامه هو، وسيب أي حقل مش مذكور نص فاضي. ممنوع تخترع أي معلومة. company: اسم النشاط وإيه اللي بيعمله. clients: أسماء عملائه أو وصفهم. style: أسلوبه في الكتابة والكلام. offer: خدماته أو منتجاته. contact: رقم أو إيميل أو حساب قاله.' },
@@ -2686,7 +2705,9 @@ module.exports = async function handler(req, res) {
             toolCtx.sitePublished = { url: url, title: t, slug: pub.slug };
             reply = 'الموقع جاهز واتنشر على لينك عام — أي حد معاه اللينك يقدر يفتحه.';
           } else if (pub && pub.reason === 'limit') {
-            reply = 'وصلت لحد عدد المواقع في باقتك (' + pub.count + ' من ' + pub.lim + '). امسح موقع قديم أو اشترك في باقة أعلى عشان تنشر موقع جديد.';
+            reply = pub.lim
+              ? 'وصلت لحد عدد المواقع في باقتك (' + pub.count + ' من ' + pub.lim + '). امسح موقع قديم أو اشترك في باقة أعلى عشان تنشر موقع جديد.'
+              : 'المواقع مش متاحة في الباقة المجانية. الميزة دي بتبدأ من باقة GO (٣ مواقع) وتقدر تترقّى من «الاشتراكات والباقات» في القائمة الجانبية.';
             artifacts.length = 0;
             toolCtx.sitePublishFail = pub;
           } else {

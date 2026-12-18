@@ -16,7 +16,7 @@ let n = 0;
 
   // 1) تلات صيغ من استدعاء واحد
   const arts = [];
-  const out = await runTool('create_file', { kind: 'pdf', title: 'تقرير المبيعات', content: md }, arts, 'u-1', { host: 'yovia.test' });
+  const out = await runTool('create_file', { kind: 'pdf', title: 'تقرير المبيعات', content: md }, arts, 'u-1', { host: 'yovia.test', plan: 'GO' });
   assert.strictEqual(arts.length, 3, 'تلات ملفات');
   const kinds = arts.map(a => a.kind).sort().join(',');
   assert.strictEqual(kinds, 'docx,pdf,xlsx', 'PDF وWord وExcel');
@@ -44,7 +44,7 @@ let n = 0;
 
   // 4) طلب إكسل: نفس المحتوى بيرجع PDF وWord كمان
   const arts2 = [];
-  await runTool('create_file', { kind: 'xlsx', title: 'جرد', sheets: [{ name: 'المخزون', rows: [['الصنف', 'الكمية'], ['قهوة', '12'], ['سكر', '30']] }] }, arts2, 'u-1', { host: 'yovia.test' });
+  await runTool('create_file', { kind: 'xlsx', title: 'جرد', sheets: [{ name: 'المخزون', rows: [['الصنف', 'الكمية'], ['قهوة', '12'], ['سكر', '30']] }] }, arts2, 'u-1', { host: 'yovia.test', plan: 'GO' });
   assert.strictEqual(arts2.length, 3, 'تلات صيغ برضه');
   const p2 = arts2.find(a => a.kind === 'pdf');
   assert.ok(/قهوة/.test(p2.content), 'الـPDF فيه بيانات الورقة');
@@ -55,7 +55,7 @@ let n = 0;
 
   // 5) مستند من غير محتوى: لسه بيطلّع تلات صيغ صالحة
   const arts3 = [];
-  await runTool('create_file', { kind: 'docx', title: 'بدون نص' }, arts3, 'u-1', { host: 'yovia.test' });
+  await runTool('create_file', { kind: 'docx', title: 'بدون نص' }, arts3, 'u-1', { host: 'yovia.test', plan: 'GO' });
   assert.strictEqual(arts3.length, 3);
   assert.ok(arts3.every(a => a.content && a.content.length > 5), 'فيه محتوى على الأقل بالعنوان');
   n++;

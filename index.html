@@ -405,6 +405,7 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
 .subs-card p{font-size:11.5px;color:var(--text-dim);line-height:1.55}
 .subs-features{list-style:none;margin:12px 0;display:grid;gap:7px;font-size:11.5px;color:var(--text-dim)}
 .subs-features li::before{content:"✓";color:var(--ok);font-weight:700;margin-inline-end:6px}
+.subs-features li.feat-off{opacity:.62}.subs-features li.feat-off::before{content:"—";color:var(--text-dim)}
 .subs-select{margin-top:auto;width:100%;padding:8px 10px;border-radius:9px;background:var(--surface-3);font-size:12px;font-weight:600}
 .subs-card.selected .subs-select{background:var(--accent-grad);color:#fff}
 .subs-payment{padding:0 18px 18px}
@@ -745,28 +746,28 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
         <h4>FREE</h4><p>للاستخدام اليومي الأساسي</p>
         <div class="subs-price" data-monthly="0" data-yearly="0">0 <small>جنيه</small></div>
         <p>مجانًا دائمًا</p>
-        <ul class="subs-features"><li>20 رسالة يوميًا</li><li>المزايا الأساسية</li></ul>
+        <ul class="subs-features"><li>شات عادي</li><li class="feat-off">من غير مواقع ومن غير تذكيرات</li></ul>
         <button type="button" class="subs-select">الباقة الحالية</button>
       </article>
       <article class="subs-card" data-plan="GO">
-        <h4>GO</h4><p>استخدام أكثر وذاكرة موسعة</p>
+        <h4>GO</h4><p>ملفات ومواقع وتذكيرات</p>
         <div class="subs-price" data-monthly="29" data-yearly="300">29 <small>جنيه / شهر</small></div>
-        <p class="subs-limit">170 رسالة يوميًا</p>
-        <ul class="subs-features"><li>حد رسائل أعلى</li><li>ذاكرة موسعة</li><li>أولوية محسّنة</li></ul>
+        <p class="subs-limit">50 رسالة يوميًا</p>
+        <ul class="subs-features"><li>ملفات PDF وWord وExcel</li><li>3 مواقع بلينك عام</li><li>تذكيرات</li></ul>
         <button type="button" class="subs-select">اختيار GO</button>
       </article>
       <article class="subs-card" data-plan="PRO">
-        <h4>PRO</h4><p>للمهام والاستخدام المكثف</p>
+        <h4>PRO</h4><p>ذاكرة ومهام مجدولة وأولوية</p>
         <div class="subs-price" data-monthly="59" data-yearly="600">59 <small>جنيه / شهر</small></div>
-        <p class="subs-limit">600 رسالة يوميًا</p>
-        <ul class="subs-features"><li>ذاكرة أكبر</li><li>أولوية أعلى</li><li>مزايا إضافية</li></ul>
+        <p class="subs-limit">150 رسالة يوميًا</p>
+        <ul class="subs-features"><li>10 مواقع بلينك عام</li><li>ذاكرة يوفيا</li><li>مهام مجدولة تشتغل لوحدها</li><li>أولوية في الرد وقت الضغط</li></ul>
         <button type="button" class="subs-select">اختيار PRO</button>
       </article>
       <article class="subs-card" data-plan="ULTRA">
-        <h4>ULTRA</h4><p>كل الإمكانيات المتاحة</p>
+        <h4>ULTRA</h4><p>كل حاجة وبلا حدود</p>
         <div class="subs-price" data-monthly="100" data-yearly="1000">100 <small>جنيه / شهر</small></div>
         <p class="subs-limit">400 رسالة يوميًا</p>
-        <ul class="subs-features"><li>ذاكرة موسعة</li><li>أعلى أولوية</li><li>كل المزايا المتاحة</li></ul>
+        <ul class="subs-features"><li>مواقع غير محدودة</li><li>كل المميزات</li><li>أقوى موديل</li><li>الرد بالصوت</li></ul>
         <button type="button" class="subs-select">اختيار ULTRA</button>
       </article>
     </div>

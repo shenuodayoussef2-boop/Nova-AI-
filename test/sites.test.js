@@ -9,7 +9,7 @@ process.env.SUPABASE_SERVICE_KEY = 'svc';
 process.env.GROQ_API_KEY = 'groq';
 
 const rows = []; // { user_id, key, value, updated_at }
-let sub = { plan: 'FREE', expires_at: null };
+let sub = { plan: 'GO', expires_at: null }; // الباقة بتيجي من yovia_subscriptions مش من ctx
 
 globalThis.fetch = async (url, opts = {}) => {
   const u = String(url);
@@ -78,15 +78,15 @@ let n = 0;
 function t(name, fn) { fn(); n++; }
 
 (async () => {
-  const ctx = { auth: 'Bearer tok', host: 'yovia.test', userText: 'اعمللي صفحة لمحل حلويات' };
+  const ctx = { auth: 'Bearer tok', host: 'yovia.test', plan: 'GO', userText: 'اعمللي صفحة لمحل حلويات' };
 
   // 1) الحدود
   t('حدود المواقع', () => {
-    assert.strictEqual(SITES.siteLimitFor('FREE'), 3);
-    assert.strictEqual(SITES.siteLimitFor('GO'), 10);
-    assert.strictEqual(SITES.siteLimitFor('PRO'), 30);
-    assert.strictEqual(SITES.siteLimitFor('ULTRA'), null);
-    assert.strictEqual(SITES.siteLimitFor('anything'), 3, 'أي باقة مش معروفة بترجع لحد FREE');
+    assert.strictEqual(SITES.siteLimitFor('FREE'), 0, 'المجاني من غير مواقع');
+    assert.strictEqual(SITES.siteLimitFor('GO'), 3);
+    assert.strictEqual(SITES.siteLimitFor('PRO'), 10);
+    assert.strictEqual(SITES.siteLimitFor('ULTRA'), null, 'ULTRA بلا حد');
+    assert.strictEqual(SITES.siteLimitFor('anything'), 0, 'أي باقة مش معروفة بترجع لحد FREE');
   });
 
   // 2) بناء موقع بينشر على لينك عام
@@ -186,14 +186,14 @@ function t(name, fn) { fn(); n++; }
 
   // 9) باقة أعلى = حد أعلى (GO = ١٠)
   {
-    sub = { plan: 'GO', expires_at: null };
+    sub = { plan: 'PRO', expires_at: null };
     for (let i = 0; i < 4; i++) {
       const artifacts = [];
-      await runTool('build_website', { title: 'جديد ' + i, html: PAGE }, artifacts, 'u-1', ctx);
-      assert.ok(artifacts[0].url, 'GO بيسمح بأكتر من ٣');
+      await runTool('build_website', { title: 'جديد ' + i, html: PAGE }, artifacts, 'u-1', Object.assign({}, ctx, { plan: 'PRO' }));
+      assert.ok(artifacts[0].url, 'PRO بيسمح بأكتر من ٣');
     }
-    const out = await runTool('list_websites', {}, [], 'u-1', ctx);
-    assert.ok(out.indexOf('من 10') !== -1, 'الحد ١٠ في GO');
+    const out = await runTool('list_websites', {}, [], 'u-1', Object.assign({}, ctx, { plan: 'PRO' }));
+    assert.ok(out.indexOf('من 10') !== -1, 'الحد ١٠ في PRO');
     sub = { plan: 'FREE', expires_at: null };
     n++;
   }

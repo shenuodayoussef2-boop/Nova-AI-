@@ -258,13 +258,40 @@ const crypto = require('crypto');
 const SITE_KEY_PREFIX = 'sys_site_';
 const SITE_SLUG_RE = /^[a-z0-9]{8}$/;
 const SITE_MAX_HTML = 400000;
+// مزايا كل باقة (التوزيع اللي صاحب المنتج وافق عليه بالحرف، 18 ديسمبر):
+// FREE: ٢٠ رسالة + شات عادي، من غير مواقع ومن غير تذكيرات.
+// GO: ملفات PDF/Word/Excel + ٣ مواقع + تذكيرات.
+// PRO: ١٠ مواقع + ذاكرة يوفيا + مهام مجدولة + أولوية وقت الضغط.
+// ULTRA: مواقع غير محدودة + كل المميزات + أقوى موديل + الرد بالصوت.
+const PLAN_FEATURES = {
+  FREE:  { sites: 0,    files: false, reminders: false, schedules: false, memory: false, priority: false, top_model: false, voice: false },
+  GO:    { sites: 3,    files: true,  reminders: true,  schedules: false, memory: false, priority: false, top_model: false, voice: false },
+  PRO:   { sites: 10,   files: true,  reminders: true,  schedules: true,  memory: true,  priority: true,  top_model: false, voice: false },
+  ULTRA: { sites: null, files: true,  reminders: true,  schedules: true,  memory: true,  priority: true,  top_model: true,  voice: true }
+};
+function featureFor(plan) {
+  const p = String(plan || 'FREE').toUpperCase();
+  return PLAN_FEATURES[p] || PLAN_FEATURES.FREE;
+}
 // حدود عدد المواقع لكل باقة. null = بلا حد.
-const SITE_LIMITS = { FREE: 3, GO: 10, PRO: 30, ULTRA: null };
+const SITE_LIMITS = { FREE: 0, GO: 3, PRO: 10, ULTRA: null };
+// رسالة الترقية: بتقول الميزة في أنهي باقة وإزاي يترقّى، من غير ما تكسر اللي شغال
+function upgradeNote(feature, plan) {
+  const F = featureFor(plan);
+  const where = { sites: 'GO أو أعلى (٣ مواقع)', files: 'GO أو أعلى', reminders: 'GO أو أعلى', schedules: 'PRO أو أعلى', memory: 'PRO أو أعلى', priority: 'PRO أو أعلى', voice: 'ULTRA' };
+  const name = { sites: 'المواقع', files: 'ملفات PDF وWord وExcel', reminders: 'التذكيرات', schedules: 'المهام المجدولة', memory: 'ذاكرة يوفيا', priority: 'الأولوية وقت الضغط', voice: 'الرد بالصوت' };
+  // null معناها بلا حد (زي مواقع ULTRA) — مش معناها ممنوعة
+  if (F[feature] === null || F[feature] === true) return '';
+  if (F[feature]) return '';
+  return 'الميزة دي (' + (name[feature] || feature) + ') بتبدأ من باقة ' + (where[feature] || 'أعلى') + '. قول للمستخدم بلطف إن باقته الحالية (' + String(plan || 'FREE').toUpperCase() + ') مش فيها الميزة دي، وإنه يقدر يترقّى من «الاشتراكات والباقات» في القائمة الجانبية. متحاولش تنفّذها.';
+}
 
 function siteLimitFor(plan) {
   const p = String(plan || 'FREE').toUpperCase();
   return Object.prototype.hasOwnProperty.call(SITE_LIMITS, p) ? SITE_LIMITS[p] : SITE_LIMITS.FREE;
 }
+// حد المواقع الحقيقي جاي من مزايا الباقة، عشان مصدر واحد
+function siteLimitForPlan(plan) { return featureFor(plan).sites; }
 
 // الصفحة لازم تكون كاملة: بداية HTML ونهاية </html>. الكود المقطوع (حد التوكنز)
 // بيترفض بدل ما يتنشر ويطلع للمستخدم لينك بصفحة ناقصة.
@@ -389,7 +416,7 @@ async function publishNew(userId, authHeader, opts) {
   const html = String((opts && opts.html) || '');
   if (!isCompletePage(html)) return { ok: false, reason: 'html' };
   const plan = await planFor(userId, authHeader);
-  const lim = siteLimitFor(plan);
+  const lim = featureFor(plan).sites;
   const sites = await listSites(userId);
   if (lim !== null && sites.length >= lim) {
     return { ok: false, reason: 'limit', plan: plan, lim: lim, count: sites.length };
@@ -581,5 +608,6 @@ async function dueJobs(userId, nowIso, limit) {
 module.exports = { checkQuota, peekQuota, limitsMap, limitFor, isUnlimited, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED,
   // مواقع المستخدمين
   // المهام المجدولة
+  PLAN_FEATURES, featureFor, upgradeNote, siteLimitForPlan,
   JOB_KEY, jobId, parseJob, listJobs, saveJob, deleteJob, nextRunFor, dueJobs, cairoNowParts,
   SITE_LIMITS, siteLimitFor, isCompletePage, parseSiteRow, listSites, getSite, writeSite, deleteSite, siteUrl, findSite, planFor, publishNew, prepareSiteHtml, publicSitePage };
