@@ -492,70 +492,23 @@ module.exports = async function handler(req, res) {
 
     if (!isGuest && !isUnlimited) {
 
-    const quotaResponse = await fetch(
-      `${SUPABASE_URL}/rest/v1/rpc/yovia_consume_message`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          apikey: SUPABASE_KEY,
-          Authorization: authHeader
-        },
-        body: '{}'
-      }
-    );
+    // العدّاد الموحّد: نفس عدّاد /api/agent ونفس عدّاد الـAPI (?action=v1).
+    // رسالة الشات والطلب من الـAPI بيخصموا من رصيد واحد للحساب في اليوم.
+    const Q = require('./_quota');
+    const q = await Q.checkQuota(authUserId);
+    quota = {
+      plan: q.plan, used: q.used, limit: q.lim, remaining: q.remaining,
+      reset_at: q.reset_at, unlimited: !!q.unlimited
+    };
 
-    const quotaResult = await readJSON(quotaResponse);
-
-    if (!quotaResponse.ok) {
-      console.error(
-        'Yovia quota RPC error:',
-        quotaResponse.status,
-        quotaResult.raw.slice(0, 1500)
-      );
-
+    if (!q.ok) {
+      const planName = String(q.plan || 'FREE').toUpperCase();
+      const cap = (q.lim != null) ? q.lim : q.used;
       return sseChatReply(
         res,
-        'مش قادر أتأكد من حد رسائلك دلوقتي. جرّب تبعت تاني بعد شوية، ولو الموضوع اتكرر كلّمني.'
-      );
-    }
-
-    const quotaData = quotaResult.data;
-
-    quota = Array.isArray(quotaData)
-      ? quotaData[0]
-      : quotaData;
-
-    if (!quota || typeof quota !== 'object') {
-      console.error(
-        'Yovia invalid quota response:',
-        quotaResult.raw.slice(0, 1000)
-      );
-
-      return sseChatReply(
-        res,
-        'مش قادر أقرأ عداد رسائلك دلوقتي. جرّب تاني بعد شوية.'
-      );
-    }
-
-    const allowed =
-      quota.allowed === true ||
-      quota.status === 'allowed';
-
-    if (!allowed) {
-      const reached =
-        quota.code === 'LIMIT_REACHED' ||
-        quota.status === 'limit_reached';
-
-      const planName = String(quota.plan || 'FREE').toUpperCase();
-      const cap = (quota.limit != null) ? quota.limit : 20;
-
-      return sseChatReply(
-        res,
-        reached
-          ? 'وصلت لحد رسايلك (' + cap + ' رسالة على باقة ' + planName + '). '+
-            'الحد بيتجدد تلقائيًا، ولو مستعجل تقدر ترقّي باقتك من نافذة الباقات، أو كلّمنا لو حسيت إنه واقف. 🌙'
-          : 'مش قادر أسمح بالرسالة دي على باقتك الحالية. جرّب ترقّي باقتك من نافذة الباقات أو تواصل معانا.'
+        'وصلت لحد رسايلك (' + cap + ' رسالة على باقة ' + planName + '). ' +
+        'الحد بيتجدد الساعة ١٢ بالليل بتوقيت القاهرة، ولو مستعجل تقدر ترقّي باقتك من نافذة الباقات. ' +
+        'ملحوظة: الـAPI والشات بيخصموا من نفس الرصيد. 🌙'
       );
     }
 
