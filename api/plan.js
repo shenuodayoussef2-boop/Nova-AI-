@@ -606,19 +606,24 @@ async function handleAdmin(req, res) {
   });
 }
 
-// ================= بوابة باسورد الموقع (middleware.js بيعتمد عليها) =================
-// التحقق هنا في السيرفر: مقارنة ثابتة الزمن مع GATE_PASSWORD، وكوكي موقّع HMAC بـGATE_SECRET.
-// نفس التوقيع بالحرف اللي middleware.js بيتحقق منه على الحافة، فمفيش منطق مكرر يختلف.
+// ================= بوابة باسورد الموقع =================
+// التحقق في السيرفر: مقارنة ثابتة الزمن مع باسورد متخزن (hash) أو مع SITE_PASSWORD لو متظبط في البيئة.
+// الكوكي موقّع HMAC بمفتاح مشتق من SUPABASE_SERVICE_KEY (سر موجود في البيئة أصلاً، مش في الكود).
+// الصفحات بتتحول هنا من vercel.json، والملفات الثابتة بتتقرأ داخليًا بـ?__raw=1 (مش بيدخل البوابة).
 const GATE_COOKIE = 'yovia_gate';
 const GATE_MAX_AGE = 30 * 24 * 60 * 60; // ٣٠ يوم بالثواني
+const GATE_PAGES = ['index.html', 'about.html', 'admin.html', 'keys-admin.html', 'api-docs.html',
+  'connect.html', 'login.html', 'signup.html', 'forgot-password.html', 'reset-password.html',
+  'code-workspace.html', 'projects.html'];
 
-function gateB64url(buf) {
-  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+function gateKey() {
+  const base = String(process.env.GATE_SECRET || process.env.SUPABASE_SERVICE_KEY || '');
+  if (!base) return '';
+  return crypto.createHash('sha256').update('yovia-gate-v1|' + base).digest();
 }
 function gateSig(exp) {
-  return gateB64url(crypto.createHmac('sha256', String(process.env.GATE_SECRET || '')).update(String(exp)).digest());
+  return crypto.createHmac('sha256', gateKey()).update(String(exp)).digest('hex');
 }
-function gateEnabled() { return !!(process.env.GATE_SECRET && process.env.GATE_PASSWORD); }
 function gateCookieValue(req) {
   const raw = String(req.headers.cookie || '');
   for (const part of raw.split(';')) {
@@ -629,7 +634,6 @@ function gateCookieValue(req) {
   return '';
 }
 function gateCookieOk(req) {
-  if (!gateEnabled()) return true; // البوابة مش مفعّلة، مفيش قفل
   const v = gateCookieValue(req);
   const dot = v.lastIndexOf('.');
   if (dot <= 0) return false;
@@ -637,27 +641,98 @@ function gateCookieOk(req) {
   const expNum = parseInt(exp, 10);
   if (!isFinite(expNum) || expNum <= Date.now()) return false;
   const want = gateSig(exp);
-  const a = Buffer.from(String(sig)), b = Buffer.from(want);
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
+  const a = Buffer.from(sig), b = Buffer.from(want);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
 }
+
+// الباسورد: hash مخزّن في جدول yovia_gate، أو SITE_PASSWORD من البيئة (له الأولوية)
+async function gatePasswordRow() {
+  try {
+    const r = await sbRest('/yovia_gate?id=eq.password&select=value&limit=1');
+    const row = Array.isArray(r.data) ? r.data[0] : null;
+    return row ? String(row.value || '') : '';
+  } catch (e) { return ''; }
+}
+async function gateConfigured() {
+  if (process.env.SITE_PASSWORD) return true;
+  return !!(await gatePasswordRow());
+}
+function pbkdf2(password, salt, iter) {
+  return crypto.pbkdf2Sync(String(password), Buffer.from(salt, 'hex'), iter, 32, 'sha256');
+}
+function gateCheckPassword(password, stored) {
+  // مخزّن كـ pbkdf2$<iter>$<salt-hex>$<hash-hex>
+  const parts = String(stored).split('$');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+  const iter = parseInt(parts[1], 10);
+  if (!(iter > 1000)) return false;
+  const salt = parts[2];
+  const want = Buffer.from(parts[3], 'hex');
+  const got = pbkdf2(password, salt, iter);
+  return want.length === got.length && crypto.timingSafeEqual(want, got);
+}
+function gateHashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const iter = 210000;
+  const hash = pbkdf2(password, salt, iter).toString('hex');
+  return 'pbkdf2$' + iter + '$' + salt + '$' + hash;
+}
+
+async function gateRawPage(req, page) {
+  // بنقرا الملف الثابت من نفس النشر بـ__raw=1 عشان مايدخلش البوابة تاني
+  const origin = 'https://' + String(req.headers['x-forwarded-host'] || req.headers.host || 'yovia-ai-one-cyan.vercel.app');
+  const r = await fetch(origin + '/' + page + '?__raw=1', { headers: { 'x-gate-internal': '1' } });
+  const body = await r.text();
+  return { status: r.status, body: body, type: r.headers.get('content-type') || 'text/html; charset=utf-8' };
+}
+
+async function handleGatePage(req, res, page) {
+  const p = GATE_PAGES.indexOf(String(page)) !== -1 ? String(page) : 'index.html';
+  const configured = await gateConfigured();
+  if (!configured) { // البوابة لسه مش متظبطة: الموقع بيفتح عادي
+    const raw = await gateRawPage(req, p);
+    res.setHeader('Content-Type', raw.type);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(raw.status).send(raw.body);
+  }
+  if (gateCookieOk(req)) {
+    const raw = await gateRawPage(req, p);
+    res.setHeader('Content-Type', raw.type);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(raw.status).send(raw.body);
+  }
+  const gate = await gateRawPage(req, 'gate.html');
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(401).send(gate.body);
+}
+
 async function handleGate(req, res, action) {
   if (action === 'gate_status') {
-    return res.status(200).json({ ok: gateCookieOk(req), enabled: gateEnabled() });
+    return res.status(200).json({ ok: gateCookieOk(req), enabled: await gateConfigured() });
   }
-  // gate_login: بياخد الباسورد، بيقارنه بثبات زمني، وبيحط الكوكي
-  if (!gateEnabled()) return res.status(503).json({ error: 'البوابة مش مفعّلة على السيرفر' });
-  const rl = require('./_ratelimit');
-  if (!rl.limit(req, res, { name: 'gate', limit: 8, windowMs: 10 * 60 * 1000 })) return;
-  const pw = String((req.body && req.body.password) || '');
-  if (!pw || pw.length > 200) return res.status(400).json({ error: 'اكتب كلمة السر' });
-  const got = crypto.createHash('sha256').update(pw).digest();
-  const want = crypto.createHash('sha256').update(String(process.env.GATE_PASSWORD)).digest();
-  if (!crypto.timingSafeEqual(got, want)) return res.status(401).json({ error: 'كلمة السر غلط' });
-  const exp = Date.now() + GATE_MAX_AGE * 1000;
-  const val = exp + '.' + gateSig(exp);
-  res.setHeader('Set-Cookie', GATE_COOKIE + '=' + val + '; Path=/; Max-Age=' + GATE_MAX_AGE + '; HttpOnly; Secure; SameSite=Lax');
-  return res.status(200).json({ ok: true, expires_in_days: 30 });
+  if (action === 'gate_login') {
+    const stored = await gatePasswordRow();
+    const envPass = String(process.env.SITE_PASSWORD || '');
+    if (!stored && !envPass) return res.status(503).json({ error: 'البوابة مش مفعّلة على السيرفر' });
+    const rl = require('./_ratelimit');
+    if (!rl.limit(req, res, { name: 'gate', limit: 8, windowMs: 10 * 60 * 1000 })) return;
+    const pw = String((req.body && req.body.password) || '');
+    if (!pw || pw.length > 200) return res.status(400).json({ error: 'اكتب كلمة السر' });
+    let ok = false;
+    if (envPass) {
+      const a = crypto.createHash('sha256').update(pw).digest();
+      const b = crypto.createHash('sha256').update(envPass).digest();
+      ok = crypto.timingSafeEqual(a, b);
+    }
+    if (!ok && stored) ok = gateCheckPassword(pw, stored);
+    if (!ok) return res.status(401).json({ error: 'كلمة السر غلط' });
+    const exp = Date.now() + GATE_MAX_AGE * 1000;
+    const val = exp + '.' + gateSig(exp);
+    res.setHeader('Set-Cookie', GATE_COOKIE + '=' + val + '; Path=/; Max-Age=' + GATE_MAX_AGE + '; HttpOnly; Secure; SameSite=Lax');
+    return res.status(200).json({ ok: true, expires_in_days: 30 });
+  }
+  return res.status(400).json({ error: 'action غير معروف' });
 }
 
 // ================= مفاتيح Yovia API =================
@@ -1385,6 +1460,7 @@ module.exports = async function handler(req, res) {
       if (req.method !== want) return res.status(405).json({ error: 'Method not allowed' });
       return await handleKeyAdmin(req, res, req.query.action);
     }
+    if (req.query && req.query.action === 'gate') return await handleGatePage(req, res, req.query.page);
     if (req.method === 'POST' && req.query && req.query.action === 'gate_login') return await handleGate(req, res, 'gate_login');
     if (req.method === 'GET' && req.query && req.query.action === 'gate_status') return await handleGate(req, res, 'gate_status');
     if (req.method === 'POST' && req.query && req.query.action === 'v1') return await handleV1(req, res);
