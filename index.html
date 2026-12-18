@@ -187,12 +187,23 @@ a{color:var(--brand-a);text-decoration:none}
 .code-btns{display:flex;gap:4px}
 .open-code{font-size:11.5px;font-weight:500;color:#8b8fa4;padding:4px 10px;border-radius:6px;transition:background .15s,color .15s}
 .open-code:hover{background:rgba(255,255,255,.09);color:#fff}
-.share-warn{background:rgba(240,179,74,.12);border:1px solid rgba(240,179,74,.45);border-radius:10px;padding:10px 12px;font-size:13px;line-height:1.7;margin:0 0 12px}
-.share-list{max-height:200px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:8px 10px;margin:0 0 12px;font-size:13px}
-.share-list div{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+/* نافذة المشاركة: عمود واحد بعرض كامل، والنص بيلف بدل ما يتقطع */
+.share-body{display:block;flex-direction:column;overflow:auto;padding:16px 18px 18px}
+.share-body>*{max-width:100%}
+.share-warn{background:rgba(240,179,74,.12);border:1px solid rgba(240,179,74,.45);border-radius:10px;padding:11px 13px;font-size:13px;line-height:1.85;margin:0 0 12px;white-space:normal;overflow-wrap:anywhere;text-align:right;direction:rtl}
+.share-list{max-height:220px;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:10px 12px;margin:0 0 12px;font-size:13px;white-space:normal;overflow-wrap:anywhere;text-align:right;direction:rtl}
+.share-list div{padding:6px 0;border-bottom:1px solid rgba(255,255,255,.06);line-height:1.8;overflow-wrap:anywhere}
 .share-list div:last-child{border-bottom:0}
-.share-link{display:flex;gap:8px;align-items:center;margin:10px 0}
-.share-link input{flex:1;direction:ltr}
+.share-list b{font-weight:700}
+.share-note{font-size:13px;line-height:1.8;opacity:.82;margin:0 0 12px;overflow-wrap:anywhere}
+.share-body .btn.primary{display:block;width:100%;margin-top:2px}
+.share-body .btn.danger{display:block;width:100%;margin-top:8px}
+.share-link{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.share-link input{flex:1 1 220px;min-width:0;direction:ltr}
+.share-link .btn{flex:0 0 auto}
+@media(min-width:560px){
+  .share-body .btn.primary,.share-body .btn.danger{display:inline-block;width:auto;min-width:190px}
+}
 .profile-menu{position:absolute;bottom:calc(100% + 8px);inset-inline-start:8px;min-width:190px;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--r-md);box-shadow:var(--shadow-lg);padding:6px;display:none;z-index:60}
 .profile-menu.show{display:block}
 .pm-item{display:flex;align-items:center;gap:9px;width:100%;padding:9px 10px;border:0;background:transparent;color:var(--text-dim);font-family:inherit;font-size:13.5px;text-align:start;border-radius:var(--r-sm);cursor:pointer}
@@ -1050,7 +1061,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 <div class="modal-backdrop" id="shareModal">
   <div class="modal" style="max-width:520px">
     <div class="modal-head"><h3>مشاركة المحادثة</h3><button class="icon-btn" id="shareClose" type="button">✕</button></div>
-    <div class="modal-body" id="shareBody"></div>
+    <div class="modal-body share-body" id="shareBody"></div>
   </div>
 </div>
 
@@ -2451,10 +2462,11 @@ function openShareModalInner(){
   if(!msgs.length){ toast('مفيش رسايل في المحادثة دي تشاركها',true); return; }
   const fit=shareFit(msgs);
   const send=fit.msgs;
-  const preview=send.slice(-6).map(m=>'<div><b>'+(m.role==='user'?'أنت':'Yovia')+':</b> '+esc(m.text.slice(0,90))+'</div>').join('');
+  const cut=(t)=>{const s=String(t||'').replace(/\s+/g,' ').trim();return s.length>140?s.slice(0,140)+'…':s;};
+  const preview=send.slice(-6).map(m=>'<div><b>'+(m.role==='user'?'أنت':'Yovia')+':</b> '+esc(cut(m.text))+'</div>').join('');
   box.innerHTML='<p class="share-warn">⚠️ أي حد معاه اللينك ده يقدر يقرأ الرسايل دي. بيتشارك نص الرسايل زي ما هو — وأي حاجة مكتوبة جوه رسالة بتتشارك معاها: نص ملف لو اتقرأ وحطيته في الرسالة، كلام مقتبس، ومسودة أو ملف كتبهم يوفيا في الرد. اللي مش بيتشارك: الملفات نفسها كمرفقات، والذاكرة اللي التطبيق فاكرها عنك.</p>'
     +'<div class="share-list">'+preview+(send.length>6?'<div>… و'+(send.length-6)+' رسالة كمان</div>':'')+'</div>'
-    +'<p style="font-size:13px;opacity:.8">'+(fit.omitted? 'هيتشارك آخر '+send.length+' رسالة من أصل '+msgs.length+' — الباقي أطول من حد المشاركة.' : 'هيتشارك '+send.length+' رسالة من محادثة «'+esc(chat.title||'محادثة')+'».')+'</p>'
+    +'<p class="share-note">'+(fit.omitted? 'هيتشارك آخر '+send.length+' رسالة من أصل '+msgs.length+' — الباقي أطول من حد المشاركة.' : 'هيتشارك '+send.length+' رسالة من محادثة «'+esc(chat.title||'محادثة')+'».')+'</p>'
     +'<p id="shareErr" style="display:none;font-size:13px;color:#ff9b9b;margin:6px 0 0"></p>'
     +'<button class="btn primary" id="shareCreateBtn" type="button">إنشاء اللينك</button>';
   modal.classList.add('show');
@@ -2464,7 +2476,7 @@ function openShareModalInner(){
       const j=await shareApi({action:'share_create',title:chat.title||'محادثة',messages:send});
       box.innerHTML='<p class="share-warn">⚠️ أي حد معاه اللينك ده يقدر يقرأ المحادثة. تقدر تلغيه في أي وقت.</p>'
         +'<div class="share-link"><input class="input-text" id="shareUrl" readonly value="'+esc(j.url)+'"><button class="btn" id="shareCopy" type="button">نسخ</button></div>'
-        +'<p style="font-size:13px;opacity:.8">'+j.count+' رسالة. اللينك مش محتاج حساب عشان يتفتح.</p>'
+        +'<p class="share-note">'+j.count+' رسالة. اللينك مش محتاج حساب عشان يتفتح.</p>'
         +'<button class="btn danger" id="shareRevoke" type="button">إلغاء المشاركة</button>';
       $('#shareCopy').onclick=async()=>{try{await navigator.clipboard.writeText(j.url);toast('اتنسخ اللينك');}catch(e){toast('انسخه يدوي من الخانة',true);}};
       $('#shareRevoke').onclick=async()=>{
