@@ -6,7 +6,9 @@ const TG_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const TG_CHAT = process.env.TELEGRAM_CHAT_ID;
 const TG_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
 const GROQ_KEY = process.env.GROQ_API_KEY;
-const GROQ_MODEL = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
+// سلسلة موديلات للمفتاح العام: لو موديل وقع أو وصل لحده بنجرب اللي بعده (زي /api/agent بالظبط)
+const V1_MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'].filter(Boolean)));
 const crypto = require('crypto');
 
 async function getUser(req) {
@@ -890,15 +892,41 @@ async function handleV1(req, res) {
     return res.status(503).json({ error: 'سيرفر نموذج Yovia-1 الخاص غير متاح حالياً، جرب بعد قليل' });
   }
 
-  const g = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
-    body: JSON.stringify({ model: GROQ_MODEL, messages: clean, max_tokens: Math.min(Number(req.body && req.body.max_tokens) || 1024, 2048) })
-  });
-  if (g.status === 429) return res.status(503).json({ error: 'الضغط عالي، جرب بعد دقيقة' });
-  const d = await g.json().catch(() => null);
-  if (!g.ok || !d || !d.choices || !d.choices[0]) return res.status(502).json({ error: 'مشكلة مؤقتة في النموذج، جرب تاني' });
-  return res.status(200).json(formatV1Response(d.choices[0].message.content, 'yovia-fallback'));
+  // جرّب الموديلات بالترتيب: 429 أو موديل متوقف = نروح للي بعده
+  let replyText = '', lastErr = '', sawRateLimit = false;
+  for (const v1model of V1_MODEL_CHAIN) {
+    let g = null;
+    try {
+      g = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
+        body: JSON.stringify({ model: v1model, messages: clean, max_tokens: Math.min(Number(req.body && req.body.max_tokens) || 1024, 2048) })
+      });
+    } catch (e) { lastErr = 'network:' + v1model; continue; }
+    if (g.status === 429) { sawRateLimit = true; lastErr = 'rate_limited:' + v1model; continue; }
+    const d = await g.json().catch(() => null);
+    const txt = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+    if (!g.ok || typeof txt !== 'string' || !txt.trim()) { lastErr = 'http_' + g.status + ':' + v1model; continue; }
+    replyText = txt.trim();
+    break;
+  }
+
+  if (!replyText) {
+    // الطلب محصلش، فمش منطقي يتحسب على حد العميل — نرجّع العدّاد خطوة لورا
+    if (keyRow && keyRow.id) {
+      try {
+        const cairoDay = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
+        await sbRest('/yovia_api_usage?key_id=eq.' + encodeURIComponent(keyRow.id) + '&day=eq.' + cairoDay, {
+          method: 'PATCH', body: JSON.stringify({ count: Math.max(0, Number(out.used || 1) - 1) })
+        });
+      } catch (e) {}
+    }
+    if (sawRateLimit && lastErr.indexOf('http_') === -1) {
+      return res.status(503).json({ error: 'الضغط عالي، جرب بعد دقيقة', error_en: 'Service busy, try again in a minute', code: 'busy' });
+    }
+    return res.status(502).json({ error: 'مشكلة مؤقتة في النموذج، جرب تاني', error_en: 'Temporary model error, try again', code: 'upstream_error' });
+  }
+  return res.status(200).json(formatV1Response(replyText, 'yovia-fallback'));
 }
 
 // ===== مفاتيح المستخدم نفسه (من غير باسورد الأدمن) =====
