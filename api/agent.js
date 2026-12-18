@@ -1931,6 +1931,15 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
   if (action === 'build') {
     return res.status(200).json({ build: process.env.VERCEL_GIT_COMMIT_SHA || process.env.VERCEL_DEPLOYMENT_ID || 'dev' });
   }
+  // البوابة: مسارات الوكيل محتاجة كوكي جلسة صحيح (الرنر مستثنى لأنه بيتحقق بمفتاحه الخاص)
+  if (action !== 'run_due') {
+    try {
+      const Q = require('./_quota');
+      if (await Q.gateBlocksApi(req)) {
+        return res.status(401).json({ error: 'الموقع محمي بكلمة سر. افتح الموقع واكتب كلمة السر الأول.', code: 'GATE_REQUIRED', need_gate: true });
+      }
+    } catch (e) {}
+  }
   // الرنر: بيتنادى بمفتاح سر (cron-job.org أو cron فيرشل) أو من صاحب الحساب نفسه
   if (action === 'run_due') {
     const secret = String(req.headers['x-runner-secret'] || '');

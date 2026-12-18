@@ -67,6 +67,77 @@ async function getJsonStatus(path, userAuth) {
   } catch (e) { return { status: 0, body: null }; }
 }
 
+// ============ بوابة الباسورد (مشتركة بين plan.js وchat.js وagent.js) ============
+// الكوكي موقّع HMAC بمفتاح مشتق من SUPABASE_SERVICE_KEY (سر موجود في البيئة أصلاً).
+// الباسورد: hash في جدول yovia_gate، أو SITE_PASSWORD من البيئة (له الأولوية).
+const GATE_COOKIE = 'yovia_gate';
+const GATE_MAX_AGE = 30 * 24 * 60 * 60; // ٣٠ يوم
+
+function gateKey() {
+  const base = String(process.env.GATE_SECRET || process.env.SUPABASE_SERVICE_KEY || '');
+  if (!base) return Buffer.alloc(0);
+  return crypto.createHash('sha256').update('yovia-gate-v1|' + base).digest();
+}
+function gateSig(exp) {
+  return crypto.createHmac('sha256', gateKey()).update(String(exp)).digest('hex');
+}
+function gateCookieValue(req) {
+  const raw = String((req && req.headers && req.headers.cookie) || '');
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i === -1) continue;
+    if (part.slice(0, i).trim() === GATE_COOKIE) return part.slice(i + 1).trim();
+  }
+  return '';
+}
+function gateCookieOk(req) {
+  const v = gateCookieValue(req);
+  const dot = v.lastIndexOf('.');
+  if (dot <= 0) return false;
+  const exp = v.slice(0, dot), sig = v.slice(dot + 1);
+  const expNum = parseInt(exp, 10);
+  if (!isFinite(expNum) || expNum <= Date.now()) return false;
+  const want = gateSig(exp);
+  const a = Buffer.from(sig), b = Buffer.from(want);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+function gateCookieHeader() {
+  const exp = Date.now() + GATE_MAX_AGE * 1000;
+  return GATE_COOKIE + '=' + exp + '.' + gateSig(exp) + '; Path=/; Max-Age=' + GATE_MAX_AGE + '; HttpOnly; Secure; SameSite=Lax';
+}
+async function gateStoredHash() {
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/yovia_gate?id=eq.password&select=value&limit=1', { headers: sbHeaders() });
+    const d = await r.json().catch(() => null);
+    const row = Array.isArray(d) ? d[0] : null;
+    return row ? String(row.value || '') : '';
+  } catch (e) { return ''; }
+}
+async function gateConfigured() {
+  if (process.env.SITE_PASSWORD) return true;
+  return !!(await gateStoredHash());
+}
+function gateHashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const iter = 210000;
+  const hash = crypto.pbkdf2Sync(String(password), Buffer.from(salt, 'hex'), iter, 32, 'sha256').toString('hex');
+  return 'pbkdf2$' + iter + '$' + salt + '$' + hash;
+}
+function gateCheckPassword(password, stored) {
+  const parts = String(stored || '').split('$');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+  const iter = parseInt(parts[1], 10);
+  if (!(iter > 1000)) return false;
+  const want = Buffer.from(parts[3], 'hex');
+  const got = crypto.pbkdf2Sync(String(password), Buffer.from(parts[2], 'hex'), iter, 32, 'sha256');
+  return want.length === got.length && crypto.timingSafeEqual(want, got);
+}
+// للـAPI: لو البوابة متظبطة ومفيش كوكي صحيح، ارفض
+async function gateBlocksApi(req) {
+  if (!(await gateConfigured())) return false;
+  return !gateCookieOk(req);
+}
+
 // المصدر الوحيد لحدود الرسائل: الكروت في الصفحة بتقرأ من هنا عن طريق /api/plan?action=limits،
 // والعدّاد بيحسب من هنا كمان — فمستحيل يختلفوا. الشهري والسنوي ليهم أرقام مختلفة،
 // ومفيش "غير محدود" في أي باقة.
@@ -666,7 +737,7 @@ async function dueJobs(userId, nowIso, limit) {
   return out;
 }
 
-module.exports = { checkQuota, peekQuota, refundQuota, ensureFormHonestNote, FORM_HONEST_NOTE_HTML, limitsMap, limitFor, isUnlimited, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED,
+module.exports = { checkQuota, peekQuota, refundQuota, ensureFormHonestNote, gateCookieOk, gateCookieHeader, gateConfigured, gateStoredHash, gateHashPassword, gateCheckPassword, gateBlocksApi, GATE_MAX_AGE, FORM_HONEST_NOTE_HTML, limitsMap, limitFor, isUnlimited, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED,
   // مواقع المستخدمين
   // المهام المجدولة
   siteQualityProblems,

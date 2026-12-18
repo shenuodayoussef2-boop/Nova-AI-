@@ -607,112 +607,47 @@ async function handleAdmin(req, res) {
 }
 
 // ================= بوابة باسورد الموقع =================
-// التحقق في السيرفر: مقارنة ثابتة الزمن مع باسورد متخزن (hash) أو مع SITE_PASSWORD لو متظبط في البيئة.
-// الكوكي موقّع HMAC بمفتاح مشتق من SUPABASE_SERVICE_KEY (سر موجود في البيئة أصلاً، مش في الكود).
-// الصفحات بتتحول هنا من vercel.json، والملفات الثابتة بتتقرأ داخليًا بـ?__raw=1 (مش بيدخل البوابة).
-const GATE_COOKIE = 'yovia_gate';
-const GATE_MAX_AGE = 30 * 24 * 60 * 60; // ٣٠ يوم بالثواني
+// الصفحات بتتحول هنا من vercel.json (كل مسار صفحة، من غير أي استثناء).
+// التحقق: كوكي موقّع HMAC (نفس الدالة اللي الشات والوكيل بيستخدموها) + باسورد بمقارنة ثابتة الزمن.
+// ملفات الصفحات بقت جوه الفانكشن نفسها (includeFiles في vercel.json)، فمفيش أي مسار
+// مباشر أو query يوصل للصفحة من غير البوابة.
+const fs = require('fs');
+const path = require('path');
+
 const GATE_PAGES = ['index.html', 'about.html', 'admin.html', 'keys-admin.html', 'api-docs.html',
   'connect.html', 'login.html', 'signup.html', 'forgot-password.html', 'reset-password.html',
-  'code-workspace.html', 'projects.html'];
+  'code-workspace.html', 'projects.html', 'gate.html'];
 
-function gateKey() {
-  const base = String(process.env.GATE_SECRET || process.env.SUPABASE_SERVICE_KEY || '');
-  if (!base) return '';
-  return crypto.createHash('sha256').update('yovia-gate-v1|' + base).digest();
-}
-function gateSig(exp) {
-  return crypto.createHmac('sha256', gateKey()).update(String(exp)).digest('hex');
-}
-function gateCookieValue(req) {
-  const raw = String(req.headers.cookie || '');
-  for (const part of raw.split(';')) {
-    const i = part.indexOf('=');
-    if (i === -1) continue;
-    if (part.slice(0, i).trim() === GATE_COOKIE) return part.slice(i + 1).trim();
-  }
-  return '';
-}
-function gateCookieOk(req) {
-  const v = gateCookieValue(req);
-  const dot = v.lastIndexOf('.');
-  if (dot <= 0) return false;
-  const exp = v.slice(0, dot), sig = v.slice(dot + 1);
-  const expNum = parseInt(exp, 10);
-  if (!isFinite(expNum) || expNum <= Date.now()) return false;
-  const want = gateSig(exp);
-  const a = Buffer.from(sig), b = Buffer.from(want);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-}
-
-// الباسورد: hash مخزّن في جدول yovia_gate، أو SITE_PASSWORD من البيئة (له الأولوية)
-async function gatePasswordRow() {
+function gateReadPage(page) {
+  const safe = GATE_PAGES.indexOf(String(page)) !== -1 ? String(page) : 'index.html';
   try {
-    const r = await sbRest('/yovia_gate?id=eq.password&select=value&limit=1');
-    const row = Array.isArray(r.data) ? r.data[0] : null;
-    return row ? String(row.value || '') : '';
-  } catch (e) { return ''; }
-}
-async function gateConfigured() {
-  if (process.env.SITE_PASSWORD) return true;
-  return !!(await gatePasswordRow());
-}
-function pbkdf2(password, salt, iter) {
-  return crypto.pbkdf2Sync(String(password), Buffer.from(salt, 'hex'), iter, 32, 'sha256');
-}
-function gateCheckPassword(password, stored) {
-  // مخزّن كـ pbkdf2$<iter>$<salt-hex>$<hash-hex>
-  const parts = String(stored).split('$');
-  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
-  const iter = parseInt(parts[1], 10);
-  if (!(iter > 1000)) return false;
-  const salt = parts[2];
-  const want = Buffer.from(parts[3], 'hex');
-  const got = pbkdf2(password, salt, iter);
-  return want.length === got.length && crypto.timingSafeEqual(want, got);
-}
-function gateHashPassword(password) {
-  const salt = crypto.randomBytes(16).toString('hex');
-  const iter = 210000;
-  const hash = pbkdf2(password, salt, iter).toString('hex');
-  return 'pbkdf2$' + iter + '$' + salt + '$' + hash;
-}
-
-async function gateRawPage(req, page) {
-  // بنقرا الملف الثابت من نفس النشر بـ__raw=1 عشان مايدخلش البوابة تاني
-  const origin = 'https://' + String(req.headers['x-forwarded-host'] || req.headers.host || 'yovia-ai-one-cyan.vercel.app');
-  const r = await fetch(origin + '/' + page + '?__raw=1', { headers: { 'x-gate-internal': '1' } });
-  const body = await r.text();
-  return { status: r.status, body: body, type: r.headers.get('content-type') || 'text/html; charset=utf-8' };
+    const body = fs.readFileSync(path.join(process.cwd(), safe), 'utf8');
+    return { status: 200, body: body };
+  } catch (e) {
+    return { status: 500, body: '<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>خطأ</title><body style="font-family:system-ui;background:#0b0d12;color:#e8eaf0;display:grid;place-items:center;height:100vh;margin:0"><div>الصفحة مش متاحة دلوقتي.</div></body></html>' };
+  }
 }
 
 async function handleGatePage(req, res, page) {
-  const p = GATE_PAGES.indexOf(String(page)) !== -1 ? String(page) : 'index.html';
-  const configured = await gateConfigured();
-  if (!configured) { // البوابة لسه مش متظبطة: الموقع بيفتح عادي
-    const raw = await gateRawPage(req, p);
-    res.setHeader('Content-Type', raw.type);
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(raw.status).send(raw.body);
-  }
-  if (gateCookieOk(req)) {
-    const raw = await gateRawPage(req, p);
-    res.setHeader('Content-Type', raw.type);
-    res.setHeader('Cache-Control', 'no-store');
-    return res.status(raw.status).send(raw.body);
-  }
-  const gate = await gateRawPage(req, 'gate.html');
+  const q = require('./_quota');
+  const configured = await q.gateConfigured();
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
-  return res.status(401).send(gate.body);
+  if (configured && !q.gateCookieOk(req)) {
+    const gate = gateReadPage('gate.html');
+    return res.status(401).send(gate.body);
+  }
+  const raw = gateReadPage(page);
+  return res.status(raw.status).send(raw.body);
 }
 
 async function handleGate(req, res, action) {
+  const q = require('./_quota');
   if (action === 'gate_status') {
-    return res.status(200).json({ ok: gateCookieOk(req), enabled: await gateConfigured() });
+    return res.status(200).json({ ok: q.gateCookieOk(req), enabled: await q.gateConfigured() });
   }
   if (action === 'gate_login') {
-    const stored = await gatePasswordRow();
+    const stored = await q.gateStoredHash();
     const envPass = String(process.env.SITE_PASSWORD || '');
     if (!stored && !envPass) return res.status(503).json({ error: 'البوابة مش مفعّلة على السيرفر' });
     const rl = require('./_ratelimit');
@@ -725,11 +660,9 @@ async function handleGate(req, res, action) {
       const b = crypto.createHash('sha256').update(envPass).digest();
       ok = crypto.timingSafeEqual(a, b);
     }
-    if (!ok && stored) ok = gateCheckPassword(pw, stored);
+    if (!ok && stored) ok = q.gateCheckPassword(pw, stored);
     if (!ok) return res.status(401).json({ error: 'كلمة السر غلط' });
-    const exp = Date.now() + GATE_MAX_AGE * 1000;
-    const val = exp + '.' + gateSig(exp);
-    res.setHeader('Set-Cookie', GATE_COOKIE + '=' + val + '; Path=/; Max-Age=' + GATE_MAX_AGE + '; HttpOnly; Secure; SameSite=Lax');
+    res.setHeader('Set-Cookie', q.gateCookieHeader());
     return res.status(200).json({ ok: true, expires_in_days: 30 });
   }
   return res.status(400).json({ error: 'action غير معروف' });

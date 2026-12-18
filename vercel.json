@@ -3,133 +3,75 @@
   "rewrites": [
     {
       "source": "/",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=index.html"
     },
     {
       "source": "/index.html",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=index.html"
     },
     {
       "source": "/about.html",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=about.html"
     },
     {
       "source": "/admin.html",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=admin.html"
     },
     {
       "source": "/keys-admin.html",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=keys-admin.html"
     },
     {
       "source": "/api-docs.html",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=api-docs.html"
     },
     {
       "source": "/connect.html",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=connect.html"
     },
     {
       "source": "/login.html",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=login.html"
     },
     {
       "source": "/signup.html",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=signup.html"
     },
     {
       "source": "/forgot-password.html",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=forgot-password.html"
     },
     {
       "source": "/reset-password.html",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=reset-password.html"
     },
     {
       "source": "/code-workspace.html",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=code-workspace.html"
     },
     {
       "source": "/projects.html",
-      "missing": [
-        {
-          "type": "query",
-          "key": "__raw"
-        }
-      ],
       "destination": "/api/plan?action=gate&page=projects.html"
+    },
+    {
+      "source": "/index",
+      "destination": "/api/plan?action=gate&page=index.html"
+    },
+    {
+      "source": "/index.htm",
+      "destination": "/api/plan?action=gate&page=index.html"
+    },
+    {
+      "source": "/INDEX.html",
+      "destination": "/api/plan?action=gate&page=index.html"
+    },
+    {
+      "source": "/Index.html",
+      "destination": "/api/plan?action=gate&page=index.html"
+    },
+    {
+      "source": "/index.HTML",
+      "destination": "/api/plan?action=gate&page=index.html"
     },
     {
       "source": "/s/:slug",
@@ -150,6 +92,10 @@
     },
     "api/agent.js": {
       "maxDuration": 60
+    },
+    "api/plan.js": {
+      "maxDuration": 60,
+      "includeFiles": "*.html"
     }
   },
   "crons": [
