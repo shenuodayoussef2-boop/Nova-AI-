@@ -3955,6 +3955,8 @@ function setGuestUI(){
   const a=document.querySelector('.avatar-sm');if(a)a.textContent='م';
   const p=AU('userMode');if(p)p.textContent='ضيف';
   const l=AU('logoutBtn');if(l)l.style.display='none';
+  // الضيف مش واخد رصيد حد تاني: قفل الحد بتاع الحساب اللي خرج مينفعش يفضل شغال عليه
+  try{ hideQuotaLock(); }catch(e){}
 }
 function hideNudge(sticky){
   const g=AU('loginNudge');if(g)g.classList.remove('show');
