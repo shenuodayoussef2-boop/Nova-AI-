@@ -905,7 +905,11 @@ async function runTool(name, args, artifacts, userId, ctx) {
         pub = await SITES.publishNew(userId, ctx.auth, { title: title, html: html, prompt: String((ctx && ctx.userText) || '').slice(0, 500) });
       }
       const url = (pub && pub.ok) ? SITES.siteUrl(ctx && ctx.host, pub.slug) : '';
-      artifacts.push({ type: 'html', title: title, html: html, url: url, slug: (pub && pub.ok) ? pub.slug : '' });
+      // لو مسجل دخول والنشر فشل (حد الباقة أو خطأ) مبنحطش كود في الشات:
+      // المستخدم مش عايز HTML خام، ومبنوعدش بحاجة اتنشرت.
+      if (!userId || (pub && pub.ok)) {
+        artifacts.push({ type: 'html', title: title, html: html, url: url, slug: (pub && pub.ok) ? pub.slug : '' });
+      }
       if (pub && pub.ok && ctx) ctx.sitePublished = { url: url, title: title, slug: pub.slug };
       if (pub && !pub.ok && ctx) ctx.sitePublishFail = pub;
       if (pub && pub.ok) {
