@@ -2823,10 +2823,20 @@ module.exports = async function handler(req, res) {
       });
     }
     if (fileIntent && !artifacts.some(x => x.type === 'file') && reply.length > 80) {
-      // الموديل رد نص بدل ما يستدعي الأداة: نحول الرد نفسه لملف
-      const kind = fileKind(lq);
-      artifacts.push({ type: 'file', kind, title: String(lq).replace(/\s+/g, ' ').slice(0, 60) || 'file', content: reply.slice(0, 60000), sheets: [] });
-      reply = 'الملف جاهز، اضغط زرار التنزيل 👇';
+      // الموديل رد نص بدل ما يستدعي الأداة: نحول الرد نفسه لملف — بس لو باقته فيها الملفات
+      if (userFeatures.files) {
+        const kind = fileKind(lq);
+        const grp = 'doc_' + crypto.randomBytes(4).toString('hex');
+        const ttl = String(lq).replace(/\s+/g, ' ').slice(0, 60) || 'ملف';
+        const bodyTxt = String(reply || '').slice(0, 60000);
+        const sh = [{ name: 'المستند', rows: docRowsFromMarkdown(ttl, bodyTxt) }];
+        artifacts.push({ type: 'file', kind: 'pdf', title: ttl, content: bodyTxt, sheets: sh, group: grp });
+        artifacts.push({ type: 'file', kind: 'docx', title: ttl, content: bodyTxt, sheets: sh, group: grp });
+        artifacts.push({ type: 'file', kind: 'xlsx', title: ttl, content: bodyTxt, sheets: sh, group: grp });
+        reply = 'المستند جاهز، اختار الصيغة اللي تحبها 👇';
+      } else {
+        reply = SITES.upgradeNote('files', userPlan).replace(/^الميزة دي[^.]*\.\s*/, '');
+      }
     }
     if (!reply && artifacts.length) reply = 'تم، دي النتيجة:';
     if (!reply) reply = 'معرفتش أكمل المهمة، جرب تاني بصياغة أبسط.';
