@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Yovia API — التوثيق</title>
+<style>
+:root{--bg:#0f1116;--surface:#161a22;--surface-2:#1d2330;--border:#252b3d;--text:#e8edf8;--dim:#9aa3b8;--brand:#6c8cff;--ok:#4d9e7a;--danger:#c96060}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Cairo',Tahoma,Arial,sans-serif;line-height:1.85}
+.wrap{max-width:900px;margin:0 auto;padding:28px 18px 80px}
+header.top{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#5d7186,#6c8cff);display:grid;place-items:center;font-weight:800}
+h1{font-size:24px;margin:0}
+.sub{color:var(--dim);font-size:13.5px;margin:2px 0 22px}
+h2{font-size:18px;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+h3{font-size:15px;margin:18px 0 8px;color:#c7d2ee}
+p,li{font-size:14px}
+code,kbd{font-family:'JetBrains Mono',ui-monospace,Menlo,monospace;font-size:12.5px;background:rgba(255,255,255,.07);padding:2px 6px;border-radius:6px;direction:ltr;display:inline-block}
+pre{background:#0b0e13;border:1px solid var(--border);border-radius:12px;padding:14px;overflow:auto;direction:ltr;text-align:left}
+pre code{background:none;padding:0;font-size:12.5px;line-height:1.7;display:block;white-space:pre}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:16px;margin:14px 0}
+table{width:100%;border-collapse:collapse;font-size:13px;margin:10px 0}
+th,td{border-bottom:1px solid var(--border);padding:8px 6px;text-align:right}
+th{color:var(--dim);font-weight:600}
+input,textarea{width:100%;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;color:var(--text);padding:10px 12px;font-family:inherit;font-size:14px}
+textarea{min-height:90px;resize:vertical}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;font-family:inherit;font-size:14px;font-weight:700;background:var(--brand);color:#fff}
+button.ghost{background:var(--surface-2);color:var(--text);border:1px solid var(--border)}
+button[disabled]{opacity:.6}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.mono{direction:ltr;text-align:left;font-family:'JetBrains Mono',monospace;font-size:12.5px;word-break:break-all}
+.out{white-space:pre-wrap;background:#0b0e13;border:1px solid var(--border);border-radius:10px;padding:12px;font-size:12.5px;direction:ltr;text-align:left;min-height:44px}
+.pill{display:inline-block;font-size:11px;padding:2px 9px;border-radius:999px;background:rgba(108,140,255,.16);color:#9fb4ff}
+.warn{border-color:rgba(240,179,74,.4);background:rgba(240,179,74,.07)}
+a{color:#9fb4ff}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="logo">Y</div>
+    <div>
+      <h1>Yovia API</h1>
+      <div class="sub">استخدم يوفيا من كودك. نفس حسابك ونفس حدود باقتك.</div>
+    </div>
+  </header>
+
+  <div class="card">
+    <div class="row" style="justify-content:space-between">
+      <div><b>نقطة الدخول</b><div class="mono">POST https://yovia-ai-one-cyan.vercel.app/api/plan?action=v1</div></div>
+      <span class="pill">v1</span>
+    </div>
+  </div>
+
+  <h2>١) المفتاح</h2>
+  <p>كل مفتاح بيتبع حسابك، وحدّه اليومي هو حد باقة اشتراكك (FREE ٢٠ · GO ٥٠ · PRO ١٥٠ · ULTRA ٤٠٠ طلب في اليوم). المفتاح بيظهر <b>مرة واحدة بس</b> وقت إنشائه، وبعدها بيتخزن مشفّر ومحدش يقدر يشوفه تاني.</p>
+  <div class="card">
+    <div class="row">
+      <button id="mkBtn" type="button">اعمل مفتاح جديد بحسابي</button>
+      <button class="ghost" id="myBtn" type="button">شوف مفاتيحي واستهلاكي</button>
+    </div>
+    <p class="sub" style="margin:10px 0 0">لازم تكون مسجّل دخول في يوفيا في نفس المتصفح.</p>
+    <div class="out" id="keyOut" style="margin-top:12px;display:none"></div>
+  </div>
+
+  <h2>٢) أول طلب</h2>
+  <h3>curl</h3>
+  <pre><code>curl -X POST 'https://yovia-ai-one-cyan.vercel.app/api/plan?action=v1' \
+  -H 'Authorization: Bearer yv_ضع_مفتاحك_هنا' \
+  -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"اكتبلي جملة ترحيب لمحل حلويات"}]}'</code></pre>
+
+  <h3>JavaScript</h3>
+  <pre><code>const res = await fetch('https://yovia-ai-one-cyan.vercel.app/api/plan?action=v1', {
+  method: 'POST',
+  headers: {
+    'Authorization': 'Bearer yv_ضع_مفتاحك_هنا',
+    'Content-Type': 'application/json'
+  },
+  body: JSON.stringify({
+    messages: [{ role: 'user', content: 'اكتبلي جملة ترحيب لمحل حلويات' }]
+  })
+});
+const data = await res.json();
+console.log(data.reply, data.usage.total_tokens, data.remaining);</code></pre>
+
+  <h3>Python</h3>
+  <pre><code>import requests
+
+r = requests.post(
+    "https://yovia-ai-one-cyan.vercel.app/api/plan?action=v1",
+    headers={"Authorization": "Bearer yv_ضع_مفتاحك_هنا"},
+    json={"messages": [{"role": "user", "content": "اكتبلي جملة ترحيب لمحل حلويات"}]},
+    timeout=60,
+)
+data = r.json()
+print(data.get("reply"), data.get("usage"))</code></pre>
+
+  <h2>٣) شكل الرد</h2>
+  <pre><code>{
+  "id": "chatcmpl-1a2b3c4d",
+  "object": "chat.completion",
+  "model": "yovia-fallback",
+  "reply": "أهلاً بيك في حلويات النور…",
+  "text": "أهلاً بيك في حلويات النور…",
+  "usage": { "prompt_tokens": 12, "completion_tokens": 34, "total_tokens": 46 },
+  "used_today": 3,
+  "daily_limit": 20,
+  "remaining": 17,
+  "choices": [{ "index": 0, "message": { "role": "assistant", "content": "أهلاً بيك…" }, "finish_reason": "stop" }]
+}</code></pre>
+  <p class="sub">النص في <code>reply</code> وفي <code>choices[0].message.content</code> كمان، لو بتبني على شكل OpenAI.</p>
+
+  <h2>٤) الأخطاء</h2>
+  <table>
+    <tr><th>الكود</th><th>المعنى</th><th>تعمل إيه</th></tr>
+    <tr><td>400</td><td>الطلب ناقص أو شكله غلط (<code>bad_messages</code> / <code>bad_message_item</code>)</td><td>ابعت <code>messages</code> من ١ لـ ٤٠ رسالة، كل واحدة فيها <code>role</code> و<code>content</code> نص</td></tr>
+    <tr><td>401</td><td>مفتاح غلط أو ناقص (<code>invalid_key</code>)</td><td>اتأكد إن المفتاح كامل وفي هيدر <code>Authorization: Bearer</code></td></tr>
+    <tr><td>403</td><td>المفتاح متوقف (<code>revoked</code>)</td><td>اعمل مفتاح جديد</td></tr>
+    <tr><td>429</td><td>خلص حد اليوم (<code>quota_exceeded</code>)</td><td>بيتجدد الساعة ١٢ بالليل بتوقيت القاهرة، أو ترقّى باقتك</td></tr>
+    <tr><td>502 / 503</td><td>الموديل مشغول دلوقتي</td><td>جرّب تاني بعد ثواني</td></tr>
+  </table>
+  <p class="sub">كل خطأ بيرجع <code>error</code> بالعربي و<code>error_en</code> بالإنجليزي و<code>code</code> ثابت تستخدمه في الكود.</p>
+
+  <h2>٥) جرّب دلوقتي</h2>
+  <div class="card">
+    <p class="sub" style="margin-top:0">حط مفتاحك واكتب أي حاجة:</p>
+    <input id="tryKey" placeholder="yv_..." autocomplete="off" spellcheck="false">
+    <textarea id="tryMsg" style="margin-top:10px">اكتبلي جملة ترحيب قصيرة لمحل حلويات في طنطا</textarea>
+    <div class="row" style="margin-top:10px">
+      <button id="tryBtn" type="button">ابعت الطلب</button>
+      <span class="sub" id="tryState"></span>
+    </div>
+    <div class="out" id="tryOut" style="margin-top:12px">النتيجة هتظهر هنا…</div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var BASE = location.origin;
+  function tok(){
+    var t='';
+    try{
+      for (var k in localStorage){
+        if (k.indexOf('-auth-token') !== -1){
+          var v = JSON.parse(localStorage.getItem(k) || '{}');
+          t = (v && (v.access_token || (v.currentSession && v.currentSession.access_token))) || '';
+        }
+      }
+    }catch(e){}
+    return t;
+  }
+  function show(id, txt){ var el=document.getElementById(id); el.style.display='block'; el.textContent=txt; }
+
+  document.getElementById('mkBtn').addEventListener('click', async function(){
+    var b=this; b.disabled=true; b.textContent='بجهّز المفتاح…';
+    try{
+      var t=tok();
+      if(!t){ show('keyOut','لازم تسجّل دخول في يوفيا الأول من نفس المتصفح.'); return; }
+      var r=await fetch(BASE+'/api/plan?action=my_key_create',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({label:'مفتاحي'})});
+      var j=await r.json().catch(function(){return null;});
+      if(!r.ok||!j||!j.ok){ show('keyOut','مقدرتش أعمل المفتاح: '+((j&&j.error)||r.status)); return; }
+      show('keyOut','مفتاحك (هيظهر مرة واحدة بس — انسخه دلوقتي):\n\n'+j.key+'\n\nحد النهارده: '+j.daily_limit+' طلب على باقة '+j.plan);
+      document.getElementById('tryKey').value=j.key;
+    }catch(e){ show('keyOut','حصلت مشكلة: '+e.message); }
+    finally{ b.disabled=false; b.textContent='اعمل مفتاح جديد بحسابي'; }
+  });
+
+  document.getElementById('myBtn').addEventListener('click', async function(){
+    var b=this; b.disabled=true;
+    try{
+      var t=tok();
+      if(!t){ show('keyOut','لازم تسجّل دخول في يوفيا الأول.'); return; }
+      var r=await fetch(BASE+'/api/plan?action=my_keys',{headers:{'Authorization':'Bearer '+t}});
+      var j=await r.json().catch(function(){return null;});
+      if(!r.ok||!j||!j.ok){ show('keyOut','مقدرتش أقرا المفاتيح: '+((j&&j.error)||r.status)); return; }
+      if(!j.keys.length){ show('keyOut','مفيش مفاتيح لسه على حسابك (باقة '+j.plan+').'); return; }
+      show('keyOut', j.keys.map(function(k){
+        return k.key_prefix+'…  ·  '+k.label+'  ·  استهلاك النهارده '+k.used_today+' من '+k.daily_limit+(k.revoked?'  ·  متوقف':'')+(k.last_used_at?'  ·  آخر استخدام '+new Date(k.last_used_at).toLocaleString('ar-EG'):'');
+      }).join('\n'));
+    }catch(e){ show('keyOut','حصلت مشكلة: '+e.message); }
+    finally{ b.disabled=false; }
+  });
+
+  document.getElementById('tryBtn').addEventListener('click', async function(){
+    var b=this, out=document.getElementById('tryOut'), st=document.getElementById('tryState');
+    var key=document.getElementById('tryKey').value.trim();
+    var msg=document.getElementById('tryMsg').value.trim();
+    if(!key){ out.textContent='حط المفتاح الأول.'; return; }
+    b.disabled=true; st.textContent='بستنى الرد…';
+    var t0=Date.now();
+    try{
+      var r=await fetch(BASE+'/api/plan?action=v1',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},body:JSON.stringify({messages:[{role:'user',content:msg}]})});
+      var j=await r.json().catch(function(){return null;});
+      st.textContent='HTTP '+r.status+' · '+((Date.now()-t0)/1000).toFixed(1)+' ثانية';
+      out.textContent = (r.ok && j) ? (j.reply||'') + '\n\n— tokens: ' + JSON.stringify(j.usage||{}) + ' · used ' + j.used_today + '/' + j.daily_limit
+                                     : JSON.stringify(j||{}, null, 2);
+    }catch(e){ st.textContent=''; out.textContent='مشكلة في الاتصال: '+e.message; }
+    finally{ b.disabled=false; }
+  });
+})();
+</script>
+</body>
+</html>
