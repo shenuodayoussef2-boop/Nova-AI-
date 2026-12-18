@@ -54,11 +54,16 @@ globalThis.fetch = async (url, opts = {}) => {
   return ok({});
 };
 
-const PAGE = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>حلويات النور</title>'
-  + '<style>body{font-family:Cairo,sans-serif;background:#fff8f0;color:#3b2a20;margin:0}h1{font-size:34px}</style></head>'
-  + '<body><header><h1>حلويات النور</h1><p>كنافة وبسبوسة طازة كل يوم من الفرن</p></header>'
-  + '<section><h2>المنيو</h2><ul><li>كنافة بالكريمة — ٦٠ جنيه</li><li>بسبوسة بالمكسرات — ٤٥ جنيه</li>'
-  + '<li>بقلاوة مشكلة — ٧٥ جنيه</li></ul></section><footer>العنوان: شارع الجيش، طنطا — واتساب 01000000000</footer></body></html>';
+const PAGE = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>حلويات النور</title>'
+  + '<style>body{font-family:Cairo,sans-serif;background:#fff8f0;color:#3b2a20;margin:0}h1{font-size:34px}@media(max-width:600px){h1{font-size:24px}}</style></head>'
+  + '<body><header><nav><a href="#menu">المنيو</a><a href="#contact">اتصل بنا</a></nav></header>'
+  + '<section id="hero"><h1>حلويات النور</h1><p>كنافة وبسبوسة طازة كل يوم من الفرن</p></section>'
+  + '<section id="menu"><h2>المنيو</h2><ul><li>كنافة بالكريمة — ٦٠ جنيه</li><li>بسبوسة بالمكسرات — ٤٥ جنيه</li><li>بقلاوة مشكلة — ٧٥ جنيه</li></ul></section>'
+  + '<section id="contact"><h2>اتصل بنا</h2><form id="f"><input placeholder="اسمك"><button type="submit">ابعت</button></form><p id="ok" hidden>تم الإرسال</p></section>'
+  + '<footer>شارع الجيش، طنطا</footer>'
+  + '<script>document.getElementById("f").addEventListener("submit",function(e){e.preventDefault();document.getElementById("ok").hidden=false;});document.querySelectorAll("a[href^=\'#\']").forEach(function(a){a.addEventListener("click",function(e){e.preventDefault();document.querySelector(a.getAttribute("href")).scrollIntoView({behavior:"smooth"});});});</script>'
+  + '</body></html>';
+
 const { runTool, extractHtmlDoc, sitePhotoCategory, sitePhotosBlock } = require('../api/agent').__test;
 const SITES = require('../api/_quota');
 
@@ -138,7 +143,7 @@ function t(name, fn) { fn(); n++; }
     const out = await runTool('build_website', { title: 'موقع 4', html: PAGE }, artifacts, 'u-1', ctx);
     assert.ok(/LIMIT/.test(out), 'الرابع بيترفض');
     assert.ok(out.indexOf('3') !== -1, 'الحد مذكور بالرقم');
-    assert.ok(!artifacts[0].url, 'مفيش لينك للرابع');
+    assert.strictEqual(artifacts.length, 0, 'مفيش كارطة للرابع');
     const count = (await SITES.listSites('u-1')).length;
     assert.strictEqual(count, 3, 'مفيش نشر رابع في التخزين');
     n++;
@@ -258,6 +263,21 @@ function t(name, fn) { fn(); n++; }
     assert.ok(fashionIds.length >= 3, 'فيه صور كفاية');
     assert.ok(fashionIds.every(id => beautyIds.indexOf(id) === -1), 'مفيش خلط بين فئتين');
     assert.ok(/images\.unsplash\.com/.test(fashionBlock), 'روابط حقيقية');
+    n++;
+  }
+
+  // 15) صفحة ناقصة (زرار بلا وظيفة، من غير هيدر/فوتر/أقسام) بتترفض ومبتتنشرش
+  {
+    const thin = '<!DOCTYPE html><html><head><title>سريع</title></head><body><h1>محل</h1><button>اضغط</button></body></html>';
+    const probs = SITES.siteQualityProblems(thin);
+    assert.ok(probs.length >= 3, 'فيها نواقص');
+    assert.ok(probs.some(p => /هيدر|footer|فوتر/.test(p)), 'بتقول الهيدر/الفوتر ناقص');
+    const before = (await SITES.listSites('u-1')).length;
+    const arts = [];
+    const out = await runTool('build_website', { title: 'ناقص', html: thin }, arts, 'u-1', ctx);
+    assert.strictEqual(arts.length, 0, 'مفيش كارطة');
+    assert.ok(/ناقصة|مش جاهزة/.test(out), 'بيقول إنها ناقصة');
+    assert.strictEqual((await SITES.listSites('u-1')).length, before, 'مفيش نشر');
     n++;
   }
 

@@ -382,7 +382,7 @@ const TOOLS = [
   { type: 'function', function: { name: 'read_page', description: 'Fetch a public web page and return its text.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } } },
   { type: 'function', function: { name: 'generate_image', description: 'Generate an image from an English prompt.', parameters: { type: 'object', properties: { prompt: { type: 'string' } }, required: ['prompt'] } } },
   { type: 'function', function: { name: 'build_website', description: 'Build a complete single-file HTML website/page for the user and publish it on a public link /s/<slug> that anyone can open without logging in. Use it whenever they describe a page or a site they want. '
-    + 'The page must look professionally designed, not plain: <meta name="viewport">, lang="ar" dir="rtl" for Arabic, Cairo or Tajawal from Google Fonts, a fixed header with the brand name, a big gradient hero with a large headline and a clear CTA button, at least three sections (about, menu/services/products, testimonials or contact), cards with 16-24px radius, soft shadows and a hover lift, real photos from the ready Unsplash links listed in the system block for the matching category: one large hero photo and one photo per product card or section, each photo inside a tile with a gradient background and a big emoji behind it, the img with alt, object-fit:cover and onerror=\"this.remove()\" so a slow or failed photo never shows a broken icon, and loading=\"lazy\" on every image below the hero; never invent image URLs and never use loremflickr, picsum or pollinations, the user\'s real prices and contact details, and a footer. Real content only, never lorem ipsum: believable product or service names for that exact business, different descriptions for each one, and a realistic spread of prices (not one repeated number). Never invent an address, a phone number or a year: if the user did not give the address use [ضع العنوان هنا], if they gave no phone use [ضع رقم التواصل هنا] and never invent an email domain, and for the footer year use the current Cairo date given to you in the system message. When the phone number is a placeholder, never build a clickable call or WhatsApp button or a wa.me link: show the placeholder as plain text and no order button. Fully responsive on a phone. Never put anything about Yovia or the user\'s account inside the page.', parameters: { type: 'object', properties: { title: { type: 'string' }, html: { type: 'string' } }, required: ['title', 'html'] } } },
+    + 'The page must work like a real developer built it, not a static mockup: a fixed header with the logo and anchor links, a mobile menu that opens and closes with JavaScript, a hero with a real photo, at least three sections, buttons that each do something real (smooth scroll, open the menu, submit a form with a success message), a footer, light scroll/reveal animation, and @media rules for phones. No placeholder text, no button without a function, no [brackets]. It must also look professionally designed, not plain: <meta name="viewport">, lang="ar" dir="rtl" for Arabic, Cairo or Tajawal from Google Fonts, a fixed header with the brand name, a big gradient hero with a large headline and a clear CTA button, at least three sections (about, menu/services/products, testimonials or contact), cards with 16-24px radius, soft shadows and a hover lift, real photos from the ready Unsplash links listed in the system block for the matching category: one large hero photo and one photo per product card or section, each photo inside a tile with a gradient background and a big emoji behind it, the img with alt, object-fit:cover and onerror=\"this.remove()\" so a slow or failed photo never shows a broken icon, and loading=\"lazy\" on every image below the hero; never invent image URLs and never use loremflickr, picsum or pollinations, the user\'s real prices and contact details, and a footer. Real content only, never lorem ipsum: believable product or service names for that exact business, different descriptions for each one, and a realistic spread of prices (not one repeated number). Never invent an address, a phone number or a year: if the user did not give the address use [ضع العنوان هنا], if they gave no phone use [ضع رقم التواصل هنا] and never invent an email domain, and for the footer year use the current Cairo date given to you in the system message. When the phone number is a placeholder, never build a clickable call or WhatsApp button or a wa.me link: show the placeholder as plain text and no order button. Fully responsive on a phone. Never put anything about Yovia or the user\'s account inside the page.', parameters: { type: 'object', properties: { title: { type: 'string' }, html: { type: 'string' } }, required: ['title', 'html'] } } },
   { type: 'function', function: { name: 'create_file', description: 'Create a document for the user. One call delivers the SAME document in PDF, Word and Excel at once, so never call it three times and never ask which format they want. For pdf and docx put the full document in content using markdown (# headings, - bullets, **bold**, | tables |). For xlsx fill sheets with rows (array of arrays, first row is the header). The user gets a download button.', parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['pdf', 'docx', 'xlsx'] }, title: { type: 'string' }, content: { type: 'string' }, sheets: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } } } } } }, required: ['kind', 'title'] } } },
   { type: 'function', function: { name: 'exchange_rate', description: 'Live currency exchange rate, e.g. USD to EGP.', parameters: { type: 'object', properties: { base: { type: 'string' }, target: { type: 'string' } }, required: ['base', 'target'] } } },
   { type: 'function', function: { name: 'calculate', description: 'Evaluate a math expression with + - * / ( ) numbers only.', parameters: { type: 'object', properties: { expression: { type: 'string' } }, required: ['expression'] } } }
@@ -897,6 +897,10 @@ async function runTool(name, args, artifacts, userId, ctx) {
     if (name === 'build_website') {
       const html = String(args.html || '');
       const title = String(args.title || 'موقع').slice(0, 80);
+      const _q = SITES.isCompletePage(html) ? SITES.siteQualityProblems(html) : ['الصفحة نفسها مش كاملة'];
+      if (_q.length) {
+        return 'الصفحة مش جاهزة للنشر، ناقصها: ' + _q.join('، ') + '. ابنِ الصفحة كاملة من أول وجديد (ملف HTML واحد) بحيث تكون صفحة احترافية كأن مبرمج عملها: هيدر ثابت فيه اللوجو وروابط الأقسام، منيو موبايل بتفتح وتقفل بجافاسكريبت، هيرو بصورة حقيقية، ٣ أقسام على الأقل، فورم أو أزرار كل واحد منها بيعمل حاجة فعلاً (سكرول، فتح منيو، إرسال رسالة نجاح)، فوتر، وأنيميشن خفيف، وكله متجاوب. مفيش placeholders ومفيش زرار بلا وظيفة. متحاولش تنشر الصفحة الناقصة دي.';
+      }
       if (!SITES.isCompletePage(html)) {
         return 'الصفحة ناقصة. ابنِ الملف كامل من <!DOCTYPE html> لـ </html> بالتصميم والمحتوى كله، وبعدين نادي الأداة تاني.';
       }
@@ -1010,6 +1014,8 @@ async function runTool(name, args, artifacts, userId, ctx) {
       if (!userId) return 'لازم تسجيل دخول.';
       const html = String(args.html || '');
       if (!SITES.isCompletePage(html)) return 'الكود الجديد ناقص. ابعت الصفحة كاملة بعد التعديل، ولو المحتوى طويل اختصره شوية عشان الكود يكمل لآخره.';
+      const _qU = SITES.siteQualityProblems(html);
+      if (_qU.length) return 'التعديل مش جاهز، ناقصه: ' + _qU.join('، ') + '. ابعت الصفحة كاملة بعد التعديل ومتسيبش حاجة ناقصة.';
       const sites = await SITES.listSites(userId);
       const site = SITES.findSite(sites, args.site);
       if (!site) return 'مفيش موقع بالاسم ده. المواقع الموجودة: ' + (sites.map(s => s.title + ' (' + s.slug + ')').join(' | ') || 'مفيش ولا واحد').trim();
@@ -2699,7 +2705,8 @@ module.exports = async function handler(req, res) {
     // عشان المستخدم ياخد اللينك العام زي ما وعدناه، بدل ما يلاقي كود في الشات.
     if (userId && toolCtx && !artifacts.some(a => a.type === 'html')) {
       const raw = extractHtmlDoc(reply);
-      if (raw) {
+      const _qS = raw ? SITES.siteQualityProblems(raw) : [];
+      if (raw && !_qS.length) {
         try {
         const t = (String(intentText || '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'موقع');
         const pub = await SITES.publishNew(userId, toolCtx.auth, { title: t, html: raw, prompt: String(intentText || '').slice(0, 500) });
@@ -2728,6 +2735,9 @@ module.exports = async function handler(req, res) {
           toolCtx.sitePublishFail = { reason: 'exception' };
           await logServerError('api/agent site publish', 'exception ' + ((e && e.message) || ''));
         }
+      } else if (raw && _qS.length) {
+        artifacts.length = 0;
+        reply = 'الصفحة اللي جات ناقصة (' + _qS.join('، ') + ')، فمش هينفع ننشرها كده. قولي تاني وأنا أبنيها كاملة.';
       }
     }
     if (userId && toolCtx && toolCtx.jobsChanged) {

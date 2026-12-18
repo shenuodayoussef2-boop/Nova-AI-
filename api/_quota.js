@@ -297,6 +297,26 @@ function siteLimitForPlan(plan) { return featureFor(plan).sites; }
 
 // الصفحة لازم تكون كاملة: بداية HTML ونهاية </html>. الكود المقطوع (حد التوكنز)
 // بيترفض بدل ما يتنشر ويطلع للمستخدم لينك بصفحة ناقصة.
+// فحص جودة الصفحة المولّدة: مش بننشر صفحة ناقصة أو فيها زرار بلا وظيفة.
+// بيرجع ليستة بالناقص (بالعربي) عشان الموديل يبنيها تاني، أو [] لو الصفحة كاملة.
+function siteQualityProblems(html) {
+  const h = String(html || '');
+  const low = h.toLowerCase();
+  const missing = [];
+  if (!/<meta[^>]+name=["']?viewport/i.test(h)) missing.push('وسم viewport للموبايل');
+  if (!/<(header|nav)[\s>]/i.test(h)) missing.push('هيدر/ناف بار');
+  if (!/<footer[\s>]/i.test(h)) missing.push('فوتر');
+  if (!/<script[\s>]/i.test(h)) missing.push('جافاسكريبت حقيقي');
+  const sections = (h.match(/<section[\s>]/gi) || []).length;
+  if (sections < 3) missing.push('٣ أقسام على الأقل (عندك ' + sections + ')');
+  if (!/@media/i.test(h)) missing.push('تصميم متجاوب (@media للموبايل)');
+  if (/\[\s*ضع\s|ضع العنوان هنا|ضع رقم التواصل هنا|lorem ipsum|TODO/i.test(h)) missing.push('مفيش placeholders — لازم محتوى حقيقي');
+  if (/<button/i.test(h) && !/(addEventListener|onclick\s*=|onchange\s*=)/i.test(h)) missing.push('الأزرار لازم يكون ليها وظيفة بجافاسكريبت');
+  if (/<form/i.test(h) && !/(addEventListener|onsubmit\s*=|preventDefault)/i.test(h)) missing.push('الفورم لازم يشتغل (منع الإرسال + رسالة نجاح)');
+  if (!/(<a[^>]+href=["']#|scroll-behavior|scrollIntoView)/i.test(h)) missing.push('روابط/تمرير شغال بين الأقسام');
+  return missing;
+}
+
 function isCompletePage(html) {
   const h = String(html || '');
   return h.length >= 200 && /<(html|body)[\s>]/i.test(h) && /<\/html\s*>/i.test(h);
@@ -610,6 +630,7 @@ async function dueJobs(userId, nowIso, limit) {
 module.exports = { checkQuota, peekQuota, limitsMap, limitFor, isUnlimited, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED,
   // مواقع المستخدمين
   // المهام المجدولة
+  siteQualityProblems,
   PLAN_FEATURES, featureFor, upgradeNote, siteLimitForPlan,
   JOB_KEY, jobId, parseJob, listJobs, saveJob, deleteJob, nextRunFor, dueJobs, cairoNowParts,
   SITE_LIMITS, siteLimitFor, isCompletePage, parseSiteRow, listSites, getSite, writeSite, deleteSite, siteUrl, findSite, planFor, publishNew, prepareSiteHtml, publicSitePage };
