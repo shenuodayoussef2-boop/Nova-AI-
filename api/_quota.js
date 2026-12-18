@@ -487,6 +487,16 @@ const SITE_STORAGE_SHIM =
   'try{Object.defineProperty(window,"localStorage",{configurable:true,get:function(){return s}})}catch(e){}' +
   'try{Object.defineProperty(window,"sessionStorage",{configurable:true,get:function(){return s}})}catch(e){}}catch(e){}})();</script>';
 
+// فورم من غير باك-إند حقيقي: نكتب جنبه إنه مش بيبعت (لو الموديل مكتبهوش بنفسه).
+// بتتطبق وقت النشر ووقت العرض، فالمواقع القديمة اللي اتنشرت قبل كده بتتصحح لوحدها.
+function ensureFormHonestNote(html) {
+  const out = String(html || '');
+  if (!/<form/i.test(out)) return out;
+  const hasBackend = /<form[^>]+action=["']https?:/i.test(out) || /fetch\(\s*["'][^"']*\/api\//i.test(out);
+  if (hasBackend || FORM_HONEST_NOTE_RE.test(out)) return out;
+  return out.replace(/<form[^>]*>/i, function (m) { return m + FORM_HONEST_NOTE_HTML; });
+}
+
 function prepareSiteHtml(html) {
   let out = String(html || '');
   if (!/<meta[^>]+charset/i.test(out.slice(0, 3000))) {
@@ -496,13 +506,7 @@ function prepareSiteHtml(html) {
   if (!/<meta[^>]+name=["']?viewport/i.test(out.slice(0, 3000)) && /<head[^>]*>/i.test(out)) {
     out = out.replace(/<head[^>]*>/i, function (m) { return m + '<meta name="viewport" content="width=device-width,initial-scale=1">'; });
   }
-  // فورم من غير باك-إند: نكتب جنبه إنه مش بيبعت (لو الموديل مكتبهوش بنفسه)
-  if (/<form/i.test(out)) {
-    const hasBackend = /<form[^>]+action=["']https?:/i.test(out) || /fetch\(\s*["'][^"']*\/api\//i.test(out);
-    if (!hasBackend && !FORM_HONEST_NOTE_RE.test(out)) {
-      out = out.replace(/<form[^>]*>/i, function (m) { return m + FORM_HONEST_NOTE_HTML; });
-    }
-  }
+  out = ensureFormHonestNote(out);
   if (/<head[^>]*>/i.test(out)) out = out.replace(/<head[^>]*>/i, function (m) { return m + SITE_STORAGE_SHIM; });
   else if (/<html[^>]*>/i.test(out)) out = out.replace(/<html[^>]*>/i, function (m) { return m + '<head>' + SITE_STORAGE_SHIM + '</head>'; });
   else out = SITE_STORAGE_SHIM + out;
@@ -662,7 +666,7 @@ async function dueJobs(userId, nowIso, limit) {
   return out;
 }
 
-module.exports = { checkQuota, peekQuota, refundQuota, FORM_HONEST_NOTE_HTML, limitsMap, limitFor, isUnlimited, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED,
+module.exports = { checkQuota, peekQuota, refundQuota, ensureFormHonestNote, FORM_HONEST_NOTE_HTML, limitsMap, limitFor, isUnlimited, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED,
   // مواقع المستخدمين
   // المهام المجدولة
   siteQualityProblems,

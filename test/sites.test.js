@@ -102,6 +102,9 @@ function t(name, fn) { fn(); n++; }
     assert.deepStrictEqual(SITES.siteQualityProblems(PAGE), [], 'الصفحة اللي فيها التوضيح بتعدي');
     const injected = SITES.prepareSiteHtml(withForm);
     assert.ok(injected.indexOf('مش بيبعت') !== -1, 'النشر بيحط التوضيح تلقائي لو الموديل نسي');
+    const served = SITES.ensureFormHonestNote(withForm);
+    assert.ok(served.indexOf('مش بيبعت') !== -1, 'العرض كمان بيحط التوضيح (للمواقع القديمة)');
+    assert.strictEqual(SITES.ensureFormHonestNote(PAGE), PAGE, 'الصفحة اللي فيها التوضيح مش بتتعدل');
   });
 
   // 2) بناء موقع بينشر على لينك عام
