@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "yovia-ai-pwa-v5";
+const CACHE_NAME = "yovia-ai-pwa-v6";
 
 const APP_SHELL = [
   "/manifest.webmanifest"

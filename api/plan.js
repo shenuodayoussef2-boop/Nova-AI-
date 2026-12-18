@@ -606,6 +606,60 @@ async function handleAdmin(req, res) {
   });
 }
 
+// ================= بوابة باسورد الموقع (middleware.js بيعتمد عليها) =================
+// التحقق هنا في السيرفر: مقارنة ثابتة الزمن مع GATE_PASSWORD، وكوكي موقّع HMAC بـGATE_SECRET.
+// نفس التوقيع بالحرف اللي middleware.js بيتحقق منه على الحافة، فمفيش منطق مكرر يختلف.
+const GATE_COOKIE = 'yovia_gate';
+const GATE_MAX_AGE = 30 * 24 * 60 * 60; // ٣٠ يوم بالثواني
+
+function gateB64url(buf) {
+  return buf.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function gateSig(exp) {
+  return gateB64url(crypto.createHmac('sha256', String(process.env.GATE_SECRET || '')).update(String(exp)).digest());
+}
+function gateEnabled() { return !!(process.env.GATE_SECRET && process.env.GATE_PASSWORD); }
+function gateCookieValue(req) {
+  const raw = String(req.headers.cookie || '');
+  for (const part of raw.split(';')) {
+    const i = part.indexOf('=');
+    if (i === -1) continue;
+    if (part.slice(0, i).trim() === GATE_COOKIE) return part.slice(i + 1).trim();
+  }
+  return '';
+}
+function gateCookieOk(req) {
+  if (!gateEnabled()) return true; // البوابة مش مفعّلة، مفيش قفل
+  const v = gateCookieValue(req);
+  const dot = v.lastIndexOf('.');
+  if (dot <= 0) return false;
+  const exp = v.slice(0, dot), sig = v.slice(dot + 1);
+  const expNum = parseInt(exp, 10);
+  if (!isFinite(expNum) || expNum <= Date.now()) return false;
+  const want = gateSig(exp);
+  const a = Buffer.from(String(sig)), b = Buffer.from(want);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+async function handleGate(req, res, action) {
+  if (action === 'gate_status') {
+    return res.status(200).json({ ok: gateCookieOk(req), enabled: gateEnabled() });
+  }
+  // gate_login: بياخد الباسورد، بيقارنه بثبات زمني، وبيحط الكوكي
+  if (!gateEnabled()) return res.status(503).json({ error: 'البوابة مش مفعّلة على السيرفر' });
+  const rl = require('./_ratelimit');
+  if (!rl.limit(req, res, { name: 'gate', limit: 8, windowMs: 10 * 60 * 1000 })) return;
+  const pw = String((req.body && req.body.password) || '');
+  if (!pw || pw.length > 200) return res.status(400).json({ error: 'اكتب كلمة السر' });
+  const got = crypto.createHash('sha256').update(pw).digest();
+  const want = crypto.createHash('sha256').update(String(process.env.GATE_PASSWORD)).digest();
+  if (!crypto.timingSafeEqual(got, want)) return res.status(401).json({ error: 'كلمة السر غلط' });
+  const exp = Date.now() + GATE_MAX_AGE * 1000;
+  const val = exp + '.' + gateSig(exp);
+  res.setHeader('Set-Cookie', GATE_COOKIE + '=' + val + '; Path=/; Max-Age=' + GATE_MAX_AGE + '; HttpOnly; Secure; SameSite=Lax');
+  return res.status(200).json({ ok: true, expires_in_days: 30 });
+}
+
 // ================= مفاتيح Yovia API =================
 // إدارة المفاتيح (محمية بـ x-admin-key): key_list (GET) / key_create (POST) / key_revoke (POST) / key_limit (POST)
 // الاستخدام للعميل: POST /api/plan?action=v1 مع هيدر Authorization: Bearer yv_...  وبودي {messages:[{role,content}]}
@@ -1331,6 +1385,8 @@ module.exports = async function handler(req, res) {
       if (req.method !== want) return res.status(405).json({ error: 'Method not allowed' });
       return await handleKeyAdmin(req, res, req.query.action);
     }
+    if (req.method === 'POST' && req.query && req.query.action === 'gate_login') return await handleGate(req, res, 'gate_login');
+    if (req.method === 'GET' && req.query && req.query.action === 'gate_status') return await handleGate(req, res, 'gate_status');
     if (req.method === 'POST' && req.query && req.query.action === 'v1') return await handleV1(req, res);
 
     const user = await getUser(req);

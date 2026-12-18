@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>يوفيا — بوابة الدخول</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0b0d12;--panel:#12151d;--line:#222836;--txt:#e8eaf0;--mute:#9aa3b2;--accent:#6c8cff;--danger:#f2777a}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;background:radial-gradient(1200px 600px at 50% -10%,#1a2340 0%,var(--bg) 55%);
+       color:var(--txt);font-family:Cairo,system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;
+       display:grid;place-items:center;padding:24px}
+  .card{width:100%;max-width:420px;background:linear-gradient(180deg,#141824,#10131b);
+        border:1px solid var(--line);border-radius:20px;padding:28px 24px 24px;
+        box-shadow:0 24px 60px rgba(0,0,0,.45)}
+  .brand{display:flex;align-items:center;gap:10px;justify-content:center;margin-bottom:18px}
+  .mark{width:38px;height:38px;border-radius:11px;background:linear-gradient(140deg,#6c8cff,#8a5cf6);
+        display:grid;place-items:center;font-weight:800;font-size:18px;color:#fff}
+  .brand b{font-size:19px;letter-spacing:.2px}
+  h1{font-size:17px;margin:0 0 6px;text-align:center;font-weight:700}
+  p.sub{font-size:13.5px;color:var(--mute);margin:0 0 20px;text-align:center;line-height:1.7}
+  label{display:block;font-size:13px;color:var(--mute);margin-bottom:8px}
+  .field{position:relative}
+  input[type=password],input[type=text]{width:100%;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+        background:#0d1017;color:var(--txt);font-family:inherit;font-size:15px;outline:none;direction:ltr;text-align:left}
+  input:focus{border-color:#3c4a6b;box-shadow:0 0 0 3px rgba(108,140,255,.15)}
+  .eye{position:absolute;inset-inline-start:auto;inset-inline-end:10px;top:50%;transform:translateY(-50%);
+       background:none;border:0;color:var(--mute);cursor:pointer;font-size:13px;padding:6px}
+  button.go{width:100%;margin-top:16px;padding:13px;border:0;border-radius:12px;cursor:pointer;
+        background:linear-gradient(135deg,#6c8cff,#8a5cf6);color:#fff;font-family:inherit;font-size:15px;font-weight:700}
+  button.go:disabled{opacity:.6;cursor:default}
+  .msg{margin-top:14px;font-size:13.5px;line-height:1.7;border-radius:10px;padding:10px 12px;display:none}
+  .msg.err{display:block;background:rgba(242,119,122,.1);border:1px solid rgba(242,119,122,.35);color:#ffb4b6}
+  .msg.ok{display:block;background:rgba(108,140,255,.1);border:1px solid rgba(108,140,255,.35);color:#b9c8ff}
+  .foot{margin-top:18px;text-align:center;font-size:11.5px;color:#5f6675}
+</style>
+</head>
+<body>
+  <form class="card" id="gateForm" autocomplete="off">
+    <div class="brand"><span class="mark">Y</span><b>Yovia</b></div>
+    <h1>الموقع محمي بكلمة سر</h1>
+    <p class="sub">اكتب كلمة السر عشان تدخل. الجلسة بتفضل مفتوحة على الجهاز ده ٣٠ يوم.</p>
+    <label for="pw">كلمة السر</label>
+    <div class="field">
+      <input id="pw" type="password" name="password" autocomplete="current-password" spellcheck="false" autofocus>
+      <button class="eye" type="button" id="eyeBtn">إظهار</button>
+    </div>
+    <button class="go" type="submit" id="goBtn">دخول</button>
+    <div class="msg" id="msg"></div>
+    <div class="foot">Yovia AI — دخول خاص</div>
+  </form>
+<script>
+(function(){
+  var form=document.getElementById('gateForm'),pw=document.getElementById('pw'),
+      btn=document.getElementById('goBtn'),msg=document.getElementById('msg'),eye=document.getElementById('eyeBtn');
+  var params=new URLSearchParams(location.search);
+  var next=params.get('next')||'/';
+  if(next.charAt(0)!=='/'||next.indexOf('//')===0) next='/';
+  eye.addEventListener('click',function(){
+    var show=pw.type==='password';
+    pw.type=show?'text':'password'; eye.textContent=show?'إخفاء':'إظهار';
+  });
+  function say(text,cls){ msg.textContent=text; msg.className='msg '+cls; }
+  form.addEventListener('submit',async function(e){
+    e.preventDefault();
+    var v=pw.value;
+    if(!v){ say('اكتب كلمة السر الأول','err'); pw.focus(); return; }
+    btn.disabled=true; say('بنتأكد…','ok');
+    try{
+      var r=await fetch('/api/plan?action=gate_login',{
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({password:v})
+      });
+      var d=await r.json().catch(function(){return null;});
+      if(r.ok && d && d.ok){ say('تم، بندخلك…','ok'); location.replace(next); return; }
+      if(r.status===429){ say((d&&d.error)||'محاولات كتير، استنى شوية وجرب تاني','err'); }
+      else { say((d&&d.error)||'كلمة السر غلط','err'); }
+      pw.select();
+    }catch(err){ say('مش قادر أوصل للسيرفر، جرب تاني','err'); }
+    btn.disabled=false;
+  });
+  fetch('/api/plan?action=gate_status').then(function(r){return r.json();}).then(function(d){
+    if(d&&d.ok){ location.replace(next); }
+  }).catch(function(){});
+})();
+</script>
+</body>
+</html>
