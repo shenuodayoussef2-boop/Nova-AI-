@@ -436,14 +436,6 @@ module.exports = async function handler(req, res) {
 
     }
 
-    // البوابة: مفيش شات من غير كوكي جلسة صحيح (لو البوابة متظبطة)
-    try {
-      const Q = require('./_quota');
-      if (await Q.gateBlocksApi(req)) {
-        return send(res, 401, { error: 'الموقع محمي بكلمة سر. افتح الموقع واكتب كلمة السر الأول.', code: 'GATE_REQUIRED', need_gate: true });
-      }
-    } catch (e) {}
-
     // ========================================================
     // NORMALIZE MESSAGES
     // ========================================================

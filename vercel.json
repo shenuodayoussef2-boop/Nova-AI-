@@ -2,78 +2,6 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
-      "source": "/",
-      "destination": "/api/plan?action=gate&page=index.html"
-    },
-    {
-      "source": "/index.html",
-      "destination": "/api/plan?action=gate&page=index.html"
-    },
-    {
-      "source": "/about.html",
-      "destination": "/api/plan?action=gate&page=about.html"
-    },
-    {
-      "source": "/admin.html",
-      "destination": "/api/plan?action=gate&page=admin.html"
-    },
-    {
-      "source": "/keys-admin.html",
-      "destination": "/api/plan?action=gate&page=keys-admin.html"
-    },
-    {
-      "source": "/api-docs.html",
-      "destination": "/api/plan?action=gate&page=api-docs.html"
-    },
-    {
-      "source": "/connect.html",
-      "destination": "/api/plan?action=gate&page=connect.html"
-    },
-    {
-      "source": "/login.html",
-      "destination": "/api/plan?action=gate&page=login.html"
-    },
-    {
-      "source": "/signup.html",
-      "destination": "/api/plan?action=gate&page=signup.html"
-    },
-    {
-      "source": "/forgot-password.html",
-      "destination": "/api/plan?action=gate&page=forgot-password.html"
-    },
-    {
-      "source": "/reset-password.html",
-      "destination": "/api/plan?action=gate&page=reset-password.html"
-    },
-    {
-      "source": "/code-workspace.html",
-      "destination": "/api/plan?action=gate&page=code-workspace.html"
-    },
-    {
-      "source": "/projects.html",
-      "destination": "/api/plan?action=gate&page=projects.html"
-    },
-    {
-      "source": "/index",
-      "destination": "/api/plan?action=gate&page=index.html"
-    },
-    {
-      "source": "/index.htm",
-      "destination": "/api/plan?action=gate&page=index.html"
-    },
-    {
-      "source": "/INDEX.html",
-      "destination": "/api/plan?action=gate&page=index.html"
-    },
-    {
-      "source": "/Index.html",
-      "destination": "/api/plan?action=gate&page=index.html"
-    },
-    {
-      "source": "/index.HTML",
-      "destination": "/api/plan?action=gate&page=index.html"
-    },
-    {
       "source": "/s/:slug",
       "destination": "/api/plan?action=public_site&slug=:slug"
     },
@@ -94,8 +22,7 @@
       "maxDuration": 60
     },
     "api/plan.js": {
-      "maxDuration": 60,
-      "includeFiles": "*.html"
+      "maxDuration": 60
     }
   },
   "crons": [

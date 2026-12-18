@@ -458,7 +458,7 @@ async function handleTgCheck(req, res) {
 async function handleAdmin(req, res) {
   const key = req.headers['x-admin-key'] || '';
   if (!_rl.limit(req, res, { name: 'admin', limit: 5, windowMs: 60000 })) return;
-  if (!process.env.ADMIN_PASSWORD || !safeEq(key, process.env.ADMIN_PASSWORD)) {
+  if (!(await adminOk(req))) {
     return res.status(401).json({ ok: false, error: 'unauthorized' });
   }
 
@@ -611,36 +611,6 @@ async function handleAdmin(req, res) {
 // التحقق: كوكي موقّع HMAC (نفس الدالة اللي الشات والوكيل بيستخدموها) + باسورد بمقارنة ثابتة الزمن.
 // ملفات الصفحات بقت جوه الفانكشن نفسها (includeFiles في vercel.json)، فمفيش أي مسار
 // مباشر أو query يوصل للصفحة من غير البوابة.
-const fs = require('fs');
-const path = require('path');
-
-const GATE_PAGES = ['index.html', 'about.html', 'admin.html', 'keys-admin.html', 'api-docs.html',
-  'connect.html', 'login.html', 'signup.html', 'forgot-password.html', 'reset-password.html',
-  'code-workspace.html', 'projects.html', 'gate.html'];
-
-function gateReadPage(page) {
-  const safe = GATE_PAGES.indexOf(String(page)) !== -1 ? String(page) : 'index.html';
-  try {
-    const body = fs.readFileSync(path.join(process.cwd(), safe), 'utf8');
-    return { status: 200, body: body };
-  } catch (e) {
-    return { status: 500, body: '<!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>خطأ</title><body style="font-family:system-ui;background:#0b0d12;color:#e8eaf0;display:grid;place-items:center;height:100vh;margin:0"><div>الصفحة مش متاحة دلوقتي.</div></body></html>' };
-  }
-}
-
-async function handleGatePage(req, res, page) {
-  const q = require('./_quota');
-  const configured = await q.gateConfigured();
-  res.setHeader('Content-Type', 'text/html; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
-  if (configured && !q.gateCookieOk(req)) {
-    const gate = gateReadPage('gate.html');
-    return res.status(401).send(gate.body);
-  }
-  const raw = gateReadPage(page);
-  return res.status(raw.status).send(raw.body);
-}
-
 async function handleGate(req, res, action) {
   const q = require('./_quota');
   if (action === 'gate_status') {
@@ -673,13 +643,26 @@ async function handleGate(req, res, action) {
 // الاستخدام للعميل: POST /api/plan?action=v1 مع هيدر Authorization: Bearer yv_...  وبودي {messages:[{role,content}]}
 function sha256(s) { return crypto.createHash('sha256').update(s).digest('hex'); }
 
-function adminOk(req) {
-  const key = req.headers['x-admin-key'] || '';
-  return !!(process.env.ADMIN_PASSWORD && safeEq(key, process.env.ADMIN_PASSWORD));
+// الباسورد بتاع صاحب الموقع بيحمي كل مسارات الإدارة/السيرفر.
+// بيقبل: ADMIN_PASSWORD من البيئة، أو الباسورد اللي هو اختاره (متخزن مشفّر)، أو كوكي جلسة صالح.
+async function adminOk(req) {
+  const q = require('./_quota');
+  const key = String(req.headers['x-admin-key'] || '');
+  if (!key) return q.gateCookieOk(req);
+  if (process.env.ADMIN_PASSWORD && safeEq(key, process.env.ADMIN_PASSWORD)) return true;
+  if (process.env.SITE_PASSWORD && safeEq(key, process.env.SITE_PASSWORD)) return true;
+  const stored = await q.gateStoredHash();
+  if (stored && q.gateCheckPassword(key, stored)) return true;
+  return false;
+}
+function adminLimited(req, res) {
+  const rl = require('./_ratelimit');
+  return rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 10 * 60 * 1000 });
 }
 
 async function handleKeyAdmin(req, res, action) {
-  if (!adminOk(req)) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  if (!adminLimited(req, res)) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized', error_en: 'Wrong or missing password (x-admin-key)' });
   const body = req.body || {};
 
   if (action === 'key_list') {
@@ -1393,7 +1376,6 @@ module.exports = async function handler(req, res) {
       if (req.method !== want) return res.status(405).json({ error: 'Method not allowed' });
       return await handleKeyAdmin(req, res, req.query.action);
     }
-    if (req.query && req.query.action === 'gate') return await handleGatePage(req, res, req.query.page);
     if (req.method === 'POST' && req.query && req.query.action === 'gate_login') return await handleGate(req, res, 'gate_login');
     if (req.method === 'GET' && req.query && req.query.action === 'gate_status') return await handleGate(req, res, 'gate_status');
     if (req.method === 'POST' && req.query && req.query.action === 'v1') return await handleV1(req, res);
