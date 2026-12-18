@@ -59,7 +59,7 @@ const PAGE = '<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-
   + '<body><header><nav><a href="#menu">المنيو</a><a href="#contact">اتصل بنا</a></nav></header>'
   + '<section id="hero"><h1>حلويات النور</h1><p>كنافة وبسبوسة طازة كل يوم من الفرن</p></section>'
   + '<section id="menu"><h2>المنيو</h2><ul><li>كنافة بالكريمة — ٦٠ جنيه</li><li>بسبوسة بالمكسرات — ٤٥ جنيه</li><li>بقلاوة مشكلة — ٧٥ جنيه</li></ul></section>'
-  + '<section id="contact"><h2>اتصل بنا</h2><form id="f"><input placeholder="اسمك"><button type="submit">ابعت</button></form><p id="ok" hidden>تم الإرسال</p></section>'
+  + '<section id="contact"><h2>اتصل بنا</h2><form id="f"><input placeholder="اسمك"><button type="submit">ابعت</button><p>الفورم ده للعرض بس — مش بيبعت طلبات فعليًا.</p></form><p id="ok" hidden>شكرًا، سجلنا بياناتك على جهازك</p></section>'
   + '<footer>شارع الجيش، طنطا</footer>'
   + '<script>document.getElementById("f").addEventListener("submit",function(e){e.preventDefault();document.getElementById("ok").hidden=false;});document.querySelectorAll("a[href^=\'#\']").forEach(function(a){a.addEventListener("click",function(e){e.preventDefault();document.querySelector(a.getAttribute("href")).scrollIntoView({behavior:"smooth"});});});</script>'
   + '</body></html>';
@@ -92,6 +92,16 @@ function t(name, fn) { fn(); n++; }
     assert.strictEqual(SITES.siteLimitFor('PRO'), 10);
     assert.strictEqual(SITES.siteLimitFor('ULTRA'), null, 'ULTRA بلا حد');
     assert.strictEqual(SITES.siteLimitFor('anything'), 0, 'أي باقة مش معروفة بترجع لحد FREE');
+  });
+
+  // 1ب) فورم من غير باك-إند لازم يقول إنه مش بيبعت (أو يتشال)
+  t('الفورم الصادق', () => {
+    const withForm = PAGE.replace('<p>الفورم ده للعرض بس — مش بيبعت طلبات فعليًا.</p>', '');
+    const probs = SITES.siteQualityProblems(withForm);
+    assert.ok(probs.some(x => x.indexOf('مش بيبعت') !== -1), 'لازم يطلب توضيح إن الفورم مش بيبعت');
+    assert.deepStrictEqual(SITES.siteQualityProblems(PAGE), [], 'الصفحة اللي فيها التوضيح بتعدي');
+    const injected = SITES.prepareSiteHtml(withForm);
+    assert.ok(injected.indexOf('مش بيبعت') !== -1, 'النشر بيحط التوضيح تلقائي لو الموديل نسي');
   });
 
   // 2) بناء موقع بينشر على لينك عام

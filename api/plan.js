@@ -808,27 +808,27 @@ async function handleV1(req, res) {
   if (!/^yv_[0-9a-f]{48}$/.test(raw)) {
     return res.status(401).json({ error: 'مفتاح API غلط أو ناقص', error_en: 'Missing or invalid API key. Send it as: Authorization: Bearer yv_...', code: 'invalid_key' });
   }
-  // المفتاح: صاحبه وباقته وحد النهارده — الحد مربوط بالباقة مش برقم مخزّن
-  let keyRow = null, ownerId = '', planCap = null;
+  // الحد اليومي بيتحسب على الحساب مش على المفتاح: كل مفاتيح الحساب + الشات
+  // بيخصموا من نفس عدّاد _quota (sys_quota_used)، فمفتاح زيادة مش بيزوّد الرصيد.
+  let keyRow = null, ownerId = '', acct = null;
   try {
     const kq = await sbRest('/yovia_api_keys?key_hash=eq.' + sha256(raw) + '&select=id,daily_limit,revoked&limit=1');
     keyRow = (Array.isArray(kq.data) ? kq.data[0] : null);
   } catch (e) { keyRow = null; }
-  if (keyRow) {
-    ownerId = await apiKeyOwner(keyRow.id);
-    if (ownerId) {
-      const pc = await planCapFor(ownerId);
-      planCap = pc.cap;
-      if (planCap !== null) {
-        const u = await apiUsedToday(keyRow.id);
-        if (u.used >= planCap) {
-          return res.status(429).json({
-            error: 'خلص حدك اليومي على باقة ' + pc.plan + ' (' + planCap + ' طلب). بيتجدد الساعة ١٢ بالليل بتوقيت القاهرة.',
-            error_en: 'Daily quota reached for your ' + pc.plan + ' plan (' + planCap + ' requests/day). Resets at midnight Cairo time.',
-            code: 'quota_exceeded', plan: pc.plan, daily_limit: planCap, used_today: u.used
-          });
-        }
-      }
+  if (keyRow && keyRow.revoked) {
+    return res.status(403).json({ error: 'المفتاح ده اتوقف', error_en: 'This API key has been revoked.', code: 'revoked' });
+  }
+  if (keyRow) ownerId = await apiKeyOwner(keyRow.id);
+  if (ownerId) {
+    const q = require('./_quota');
+    acct = await q.checkQuota(ownerId); // بيفحص حد الحساب ويخصم طلب من نفس رصيد الشات
+    if (!acct.ok) {
+      return res.status(429).json({
+        error: 'خلص رصيد النهارده على باقة ' + acct.plan + ' (' + (acct.lim != null ? acct.lim : acct.used) + ' رسالة، والشات والـAPI من نفس الرصيد). بيتجدد الساعة ١٢ بالليل بتوقيت القاهرة.',
+        error_en: 'Daily quota reached for your ' + acct.plan + ' plan (' + (acct.lim != null ? acct.lim : acct.used) + ' messages/day, shared between chat and API). Resets at midnight Cairo time.',
+        code: 'quota_exceeded', plan: acct.plan, daily_limit: acct.lim, used_today: acct.used,
+        remaining: 0, reset_at: acct.reset_at, shared_with_chat: true
+      });
     }
   }
   const strictSelfHosted = YOVIA_STRICT_SELF_HOSTED || (!GROQ_KEY && !!(YOVIA_MODEL_URL || HF_TOKEN));
@@ -854,7 +854,8 @@ async function handleV1(req, res) {
   if (!c.ok || !out) return res.status(500).json({ error: 'حصل خطأ، جرب تاني' });
   if (!out.ok) {
     if (out.error === 'limit') {
-      return res.status(429).json({ error: 'خلص الحد اليومي للمفتاح ده (' + out.limit + ' رسالة). بيتجدد الساعة ١٢ بالليل بتوقيت القاهرة', error_en: 'Daily quota for this key is used up (' + out.limit + ' requests). Resets at midnight Cairo time.', code: 'quota_exceeded' });
+      if (ownerId) { try { await require('./_quota').refundQuota(ownerId); } catch (e) {} }
+      return res.status(429).json({ error: 'خلص الحد اليومي للمفتاح ده (' + out.limit + ' رسالة). بيتجدد الساعة ١٢ بالليل بتوقيت القاهرة', error_en: 'Daily quota for this key is used up (' + out.limit + ' requests). Resets at midnight Cairo time.', code: 'quota_exceeded', daily_limit: out.limit });
     }
     if (out.error === 'revoked') return res.status(403).json({ error: 'المفتاح ده اتوقف', error_en: 'This API key has been revoked.', code: 'revoked' });
     return res.status(401).json({ error: 'مفتاح API غلط أو ناقص', error_en: 'Missing or invalid API key.', code: 'invalid_key' });
@@ -862,7 +863,9 @@ async function handleV1(req, res) {
 
   const formatV1Response = (text, modelName) => {
     const completionTokens = estTokens(text);
-    const effLimit = (planCap === null || planCap === undefined) ? out.limit : Math.min(out.limit, planCap);
+    const effLimit = acct ? acct.lim : out.limit;
+    const usedToday = acct ? acct.used : out.used;
+    const remaining = acct ? acct.remaining : Math.max(0, out.limit - out.used);
     return {
       id: 'chatcmpl-' + crypto.randomBytes(8).toString('hex'),
       object: 'chat.completion',
@@ -870,9 +873,11 @@ async function handleV1(req, res) {
       model: modelName,
       reply: text,
       text: text,
-      used_today: out.used,
+      used_today: usedToday,
       daily_limit: effLimit,
-      remaining: Math.max(0, effLimit - out.used),
+      remaining: remaining,
+      shared_with_chat: !!acct,
+      reset_at: acct ? acct.reset_at : null,
       usage: { prompt_tokens: promptTokens, completion_tokens: completionTokens, total_tokens: promptTokens + completionTokens },
       choices: [{ index: 0, message: { role: 'assistant', content: text }, finish_reason: 'stop' }]
     };
@@ -913,6 +918,7 @@ async function handleV1(req, res) {
 
   if (!replyText) {
     // الطلب محصلش، فمش منطقي يتحسب على حد العميل — نرجّع العدّاد خطوة لورا
+    if (ownerId) { try { await require('./_quota').refundQuota(ownerId); } catch (e) {} }
     if (keyRow && keyRow.id) {
       try {
         const cairoDay = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);

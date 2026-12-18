@@ -353,6 +353,9 @@ module.exports = async function handler(req, res) {
 
     // الزائر (بدون تسجيل دخول) يقدر يستخدم الشات بدون توكن
     const isGuest = !/^Bearer\s+\S+/i.test(authHeader);
+    // الزائر (من غير حساب) مش هياخد استهلاك مفتوح على حساب صاحب الموقع:
+    // حد بسيط لكل IP في الساعة، والحساب المسجّل له عدّاده اليومي زي ما هو.
+    if (isGuest && !rl.limit(req, res, { name: 'guest', limit: 10, windowMs: 60 * 60 * 1000 })) return;
 
     // ========================================================
     // REQUEST BODY

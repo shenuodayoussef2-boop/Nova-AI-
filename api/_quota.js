@@ -206,6 +206,20 @@ async function checkQuota(userId, userAuth) {
   return { ok: true, plan: plan, lim: unlimited ? null : lim, lim_set: !unlimited, unlimited: unlimited, remaining: unlimited ? null : Math.max(0, lim - used), used: used, month: month, month_used: monthUsed, month_limit: null, reset_at: resetAt, limit_source: pl.source, period: pl.period, plan_source: pl.plan_source, expires_at: pl.expires_at, table_says: pl.table_says };
 }
 
+// رجوع خطوة لورا: بنستخدمها لما الطلب يفشل بعد الخصم (مش منطقي يتحسب على المستخدم)
+async function refundQuota(userId) {
+  if (!SUPABASE_URL || !SERVICE_KEY || !userId) return false;
+  try {
+    const today = cairoDay();
+    const month = cairoMonth();
+    const st = await readState(userId);
+    if (st.day !== today) return true; // عدّاد يوم تاني، مفيش حاجة نرجّعها
+    const used = Math.max(0, st.used - 1);
+    const monthUsed = Math.max(0, st.monthUsed - 1);
+    return await writeState(userId, today, used, month, monthUsed);
+  } catch (e) { return false; }
+}
+
 // للقراءة بس، من غير خصم (شاشة الحالة / فتح المحادثة من جديد)
 async function peekQuota(userId, userAuth) {
   const resetAt = cairoNextMidnight();
@@ -299,6 +313,13 @@ function siteLimitForPlan(plan) { return featureFor(plan).sites; }
 // بيترفض بدل ما يتنشر ويطلع للمستخدم لينك بصفحة ناقصة.
 // فحص جودة الصفحة المولّدة: مش بننشر صفحة ناقصة أو فيها زرار بلا وظيفة.
 // بيرجع ليستة بالناقص (بالعربي) عشان الموديل يبنيها تاني، أو [] لو الصفحة كاملة.
+// الفورم اللي مالوش باك-إند حقيقي: بنكتب جنبه بصراحة إنه مش بيجمع طلبات،
+// عشان محدش يفكر إن رسالة وصلت لحد. الكلام ده بيتحط تلقائي وقت النشر.
+const FORM_HONEST_NOTE_RE = /(مش بيبعت|مش بيتبعت|مش بيجمع|لا يرسل|لا يتم الإرسال|للعرض فقط|نموذج توضيحي|demo only|does not send|not connected)/i;
+const FORM_HONEST_NOTE_HTML = '<p style="margin:10px 0 0;font-size:13px;line-height:1.7;opacity:.72">' +
+  'الفورم ده للعرض بس — مش بيبعت طلبات فعليًا لحد ما يتربط بخدمة استقبال. ' +
+  'لو محتاج توصلك الرسايل بجد، ابعت على بيانات التواصل المكتوبة فوق.</p>';
+
 function siteQualityProblems(html) {
   const h = String(html || '');
   const low = h.toLowerCase();
@@ -317,6 +338,9 @@ function siteQualityProblems(html) {
   if (/\[\s*ضع\s|ضع العنوان هنا|ضع رقم التواصل هنا|lorem ipsum|TODO/i.test(h)) missing.push('مفيش placeholders — لازم محتوى حقيقي');
   if (/<button/i.test(h) && !/(addEventListener|onclick\s*=|onchange\s*=)/i.test(h)) missing.push('الأزرار لازم يكون ليها وظيفة بجافاسكريبت');
   if (/<form/i.test(h) && !/(addEventListener|onsubmit\s*=|preventDefault)/i.test(h)) missing.push('الفورم لازم يشتغل (منع الإرسال + رسالة نجاح)');
+  // الفورم من غير باك-إند حقيقي لازم يقول ده بصراحة، مش يعرض «تم الإرسال» وخلاص
+  const formHasBackend = /<form[^>]+action=["']https?:/i.test(h) || /fetch\(\s*["'][^"']*\/api\//i.test(h);
+  if (/<form/i.test(h) && !formHasBackend && !FORM_HONEST_NOTE_RE.test(h)) missing.push('الفورم لازم يوضّح إنه مش بيبعت طلبات فعليًا (أو يتشال)');
   if (!/(<a[^>]+href=["']#|scroll-behavior|scrollIntoView)/i.test(h)) missing.push('روابط/تمرير شغال بين الأقسام');
   return missing;
 }
@@ -471,6 +495,13 @@ function prepareSiteHtml(html) {
   }
   if (!/<meta[^>]+name=["']?viewport/i.test(out.slice(0, 3000)) && /<head[^>]*>/i.test(out)) {
     out = out.replace(/<head[^>]*>/i, function (m) { return m + '<meta name="viewport" content="width=device-width,initial-scale=1">'; });
+  }
+  // فورم من غير باك-إند: نكتب جنبه إنه مش بيبعت (لو الموديل مكتبهوش بنفسه)
+  if (/<form/i.test(out)) {
+    const hasBackend = /<form[^>]+action=["']https?:/i.test(out) || /fetch\(\s*["'][^"']*\/api\//i.test(out);
+    if (!hasBackend && !FORM_HONEST_NOTE_RE.test(out)) {
+      out = out.replace(/<form[^>]*>/i, function (m) { return m + FORM_HONEST_NOTE_HTML; });
+    }
   }
   if (/<head[^>]*>/i.test(out)) out = out.replace(/<head[^>]*>/i, function (m) { return m + SITE_STORAGE_SHIM; });
   else if (/<html[^>]*>/i.test(out)) out = out.replace(/<html[^>]*>/i, function (m) { return m + '<head>' + SITE_STORAGE_SHIM + '</head>'; });
@@ -631,7 +662,7 @@ async function dueJobs(userId, nowIso, limit) {
   return out;
 }
 
-module.exports = { checkQuota, peekQuota, limitsMap, limitFor, isUnlimited, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED,
+module.exports = { checkQuota, peekQuota, refundQuota, FORM_HONEST_NOTE_HTML, limitsMap, limitFor, isUnlimited, cairoDay, cairoMonth, cairoNextMidnight, cairoOffsetMs, resetLabel, limitMessage, KEY_DAY, KEY_USED, KEY_MONTH, KEY_MONTH_USED,
   // مواقع المستخدمين
   // المهام المجدولة
   siteQualityProblems,
