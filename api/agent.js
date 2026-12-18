@@ -916,7 +916,7 @@ async function runTool(name, args, artifacts, userId, ctx) {
         return 'الموقع اتنشر على لينك عام: ' + url + ' — بيفتح لأي حد من غير تسجيل دخول. اللينك بيظهر في كارت تحت ردك. قول له في سطر واحد إن الموقع اتنشر وإن أي حد معاه اللينك يقدر يفتحه، ومتكتبش اللينك بنفسك لأنه ظاهر. متقولش إن التصميم محتاج تسجيل دخول.';
       }
       if (pub && pub.reason === 'limit') {
-        if (!pub.lim) return SITES.upgradeNote('sites', pub.plan);
+        if (!pub.lim) return 'PLAN_REFUSED: ' + SITES.upgradeNote('sites', pub.plan) + ' (قول للمستخدم الجملة دي بس، ومتعملش موقع.)';
         return 'LIMIT: المستخدم وصل لحد عدد المواقع في باقته (' + pub.count + ' موقع من ' + pub.lim + ' في باقة ' + pub.plan + '). مفيش نشر جديد. قول له الحد بالظبط: إنه استخدم ' + pub.count + ' من ' + pub.lim + '، وإنه يقدر يمسح موقع قديم من مواقعه أو يشترك في باقة أعلى عشان يزود. ممنوع تقول إن الموقع اتنشر.';
       }
       if (pub && pub.reason === 'save') return 'الموقع اتبنى بس النشر فشل. قول له يحاول تاني بعد شوية، ومتقولش إنه اتنشر.';
@@ -925,7 +925,7 @@ async function runTool(name, args, artifacts, userId, ctx) {
     if (name === 'schedule_task') {
       if (!userId) return 'لازم تسجيل دخول عشان المهمة تتجدول.';
       const _note = SITES.upgradeNote('schedules', ctx && ctx.plan);
-      if (_note) return _note;
+      if (_note) return 'PLAN_REFUSED: ' + _note + ' (قول للمستخدم الجملة دي بس، ومتعملش مهمة.)';
       const text = String(args.text || '').trim().slice(0, 600);
       if (!text) return 'مفيش نص للمهمة.';
       const repeat = ['daily', 'weekly', 'once'].indexOf(String(args.repeat || 'daily')) !== -1 ? String(args.repeat || 'daily') : 'daily';
@@ -947,7 +947,7 @@ async function runTool(name, args, artifacts, userId, ctx) {
     if (name === 'remind_me') {
       if (!userId) return 'لازم تسجيل دخول عشان التذكير يوصلك.';
       const _note = SITES.upgradeNote('reminders', ctx && ctx.plan);
-      if (_note) return _note;
+      if (_note) return 'PLAN_REFUSED: ' + _note + ' (قول للمستخدم الجملة دي بس، ومتعملش تذكير.)';
       const text = String(args.text || '').trim().slice(0, 400);
       if (!text) return 'مفيش نص للتذكير.';
       const hour = Number.isFinite(Number(args.hour)) ? Number(args.hour) : 9;
@@ -1032,7 +1032,7 @@ async function runTool(name, args, artifacts, userId, ctx) {
     }
     if (name === 'create_file') {
       const _note = SITES.upgradeNote('files', ctx && ctx.plan);
-      if (_note) return _note;
+      if (_note) return 'PLAN_REFUSED: ' + _note + ' (قول للمستخدم الجملة دي بس، ومتعملش الملف.)';
       const kind = ['pdf', 'docx', 'xlsx'].includes(args.kind) ? args.kind : 'pdf';
       const title = String(args.title || 'ملف').slice(0, 120);
       const content = String(args.content || '').slice(0, 60000);
@@ -1049,13 +1049,13 @@ async function runTool(name, args, artifacts, userId, ctx) {
     if (name === 'remember') {
       if (!userId) return 'memory needs login';
       const _note = SITES.upgradeNote('memory', ctx && ctx.plan);
-      if (_note) return _note;
+      if (_note) return 'PLAN_REFUSED: ' + _note + ' (قول للمستخدم الجملة دي بس، ومتحفظش حاجة.)';
       return await memSave(userId, args.key, args.value);
     }
     if (name === 'remember_work') {
       if (!userId) return 'memory needs login';
       const _noteW = SITES.upgradeNote('memory', ctx && ctx.plan);
-      if (_noteW) return _noteW;
+      if (_noteW) return 'PLAN_REFUSED: ' + _noteW + ' (قول للمستخدم الجملة دي بس، ومتحفظش حاجة.)';
       const map = [['work_company', 'company'], ['work_clients', 'clients'], ['work_style', 'style'], ['work_offer', 'offer'], ['work_contact', 'contact']];
       const srcText = String((ctx && ctx.userText) || '');
       if (/(قال لي|قالت لي|بعتلي|بعتلنا|رسالة من|جالي من|جالى من|كلام العميل|العميل كتب|كتب لي|فوروارد|forwarded|«|»|\bمنقول\b)/i.test(srcText) || /(^|\n)\s*>/.test(srcText)) return 'refused: النص ده منقول عن حد تاني، مش معلومات عن المستخدم نفسه. متحفظش منه حاجة.';
@@ -2835,7 +2835,7 @@ module.exports = async function handler(req, res) {
         artifacts.push({ type: 'file', kind: 'xlsx', title: ttl, content: bodyTxt, sheets: sh, group: grp });
         reply = 'المستند جاهز، اختار الصيغة اللي تحبها 👇';
       } else {
-        reply = SITES.upgradeNote('files', userPlan).replace(/^الميزة دي[^.]*\.\s*/, '');
+        reply = SITES.upgradeNote('files', userPlan);
       }
     }
     if (!reply && artifacts.length) reply = 'تم، دي النتيجة:';

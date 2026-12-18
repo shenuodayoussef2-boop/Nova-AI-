@@ -275,15 +275,17 @@ function featureFor(plan) {
 }
 // حدود عدد المواقع لكل باقة. null = بلا حد.
 const SITE_LIMITS = { FREE: 0, GO: 3, PRO: 10, ULTRA: null };
-// رسالة الترقية: بتقول الميزة في أنهي باقة وإزاي يترقّى، من غير ما تكسر اللي شغال
+// رسالة الترقية: جملة واحدة تطلع للمستخدم زي ما هي (مش تعليمات للموديل،
+// عشان الموديل ما يلزقهاش في الرد حرفيًا)
 function upgradeNote(feature, plan) {
   const F = featureFor(plan);
-  const where = { sites: 'GO أو أعلى (٣ مواقع)', files: 'GO أو أعلى', reminders: 'GO أو أعلى', schedules: 'PRO أو أعلى', memory: 'PRO أو أعلى', priority: 'PRO أو أعلى', voice: 'ULTRA' };
-  const name = { sites: 'المواقع', files: 'ملفات PDF وWord وExcel', reminders: 'التذكيرات', schedules: 'المهام المجدولة', memory: 'ذاكرة يوفيا', priority: 'الأولوية وقت الضغط', voice: 'الرد بالصوت' };
-  // null معناها بلا حد (زي مواقع ULTRA) — مش معناها ممنوعة
   if (F[feature] === null || F[feature] === true) return '';
   if (F[feature]) return '';
-  return 'الميزة دي (' + (name[feature] || feature) + ') بتبدأ من باقة ' + (where[feature] || 'أعلى') + '. قول للمستخدم بلطف إن باقته الحالية (' + String(plan || 'FREE').toUpperCase() + ') مش فيها الميزة دي، وإنه يقدر يترقّى من «الاشتراكات والباقات» في القائمة الجانبية. متحاولش تنفّذها.';
+  const where = { sites: 'GO أو أعلى (٣ مواقع)', files: 'GO أو أعلى', reminders: 'GO أو أعلى', schedules: 'PRO أو أعلى', memory: 'PRO أو أعلى', priority: 'PRO أو أعلى', voice: 'ULTRA' };
+  const name = { sites: 'المواقع', files: 'ملفات PDF وWord وExcel', reminders: 'التذكيرات', schedules: 'المهام المجدولة', memory: 'ذاكرة يوفيا', priority: 'الأولوية وقت الضغط', voice: 'الرد بالصوت' };
+  return 'ميزة ' + (name[feature] || feature) + ' مش متاحة في باقة ' + String(plan || 'FREE').toUpperCase()
+    + '. بتبدأ من باقة ' + (where[feature] || 'أعلى')
+    + '، وتقدر تترقّى من «الاشتراكات والباقات» في القائمة الجانبية.';
 }
 
 function siteLimitFor(plan) {
