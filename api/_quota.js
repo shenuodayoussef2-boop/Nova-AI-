@@ -307,7 +307,11 @@ function siteQualityProblems(html) {
   if (!/<(header|nav)[\s>]/i.test(h)) missing.push('هيدر/ناف بار');
   if (!/<footer[\s>]/i.test(h)) missing.push('فوتر');
   if (!/<script[\s>]/i.test(h)) missing.push('جافاسكريبت حقيقي');
-  const sections = (h.match(/<section[\s>]/gi) || []).length;
+  // الأقسام بتتحسب بأكتر من شكل: <section> أو div/section بكلمة section في الكلاس،
+  // عشان الصفحات الكويسة اللي بتستخدم div متترفضش غلط
+  const sectionTags = (h.match(/<section[\s>]/gi) || []).length;
+  const sectionClasses = (h.match(/class=["'][^"']*\b(section|sec)\b/gi) || []).length;
+  const sections = Math.max(sectionTags, sectionClasses);
   if (sections < 3) missing.push('٣ أقسام على الأقل (عندك ' + sections + ')');
   if (!/@media/i.test(h)) missing.push('تصميم متجاوب (@media للموبايل)');
   if (/\[\s*ضع\s|ضع العنوان هنا|ضع رقم التواصل هنا|lorem ipsum|TODO/i.test(h)) missing.push('مفيش placeholders — لازم محتوى حقيقي');
