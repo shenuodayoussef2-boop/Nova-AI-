@@ -1377,7 +1377,16 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET' && req.query && req.query.action === 'limits') {
       const q = require('./_quota');
       res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
-      return res.status(200).json({ limits: q.limitsMap() });
+      // مصدر واحد لكل الأرقام والمميزات: الكروت، نافذة المقارنة، ومتجر الباقات
+      const prices = {};
+      try {
+        const rows = await sbRest('/yovia_plans_cfg?select=id,monthly_price,yearly_price');
+        for (const r of (Array.isArray(rows.data) ? rows.data : [])) {
+          prices[String(r.id || '').toUpperCase()] = { monthly: r.monthly_price, yearly: r.yearly_price };
+        }
+      } catch (e) {}
+      const wallet = process.env.WALLET_NUMBER || '01229010082';
+      return res.status(200).json({ limits: q.limitsMap(), features: q.PLAN_FEATURES, prices: prices, pay: { wallet: wallet, instant: true } });
     }
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);

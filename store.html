@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0d12">
+<title>متجر باقات Yovia</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235d7186'/%3E%3Cpath d='M8.5 8.2L12 13.5L15.5 8.2M12 13.5V20.2' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='21.5' cy='10' r='2.4' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0b0d12;--panel:#12151d;--panel2:#161a24;--line:#232936;--txt:#e8eaf0;--dim:#9aa3b2;--accent:#6c8cff;--ok:#3ddc97;--warn:#f0b34a}
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1100px 520px at 50% -8%,#1a2340 0%,var(--bg) 58%);color:var(--txt);
+       font-family:Cairo,system-ui,-apple-system,Segoe UI,Tahoma,sans-serif;line-height:1.7;padding:20px 14px 60px}
+  .wrap{max-width:1080px;margin:0 auto}
+  header{display:flex;align-items:center;gap:10px;justify-content:center;margin:8px 0 6px}
+  .mark{width:40px;height:40px;border-radius:12px;background:linear-gradient(140deg,#6c8cff,#8a5cf6);display:grid;place-items:center;font-weight:800;color:#fff}
+  header b{font-size:20px}
+  h1{font-size:20px;margin:10px 0 6px;text-align:center}
+  p.sub{text-align:center;color:var(--dim);font-size:13.5px;margin:0 0 22px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:18px;padding:16px 14px;
+        display:flex;flex-direction:column;gap:10px;position:relative}
+  .card.best{border-color:rgba(108,140,255,.55);box-shadow:0 0 0 1px rgba(108,140,255,.25),0 18px 40px rgba(0,0,0,.35)}
+  .badge{position:absolute;top:-11px;inset-inline-start:14px;background:linear-gradient(135deg,#6c8cff,#8a5cf6);color:#fff;
+         font-size:11px;padding:3px 10px;border-radius:999px}
+  .pname{font-size:17px;font-weight:800}
+  .avail{font-size:11.5px;color:var(--ok);display:flex;align-items:center;gap:5px}
+  .avail i{width:7px;height:7px;border-radius:50%;background:var(--ok);display:inline-block}
+  .price{font-size:24px;font-weight:800;margin-top:2px}
+  .price small{font-size:12px;color:var(--dim);font-weight:600}
+  .price .yr{display:block;font-size:12.5px;color:var(--dim);font-weight:600;margin-top:2px}
+  ul{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:7px;font-size:13px}
+  li{display:flex;gap:7px;align-items:flex-start}
+  li .t{color:var(--ok);font-weight:800;flex:0 0 auto}
+  li .d{color:var(--txt);opacity:.92}
+  li.off .d{color:var(--dim);text-decoration:line-through;text-decoration-color:rgba(154,163,178,.4)}
+  li.off .t{color:#5b6270}
+  .guar{font-size:11.5px;color:var(--dim);border-top:1px dashed var(--line);padding-top:8px;margin-top:auto}
+  .btn{width:100%;padding:11px;border:0;border-radius:12px;cursor:pointer;font-family:inherit;font-size:14px;font-weight:700;
+       background:linear-gradient(135deg,#6c8cff,#8a5cf6);color:#fff}
+  .btn.ghost{background:#1c2230;border:1px solid var(--line);color:var(--txt)}
+  .note{text-align:center;font-size:12.5px;color:var(--dim);margin-top:18px}
+  /* خطوات الدفع */
+  .modal-backdrop{position:fixed;inset:0;background:rgba(6,8,12,.72);display:none;place-items:center;padding:16px;z-index:50}
+  .modal-backdrop.show{display:grid}
+  .modal{width:100%;max-width:460px;background:linear-gradient(180deg,#151a26,#10131b);border:1px solid var(--line);border-radius:18px;
+         padding:18px;max-height:88vh;overflow:auto}
+  .modal h3{margin:0 0 10px;font-size:16px}
+  .row{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:7px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+  .row b{font-weight:700}
+  .num{font-size:19px;font-weight:800;direction:ltr;text-align:center;background:#0d1017;border:1px dashed var(--line);
+       border-radius:12px;padding:12px;margin:12px 0;letter-spacing:1px}
+  input{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:#0d1017;color:var(--txt);
+        font-family:inherit;font-size:14px;direction:ltr;text-align:left}
+  .msg{font-size:13px;margin-top:10px;border-radius:10px;padding:10px 12px;display:none}
+  .msg.err{display:block;background:rgba(242,119,122,.1);border:1px solid rgba(242,119,122,.35);color:#ffb4b6}
+  .msg.ok{display:block;background:rgba(61,220,151,.1);border:1px solid rgba(61,220,151,.35);color:#a8f0cd}
+  @media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:560px){
+    .grid{grid-template-columns:1fr}
+    body{padding:14px 10px 40px}
+    .price{font-size:22px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><span class="mark">Y</span><b>Yovia</b></header>
+  <h1>متجر باقات Yovia</h1>
+  <p class="sub">اختار باقتك، حوّل على المحفظة، وابعت طلب التفعيل — الباقة بتتفعل بعد موافقة صاحب الحساب.</p>
+  <div class="grid" id="grid"><p class="sub">بنجهّز الباقات…</p></div>
+  <p class="note" id="foot">كل الأرقام والمميزات بتتقرا من نفس مصدر التطبيق، مش مكتوبة في الصفحة.</p>
+</div>
+
+<div class="modal-backdrop" id="payBackdrop">
+  <div class="modal" id="payModal">
+    <h3 id="payTitle">إتمام الاشتراك</h3>
+    <div id="payRows"></div>
+    <div class="num" id="payWallet">—</div>
+    <p style="font-size:12.5px;color:var(--dim);margin:0 0 10px">حوّل المبلغ على الرقم ده، وبعد التحويل اكتب رقم المحفظة اللي حوّلت منها.</p>
+    <input id="payFrom" type="tel" inputmode="numeric" maxlength="11" placeholder="01xxxxxxxxx" autocomplete="off">
+    <button class="btn" id="paySend" type="button" style="margin-top:12px">أرسل طلب التفعيل</button>
+    <button class="btn ghost" id="payClose" type="button" style="margin-top:8px">إغلاق</button>
+    <div class="msg" id="payMsg"></div>
+    <p style="font-size:11.5px;color:var(--dim);margin:12px 0 0">مفيش تفعيل تلقائي: الطلب بيوصل لصاحب الحساب وهو اللي بيوافق.</p>
+  </div>
+</div>
+
+<script src="supabase.js"></script>
+<script>
+(function(){
+'use strict';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+const PLAN_ORDER=['FREE','GO','PRO','ULTRA'];
+const PLAN_TITLES={FREE:'المجاني',GO:'GO',PRO:'PRO',ULTRA:'ULTRA'};
+const FEATURES=[
+  {key:'messages', label:'رسائل في اليوم', kind:'limit'},
+  {key:'files', label:'ملفات PDF و Word و Excel'},
+  {key:'sites', label:'مواقع تنشرها بلينك', kind:'sites'},
+  {key:'reminders', label:'تذكيرات'},
+  {key:'schedules', label:'مهام مجدولة'},
+  {key:'memory', label:'ذاكرة يوفيا عنك'},
+  {key:'priority', label:'أولوية في الرد وقت الضغط'},
+  {key:'voice', label:'الرد بالصوت'}
+];
+let DATA=null;
+
+function money(v){ return v==null? '—' : (Number(v).toLocaleString('ar-EG')+' جنيه'); }
+
+function featureCell(plan, f){
+  const F=DATA.features[plan]||{};
+  const lim=(DATA.limits[plan]||{}).monthly;
+  if(f.kind==='limit') return {on:true, text: lim==null? 'بلا حد' : (lim+' رسالة')};
+  if(f.kind==='sites'){
+    const s=F.sites;
+    if(s===null) return {on:true, text:'بلا حد'};
+    if(s===0) return {on:false, text:'مش متاح'};
+    return {on:true, text:s+' مواقع'};
+  }
+  return F[f.key]? {on:true, text:'متاح'} : {on:false, text:'مش متاح'};
+}
+
+function card(plan){
+  const lim=(DATA.limits[plan]||{});
+  const pr=(DATA.prices||{})[plan]||{};
+  const items=FEATURES.map(f=>{
+    const c=featureCell(plan,f);
+    return '<li class="'+(c.on?'':'off')+'"><span class="t">'+(c.on?'✓':'—')+'</span><span class="d">'+esc(f.label)+
+           (f.kind==='limit'?' — '+esc(c.text):(c.on&&f.kind==='sites'?' — '+esc(c.text):''))+'</span></li>';
+  }).join('');
+  const monthly=pr.monthly, yearly=pr.yearly;
+  return '<div class="card'+(plan==='PRO'?' best':'')+'">'+
+    (plan==='PRO'?'<span class="badge">الأكثر اختيارًا</span>':'')+
+    '<div class="pname">'+esc(PLAN_TITLES[plan]||plan)+'</div>'+
+    '<div class="avail"><i></i> متوفر</div>'+
+    '<div class="price">'+(monthly==null?'—':money(monthly))+'<small> / شهر</small>'+
+      (yearly!=null?'<span class="yr">'+money(yearly)+' / سنة</span>':'<span class="yr">مفيش باقة سنوية</span>')+'</div>'+
+    '<ul>'+items+'</ul>'+
+    '<div class="guar">ضمان: لو الخدمة اتوقفت من عندنا بنكمل باقتك بعد ما ترجع.</div>'+
+    '<button class="btn" type="button" data-plan="'+plan+'">اشترِ الآن</button>'+
+    '</div>';
+}
+
+function render(){
+  $('#grid').innerHTML=PLAN_ORDER.map(card).join('');
+  document.querySelectorAll('[data-plan]').forEach(b=>b.addEventListener('click',()=>openPay(b.getAttribute('data-plan'))));
+}
+
+let current=null;
+function openPay(plan){
+  current={plan};
+  const pr=(DATA.prices||{})[plan]||{};
+  const lim=(DATA.limits[plan]||{}).monthly;
+  $('#payTitle').textContent='اشتراك '+ (PLAN_TITLES[plan]||plan);
+  $('#payRows').innerHTML=
+    '<div class="row"><span>الباقة</span><b>'+esc(PLAN_TITLES[plan]||plan)+'</b></div>'+
+    '<div class="row"><span>حد الرسائل</span><b>'+(lim==null?'بلا حد':lim+' رسالة في اليوم')+'</b></div>'+
+    '<div class="row"><span>السعر الشهري</span><b>'+(pr.monthly==null?'—':money(pr.monthly))+'</b></div>'+
+    '<div class="row"><span>السعر السنوي</span><b>'+(pr.yearly==null?'—':money(pr.yearly))+'</b></div>'+
+    '<div class="row"><span>التسليم</span><b>فوري بعد تأكيد الدفع</b></div>';
+  $('#payWallet').textContent=(DATA.pay&&DATA.pay.wallet)||'—';
+  $('#payMsg').className='msg'; $('#payMsg').textContent='';
+  $('#payFrom').value='';
+  $('#payBackdrop').classList.add('show');
+}
+function closePay(){ $('#payBackdrop').classList.remove('show'); }
+
+async function sendRequest(){
+  const msg=$('#payMsg');
+  const from=($('#payFrom').value||'').replace(/\s/g,'');
+  const wallet=(DATA.pay&&DATA.pay.wallet)||'';
+  if(!/^01\d{9}$/.test(from)){ msg.className='msg err'; msg.textContent='اكتب رقم المحفظة اللي حوّلت منها (11 رقم يبدأ بـ 01)'; return; }
+  if(from===wallet){ msg.className='msg err'; msg.textContent='الرقم ده هو رقم التحويل نفسه. اكتب رقم المحفظة اللي أنت حوّلت منها.'; return; }
+  const btn=$('#paySend'); btn.disabled=true; btn.textContent='بنسجّل الطلب…';
+  try{
+    let token=null;
+    try{ const c=window.supabase&&window.supabase.createClient; token=null; }catch(e){}
+    try{ const {data}=await window.novaSupabase.auth.getSession(); token=data&&data.session&&data.session.access_token; }catch(e){}
+    if(!token){
+      msg.className='msg err';
+      msg.innerHTML='لازم تسجّل دخولك في يوفيا الأول عشان الطلب يتربط بحسابك. <a href="/login.html" style="color:#9fb4ff">تسجيل الدخول</a>';
+      btn.disabled=false; btn.textContent='أرسل طلب التفعيل';
+      return;
+    }
+    const r=await fetch('/api/plan?action=request',{method:'POST',
+      headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},
+      body:JSON.stringify({plan:current.plan,wallet_number:from,period:'monthly'})});
+    const j=await r.json().catch(()=>null);
+    if(r.ok && j && (j.ok!==false)){
+      msg.className='msg ok'; msg.textContent='تم إرسال طلب التفعيل ✅ مستني الموافقة — الباقة هتتفعل بعد ما صاحب الحساب يراجع التحويل.';
+      btn.textContent='تم الإرسال';
+    } else {
+      msg.className='msg err'; msg.textContent=(j&&j.error)||'مقدرتش أسجّل الطلب دلوقتي. جرّب تاني.';
+      btn.disabled=false; btn.textContent='أرسل طلب التفعيل';
+    }
+  }catch(e){
+    msg.className='msg err'; msg.textContent='مش قادر أوصل للسيرفر. جرّب تاني.';
+    btn.disabled=false; btn.textContent='أرسل طلب التفعيل';
+  }
+}
+
+async function boot(){
+  try{
+    const r=await fetch('/api/plan?action=limits');
+    DATA=await r.json();
+    if(!DATA||!DATA.limits) throw new Error('bad');
+    render();
+    $('#foot').textContent='الأسعار والحدود من نفس مصدر التطبيق · الدفع على محفظة '+(DATA.pay&&DATA.pay.wallet||'')+' · التسليم فور تأكيد الدفع';
+  }catch(e){
+    $('#grid').innerHTML='<p class="sub">مقدرتش أجيب الباقات دلوقتي. حدّث الصفحة.</p>';
+  }
+}
+$('#payClose').addEventListener('click',closePay);
+$('#paySend').addEventListener('click',sendRequest);
+$('#payBackdrop').addEventListener('click',e=>{ if(e.target===$('#payBackdrop')) closePay(); });
+boot();
+})();
+</script>
+</body>
+</html>
