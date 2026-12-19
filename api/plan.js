@@ -58,6 +58,18 @@ async function tgApi(method, payload) {
   } catch (e) { tgLastError = 'TG_NETWORK'; return null; }
 }
 
+// سجل بسيط على السيرفر: بنستخدمه لتسجيل رد تليجرام على كل إرسال ولتسجيل الفشل الخام.
+// الكتابة بمفتاح السيرفر لأن RLS على yovia_server_logs بيمنع المفتاح العام.
+async function logPlan(tag, msg) {
+  try {
+    await fetch(SB_URL + '/rest/v1/yovia_server_logs', {
+      method: 'POST',
+      headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ source: 'api/plan', message: (tag + ' ' + String(msg)).slice(0, 400) })
+    });
+  } catch (e) {}
+}
+
 // صورة إثبات التحويل: بتروح لتيليجرام ملزوقة بطلب التفعيل نفسه
 async function tgPhoto(chatId, buffer, mime, caption, replyMarkup) {
   try {
@@ -69,8 +81,8 @@ async function tgPhoto(chatId, buffer, mime, caption, replyMarkup) {
     fd.append('photo', new Blob([buffer], { type: mime }), 'receipt.' + (String(mime).indexOf('png') !== -1 ? 'png' : 'jpg'));
     const r = await fetch('https://api.telegram.org/bot' + TG_TOKEN + '/sendPhoto', { method: 'POST', body: fd });
     const d = await r.json().catch(() => null);
-    if (d && d.ok) return true;
-    tgLastError = 'TG_' + ((d && d.error_code) || 'UNKNOWN');
+    if (d && d.ok) return d.result || true; // رد تليجرام نفسه (فيه message_id و chat و date)
+    tgLastError = 'TG_' + ((d && d.error_code) || 'UNKNOWN') + (d && d.description ? ' ' + d.description : '');
     return false;
   } catch (e) { tgLastError = 'TG_NETWORK'; return false; }
 }
@@ -303,20 +315,36 @@ async function handleRequest(req, res, user) {
     { text: '❌ رفض', callback_data: 'r:' + reqRow.id }
   ]] };
   let sent = null;
-  if (receiptBuf) sent = await tgPhoto(TG_CHAT, receiptBuf, receiptMime, text, kb);
+  let via = '';
+  if (receiptBuf) { sent = await tgPhoto(TG_CHAT, receiptBuf, receiptMime, text, kb); via = 'sendPhoto'; }
   if (!sent) {
     sent = await tgApi('sendMessage', {
       chat_id: TG_CHAT,
       text: text + (receiptBuf ? '\n(صورة التحويل مش وصلت)' : '\n(مفيش صورة تحويل مرفقة)'),
       reply_markup: kb
     });
+    via = 'sendMessage';
   }
-  if (!sent) {
+
+  // دليل الإرسال: رد تليجرام نفسه (message_id + الشات + الوقت) بيتحفظ على الطلب،
+  // والفشل بيتسجل بالخطأ الخام بدل ما يضيع. مفيش أي تغيير في منطق القبول/الرفض.
+  const tgMsg = (sent && typeof sent === 'object') ? sent : null;
+  const proof = {
+    tg_message_id: (tgMsg && tgMsg.message_id) ? tgMsg.message_id : null,
+    tg_chat_id: (tgMsg && tgMsg.chat && tgMsg.chat.id) ? tgMsg.chat.id : null,
+    tg_sent_at: (tgMsg && tgMsg.date) ? new Date(tgMsg.date * 1000).toISOString() : null,
+    tg_error: sent ? null : (tgLastError || 'TG_UNKNOWN')
+  };
+  if (sent) {
+    await sbRest('/yovia_activation_requests?id=eq.' + reqRow.id, { method: 'PATCH', body: JSON.stringify(proof) });
+    await logPlan('request_sent', JSON.stringify({ id: reqRow.id, via: via, message_id: proof.tg_message_id, chat_id: proof.tg_chat_id, date: proof.tg_sent_at }));
+  } else {
+    await logPlan('request_send_failed', JSON.stringify({ id: reqRow.id, via: via, error: tgLastError || 'TG_UNKNOWN', raw: String(tgLastError || '') }));
     await sbRest('/yovia_activation_requests?id=eq.' + reqRow.id, { method: 'DELETE' });
     return res.status(500).json({ error: 'مش قادر أوصل الطلب دلوقتي، جرب بعد شوية', code: tgLastError || 'TG_UNKNOWN' });
   }
 
-  return res.status(200).json({ id: reqRow.id, status: 'pending' });
+  return res.status(200).json({ id: reqRow.id, status: 'pending', tg_message_id: proof.tg_message_id, tg_chat_id: proof.tg_chat_id, tg_sent_at: proof.tg_sent_at });
 }
 
 // الرجوع لباقة سابقة: أيام مدفوعة بالفعل، مفيش دفع جديد ومفيش زيادة عليها
@@ -557,7 +585,10 @@ async function handleTgResend(req, res) {
       text: activationText({ plan: row.plan, days: row.days, amount: row.amount, wallet: row.wallet_number, email: email, receiptCheck: null, resend: true }),
       reply_markup: kb
     });
-    out.push({ id: row.id, sent: !!sent, error: sent ? null : (tgLastError || 'TG_UNKNOWN'), chat_id: TG_CHAT, email: email || null });
+    const tgRes = (sent && typeof sent === 'object') ? sent : null;
+    if (sent) await logPlan('resend_sent', JSON.stringify({ id: row.id, message_id: tgRes && tgRes.message_id, chat_id: tgRes && tgRes.chat && tgRes.chat.id }));
+    else await logPlan('resend_failed', JSON.stringify({ id: row.id, error: tgLastError || 'TG_UNKNOWN' }));
+    out.push({ id: row.id, sent: !!sent, error: sent ? null : (tgLastError || 'TG_UNKNOWN'), chat_id: TG_CHAT, message_id: tgRes && tgRes.message_id || null, email: email || null });
   }
   return res.status(200).json({ ok: out.every(function (o) { return o.sent; }), results: out });
 }
