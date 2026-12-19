@@ -691,18 +691,23 @@ async function handleVisionProbe(req, res) {
   if (!/^data:image\//.test(image)) return res.status(400).json({ ok: false, error: 'image لازم تكون data:image/...' });
   const key = process.env.GROQ_API_KEY || '';
   if (!key) return res.status(500).json({ ok: false, error: 'GROQ_API_KEY مش متظبط' });
-  const models = Array.from(new Set([process.env.GROQ_VISION_MODEL, 'meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct', 'qwen/qwen3.8-27b'].filter(Boolean)));
+  // opts: أي حقول إضافية تتحط في البودي (زي stream أو reasoning_effort) — للتشخيص بس
+  const opts = (body.opts && typeof body.opts === 'object' && !Array.isArray(body.opts)) ? body.opts : {};
+  const models = Array.from(new Set([].concat(
+    body.model ? String(body.model) : [],
+    [process.env.GROQ_VISION_MODEL, 'meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct', 'qwen/qwen3.8-27b']
+  ).filter(Boolean)));
   const out = [];
   for (const model of models) {
     try {
       const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
-        body: JSON.stringify({
+        body: JSON.stringify(Object.assign({
           model: model,
           max_tokens: 120,
           messages: [{ role: 'user', content: [{ type: 'text', text: 'إيه اللي في الصورة؟' }, { type: 'image_url', image_url: { url: image } }] }]
-        })
+        }, opts))
       });
       const t = await r.text().catch(() => '');
       out.push({ model: model, status: r.status, body: t.slice(0, 400) });
