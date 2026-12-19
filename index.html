@@ -3218,7 +3218,9 @@ function readReceiptFile(file){
       const url=URL.createObjectURL(file);
       img.onload=function(){
         try{
-          const max=1280;
+          // صور التحويل: النص لازم يبقى مقروء في نسخة الملف، فالسقف 2000 مش 1280
+          // (تصغير صور الشات في readFileAsText لسه 1280 — مش متغيّر)
+          const max=2000;
           let w=img.width,h=img.height;
           if(w>max||h>max){ const r=Math.min(max/w,max/h); w=Math.round(w*r); h=Math.round(h*r); }
           const c=document.createElement('canvas'); c.width=w; c.height=h;
