@@ -290,18 +290,14 @@ async function handleRequest(req, res, user) {
   const pending = await sbRest('/yovia_activation_requests?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.pending&select=id');
   if (pending.data && pending.data[0]) return res.status(409).json({ error: 'عندك طلب مستني المراجعة بالفعل، استنى شوية' });
 
-  const text = '🛎️ طلب تفعيل جديد في يوفيا\n'
-    + 'الباقة: ' + plan + ' (' + (days === 365 ? 'سنة' : 'شهر') + ')\n'
-    + 'المبلغ المفروض يكون اتحوّل: ' + (amount != null ? amount + ' جنيه' : 'غير معروف') + '\n'
-    + 'رقم المحفظة المحوّل منها: ' + wallet + '\n'
-    + 'الإيميل: ' + (user.email || 'مش معروف')
-    + (receiptCheck ? ('\n\n🧾 فحص صورة التحويل: ' + (receiptCheck.checked === false ? 'مافيش فحص' : (receiptCheck.uncertain ? 'مش متأكد' : 'تمام'))
-        + (receiptCheck.fields ? ('\nالمبلغ: ' + (receiptCheck.fields.amount != null ? receiptCheck.fields.amount + ' جنيه' : 'مش مقروء')
-          + '\nالتاريخ: ' + (receiptCheck.fields.date || 'مش مقروء') + (receiptCheck.fields.time ? (' ' + receiptCheck.fields.time) : '')
-          + '\nالمحوّل من: ' + (receiptCheck.fields.from || 'مش مقروء')
-          + '\nالمستلم: ' + (receiptCheck.fields.to || 'مش مقروء')
-          + '\nالمحفظة: ' + (receiptCheck.fields.wallet || 'مش مقروء')) : '')
-        + '\n' + (receiptCheck.note || '')) : '\n\n🧾 مفيش صورة تحويل مرفقة.');
+  const text = activationText({
+    plan: plan,
+    days: days,
+    amount: amount,
+    wallet: wallet,
+    email: user.email,
+    receiptCheck: receiptCheck
+  });
   const kb = { inline_keyboard: [[
     { text: '✅ قبول', callback_data: 'a:' + reqRow.id },
     { text: '❌ رفض', callback_data: 'r:' + reqRow.id }
@@ -493,6 +489,77 @@ async function handleTgProbe(req, res) {
     chat_type: sent && sent.chat ? sent.chat.type : null,
     send_error: sent ? null : tgLastError
   });
+}
+
+// نص رسالة طلب التفعيل اللي بتوصل لصاحب الموقع على تليجرام.
+// مكان واحد بس للنص: أي طلب جديد وإعادة إرسال أي طلب قديم بيستخدموا نفس الدالة،
+// فالشكل والأزرار ما يقدروش يختلفوا بين الاتنين.
+function activationText(o) {
+  o = o || {};
+  const receiptCheck = o.receiptCheck || null;
+  const head = o.resend
+    ? '🔁 إعادة إرسال: طلب تفعيل مستني في يوفيا\n'
+    : '🛎️ طلب تفعيل جديد في يوفيا\n';
+  let tail;
+  if (o.resend) {
+    // الصور مش متخزنة عندنا، فبنقول الحقيقة بدل ما نقول "مفيش صورة مرفقة"
+    tail = '\n\n🧾 صورة التحويل الأصلية مش متخزنة عندنا — راجع الصورة في محادثة العميل.';
+  } else if (receiptCheck) {
+    tail = '\n\n🧾 فحص صورة التحويل: ' + (receiptCheck.checked === false ? 'مافيش فحص' : (receiptCheck.uncertain ? 'مش متأكد' : 'تمام'))
+      + (receiptCheck.fields ? ('\nالمبلغ: ' + (receiptCheck.fields.amount != null ? receiptCheck.fields.amount + ' جنيه' : 'مش مقروء')
+        + '\nالتاريخ: ' + (receiptCheck.fields.date || 'مش مقروء') + (receiptCheck.fields.time ? (' ' + receiptCheck.fields.time) : '')
+        + '\nالمحوّل من: ' + (receiptCheck.fields.from || 'مش مقروء')
+        + '\nالمستلم: ' + (receiptCheck.fields.to || 'مش مقروء')
+        + '\nالمحفظة: ' + (receiptCheck.fields.wallet || 'مش مقروء')) : '')
+      + '\n' + (receiptCheck.note || '');
+  } else {
+    tail = '\n\n🧾 مفيش صورة تحويل مرفقة.';
+  }
+  return head
+    + 'الباقة: ' + o.plan + ' (' + (Number(o.days) === 365 ? 'سنة' : 'شهر') + ')\n'
+    + 'المبلغ المفروض يكون اتحوّل: ' + (o.amount != null ? o.amount + ' جنيه' : 'غير معروف') + '\n'
+    + 'رقم المحفظة المحوّل منها: ' + o.wallet + '\n'
+    + 'الإيميل: ' + (o.email || 'مش معروف')
+    + tail;
+}
+
+// إعادة إرسال طلب تفعيل موجود على شات المالك (أدمن فقط).
+// مفيش أي تفعيل تلقائي: الرسالة فيها نفس زرارين القبول/الرفض، والتنفيذ لسه
+// بيحصل بس لما المالك يدوس، وبنفس منطق handleTelegram اللي مش متغيّر.
+async function handleTgResend(req, res) {
+  if (!adminLimited(req, res)) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids.map(String) : [];
+  if (!ids.length) return res.status(400).json({ ok: false, error: 'ids مطلوبة' });
+  const out = [];
+  for (const id of ids) {
+    if (!/^[0-9a-fA-F-]{36}$/.test(id)) { out.push({ id: id, sent: false, error: 'bad_id' }); continue; }
+    const r = await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id) + '&select=*');
+    const row = Array.isArray(r.data) ? r.data[0] : null;
+    if (!row) { out.push({ id: id, sent: false, error: 'not_found' }); continue; }
+    if (row.status !== 'pending') { out.push({ id: id, sent: false, error: 'not_pending', status: row.status }); continue; }
+    let email = '';
+    try {
+      const u = await fetch(SB_URL + '/auth/v1/admin/users/' + encodeURIComponent(row.user_id), {
+        headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }
+      });
+      if (u.ok) {
+        const j = await u.json();
+        email = String((j && (j.email || (j.user && j.user.email))) || '');
+      }
+    } catch (e) {}
+    const kb = { inline_keyboard: [[
+      { text: '✅ قبول', callback_data: 'a:' + row.id },
+      { text: '❌ رفض', callback_data: 'r:' + row.id }
+    ]] };
+    const sent = await tgApi('sendMessage', {
+      chat_id: TG_CHAT,
+      text: activationText({ plan: row.plan, days: row.days, amount: row.amount, wallet: row.wallet_number, email: email, receiptCheck: null, resend: true }),
+      reply_markup: kb
+    });
+    out.push({ id: row.id, sent: !!sent, error: sent ? null : (tgLastError || 'TG_UNKNOWN'), chat_id: TG_CHAT, email: email || null });
+  }
+  return res.status(200).json({ ok: out.every(function (o) { return o.sent; }), results: out });
 }
 
 // ================= مسار لوحة الأدمن (GET /api/plan?action=admin) =================
@@ -1439,6 +1506,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'tg_probe') return await handleTgProbe(req, res);
+    if (req.method === 'POST' && req.query && req.query.action === 'tg_resend') return await handleTgResend(req, res);
 
     // صفحة الموقع العامة: /s/<slug> بتتحول هنا — من غير تسجيل دخول، وبترجع HTML بس.
     // مفيش أي بيانات عن صاحب الموقع، والمتصفح بيعزلها في أوريجن منفصل (sandbox من غير
