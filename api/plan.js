@@ -373,6 +373,27 @@ async function handleRequestStatus(req, res, user) {
 // ردود تليجرام (زرار قبول/رفض) — وصلت هنا بعد التحقق من سر الويب هوك
 async function handleTelegram(req, res) {
   const cq = req.body && req.body.callback_query;
+
+  // الرسايل العادية (مش ضغطات الأزرار): /start بيرد ترحيب + رقم الشات،
+  // وأي رسالة تانية بتوجّهه للأزرار. مفيش أي تغيير في منطق القبول/الرفض تحت.
+  const msg = req.body && req.body.message;
+  if (!cq && msg) {
+    const chatId = msg.chat && msg.chat.id;
+    const text = String(msg.text || '').trim();
+    if (/^\/start(\s|$)/i.test(text)) {
+      await tgApi('sendMessage', {
+        chat_id: chatId,
+        text: 'أهلاً بيك 👋\nده بوت Yovia للتفعيل. أي طلب باقة بيوصلك هنا، وتوافق أو ترفض من الأزرار اللي تحت الرسالة.\n'
+          + 'رقم الشات بتاعك: ' + chatId
+      });
+    } else if (text) {
+      await tgApi('sendMessage', {
+        chat_id: chatId,
+        text: 'لو عايز توافق أو ترفض طلب، استخدم الأزرار اللي تحت رسالة الطلب نفسها.'
+      });
+    }
+    return res.status(200).json({ ok: true });
+  }
   if (!cq) return res.status(200).json({ ok: true });
 
   // زيادة أمان فوق سر الويب هوك: الزرار لازم يتداس من حساب صاحب التطبيق نفسه
@@ -451,6 +472,28 @@ async function handleTgCheck(req, res) {
   return res.status(200).json({ ok: true, bot: me.username });
 }
 
+
+// تشخيص تليجرام (أدمن فقط): يبعت رسالة تجربة واحدة ويقول الشات اللي اتبعتت عليه
+async function handleTgProbe(req, res) {
+  if (!adminLimited(req, res)) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  if (!TG_TOKEN) return res.status(200).json({ ok: false, step: 'token', code: 'NO_TOKEN' });
+  const me = await tgApi('getMe', {});
+  if (!me) return res.status(200).json({ ok: false, step: 'getMe', code: tgLastError });
+  const info = await tgApi('getWebhookInfo', {});
+  const sent = await tgApi('sendMessage', {
+    chat_id: TG_CHAT,
+    text: 'فحص يوفيا ✅ رسالة تجربة من السيرفر. لو وصلتك، الشات ده هو اللي بيتبعت عليه طلبات التفعيل.'
+  });
+  return res.status(200).json({
+    ok: !!sent,
+    bot: { username: me.username, name: me.first_name, id: me.id },
+    webhook: info ? { url: info.url, pending: info.pending_update_count, last_error: info.last_error_message || null } : null,
+    chat_id: sent && sent.chat ? sent.chat.id : null,
+    chat_type: sent && sent.chat ? sent.chat.type : null,
+    send_error: sent ? null : tgLastError
+  });
+}
 
 // ================= مسار لوحة الأدمن (GET /api/plan?action=admin) =================
 // قراءة بس، مفيش أي تعديل. محمي بباسورد الأدمن في هيدر x-admin-key.
@@ -1390,6 +1433,7 @@ module.exports = async function handler(req, res) {
     }
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);
+    if (req.method === 'GET' && req.query && req.query.action === 'tg_probe') return await handleTgProbe(req, res);
 
     // صفحة الموقع العامة: /s/<slug> بتتحول هنا — من غير تسجيل دخول، وبترجع HTML بس.
     // مفيش أي بيانات عن صاحب الموقع، والمتصفح بيعزلها في أوريجن منفصل (sandbox من غير
