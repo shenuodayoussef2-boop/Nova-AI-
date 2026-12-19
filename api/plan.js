@@ -285,6 +285,14 @@ async function handleRequest(req, res, user) {
   // السعر بيدفع عن المدة الجديدة بس، مش عن الأيام المضافة
   const amount = cfgRow ? (wantYearly ? cfgRow.yearly_price : cfgRow.monthly_price) : null;
 
+  // الترتيب: فحص الصورة الأول عشان المستخدم يعرف السبب الحقيقي (صورة غلط/مستخدمة قبل كده)
+  // بدل ما يتقاله "عندك طلب مستني" وهو أصلاً باعت صورة مرفوضة.
+  // ومهم: الفحص ده لازم يبقى قبل إنشاء الطلب. كان متأخر عنه، فكان بيلاقي الطلب اللي
+  // لسه متعمول للتو ويطلع 409 من غير ما يبعت أي رسالة على تليجرام — يعني الطلب
+  // بيتسجل عندنا وما بيوصلش لصاحب الموقع خالص.
+  const pending = await sbRest('/yovia_activation_requests?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.pending&select=id');
+  if (pending.data && pending.data[0]) return res.status(409).json({ error: 'عندك طلب مستني المراجعة بالفعل، استنى شوية' });
+
   const ins = await sbRest('/yovia_activation_requests', {
     method: 'POST',
     body: JSON.stringify({ user_id: user.id, plan: plan, wallet_number: wallet, days: days, amount: amount })
@@ -319,11 +327,6 @@ async function handleRequest(req, res, user) {
       return res.status(400).json({ error: receiptCheck.reason || 'صورة التحويل مش مقبولة. ارفع صورة تانية.', receipt_rejected: true });
     }
   }
-
-  // الترتيب: فحص الصورة الأول عشان المستخدم يعرف السبب الحقيقي (صورة غلط/مستخدمة قبل كده)
-  // بدل ما يتقاله "عندك طلب مستني" وهو أصلاً باعت صورة مرفوضة
-  const pending = await sbRest('/yovia_activation_requests?user_id=eq.' + encodeURIComponent(user.id) + '&status=eq.pending&select=id');
-  if (pending.data && pending.data[0]) return res.status(409).json({ error: 'عندك طلب مستني المراجعة بالفعل، استنى شوية' });
 
   const text = activationText({
     plan: plan,
