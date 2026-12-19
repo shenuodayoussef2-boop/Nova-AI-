@@ -638,6 +638,37 @@ async function handleGate(req, res, action) {
   return res.status(400).json({ error: 'action غير معروف' });
 }
 
+// ================= تشخيص موديل الصور (أدمن فقط) =================
+// بيرجع حالة المزوّد ورسالته بالحرف، عشان نعرف ليه الصورة بتترفض — من غير أي سر.
+async function handleVisionProbe(req, res) {
+  if (!adminLimited(req, res)) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const body = req.body || {};
+  const image = String(body.image || '');
+  if (!/^data:image\//.test(image)) return res.status(400).json({ ok: false, error: 'image لازم تكون data:image/...' });
+  const key = process.env.GROQ_API_KEY || '';
+  if (!key) return res.status(500).json({ ok: false, error: 'GROQ_API_KEY مش متظبط' });
+  const models = Array.from(new Set([process.env.GROQ_VISION_MODEL, 'meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct', 'qwen/qwen3.8-27b'].filter(Boolean)));
+  const out = [];
+  for (const model of models) {
+    try {
+      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+        body: JSON.stringify({
+          model: model,
+          max_tokens: 120,
+          messages: [{ role: 'user', content: [{ type: 'text', text: 'إيه اللي في الصورة؟' }, { type: 'image_url', image_url: { url: image } }] }]
+        })
+      });
+      const t = await r.text().catch(() => '');
+      out.push({ model: model, status: r.status, body: t.slice(0, 400) });
+      if (r.ok) break;
+    } catch (e) { out.push({ model: model, error: String(e && e.message || e).slice(0, 200) }); }
+  }
+  return res.status(200).json({ ok: true, tries: out });
+}
+
 // ================= مفاتيح Yovia API =================
 // إدارة المفاتيح (محمية بـ x-admin-key): key_list (GET) / key_create (POST) / key_revoke (POST) / key_limit (POST)
 // الاستخدام للعميل: POST /api/plan?action=v1 مع هيدر Authorization: Bearer yv_...  وبودي {messages:[{role,content}]}
@@ -1349,6 +1380,7 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ limits: q.limitsMap() });
     }
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
+    if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);
 
     // صفحة الموقع العامة: /s/<slug> بتتحول هنا — من غير تسجيل دخول، وبترجع HTML بس.
     // مفيش أي بيانات عن صاحب الموقع، والمتصفح بيعزلها في أوريجن منفصل (sandbox من غير
