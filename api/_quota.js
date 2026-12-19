@@ -348,11 +348,13 @@ const SITE_MAX_HTML = 400000;
 // GO: ملفات PDF/Word/Excel + ٣ مواقع + تذكيرات.
 // PRO: ١٠ مواقع + ذاكرة يوفيا + مهام مجدولة + أولوية وقت الضغط.
 // ULTRA: مواقع غير محدودة + كل المميزات + أقوى موديل + الرد بالصوت.
+// المميزات دي كلها مبنية ومفروضة على السيرفر. أي ميزة مش مبنية مبتتحطشش هنا
+// (زي «أولوية في الرد» و«أقوى موديل») — مفيش إعلان عن حاجة مش موجودة.
 const PLAN_FEATURES = {
-  FREE:  { sites: 0,    files: false, reminders: false, schedules: false, memory: false, priority: false, top_model: false, voice: false },
-  GO:    { sites: 3,    files: true,  reminders: true,  schedules: false, memory: false, priority: false, top_model: false, voice: false },
-  PRO:   { sites: 10,   files: true,  reminders: true,  schedules: true,  memory: true,  priority: true,  top_model: false, voice: false },
-  ULTRA: { sites: null, files: true,  reminders: true,  schedules: true,  memory: true,  priority: true,  top_model: true,  voice: true }
+  FREE:  { sites: 0,    files: false, reminders: false, schedules: false, memory: false, voice: false },
+  GO:    { sites: 3,    files: true,  reminders: true,  schedules: false, memory: false, voice: false },
+  PRO:   { sites: 10,   files: true,  reminders: true,  schedules: true,  memory: true,  voice: false },
+  ULTRA: { sites: null, files: true,  reminders: true,  schedules: true,  memory: true,  voice: true }
 };
 function featureFor(plan) {
   const p = String(plan || 'FREE').toUpperCase();
@@ -366,8 +368,8 @@ function upgradeNote(feature, plan) {
   const F = featureFor(plan);
   if (F[feature] === null || F[feature] === true) return '';
   if (F[feature]) return '';
-  const where = { sites: 'GO أو أعلى (٣ مواقع)', files: 'GO أو أعلى', reminders: 'GO أو أعلى', schedules: 'PRO أو أعلى', memory: 'PRO أو أعلى', priority: 'PRO أو أعلى', voice: 'ULTRA' };
-  const name = { sites: 'المواقع', files: 'ملفات PDF وWord وExcel', reminders: 'التذكيرات', schedules: 'المهام المجدولة', memory: 'ذاكرة يوفيا', priority: 'الأولوية وقت الضغط', voice: 'الرد بالصوت' };
+  const where = { sites: 'GO أو أعلى (٣ مواقع)', files: 'GO أو أعلى', reminders: 'GO أو أعلى', schedules: 'PRO أو أعلى', memory: 'PRO أو أعلى', voice: 'ULTRA' };
+  const name = { sites: 'المواقع', files: 'ملفات PDF وWord وExcel', reminders: 'التذكيرات', schedules: 'المهام المجدولة', memory: 'ذاكرة يوفيا', voice: 'الرد بالصوت' };
   return 'ميزة ' + (name[feature] || feature) + ' مش متاحة في باقة ' + String(plan || 'FREE').toUpperCase()
     + '. بتبدأ من باقة ' + (where[feature] || 'أعلى')
     + '، وتقدر تترقّى من «الاشتراكات والباقات» في القائمة الجانبية.';

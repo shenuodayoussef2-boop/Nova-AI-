@@ -7,12 +7,16 @@ const Q = require('../api/_quota');
 let n = 0;
 // 1) المصفوفة زي ما صاحب المنتج حددها
 const F = p => Q.featureFor(p);
-assert.deepStrictEqual(F('FREE'), { sites: 0, files: false, reminders: false, schedules: false, memory: false, priority: false, top_model: false, voice: false });
-assert.deepStrictEqual(F('GO'), { sites: 3, files: true, reminders: true, schedules: false, memory: false, priority: false, top_model: false, voice: false });
-assert.deepStrictEqual(F('PRO'), { sites: 10, files: true, reminders: true, schedules: true, memory: true, priority: true, top_model: false, voice: false });
-assert.deepStrictEqual(F('ULTRA'), { sites: null, files: true, reminders: true, schedules: true, memory: true, priority: true, top_model: true, voice: true });
+assert.deepStrictEqual(F('FREE'), { sites: 0, files: false, reminders: false, schedules: false, memory: false, voice: false });
+assert.deepStrictEqual(F('GO'), { sites: 3, files: true, reminders: true, schedules: false, memory: false, voice: false });
+assert.deepStrictEqual(F('PRO'), { sites: 10, files: true, reminders: true, schedules: true, memory: true, voice: false });
+assert.deepStrictEqual(F('ULTRA'), { sites: null, files: true, reminders: true, schedules: true, memory: true, voice: true });
 assert.deepStrictEqual(F('unknown'), F('FREE'), 'أي باقة مش معروفة = FREE');
 n++;
+// مفيش ميزة غير مبنية في الخريطة العامة (قرار صاحب المنتج)
+for (const p of ['FREE','GO','PRO','ULTRA']) {
+  assert.ok(!('priority' in F(p)) && !('top_model' in F(p)), 'مفيش أولوية ولا أقوى موديل في الإعلان');
+}
 
 // 2) المجاني من غير مواقع ولا تذكيرات، والأعلى بياخد كل حاجة
 assert.strictEqual(Q.siteLimitForPlan('FREE'), 0);
