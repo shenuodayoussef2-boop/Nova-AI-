@@ -696,6 +696,16 @@ module.exports = async function handler(req, res) {
       cloudflare: process.env.CLOUDFLARE_VISION_MODEL || ''
     };
 
+    const logProviderFail = async (msg) => {
+      try {
+        await fetch(SUPABASE_URL + '/rest/v1/yovia_server_logs', {
+          method: 'POST',
+          headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: JSON.stringify({ source: 'api/chat', message: String(msg).slice(0, 400) })
+        });
+      } catch (e) {}
+    };
+
     for (const p of providers) {
       const payload = { ...groqPayload, model: p.model };
       if (hasVision) {
@@ -740,9 +750,23 @@ module.exports = async function handler(req, res) {
         const t = await r.text().catch(() => '');
         lastDetails = `${p.name} ${r.status} ${t.slice(0, 500)}`;
         console.error('Yovia provider failed:', lastDetails);
+        await logProviderFail(p.name + ' ' + r.status + ' ' + (hasVision ? 'vision' : 'text') + ' ' + t.slice(0, 160));
         // 429 = الموديل مشغول أو الحد اليومي. 404/402/403 = الموديل ده مش متاح
         // على الحساب (سلَج فري اتشال) أو مفيش رصيد: بنعدّي المزوّد بدل ما نعتبره فشل نهائي.
-        if (r.status === 429) sawBusy = true;
+        if (r.status === 429) {
+          sawBusy = true;
+          await logProviderFail('429 ' + p.name + ' ' + (hasVision ? 'vision' : 'text') + ' ' + t.slice(0, 160));
+          // في وضع الصور: استنى ثانيتين ونص وجرب نفس المزوّد مرة واحدة قبل ما نعدّيه
+          if (hasVision && Date.now() < providerDeadline) {
+            await new Promise(res => setTimeout(res, 2500));
+            try {
+              const r2 = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${p.key}` }, body: JSON.stringify(payload) });
+              if (r2.ok && r2.body) { groqResponse = r2; break; }
+              const t2 = await r2.text().catch(() => '');
+              await logProviderFail('retry ' + p.name + ' ' + r2.status + ' ' + t2.slice(0, 160));
+            } catch (e2) { await logProviderFail('retry err ' + p.name + ' ' + String(e2 && e2.message || e2).slice(0, 120)); }
+          }
+        }
         if (r.status === 404 || r.status === 402 || r.status === 403) continue;
       } catch (e) {
         lastDetails = `${p.name} ${String(e && e.message || e)}`;
