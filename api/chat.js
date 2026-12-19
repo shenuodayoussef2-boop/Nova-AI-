@@ -706,13 +706,21 @@ module.exports = async function handler(req, res) {
       } catch (e) {}
     };
 
+    // موديلات الصور: سلسلة، لأن موديل واحد ممكن يرفض الصور على حساب معيّن
+    const VISION_CHAIN = {
+      groq: Array.from(new Set([VISION_MODELS.groq, 'meta-llama/llama-4-scout-17b-16e-instruct', 'meta-llama/llama-4-maverick-17b-128e-instruct', 'qwen/qwen3.8-27b'].filter(Boolean))),
+      openrouter: VISION_MODELS.openrouter ? [VISION_MODELS.openrouter] : [],
+      cloudflare: VISION_MODELS.cloudflare ? [VISION_MODELS.cloudflare] : []
+    };
+
     for (const p of providers) {
       const payload = { ...groqPayload, model: p.model };
+      let visionModels = null;
       if (hasVision) {
-        const vm = VISION_MODELS[p.name];
         // مزوّد من غير موديل بيشوف صور: بنعدّيه بدل ما نبعتله الصورة ويرجع 400
-        if (!vm) continue;
-        payload.model = vm;
+        if (!VISION_MODELS[p.name]) continue;
+        visionModels = VISION_CHAIN[p.name] || [VISION_MODELS[p.name]];
+        payload.model = visionModels[0];
       }
       if (p.name === 'groq') {
         const modelNow = String(payload.model || p.model);
@@ -748,6 +756,18 @@ module.exports = async function handler(req, res) {
         clearTimeout(timer); // الستريم بعد ما يبدأ مش مربوط بالمهلة
         if (r.ok && r.body) { groqResponse = r; break; }
         const t = await r.text().catch(() => '');
+        // في وضع الصور: لو الموديل رفض (404/400) أو اتحمّل فوق طاقته، جرّب اللي بعده في السلسلة
+        if (hasVision && visionModels && visionModels.length > 1 && (r.status === 404 || r.status === 400 || r.status === 429 || r.status === 402 || r.status === 403)) {
+          for (const alt of visionModels.slice(1)) {
+            try {
+              const rAlt = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${p.key}` }, body: JSON.stringify({ ...payload, model: alt }) });
+              if (rAlt.ok && rAlt.body) { groqResponse = rAlt; payload.model = alt; break; }
+              const tAlt = await rAlt.text().catch(() => '');
+              lastDetails = `${p.name} ${alt} ${rAlt.status} ${tAlt.slice(0, 300)}`;
+            } catch (eAlt) { lastDetails = `${p.name} ${alt} ${String(eAlt && eAlt.message || eAlt)}`; }
+          }
+          if (groqResponse) break;
+        }
         lastDetails = `${p.name} ${r.status} ${t.slice(0, 500)}`;
         console.error('Yovia provider failed:', lastDetails);
         await logProviderFail(p.name + ' ' + r.status + ' ' + (hasVision ? 'vision' : 'text') + ' ' + t.slice(0, 160));
