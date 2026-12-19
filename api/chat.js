@@ -629,7 +629,7 @@ module.exports = async function handler(req, res) {
 
     const requestedTokens = Number(body.max_tokens);
 
-    const maxOutputTokens =
+    const wantedOutputTokens =
       Number.isFinite(requestedTokens) &&
       requestedTokens > 0
         ? Math.min(
@@ -637,6 +637,12 @@ module.exports = async function handler(req, res) {
             Math.max(1, Math.floor(requestedTokens))
           )
         : 2000;
+
+    // طلبات الصور: سقف الرد بيتحسب ضمن حد التوكنز في الدقيقة عند المزوّد (الطبقة
+    // المجانية: 7000 في الدقيقة للموديل اللي بيشوف صور). السقف الكبير بيحجز الحصة
+    // كلها في طلب واحد، فأول صورة تنجح والتانية تترفض 413/429. 700 سطر كفاية
+    // لنقد صورة، وبيخلي 3-4 صور تدخل في نفس الدقيقة.
+    const maxOutputTokens = hasVision ? Math.min(wantedOutputTokens, 700) : wantedOutputTokens;
 
     const requestedTemperature = Number(body.temperature);
 

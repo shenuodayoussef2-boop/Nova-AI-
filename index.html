@@ -2141,8 +2141,39 @@ function csvStats(text){
   lines.push('--- نهاية الحسابات ---');
   return lines.join('\n');
 }
+/* تصغير الصورة في المتصفح قبل الرفع: صورة الموبايل الخام بتتعدّى حد حجم الطلب
+   عند الاستضافة (413) وبتاكل حصة توكنز كبيرة. بنرسمها على canvas بأقصى ضلع 1280
+   وJPEG، فالحجم بيبقى ~200-400KB والصورة لسه واضحة للموديل. */
+function downscaleImage(file,maxSide,quality){
+  return new Promise(resolve=>{
+    let done=false;
+    const finish=v=>{if(!done){done=true;resolve(v);}};
+    try{
+      const url=URL.createObjectURL(file);
+      const img=new Image();
+      img.onload=()=>{
+        try{
+          const w0=img.naturalWidth||img.width,h0=img.naturalHeight||img.height;
+          if(!w0||!h0){URL.revokeObjectURL(url);return finish(null);}
+          const scale=Math.min(1,(maxSide||1280)/Math.max(w0,h0));
+          const w=Math.max(1,Math.round(w0*scale)),h=Math.max(1,Math.round(h0*scale));
+          const cv=document.createElement('canvas');cv.width=w;cv.height=h;
+          const ctx=cv.getContext('2d');
+          ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);
+          ctx.drawImage(img,0,0,w,h);
+          URL.revokeObjectURL(url);
+          finish(cv.toDataURL('image/jpeg',quality||0.82));
+        }catch(e){try{URL.revokeObjectURL(url);}catch(_){}finish(null);}
+      };
+      img.onerror=()=>{try{URL.revokeObjectURL(url);}catch(_){}finish(null);};
+      img.src=url;
+    }catch(e){finish(null);}
+  });
+}
 async function readFileAsText(file){
   if(/^image\//.test(file.type||'')){
+    const small=await downscaleImage(file,1280,0.82);
+    if(small)return '[[img:'+small+']]';
     if(file.size>3500*1024)return `[صورة كبيرة: ${file.name} — ${fmtSize(file.size)}. اضغطها قبل الرفع.]`;
     return new Promise(resolve=>{
       const r=new FileReader();
