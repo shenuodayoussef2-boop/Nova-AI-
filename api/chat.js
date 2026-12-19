@@ -700,7 +700,9 @@ module.exports = async function handler(req, res) {
       try {
         await fetch(SUPABASE_URL + '/rest/v1/yovia_server_logs', {
           method: 'POST',
-          headers: { apikey: SUPABASE_KEY, Authorization: 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          // RLS على yovia_server_logs بيمنع الكتابة بمفتاح anon، فبنكتب بمفتاح السيرفر
+          // (KB_KEY). قبل كده كل سجلات فشل المزوّدين في الشات كانت بتضيع بصمت.
+          headers: { apikey: (KB_KEY || SUPABASE_KEY), Authorization: 'Bearer ' + (KB_KEY || SUPABASE_KEY), 'Content-Type': 'application/json', Prefer: 'return=minimal' },
           body: JSON.stringify({ source: 'api/chat', message: String(msg).slice(0, 400) })
         });
       } catch (e) {}
