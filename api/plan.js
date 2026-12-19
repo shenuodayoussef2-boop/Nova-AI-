@@ -70,6 +70,26 @@ async function logPlan(tag, msg) {
   } catch (e) {}
 }
 
+// نسخة أصلية من صورة التحويل كملف (document): تيليجرام بيحفظها بحجمها الكامل
+// من غير الضغط اللي بيحصل في الصور، فصاحب الموقع يقدر يكبّرها أو ينزّلها.
+async function tgDocument(chatId, buffer, mime, caption, extra) {
+  try {
+    if (typeof FormData !== 'function' || typeof Blob !== 'function') { tgLastError = 'NO_FORMDATA'; return null; }
+    const fd = new FormData();
+    fd.append('chat_id', String(chatId));
+    fd.append('caption', String(caption || '').slice(0, 1000));
+    if (extra && extra.reply_to_message_id) fd.append('reply_to_message_id', String(extra.reply_to_message_id));
+    if (extra && extra.reply_markup) fd.append('reply_markup', JSON.stringify(extra.reply_markup));
+    const ext = String(mime).indexOf('png') !== -1 ? 'png' : (String(mime).indexOf('webp') !== -1 ? 'webp' : 'jpg');
+    fd.append('document', new Blob([buffer], { type: mime }), 'receipt.' + ext);
+    const r = await fetch('https://api.telegram.org/bot' + TG_TOKEN + '/sendDocument', { method: 'POST', body: fd });
+    const d = await r.json().catch(() => null);
+    if (d && d.ok) return d.result || true;
+    tgLastError = 'TG_DOC_' + ((d && d.error_code) || 'UNKNOWN') + (d && d.description ? ' ' + d.description : '');
+    return null;
+  } catch (e) { tgLastError = 'TG_DOC_NETWORK'; return null; }
+}
+
 // صورة إثبات التحويل: بتروح لتيليجرام ملزوقة بطلب التفعيل نفسه
 async function tgPhoto(chatId, buffer, mime, caption, replyMarkup) {
   try {
@@ -279,7 +299,10 @@ async function handleRequest(req, res, user) {
     const m = raw.match(/^data:(image\/(?:png|jpe?g|webp));base64,([A-Za-z0-9+/=\s]+)$/);
     if (m) {
       const buf = Buffer.from(m[2].replace(/\s/g, ''), 'base64');
-      if (buf.length > 0 && buf.length <= 3 * 1024 * 1024) { receiptBuf = buf; receiptMime = m[1] === 'image/jpg' ? 'image/jpeg' : m[1]; }
+      // مفيش مكتبة صور على السيرفر، فمفيش قص هنا: بناخد الصورة زي ما هي ونسيب
+      // تيليجرام يصغّرها لما يستقبلها كـphoto، وبنبعت الأصل كـdocument كمان.
+      // السقف ده حماية للذاكرة بس (حد الطلب نفسه ~4.5 ميجا عند الاستضافة).
+      if (buf.length > 0 && buf.length <= 8 * 1024 * 1024) { receiptBuf = buf; receiptMime = m[1] === 'image/jpg' ? 'image/jpeg' : m[1]; }
     }
   } catch (e) {}
 
@@ -335,16 +358,26 @@ async function handleRequest(req, res, user) {
     tg_sent_at: (tgMsg && tgMsg.date) ? new Date(tgMsg.date * 1000).toISOString() : null,
     tg_error: sent ? null : (tgLastError || 'TG_UNKNOWN')
   };
+  // نسخة أصلية كملف على نفس الرسالة (رد عليها) — تيليجرام بيحفظها بحجمها الكامل
+  let docMsg = null;
+  if (sent && receiptBuf) {
+    docMsg = await tgDocument(TG_CHAT, receiptBuf, receiptMime, '🧾 صورة التحويل بالحجم الكامل (اضغط لفتحها أو تنزيلها)', {
+      reply_to_message_id: proof.tg_message_id || undefined
+    });
+    if (!docMsg) await logPlan('request_doc_failed', JSON.stringify({ id: reqRow.id, error: tgLastError || 'TG_UNKNOWN', bytes: receiptBuf.length }));
+  }
+  const docId = (docMsg && typeof docMsg === 'object' && docMsg.message_id) ? docMsg.message_id : null;
+
   if (sent) {
     await sbRest('/yovia_activation_requests?id=eq.' + reqRow.id, { method: 'PATCH', body: JSON.stringify(proof) });
-    await logPlan('request_sent', JSON.stringify({ id: reqRow.id, via: via, message_id: proof.tg_message_id, chat_id: proof.tg_chat_id, date: proof.tg_sent_at }));
+    await logPlan('request_sent', JSON.stringify({ id: reqRow.id, via: via, message_id: proof.tg_message_id, chat_id: proof.tg_chat_id, date: proof.tg_sent_at, receipt_bytes: receiptBuf ? receiptBuf.length : 0, doc_message_id: docId }));
   } else {
     await logPlan('request_send_failed', JSON.stringify({ id: reqRow.id, via: via, error: tgLastError || 'TG_UNKNOWN', raw: String(tgLastError || '') }));
     await sbRest('/yovia_activation_requests?id=eq.' + reqRow.id, { method: 'DELETE' });
     return res.status(500).json({ error: 'مش قادر أوصل الطلب دلوقتي، جرب بعد شوية', code: tgLastError || 'TG_UNKNOWN' });
   }
 
-  return res.status(200).json({ id: reqRow.id, status: 'pending', tg_message_id: proof.tg_message_id, tg_chat_id: proof.tg_chat_id, tg_sent_at: proof.tg_sent_at });
+  return res.status(200).json({ id: reqRow.id, status: 'pending', tg_message_id: proof.tg_message_id, tg_chat_id: proof.tg_chat_id, tg_sent_at: proof.tg_sent_at, tg_doc_message_id: docId });
 }
 
 // الرجوع لباقة سابقة: أيام مدفوعة بالفعل، مفيش دفع جديد ومفيش زيادة عليها
