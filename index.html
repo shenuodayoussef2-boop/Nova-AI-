@@ -3189,6 +3189,8 @@ function applyVipPlanUI(){
   const total=document.querySelector('.subs-total');
   const btn=$('#continueSubscription');
   const vipNote=$('#vipNote');
+  // حسابات VIP مش محتاجة «باقتك السابقة»: الباقات كلها مفتوحة لهم أصلاً
+  if(vip){ const prev=$('#prevPlanBox'); if(prev) prev.classList.remove('show'); }
   if(pay) pay.style.display=vip?'none':'';
   if(note) note.style.display=vip?'none':'';
   if(act && vip) act.style.display='none';
