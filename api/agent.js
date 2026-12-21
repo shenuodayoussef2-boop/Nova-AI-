@@ -2793,8 +2793,10 @@ async function codeFixAnswer(opts) {
   const older = history.filter(m => m && m.role === 'user' && m.content && String(m.content) !== text).slice(-2);
   older.forEach(m => messages.push({ role: 'user', content: 'رسالة أقدم في نفس المحادثة:\n' + String(m.content).slice(0, 6000) }));
   messages.push({ role: 'user', content: text });
+  const dbg = [];
   let res = await codeLLM(messages, 6000, images);
-  if (!res) return { ok: false, reply: 'الخدمة مشغولة دلوقتي. ابعت الكود تاني بعد لحظة وأنا أصلحه على طول.' };
+  if (!res) { dbg.push({ call: 1, ok: false }); return { ok: false, reply: 'الخدمة مشغولة دلوقتي. ابعت الكود تاني بعد لحظة وأنا أصلحه على طول.', debug: dbg }; }
+  dbg.push({ call: 1, model: res.model, outTok: res.outTok, chars: res.content.length, files: codeExtract(res.content).files.map(f => ({ n: f.name, l: f.lang, lines: String(f.code).split('\n').length, closed: f.closed })) });
   let provider = res.model;
   let parsed = codeExtract(res.content);
   let answer = res.content;
@@ -2812,7 +2814,8 @@ async function codeFixAnswer(opts) {
       ask = 'الملف اللي رجّعته فيه المشكلة دي: ' + st.problem + '. رجّع الملف كامل مصحّح من أول سطر لآخر سطر، كود بس من غير أي كلام قبله أو بعده.';
     }
     const follow = await codeLLM(messages.concat([{ role: 'assistant', content: answer.slice(-6000) }, { role: 'user', content: ask }]), 6000, null);
-    if (!follow) break;
+    if (!follow) { dbg.push({ call: round + 2, ok: false, mode: mode, problem: st.problem }); break; }
+    dbg.push({ call: round + 2, mode: mode, model: follow.model, outTok: follow.outTok, chars: follow.content.length, problem: st.problem });
     provider = follow.model || provider;
     if (mode === 'continue') {
       let add = codeStripEdges(follow.content);
@@ -2852,7 +2855,7 @@ async function codeFixAnswer(opts) {
   let head = cause;
   if (!head) head = st.done ? 'لقيت السبب وصلّحته، والملف كامل تحت.' : 'دي أقرب نسخة كاملة للملف، وفيها ملاحظة تحت.';
   if (!st.done) head = head + '\n\n⚠️ ' + (st.problem || 'الملف لسه محتاج مراجعة') + ' — ابعتلي الملف تاني وأنا أكمله.';
-  return { ok: st.done, reply: (head + body).trim(), provider: provider, files: parsed.files.length };
+  return { ok: st.done, reply: (head + body).trim(), provider: provider, files: parsed.files.length, debug: dbg };
 }
 
 module.exports = async function handler(req, res) {
@@ -2947,7 +2950,9 @@ module.exports = async function handler(req, res) {
       const fullUser = String((lastUserMsg && lastUserMsg.content) || '');
       if (codeWantsFix(fullUser, images.length > 0)) {
         const cf = await codeFixAnswer({ text: fullUser, images: images, history: history });
-        return res.status(200).json({ reply: cf.reply, artifacts: [], provider: cf.provider || '', codefix: true });
+        const cfOut = { reply: cf.reply, artifacts: [], provider: cf.provider || '', codefix: true };
+        if (body && body.debug_code) cfOut.codefix_debug = cf.debug || null;
+        return res.status(200).json(cfOut);
       }
     }
 
