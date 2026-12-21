@@ -2709,9 +2709,19 @@ async function codeLLM(messages, maxTokens, images) {
       for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i] && msgs[i].role === 'user') { idx = i; break; }
       msgs = msgs.map((m, i) => (i === idx ? { role: 'user', content: [{ type: 'text', text: String(m.content || '') || 'صلّح الخطأ الظاهر في الصورة.' }].concat(imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))) } : m));
     }
-    const estIn = msgs.reduce((a, m) => a + approxTokens(m.content) + 8, 0);
-    const room = tpmLeft(model) - estIn;
-    const outTok = Math.min(wantTok, Math.max(0, room));
+    let estIn = msgs.reduce((a, m) => a + approxTokens(m.content) + 8, 0);
+    let room = tpmLeft(model) - estIn;
+    let outTok = Math.min(wantTok, Math.max(0, room));
+    if (outTok < 700) {
+      // نافذة الدقيقة اتقفلت (طلب قبل شوية استهلكها): بنستنى تفضى بدل ما نقول للمستخدم مشغول
+      const wait = Math.min(tpmFreeInMs(model) + 400, 14000);
+      if (deadline - Date.now() > wait + 12000) {
+        await _sleep(wait);
+        estIn = msgs.reduce((a, m) => a + approxTokens(m.content) + 8, 0);
+        room = tpmLeft(model) - estIn;
+        outTok = Math.min(wantTok, Math.max(0, room));
+      }
+    }
     if (outTok < 700) { lastErr = new Error('tpm full [' + model + ']'); lastErr.status = 429; continue; }
     if (deadline - Date.now() < 9000) break;
     tpmAdd(model, estIn + outTok);
@@ -2754,6 +2764,8 @@ async function codeLLM(messages, maxTokens, images) {
 
 // الحلقة الكاملة: سبب في سطر + الملف كامل، مع تكملة لو اتقطع ومراجعة لو فيه غلط
 async function codeFixAnswer(opts) {
+  // ميزانية الوقت للطلب ده: من غيرها deadline ممكن يكون فات من طلب قديم على نفس النسخة السخنة
+  CALL_START = Date.now();
   const text = String((opts && opts.text) || '').slice(0, 26000);
   const images = (opts && opts.images) || [];
   const history = Array.isArray(opts && opts.history) ? opts.history : [];
