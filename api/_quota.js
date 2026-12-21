@@ -198,7 +198,9 @@ async function getPlanLimit(userId, userAuth) {
   const fromTable = (Array.isArray(pl.body) && pl.body[0] && pl.body[0].daily_messages) ? Number(pl.body[0].daily_messages) : null;
   // الفترة من صف الباقة: العمود period، ولو مش موجود بنستنتجها من طول المدة المدفوعة
   let period = (subRow && subRow.period === 'yearly') ? 'yearly' : 'monthly';
-  if (subRow && subRow.activated_at && subRow.expires_at) {
+  // صف VIP (تاريخ انتهاء 2099) بيحتفظ بالفترة اللي اختارها هو، مش بنستنتجها من طول المدة
+  const vipRow = !!(subRow && subRow.expires_at && new Date(subRow.expires_at).getUTCFullYear() >= 2090);
+  if (!vipRow && subRow && subRow.activated_at && subRow.expires_at) {
     const span = (new Date(subRow.expires_at).getTime() - new Date(subRow.activated_at).getTime()) / 86400000;
     if (span > 200) period = 'yearly';
   }

@@ -784,6 +784,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       <button class="btn" id="prevBackBtn" type="button" style="width:100%;margin-top:8px">ارجع للباقة دي</button>
     </div>
     <p class="subs-current" id="subsCurrent" style="display:none"></p>
+    <p class="subs-current" id="vipNote" style="display:none">حساب VIP: اختار أي باقة وبدّل بينها وقت ما تحب — من غير دفع ومن غير انتظار موافقة.</p>
     <div class="subs-period" aria-label="مدة الاشتراك">
       <button type="button" class="active" data-period="monthly">شهري</button>
       <button type="button" data-period="yearly">سنوي</button>
@@ -3152,7 +3153,7 @@ function closeSubscriptions(){$('#subscriptionsModal').classList.remove('show');
 async function refreshCurrentPlan(){
   try{
     const t=await getYoviaAccessToken();
-    if(!t){window.yoviaCurrentPlan='FREE';return;}
+    if(!t){window.yoviaCurrentPlan='FREE';window.yoviaVip=false;try{applyVipPlanUI();}catch(e){}return;}
     const r=await fetch('/api/plan',{headers:{'Authorization':'Bearer '+t}});
     if(!r.ok)return;
     const d=await r.json();
@@ -3160,6 +3161,9 @@ async function refreshCurrentPlan(){
     window.yoviaCurrentPeriod=(d.period==='yearly')?'yearly':'monthly';
     window.yoviaCurrentExpiry=d.expires_at||null;
     window.yoviaPrevious=d.previous||null;
+    // VIP: السيرفر هو اللي بيقول إن الحساب ده من حسابات VIP (مش الصفحة)
+    window.yoviaVip=(d.vip===true);
+    try{ applyVipPlanUI(); }catch(e){}
     try{ renderPrevPlan(); }catch(e){}
     const p=$('#userMode');if(p)p.textContent='باقة '+window.yoviaCurrentPlan;
     const cur=$('#subsCurrent');
@@ -3174,6 +3178,45 @@ async function refreshCurrentPlan(){
       }
     }
   }catch(e){}
+}
+
+/* ---------- حسابات VIP: اختيار أي باقة وتبديل فوري من غير دفع ---------- */
+function applyVipPlanUI(){
+  const vip=!!window.yoviaVip;
+  const pay=document.querySelector('.subs-payment');
+  const note=document.querySelector('.subs-note');
+  const act=$('#subsActivate');
+  const total=document.querySelector('.subs-total');
+  const btn=$('#continueSubscription');
+  const vipNote=$('#vipNote');
+  if(pay) pay.style.display=vip?'none':'';
+  if(note) note.style.display=vip?'none':'';
+  if(act && vip) act.style.display='none';
+  if(total) total.style.display=vip?'none':'';
+  if(vipNote) vipNote.style.display=vip?'block':'none';
+  if(btn) btn.textContent=vip?'بدّل الباقة الآن':'متابعة الاشتراك';
+}
+async function vipSwitchPlan(plan,period){
+  const btn=$('#continueSubscription');
+  if(btn){ btn.disabled=true; btn.textContent='بيتغيّر…'; }
+  try{
+    const t=await getYoviaAccessToken();
+    if(!t) throw new Error('سجّل دخولك الأول.');
+    const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({action:'vip_plan',plan:plan,period:period})});
+    const d=await r.json().catch(function(){return{};});
+    if(!r.ok) throw new Error(d.error||'مش قادر أغيّر الباقة دلوقتي.');
+    window.yoviaCurrentPlan=d.plan||plan;
+    window.yoviaCurrentPeriod=(d.period==='yearly')?'yearly':'monthly';
+    window.yoviaCurrentExpiry=null;
+    toast('باقتك بقت '+window.yoviaCurrentPlan+(window.yoviaCurrentPeriod==='yearly'?' سنوي':' شهري'));
+    try{ await refreshCurrentPlan(); }catch(e){}
+    try{ loadUsageBlock(); }catch(e){}
+    try{ updateSubscriptionUI(); }catch(e){}
+  }catch(err){
+    toast((err&&err.message)||'حصل خطأ، جرب تاني',true);
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent=window.yoviaVip?'بدّل الباقة الآن':'متابعة الاشتراك'; }
+  }
 }
 
 /* ---------- تأكيد التبديل وشاشة الدفع ---------- */
@@ -3377,6 +3420,13 @@ function initSubscriptions(){
     if(m) m.addEventListener('click',e=>{ if(e.target===m) m.classList.remove('show'); });
   });
   $('#continueSubscription').addEventListener('click',()=>{
+    if(window.yoviaVip){
+      const vPlan=window.yoviaCurrentPlan||'FREE';
+      const vPeriod=window.yoviaCurrentPeriod||'monthly';
+      if(selectedSubscriptionPlan===vPlan && selectedSubscriptionPeriod===vPeriod){ toast('دي باقتك الحالية بالفعل'); return; }
+      vipSwitchPlan(selectedSubscriptionPlan,selectedSubscriptionPeriod);
+      return;
+    }
     if(selectedSubscriptionPlan==='FREE'){
       toast('أنت على الباقة المجانية بالفعل');
       return;
@@ -4424,6 +4474,7 @@ document.addEventListener('DOMContentLoaded',authInit);
   }
 
   btn.addEventListener('click',async function(){
+    if(window.yoviaVip){ return; }
     var input=document.getElementById('walletNumberInput');
     var num=(input&&input.value||'').trim();
     if(!/^01\d{9}$/.test(num)){toast2('اكتب رقم المحفظة اللي حوّلت منها (11 رقم يبدأ بـ 01)',true);return;}

@@ -23,6 +23,20 @@ async function getUser(req) {
   return user && user.id ? user : null;
 }
 
+// حسابات VIP: بتختار أي باقة وتبدّل بينها وقت ما تحب، من غير تحويل ولا طلب تفعيل.
+// القائمة هنا على السيرفر مش في الصفحة، عشان محدش يقدر يزوّرها من المتصفح.
+const VIP_EMAILS = ['shenuodayoussef2@gmail.com', 'novaaicompany3@gmail.com', 'mariamshenuoda27@gmail.com'];
+// صف الباقة بتاعهم بياخد تاريخ انتهاء بعيد (2099) عشان يفضل شغال مهما طال الوقت
+const VIP_EXPIRES = '2099-12-31T00:00:00.000Z';
+function isVipUser(user) {
+  const email = String((user && user.email) || '').trim().toLowerCase();
+  return !!email && VIP_EMAILS.indexOf(email) !== -1;
+}
+// صف VIP بيتعرف من تاريخ الانتهاء البعيد، ومش بنستنتج منه شهري/سنوي
+function isVipRow(row) {
+  return !!(row && row.expires_at && new Date(row.expires_at).getUTCFullYear() >= 2090);
+}
+
 async function sbRest(path, options) {
   options = options || {};
   const res = await fetch(SB_URL + '/rest/v1' + path, {
@@ -148,19 +162,22 @@ function prevStatus(prev) {
 
 async function handleGet(req, res, user) {
   if (!user) return res.status(200).json({ plan: 'FREE' });
+  const vip = isVipUser(user);
   let r = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(user.id) + '&select=plan,expires_at,period,activated_at');
   if (!r.ok) r = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(user.id) + '&select=plan,expires_at');
   const row = Array.isArray(r.data) ? r.data[0] : null;
-  if (!row) return res.status(200).json({ plan: 'FREE' });
+  if (!row) return res.status(200).json({ plan: 'FREE', vip: vip });
   let period = row.period === 'yearly' ? 'yearly' : 'monthly';
+  // صف VIP تاريخه بعيد جدًا، فمش بنستنتج منه سنوي ولا بنعتبره منتهي
+  const vipRow = isVipRow(row);
   // لو المدة المدفوعة سنة، الوسم يبقى سنوي حتى لو العمود لسه قديم
   // (التبديل لسنوي بيضيف الأيام الفاضلة، فالمدة بتعدي ٢٠٠ يوم)
-  if (row.activated_at && row.expires_at) {
+  if (!vipRow && row.activated_at && row.expires_at) {
     const span = (new Date(row.expires_at).getTime() - new Date(row.activated_at).getTime()) / 86400000;
     if (span > 200) period = 'yearly';
   }
-  if (row.expires_at && new Date(row.expires_at) < new Date()) {
-    return res.status(200).json({ plan: 'FREE', expired: true, expires_at: row.expires_at, period: period });
+  if (!vipRow && row.expires_at && new Date(row.expires_at) < new Date()) {
+    return res.status(200).json({ plan: 'FREE', expired: true, expires_at: row.expires_at, period: period, vip: vip });
   }
   // الباقة السابقة: بنرجّعها مع الحالة، وبنمسحها لو بقت هي نفس الباقة الشغالة
   let previous = null;
@@ -172,7 +189,7 @@ async function handleGet(req, res, user) {
       previous = prevStatus(prev);
     }
   }
-  return res.status(200).json({ plan: row.plan, expires_at: row.expires_at, period: period, previous: previous });
+  return res.status(200).json({ plan: row.plan, expires_at: vipRow ? null : row.expires_at, period: period, previous: previous, vip: vip });
 }
 
 // التفعيل بالكود (زي ما هو)
@@ -417,6 +434,40 @@ async function handleSwitchBack(req, res, user) {
   });
   if (!upd.ok) return res.status(500).json({ error: 'مقدرتش أرجع الباقة دلوقتي، جرب تاني.' });
   return res.status(200).json({ ok: true, plan: st.plan, period: st.period, days_left: st.days_left, expires_at: expires.toISOString() });
+}
+
+// حسابات VIP: بتغيّر الباقة على طول — مفيش تحويل ومفيش طلب تفعيل ومفيش موافقة من تليجرام.
+// التحقق من الإيميل هنا على السيرفر بتوكن المستخدم نفسه، فمحدش يقدر يعدّل الصفحة وياخد الباقة.
+async function handleVipPlan(req, res, user) {
+  if (!user) return res.status(401).json({ error: 'سجّل دخولك الأول' });
+  if (!isVipUser(user)) return res.status(403).json({ error: 'الحساب ده مش من حسابات VIP' });
+  const plan = String((req.body && req.body.plan) || '').toUpperCase();
+  if (['FREE', 'GO', 'PRO', 'ULTRA'].indexOf(plan) === -1) return res.status(400).json({ error: 'اختار باقة صحيحة' });
+  const period = (String((req.body && req.body.period) || '') === 'yearly') ? 'yearly' : 'monthly';
+  const row = {
+    user_id: user.id,
+    plan: plan,
+    period: period,
+    activated_at: new Date().toISOString(),
+    expires_at: VIP_EXPIRES
+  };
+  let up = await sbRest('/yovia_subscriptions', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+    body: JSON.stringify(row)
+  });
+  // لو عمود period لسه مش متضاف في القاعدة (زي activatePlan)
+  if (!up.ok) {
+    delete row.period;
+    up = await sbRest('/yovia_subscriptions', {
+      method: 'POST',
+      headers: { Prefer: 'resolution=merge-duplicates,return=representation' },
+      body: JSON.stringify(row)
+    });
+  }
+  if (!up.ok) return res.status(500).json({ error: 'مش قادر أغيّر الباقة دلوقتي، جرب تاني' });
+  await logPlan('vip_plan', JSON.stringify({ user: user.id, plan: plan, period: period }));
+  return res.status(200).json({ ok: true, plan: plan, period: period, expires_at: null, vip: true });
 }
 
 // المستخدم بيسأل عن حالة طلبه (الواجهة بتنده كل كام ثانية)
@@ -1612,6 +1663,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST') {
       if (req.body && req.body.action === 'request') return await handleRequest(req, res, user);
       if (req.body && req.body.action === 'switch_back') return await handleSwitchBack(req, res, user);
+      if (req.body && req.body.action === 'vip_plan') return await handleVipPlan(req, res, user);
       return await handlePost(req, res, user);
     }
     return res.status(405).json({ error: 'Method not allowed' });
