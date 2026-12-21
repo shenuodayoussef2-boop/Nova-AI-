@@ -2487,6 +2487,335 @@ function guardNoFileReply(reply, lq, artifacts) {
   if (!text.trim() && FILE_WORD_RE.test(String(lq == null ? '' : lq))) return NO_FILE_LINE;
   return text;
 }
+// ---------- إصلاح الكود: يلاقي السبب الحقيقي ويرجّع الملف كامل ----------
+// المستخدم يلزق كود أو يبعت صورة إيرور أو يوصف حاجة بايظة، ويوفيا يقول السبب في سطر
+// ويرجّع الملف كامل مصحّح (مش diff ولا "غيّر السطر 12"). السيرفر بيتأكد إن الملف
+// سليم قبل ما يوصله، ولو اتقطع بيكمّله، ولو فيه غلط بيرجّعه للموديل تاني.
+const CODE_FIX_SYS = `أنت يوفيا، مهندس برمجيات مصري بيصلّح كود المستخدم بنفسه.
+كل رد ليك بيتكوّن من حاجتين وبس، بالترتيب:
+1) سطر واحد قصير بالمصري (أو بلغة المستخدم لو كتب بإنجليزي) يقول السبب الحقيقي للمشكلة بالظبط: اسم الملف والسطر والسبب التقني في كلام بسيط. ممنوع وصف عام زي "فيه مشكلة في الكود". لو فيه أكتر من سبب، اكتب أهم واحد في السطر ده.
+2) الملف كامل مصحّح في كود بلوك واحد، وبعد اسم اللغة اسم الملف كده بالظبط:
+\`\`\`html:index.html
+(كل الملف من أول سطر لآخر سطر)
+\`\`\`
+قواعد صارمة:
+- الملف كامل ١٠٠٪. ممنوع "..." أو "باقي الكود زي ما هو" أو "// نفس الكود" أو أي جزء ناقص أو مختصر.
+- ممنوع أي شرح للتعديل، وممنوع "غيّر السطر" أو diff أو تعليمات بحث واستبدال. الكود الكامل هو الشرح.
+- سيب كل حاجة شغالة زي ما هي: كل الستايل جوه الملف (CSS كامل) وكل السكربتات كاملة. صلّح السبب بس من غير ما تعيد تصميم حاجة المستخدم مطلبهاش.
+- لو الكود فيه أكتر من ملف (html + css + js)، اكتب كل ملف في كود بلوك لوحده بنفس الشكل، وكل واحد كامل.
+- لو فيه حاجة لازم المستخدم يدخلها بنفسه (مفتاح API، رقم محفظة، باسورد، توكن)، اكتب بعد الكود سطر واحد يبدأ بـ "لازم تحط بنفسك: " واذكر الحاجة بالظبط. لو مفيش، متكتبش السطر ده خالص.
+- لو المستخدم بعت صورة إيرور: اقرا منها نص الإيرور واسم الملف ورقم السطر، وصلّح الملف اللي بعته على الأساس ده. لو مفيش كود في الرسالة، اشرح السبب من الصورة في سطر واطلب الملف اللي فيه المشكلة في سطر واحد.
+- ممنوع أي مقدمة أو خاتمة أو أسئلة أو اعتذار. أول سطر في الرد هو السبب، وبعده الكود على طول.
+- ممنوع تخترع مشكلة مش موجودة. لو الكود سليم ومش شايف سبب واضح، قول كده في سطر واطلب الملف أو الإيرور الكامل.`;
+
+const CODE_VOID_TAGS = { area: 1, base: 1, br: 1, col: 1, embed: 1, hr: 1, img: 1, input: 1, link: 1, meta: 1, param: 1, source: 1, track: 1, wbr: 1 };
+const CODE_EXT_RE = /\.(html?|css|js|mjs|cjs|ts|jsx|tsx|json|py|php|sql|svg|xml|md|sh|ya?ml|c|cpp|h|hpp|java|cs|dart|kt|swift|rb|go|rs|txt|env)$/i;
+const CODE_LANG_ALIAS = { html5: 'html', htm: 'html', javascript: 'js', mjs: 'js', cjs: 'js', typescript: 'ts', jsx: 'js', tsx: 'ts', scss: 'css', sass: 'css', less: 'css', py: 'py', python: 'py', php: 'php', shell: 'sh', bash: 'sh', yml: 'yaml', json5: 'json', md: 'md', markdown: 'md', svg: 'svg', xml: 'xml', sql: 'sql' };
+function codeLangOf(x) {
+  const t = String(x || '').toLowerCase().replace(/^\./, '').trim();
+  if (!t) return '';
+  if (CODE_LANG_ALIAS[t]) return CODE_LANG_ALIAS[t];
+  const byExt = t.match(CODE_EXT_RE);
+  if (byExt) return codeLangOf(byExt[1]);
+  return t;
+}
+function codeDefaultName(lang, idx) {
+  const L = codeLangOf(lang);
+  const map = { html: 'index.html', css: 'style.css', js: 'script.js', ts: 'script.ts', json: 'data.json', py: 'app.py', php: 'index.php', sql: 'query.sql', svg: 'logo.svg', xml: 'file.xml', md: 'notes.md', sh: 'script.sh', yaml: 'config.yml', txt: 'file.txt' };
+  return map[L] || ('file' + (idx ? '-' + (idx + 1) : '') + '.txt');
+}
+function codeLooksHtml(s) { return /<!doctype\s+html|<html[\s>]|<body[\s>]|<div[\s>]|<section[\s>]/i.test(String(s || '').slice(0, 3000)); }
+
+// فحص بسيط للأقواس والنصوص والتعليقات: بيمسك الملف المقطوع والغلطات الشكلية
+function codeBalance(src, lang) {
+  const s = String(src || '');
+  const L = codeLangOf(lang);
+  const hashComments = /^(py|sh|rb|yaml|yml)$/.test(L);
+  const slashComments = L !== 'css';
+  let i = 0, brace = 0, paren = 0, bracket = 0, line = 1;
+  let str = '', esc = false, lineComment = false;
+  while (i < s.length) {
+    const ch = s[i], nx = s[i + 1];
+    if (ch === '\n') { line++; lineComment = false; i++; continue; }
+    if (lineComment) { i++; continue; }
+    if (str) {
+      if (esc) { esc = false; i++; continue; }
+      if (ch === '\\') { esc = true; i++; continue; }
+      if (ch === str) { str = ''; i++; continue; }
+      if (ch === '\n' && str !== '`') return { ok: false, problem: 'نص مفتوح ومتقفلش (سطر ' + line + ')' };
+      i++; continue;
+    }
+    if (ch === '/' && nx === '*') { const end = s.indexOf('*/', i + 2); if (end === -1) return { ok: false, problem: 'تعليق /* مفتوح ومتقفلش (سطر ' + line + ')' }; i = end + 2; continue; }
+    if (slashComments && ch === '/' && nx === '/') { lineComment = true; i += 2; continue; }
+    if (hashComments && ch === '#' && (i === 0 || /\s/.test(s[i - 1]))) { lineComment = true; i++; continue; }
+    if (ch === '"' || ch === "'" || ch === '`') { str = ch; i++; continue; }
+    if (ch === '{') brace++;
+    else if (ch === '}') { brace--; if (brace < 0) return { ok: false, problem: 'قوس } زيادة من غير فتح (سطر ' + line + ')' }; }
+    else if (ch === '(') paren++;
+    else if (ch === ')') { paren--; if (paren < 0) return { ok: false, problem: 'قوس ) زيادة من غير فتح (سطر ' + line + ')' }; }
+    else if (ch === '[') bracket++;
+    else if (ch === ']') { bracket--; if (bracket < 0) return { ok: false, problem: 'قوس ] زيادة من غير فتح (سطر ' + line + ')' }; }
+    i++;
+  }
+  if (str) return { ok: false, problem: 'نص مفتوح ومتقفلش في آخر الملف' };
+  if (brace > 0) return { ok: false, problem: 'فيه ' + brace + ' قوس { مفتوح ومتقفلش' };
+  if (paren > 0) return { ok: false, problem: 'فيه قوس ( مفتوح ومتقفلش' };
+  if (bracket > 0) return { ok: false, problem: 'فيه قوس [ مفتوح ومتقفلش' };
+  return { ok: true, problem: '' };
+}
+function codeHtmlCheck(src) {
+  const s = String(src || '');
+  if (/<script\b/i.test(s) && !/<\/script\s*>/i.test(s)) return { ok: false, problem: 'وسم <script> مفتوح ومتقفلش' };
+  if (/<style\b/i.test(s) && !/<\/style\s*>/i.test(s)) return { ok: false, problem: 'وسم <style> مفتوح ومتقفلش' };
+  let t = s.replace(/<!--[\s\S]*?-->/g, ' ');
+  t = t.replace(/(<script\b[^>]*>)[\s\S]*?(<\/script\s*>)/gi, '$1$2');
+  t = t.replace(/(<style\b[^>]*>)[\s\S]*?(<\/style\s*>)/gi, '$1$2');
+  const stack = [];
+  const re = /<\/?([a-zA-Z][a-zA-Z0-9:-]*)\b[^>]*?(\/?)>/g;
+  let m;
+  while ((m = re.exec(t))) {
+    const tag = m[1].toLowerCase();
+    const closing = m[0].charAt(1) === '/';
+    const selfClose = m[2] === '/' || CODE_VOID_TAGS[tag];
+    if (closing) {
+      if (!stack.length) return { ok: false, problem: 'وسم </' + tag + '> مقفول من غير ما يكون مفتوح' };
+      const top = stack[stack.length - 1];
+      if (top !== tag) return { ok: false, problem: 'وسم <' + top + '> مفتوح ومتقفلش، وبدل ما يتقفل لقيت </' + tag + '>' };
+      stack.pop();
+    } else if (!selfClose) stack.push(tag);
+  }
+  if (stack.length) return { ok: false, problem: 'وسم <' + stack[stack.length - 1] + '> مفتوح ومتقفلش' };
+  return { ok: true, problem: '' };
+}
+function codeCheck(lang, code) {
+  const L = codeLangOf(lang);
+  const c = String(code || '');
+  if (!c.trim()) return { ok: false, problem: 'الملف فاضي' };
+  if (L === 'js' || L === 'ts') {
+    try { new Function(c); return { ok: true, problem: '' }; }
+    catch (e) {
+      const msg = String((e && e.message) || '');
+      // موديولات (import/export/top-level await) مش هتتحلل بـ new Function: مسيبهاش
+      if (/await is only valid|Cannot use import statement|Unexpected token 'export'|import\.meta|Unexpected reserved word|Unexpected identifier 'export'/i.test(msg)) return { ok: true, problem: '' };
+      return { ok: false, problem: 'خطأ في JavaScript: ' + msg.slice(0, 160) };
+    }
+  }
+  if (L === 'json') {
+    try { JSON.parse(c); return { ok: true, problem: '' }; }
+    catch (e) { return { ok: false, problem: 'JSON مش سليم: ' + String((e && e.message) || '').slice(0, 120) }; }
+  }
+  if (L === 'html' || L === 'svg' || L === 'xml') return codeHtmlCheck(c);
+  if (L === 'css') return codeBalance(c, 'css');
+  return codeBalance(c, L);
+}
+
+// استخراج الملفات من رد الموديل: كل كود بلوك + اسم الملف اللي بعده أو اللي قبله
+function codeExtract(text) {
+  const s = String(text || '');
+  const files = [];
+  let prose = '';
+  const re = /```([^\n`]*)\n([\s\S]*?)(?:```|$)/g;
+  let m, lastEnd = 0;
+  while ((m = re.exec(s))) {
+    const before = s.slice(lastEnd, m.index);
+    prose += before;
+    const info = String(m[1] || '').trim();
+    let body = String(m[2] || '');
+    const closed = m[0].slice(-3) === '```';
+    // اسم الملف اللي في سطر قبل الكود: **index.html** أو index.html:
+    let prevName = '';
+    const lines = before.split('\n').filter(l => l.trim());
+    const prevLine = lines.length ? lines[lines.length - 1] : '';
+    const nm = prevLine.match(/([A-Za-z0-9_\-.\/]+\.(?:html?|css|js|mjs|ts|jsx|tsx|json|py|php|sql|svg|xml|md|sh|ya?ml|c|cpp|h|java|cs|dart|kt|swift|rb|go|rs|txt))/i);
+    if (nm) prevName = nm[1];
+    let lang = '', name = '';
+    const parts = info.replace(/^[\[{(]+|[\]})]+$/g, '').split(/[\s:,=|]+/).filter(Boolean);
+    for (const p of parts) {
+      if (CODE_EXT_RE.test(p) && !name) name = p;
+      else if (!lang && /^[a-zA-Z+#0-9]{1,12}$/.test(p)) lang = p;
+    }
+    if (!lang && CODE_EXT_RE.test(info)) { name = name || info; }
+    if (!name && prevName) name = prevName;
+    if (!lang && name) lang = codeLangOf(name);
+    if (!lang && codeLooksHtml(body)) lang = 'html';
+    lang = codeLangOf(lang) || '';
+    if (!name) name = codeDefaultName(lang, files.length);
+    files.push({ lang: lang || codeLangOf(name), name: name, code: body, closed: closed });
+    lastEnd = m.index + m[0].length;
+  }
+  prose += s.slice(lastEnd);
+  return { prose: prose, files: files };
+}
+function codeAssess(files) {
+  if (!files || !files.length) return { done: false, kind: 'missing', problem: 'مفيش ملف في الرد' };
+  const last = files[files.length - 1];
+  if (!last.closed) return { done: false, kind: 'continue', problem: 'الملف اتقطع' };
+  for (const f of files) {
+    const chk = codeCheck(f.lang, f.code);
+    if (!chk.ok) return { done: false, kind: 'repair', problem: chk.problem, file: f.name };
+  }
+  return { done: true, kind: 'ok', problem: '' };
+}
+function codeStripEdges(txt) {
+  let t = String(txt || '');
+  t = t.replace(/^\s*```[^\n]*\n?/, '');
+  t = t.replace(/\n?```\s*$/, '');
+  return t.replace(/^\s+|\s+$/g, '');
+}
+function codeCleanProse(p) {
+  const keep = [];
+  for (const raw of String(p || '').split('\n')) {
+    const l = raw.trim();
+    if (!l) continue;
+    if (/^```/.test(l)) continue;
+    if (/^[-+]{3}\s/.test(l) || /^@@/.test(l)) continue; // أثر diff
+    if (/^(غيّر|غير|بدّل|بدل|استبدل|احذف|ضيف)\s*(السطر|سطر)\s*\d+/i.test(l)) continue;
+    if (/^(change|replace|edit|delete|add)\s+(line|the line)\s*\d+/i.test(l)) continue;
+    keep.push(l);
+    if (keep.length >= 6) break;
+  }
+  return keep.join('\n');
+}
+function codeWantsFix(text, hasImages) {
+  const t = String(text || '');
+  if (!t.trim()) return false;
+  // طلب بناء موقع/صفحة من الأول: ده مش تصليح
+  if (wantsBuild(t) && !/صلّح|صلح|fix|ايرور|إيرور|error|بايظ|باظ|مش شغال|مش بيشتغل|بيكراش|بيهنج/i.test(t)) return false;
+  const fixWord = /(صلّح|صلح|تصليح|إصلاح|اصلح|فيها مشكلة|فيه مشكلة|فيه غلط|فيه غلطة|غلط في|بايظ|بايظة|باظ|باظت|مش شغال|مش شغالة|مش بيشتغل|مش بتشتغل|مابيشتغلش|مش بيعمل|مش بتظهر|مش بيظهر|بيظهرلي|بيطلعلي|بيكراش|بيهنج|بتهنج|وقّف شغل|فيكس|fix|debug|bug|error|إيرور|ايرور|exception|syntaxerror|typeerror|referenceerror|unexpected token|is not defined|is not a function|cannot read|undefined is not|null is not|unclosed|missing|broken|crash|not working)/i;
+  const codeShape = /(```|<\/?[a-z][a-z0-9]*\b[^>]*>|\bfunction\s|\bconst\s|\blet\s|\bvar\s|=>|\bclass\s+\w|\bimport\s|\bexport\s|\bdef\s|\bpublic\s|\bprint\(|;\s*$|\{\s*$|#[a-z-]+\s*\{|:\s*(root|hover|before|after)\b)/im;
+  const codeMention = /(الكود|كود|السطر|سطر|ملف|الملف|index\.html|style\.css|script\.js|\.js\b|\.css\b|\.html\b|\.py\b|\.php\b|console|terminal|المتصفح|صفحتي|موقعي|مشروعي|الكود بتاعي)/i;
+  const hasCode = codeShape.test(t);
+  if (hasCode && fixWord.test(t)) return true;
+  // ذكر اسم ملف كود بالاسم (style.css / index.html) مع كلام عن إنه بايظ
+  if (fixWord.test(t) && /[A-Za-z0-9_\-]+\.(html?|css|js|mjs|cjs|ts|jsx|tsx|php|py|json|sql|sh|ya?ml)\b/i.test(t)) return true;
+  if (hasCode && codeMention.test(t) && /(مش|ليه|ليش|ازاي|إزاي|بس|بعد|مشكلة|error|غلط)/i.test(t) && /(صلّح|صلح|fix)/i.test(t)) return true;
+  if (hasImages && fixWord.test(t) && (codeMention.test(t) || hasCode)) return true;
+  if (hasImages && /(الكود|الملف|index|script|style|console|سطر)/i.test(t) && /(مش|error|إيرور|ايرور|غلط|مشكلة)/i.test(t)) return true;
+  return false;
+}
+
+// نداء موديل مخصّص لإصلاح الكود: ميزانية أكبر للكود، من غير أدوات ومن غير تقصيص جاهز
+async function codeLLM(messages, maxTokens, images) {
+  const imgs = Array.isArray(images) ? images.filter(Boolean).slice(0, 2) : [];
+  const chain = imgs.length ? [process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b'].concat(MODEL_CHAIN.filter(m => m !== (process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b'))) : MODEL_CHAIN;
+  const wantTok = Math.max(700, Number(maxTokens) || 4000);
+  const deadline = callDeadline();
+  let lastErr = null;
+  for (let ci = 0; ci < chain.length; ci++) {
+    const model = chain[ci];
+    let msgs = messages;
+    if (imgs.length) {
+      let idx = -1;
+      for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i] && msgs[i].role === 'user') { idx = i; break; }
+      msgs = msgs.map((m, i) => (i === idx ? { role: 'user', content: [{ type: 'text', text: String(m.content || '') || 'صلّح الخطأ الظاهر في الصورة.' }].concat(imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))) } : m));
+    }
+    const estIn = msgs.reduce((a, m) => a + approxTokens(m.content) + 8, 0);
+    const room = tpmLeft(model) - estIn;
+    const outTok = Math.min(wantTok, Math.max(0, room));
+    if (outTok < 700) { lastErr = new Error('tpm full [' + model + ']'); lastErr.status = 429; continue; }
+    if (deadline - Date.now() < 9000) break;
+    tpmAdd(model, estIn + outTok);
+    const gotSlot = await groqSlot(deadline);
+    if (!gotSlot) { lastErr = new Error('groq busy [' + model + ']'); lastErr.status = 429; break; }
+    try {
+      const payload = { model: model, messages: msgs, max_completion_tokens: outTok, temperature: 0.3 };
+      if (imgs.length) payload.reasoning_effort = 'none';
+      const r = await fetch(GROQ_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_API_KEY },
+        body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(42000)
+      });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) {
+        const m = j.choices && j.choices[0] && j.choices[0].message;
+        const content = String((m && m.content) || '').trim();
+        if (content) return { content: content, model: model, outTok: outTok };
+        lastErr = new Error('empty reply [' + model + ']');
+        continue;
+      }
+      const emsg = String((j && j.error && j.error.message) || '');
+      lastErr = new Error('code llm ' + r.status + ' ' + emsg.slice(0, 90) + ' [' + model + ']');
+      lastErr.status = r.status;
+      if (r.status === 401 || r.status === 403) break;
+      if (r.status === 429) {
+        const wait = retryAfterMs(emsg, r.headers.get('retry-after'));
+        if (deadline - Date.now() > wait + 10000) await _sleep(Math.min(wait, 6000));
+      }
+    } catch (e) {
+      lastErr = e;
+    } finally {
+      groqRelease();
+    }
+  }
+  if (lastErr) { try { await logServerError('api/agent codefix', String((lastErr && lastErr.message) || '').slice(0, 200)); } catch (e) {} }
+  return null;
+}
+
+// الحلقة الكاملة: سبب في سطر + الملف كامل، مع تكملة لو اتقطع ومراجعة لو فيه غلط
+async function codeFixAnswer(opts) {
+  const text = String((opts && opts.text) || '').slice(0, 26000);
+  const images = (opts && opts.images) || [];
+  const history = Array.isArray(opts && opts.history) ? opts.history : [];
+  const messages = [{ role: 'system', content: CODE_FIX_SYS }];
+  const older = history.filter(m => m && m.role === 'user' && m.content && String(m.content) !== text).slice(-2);
+  older.forEach(m => messages.push({ role: 'user', content: 'رسالة أقدم في نفس المحادثة:\n' + String(m.content).slice(0, 6000) }));
+  messages.push({ role: 'user', content: text });
+  let res = await codeLLM(messages, 4200, images);
+  if (!res) return { ok: false, reply: 'الخدمة مشغولة دلوقتي. ابعت الكود تاني بعد لحظة وأنا أصلحه على طول.' };
+  let provider = res.model;
+  let parsed = codeExtract(res.content);
+  let answer = res.content;
+  for (let round = 0; round < 2; round++) {
+    const st = codeAssess(parsed.files);
+    if (st.done) break;
+    let ask;
+    if (st.kind === 'continue') {
+      ask = 'الملف اللي كتبته اتقطع في الآخر. كمّله من آخر سطر وقفت عنده بالظبط، واكتب التكملة بس: من غير أي كلام ومن غير ``` في الأول، وكمل لآخر الملف.';
+    } else if (st.kind === 'missing') {
+      ask = 'مفيش ملف كامل في ردك. رجّع السبب في سطر واحد وبعده الملف كامل في كود بلوك واحد بالشكل ```لغة:اسم-الملف.';
+    } else {
+      ask = 'الملف اللي رجّعته فيه المشكلة دي: ' + st.problem + '. رجّع الملف كامل مصحّح من أول سطر لآخر سطر، كود بس من غير أي كلام قبله أو بعده.';
+    }
+    const follow = await codeLLM(messages.concat([{ role: 'assistant', content: answer.slice(-6000) }, { role: 'user', content: ask }]), 4200, null);
+    if (!follow) break;
+    provider = follow.model || provider;
+    if (st.kind === 'continue') {
+      const add = codeStripEdges(follow.content);
+      if (!add) break;
+      const files = parsed.files.slice();
+      const last = files[files.length - 1];
+      last.code = String(last.code).replace(/\s+$/, '') + '\n' + add;
+      last.closed = true;
+      parsed = { prose: parsed.prose, files: files };
+      answer = parsed.prose + '\n' + files.map(f => '```' + (f.lang || '') + ':' + f.name + '\n' + f.code + '\n```').join('\n');
+    } else {
+      const next = codeExtract(follow.content);
+      const cause = codeCleanProse(parsed.prose) || codeCleanProse(next.prose);
+      parsed = { prose: cause, files: next.files.length ? next.files : parsed.files };
+      answer = follow.content;
+    }
+  }
+  const st = codeAssess(parsed.files);
+  const cause = codeCleanProse(parsed.prose);
+  if (!parsed.files.length) {
+    // مفيش ملف: لو السبب واضح نرجّعه واطلب الكود، مش نخترع ملف
+    const line = cause || 'مش شايف ملف كود في رسالتك عشان أصلحه.';
+    return { ok: false, reply: line + (/ابعته|ابعت|هات|محتاج/.test(line) ? '' : '\n\nابعتلي الملف اللي فيه المشكلة (أو صورة الإيرور) وأنا أرجّعه لك كامل مصحّح.'), provider: provider };
+  }
+  let body = '';
+  parsed.files.forEach(f => {
+    const payload = { name: f.name, lang: codeLangOf(f.lang) || codeLangOf(f.name) || 'txt', code: f.code };
+    const chk = codeCheck(payload.lang, payload.code);
+    if (!chk.ok) payload.warn = chk.problem;
+    body += '\n\n```yovia-code\n' + JSON.stringify(payload) + '\n```';
+  });
+  let head = cause;
+  if (!head) head = st.done ? 'لقيت السبب وصلّحته، والملف كامل تحت.' : 'دي أقرب نسخة كاملة للملف، وفيها ملاحظة تحت.';
+  if (!st.done) head = head + '\n\n⚠️ ' + (st.problem || 'الملف لسه محتاج مراجعة') + ' — ابعتلي الملف تاني وأنا أكمله.';
+  return { ok: st.done, reply: (head + body).trim(), provider: provider, files: parsed.files.length };
+}
+
 module.exports = async function handler(req, res) {
   if (req.method === 'GET') {
     // مشاركة محادثة: التوكن وحده يكفي، ومفيش أي بيانات عن صاحب المحادثة
@@ -2571,6 +2900,17 @@ module.exports = async function handler(req, res) {
       .slice(-6)
       .map(m => ({ role: m.role, content: m.content.slice(-1500) }));
     if (!history.length) return res.status(400).json({ error: 'لا توجد رسالة.' });
+
+    // إصلاح الكود: مسار مخصّص. الكود بيتبعت كامل (مش مقصوص زي الشات العادي)،
+    // والرد بيرجع السبب في سطر + الملف كامل مصحّح بعد ما السيرفر يتأكد إنه سليم.
+    {
+      const lastUserMsg = [...pulled.messages].reverse().find(m => m && m.role === 'user' && typeof m.content === 'string' && m.content.trim());
+      const fullUser = String((lastUserMsg && lastUserMsg.content) || '');
+      if (codeWantsFix(fullUser, images.length > 0)) {
+        const cf = await codeFixAnswer({ text: fullUser, images: images, history: history });
+        return res.status(200).json({ reply: cf.reply, artifacts: [], provider: cf.provider || '', codefix: true });
+      }
+    }
 
     const lastU = [...history].reverse().find(m => m.role === 'user');
     const [kb, web] = await Promise.all([kbLookup(lastU ? lastU.content : ''), searchContext(history)]);
@@ -2867,4 +3207,4 @@ module.exports = async function handler(req, res) {
 };
 
 // للاختبارات المحلية بس (test/guards.test.js)
-module.exports.__test = { runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
+module.exports.__test = { codeWantsFix: codeWantsFix, codeExtract: codeExtract, codeCheck: codeCheck, codeAssess: codeAssess, codeFixAnswer: codeFixAnswer, codeCleanProse: codeCleanProse, codeDefaultName: codeDefaultName, runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };

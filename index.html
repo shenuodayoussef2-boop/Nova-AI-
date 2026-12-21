@@ -239,6 +239,21 @@ a{color:var(--brand-a);text-decoration:none}
 .yfile-ic{font-size:28px}.yfile-name{flex:1;font-weight:600;word-break:break-word}.yfile-name small{display:block;font-weight:400;opacity:.6;font-size:12px}
 .yfile-btn{padding:8px 14px;border-radius:8px;background:var(--brand-a);color:#fff;font-weight:600;font-size:13px;cursor:pointer;border:0}
 .yfile-btn[disabled]{opacity:.6}
+/* كارت الملف المصحّح: اسم الملف + نسخ + تنزيل + اعرض الكود */
+.ycode-card{margin:.9em 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
+.ycode-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ycode-btns{display:flex;gap:8px;flex-wrap:wrap;margin-inline-start:auto}
+.ycode-btns button{padding:7px 12px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:rgba(255,255,255,.06);color:inherit}
+.ycode-btns button:hover{background:rgba(255,255,255,.12)}
+.ycode-btns .yfile-btn{background:var(--brand-a);color:#fff;border:0}
+.ycode-warn{margin:10px 0 0;font-size:12.5px;color:#f0b34a;line-height:1.6}
+.ycode-body{margin-top:10px}
+.ycode-body summary{cursor:pointer;font-size:12.5px;opacity:.75;list-style:none;padding:4px 0;user-select:none}
+.ycode-body summary::-webkit-details-marker{display:none}
+.ycode-body summary:before{content:"▸ ";opacity:.7}
+.ycode-body[open] summary:before{content:"▾ "}
+.ycode-body pre{margin:8px 0 0;max-height:420px;overflow:auto;background:rgba(0,0,0,.35);border-radius:10px;padding:12px;direction:ltr;text-align:left}
+.ycode-body code{font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.55;white-space:pre;direction:ltr;text-align:left}
 .ypost-card{display:block}
 .ypost-head{display:flex;align-items:center;gap:12px}
 .ypost-slot:empty{display:none}
@@ -1852,6 +1867,18 @@ function renderMarkdown(src){
           const u=esc(so.url);
           out+='<div class="ysite-card"><div class="ysite-head"><span class="ysite-ic">🌐</span><span class="ysite-name">'+esc(so.title||'موقع')+'<small>موقع منشور — أي حد معاه اللينك يقدر يفتحه</small></span></div><div class="ysite-link-row"><a class="ysite-url" href="'+u+'" target="_blank" rel="noopener">'+u+'</a><button class="ysite-copy" type="button">نسخ اللينك</button><a class="ysite-open" href="'+u+'" target="_blank" rel="noopener">افتح الموقع</a></div><div class="ysite-prev"><div class="ysite-phone"><div class="ysite-bar"><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-addr">'+u.replace(/^https?:\/\//,'')+'</span></div><iframe src="'+u+'" loading="lazy" title="معاينة الموقع"></iframe></div></div></div>';
         }else out+='<p class="ypost-note">⚠️ تعذّر نشر الموقع، جرّب تاني.</p>';
+        continue;
+      }
+      if(lang==='yovia-code'){
+        let co=null;try{co=JSON.parse(buf.join('\n'));}catch(e){}
+        if(co&&co.code){
+          const cLang=String(co.lang||'').toLowerCase();
+          const cIc={html:'🌐',css:'🎨',js:'⚡',ts:'⚡',py:'🐍',php:'🐘',json:'🧾',sql:'🗄️',svg:'🖼️',md:'📝'}[cLang]||'📄';
+          const cLines=String(co.code).split('\n').length;
+          const cName=esc(co.name||('file.'+(cLang||'txt')));
+          const canOpen=/^(html|svg)$/.test(cLang);
+          out+='<div class="ycode-card" data-ycode="'+esc(encodeURIComponent(JSON.stringify(co)))+'"><div class="ycode-head"><span class="yfile-ic">'+cIc+'</span><span class="yfile-name">'+cName+'<small>'+(cLang?cLang.toUpperCase()+' · ':'')+cLines+' سطر · ملف كامل'+(co.warn?' · فيه ملاحظة':'')+'</small></span><span class="ycode-btns">'+(canOpen?'<button class="ycode-open" type="button">فتح</button>':'')+'<button class="ycode-copy" type="button">نسخ الكود</button><button class="yfile-btn ycode-dl" type="button">⬇ تنزيل الملف</button></span></div>'+(co.warn?'<div class="ycode-warn">⚠️ '+esc(co.warn)+'</div>':'')+'<details class="ycode-body"><summary>اعرض الكود الكامل</summary><pre><code>'+esc(co.code)+'</code></pre></details></div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز الملف، جرّب تاني.</p>';
         continue;
       }
       if(lang==='yovia-tone'){
@@ -3594,6 +3621,45 @@ function init(){
       const oldD=db.textContent;db.disabled=true;db.textContent='جاري التجهيز...';
       try{await yfBuild(df);}catch(err){toast('تعذّر إنشاء الملف، جرب تاني',true);}
       db.disabled=false;db.textContent=oldD;
+      return;
+    }
+    const ycd=e.target.closest('.ycode-dl');
+    if(ycd){
+      const card=ycd.closest('.ycode-card');let co=null;
+      try{co=JSON.parse(decodeURIComponent(card.dataset.ycode));}catch(x){toast('الملف تالف',true);return;}
+      const nm=String(co.name||'file.txt').replace(/[\\/:*?"<>|]+/g,'-');
+      const ext=(nm.split('.').pop()||'').toLowerCase();
+      const mime={html:'text/html',htm:'text/html',css:'text/css',js:'text/javascript',mjs:'text/javascript',json:'application/json',svg:'image/svg+xml',xml:'text/xml',py:'text/x-python',php:'text/x-php',sql:'text/plain',md:'text/markdown',ts:'text/plain'}[ext]||'text/plain';
+      try{
+        const blob=new Blob([String(co.code||'')],{type:mime+';charset=utf-8'});
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);a.download=nm;
+        document.body.appendChild(a);a.click();a.remove();
+        setTimeout(()=>URL.revokeObjectURL(a.href),20000);
+        toast('نزّل الملف: '+nm);
+      }catch(err){toast('تعذّر تنزيل الملف، جرّب تاني',true);}
+      return;
+    }
+    const ycc=e.target.closest('.ycode-copy');
+    if(ycc){
+      const card=ycc.closest('.ycode-card');let co=null;
+      try{co=JSON.parse(decodeURIComponent(card.dataset.ycode));}catch(x){toast('الملف تالف',true);return;}
+      navigator.clipboard.writeText(String(co.code||'')).then(()=>{
+        ycc.textContent='تم ✓';
+        setTimeout(()=>ycc.textContent='نسخ الكود',1500);
+      }).catch(()=>toast('تعذّر النسخ، جرّب تاني',true));
+      return;
+    }
+    const yco=e.target.closest('.ycode-open');
+    if(yco){
+      const card=yco.closest('.ycode-card');let co=null;
+      try{co=JSON.parse(decodeURIComponent(card.dataset.ycode));}catch(x){toast('الملف تالف',true);return;}
+      let src=String(co.code||'');
+      if(!/<html[\s>]|<!doctype/i.test(src))src='<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>'+src+'</body></html>';
+      const w=window.open('','_blank');
+      if(!w){toast('اسمح بالنوافذ المنبثقة عشان الصفحة تتفتح');return;}
+      try{w.document.open();w.document.write(src);w.document.close();}
+      catch(err){const url=URL.createObjectURL(new Blob([src],{type:'text/html;charset=utf-8'}));w.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),60000);}
       return;
     }
     const b=e.target.closest('.yfile-btn');if(!b)return;
