@@ -2715,35 +2715,33 @@ function codeWantsFix(text, hasImages) {
 }
 
 // نداء موديل مخصّص لإصلاح الكود: ميزانية أكبر للكود، من غير أدوات ومن غير تقصيص جاهز
-async function codeLLM(messages, maxTokens, images) {
+// skip: موديلات استهلكت نافذة الدقيقة بتاعتها في نفس الطلب — بنروح على غيرها
+async function codeLLM(messages, maxTokens, images, skip) {
   const imgs = Array.isArray(images) ? images.filter(Boolean).slice(0, 2) : [];
-  const chain = imgs.length ? [process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b'].concat(MODEL_CHAIN.filter(m => m !== (process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b'))) : MODEL_CHAIN;
+  const vision = process.env.GROQ_VISION_MODEL || 'qwen/qwen3.8-27b';
+  const full = imgs.length ? [vision].concat(MODEL_CHAIN.filter(m => m !== vision)) : MODEL_CHAIN.slice();
+  const skipList = Array.isArray(skip) ? skip : [];
+  const chain = full.filter(m => skipList.indexOf(m) === -1);
+  const useChain = chain.length ? chain : full;
   const wantTok = Math.max(700, Number(maxTokens) || 4000);
   const deadline = callDeadline();
   let lastErr = null;
-  for (let ci = 0; ci < chain.length; ci++) {
-    const model = chain[ci];
+  for (let ci = 0; ci < useChain.length; ci++) {
+    const model = useChain[ci];
     let msgs = messages;
     if (imgs.length) {
       let idx = -1;
       for (let i = msgs.length - 1; i >= 0; i--) if (msgs[i] && msgs[i].role === 'user') { idx = i; break; }
       msgs = msgs.map((m, i) => (i === idx ? { role: 'user', content: [{ type: 'text', text: String(m.content || '') || 'صلّح الخطأ الظاهر في الصورة.' }].concat(imgs.map(u => ({ type: 'image_url', image_url: { url: u } }))) } : m));
     }
-    let estIn = msgs.reduce((a, m) => a + approxTokens(m.content) + 8, 0);
-    let room = tpmLeft(model) - estIn;
-    let outTok = Math.min(wantTok, Math.max(0, room));
+    const estIn = msgs.reduce((a, m) => a + approxTokens(m.content) + 8, 0);
+    const outTok = Math.min(wantTok, Math.max(0, tpmLeft(model) - estIn));
     if (outTok < 700) {
-      // نافذة الدقيقة اتقفلت (طلب قبل شوية استهلكها): بنستنى تفضى بدل ما نقول للمستخدم مشغول
-      const wait = Math.min(tpmFreeInMs(model) + 400, 14000);
-      if (deadline - Date.now() > wait + 12000) {
-        await _sleep(wait);
-        estIn = msgs.reduce((a, m) => a + approxTokens(m.content) + 8, 0);
-        room = tpmLeft(model) - estIn;
-        outTok = Math.min(wantTok, Math.max(0, room));
-      }
+      lastErr = new Error('tpm full [' + model + '] in=' + estIn + ' left=' + tpmLeft(model));
+      lastErr.status = 429;
+      continue;
     }
-    if (outTok < 700) { lastErr = new Error('tpm full [' + model + ']'); lastErr.status = 429; continue; }
-    if (deadline - Date.now() < 9000) break;
+    if (deadline - Date.now() < 12000) { lastErr = lastErr || new Error('no time left'); break; }
     tpmAdd(model, estIn + outTok);
     const gotSlot = await groqSlot(deadline);
     if (!gotSlot) { lastErr = new Error('groq busy [' + model + ']'); lastErr.status = 429; break; }
@@ -2754,7 +2752,7 @@ async function codeLLM(messages, maxTokens, images) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_API_KEY },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(42000)
+        signal: AbortSignal.timeout(45000)
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok) {
@@ -2769,8 +2767,8 @@ async function codeLLM(messages, maxTokens, images) {
       lastErr.status = r.status;
       if (r.status === 401 || r.status === 403) break;
       if (r.status === 429) {
-        const wait = retryAfterMs(emsg, r.headers.get('retry-after'));
-        if (deadline - Date.now() > wait + 10000) await _sleep(Math.min(wait, 6000));
+        const wait = Math.min(retryAfterMs(emsg, r.headers.get('retry-after')), 5000);
+        if (deadline - Date.now() > wait + 14000) await _sleep(wait);
       }
     } catch (e) {
       lastErr = e;
@@ -2807,13 +2805,18 @@ async function codeFixAnswer(opts) {
     const mode = trunc ? 'continue' : st.kind;
     let ask;
     if (mode === 'continue') {
-      ask = 'الملف اللي كتبته اتقطع في الآخر. كمّله من آخر سطر وقفت عنده بالظبط، واكتب التكملة بس: من غير أي كلام ومن غير ``` في الأول، وكمل لآخر الملف.';
+      ask = '';
     } else if (st.kind === 'missing') {
       ask = 'مفيش ملف كامل في ردك. رجّع السبب في سطر واحد وبعده الملف كامل في كود بلوك واحد بالشكل ```لغة:اسم-الملف.';
     } else {
       ask = 'الملف اللي رجّعته فيه المشكلة دي: ' + st.problem + '. رجّع الملف كامل مصحّح من أول سطر لآخر سطر، كود بس من غير أي كلام قبله أو بعده.';
     }
-    const follow = await codeLLM(messages.concat([{ role: 'assistant', content: answer.slice(-6000) }, { role: 'user', content: ask }]), 6000, null);
+    const tailFile = parsed.files[parsed.files.length - 1] || { name: 'file', lang: '', code: '' };
+    const contMsgs = mode === 'continue' ? [
+      { role: 'system', content: 'أنت يوفيا، مكمّل ملفات كود. هتكتب التكملة بس من آخر سطر وقف عنده الملف لنهايته: من غير أي كلام، من غير ``` في الأول، ومن غير إعادة أي جزء من اللي اتكتب.' },
+      { role: 'user', content: 'اسم الملف: ' + tailFile.name + '\nآخر جزء من الملف اللي كتبته:\n' + String(tailFile.code).slice(-3000) + '\n\nكمّل من هنا لآخر الملف.' }
+    ] : messages.concat([{ role: 'assistant', content: answer.slice(-6000) }, { role: 'user', content: ask }]);
+    const follow = await codeLLM(contMsgs, 6000, null, [provider]);
     if (!follow) { dbg.push({ call: round + 2, ok: false, mode: mode, problem: st.problem }); break; }
     dbg.push({ call: round + 2, mode: mode, model: follow.model, outTok: follow.outTok, chars: follow.content.length, problem: st.problem });
     provider = follow.model || provider;
