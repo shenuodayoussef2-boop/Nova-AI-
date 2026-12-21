@@ -2726,6 +2726,7 @@ async function codeLLM(messages, maxTokens, images, skip) {
   const wantTok = Math.max(700, Number(maxTokens) || 4000);
   const deadline = callDeadline();
   let lastErr = null;
+  for (let pass = 0; pass < 2; pass++) {
   for (let ci = 0; ci < useChain.length; ci++) {
     const model = useChain[ci];
     let msgs = messages;
@@ -2775,6 +2776,14 @@ async function codeLLM(messages, maxTokens, images, skip) {
     } finally {
       groqRelease();
     }
+  }
+  // كل الموديلات نوافذها مقفولة (طلب قبله استهلك الدقيقة): بنستنى تفضى بدل ما نقول مشغول
+  if (pass === 0 && lastErr && /tpm full/.test(String(lastErr.message || '')) && deadline - Date.now() > 22000) {
+    await _sleep(Math.min(tpmFreeInMs(useChain[0]) + 800, 15000));
+    lastErr = null;
+    continue;
+  }
+  break;
   }
   if (lastErr) { try { await logServerError('api/agent codefix', String((lastErr && lastErr.message) || '').slice(0, 200)); } catch (e) {} }
   return null;
