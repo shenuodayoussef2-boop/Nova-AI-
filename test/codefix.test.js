@@ -3,7 +3,7 @@
 // الملف المقطوع أو الغلط قبل ما يوصل للمستخدم؟ ولو الرد مفيهوش ملف كامل؟
 const assert = require('assert');
 const T = require('../api/agent').__test;
-const { codeWantsFix, codeExtract, codeCheck, codeAssess, codeTruncated, codeCleanProse, codeDefaultName } = T;
+const { codeWantsFix, codeExtract, codeCheck, codeAssess, codeTruncated, codeShrunk, codeInputStats, codeCleanProse, codeDefaultName } = T;
 let n = 0;
 
 // ---------- ١) كشف نية إصلاح الكود ----------
@@ -129,6 +129,16 @@ assert.strictEqual(codeTruncated({ lang: 'js', code: 'function f(){\n  return 1'
 assert.strictEqual(codeTruncated({ lang: 'js', code: 'function f(){\n  return 1;\n}' }, 'خطأ في JavaScript'), false, 'JS كامل');
 assert.strictEqual(codeTruncated({ lang: 'js', code: 'const a = 1;' }, "Unexpected end of input"), true, 'رسالة القطع من الموديل');
 n += 7;
+
+// ---------- ٤ج) ملف رجع أقصر من الأصلي = الموديل اختصر ----------
+const bigSrc = '```html\n' + Array.from({ length: 80 }, (_, i) => '<section class="s' + i + '"><p>x</p></section>').join('\n') + '\n```';
+const bigStats = codeInputStats('صلّح الملف ده\n' + bigSrc);
+assert.ok(bigStats.lines >= 80, 'إحصائيات الإدخال بتتحسب');
+assert.strictEqual(codeShrunk(bigStats, { code: Array.from({ length: 78 }, (_, i) => '<section class="s' + i + '"><p>x</p></section>').join('\n') }), false, 'ملف كامل مش متقصّر');
+assert.strictEqual(codeShrunk(bigStats, { code: '<section><p>x</p></section>' }), true, 'ملف اختصر أقسامه لازم يبان');
+const smallStats = codeInputStats('```css\n.a{color:red}\n.b{color:blue}\n```');
+assert.strictEqual(codeShrunk(smallStats, { code: '.a{color:red}' }), false, 'الملفات الصغيرة مش بتتحسب اختصار');
+n += 4;
 
 // ---------- ٥) تنظيف النص: ممنوع تعليمات "غيّر السطر" ----------
 const dirty = 'السبب: قوس ناقص\nغيّر السطر 12 إلى color:red;\n@@ -1,3 +1,3 @@\n--- a/style.css\nده الملف كامل تحت';

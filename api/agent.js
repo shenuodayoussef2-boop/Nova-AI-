@@ -2676,6 +2676,25 @@ function codeTruncated(f, problem) {
   if (depth > 0 && !/(\}|;)\s*$/.test(last)) return true;
   return false;
 }
+// الملف رجع أقصر من اللي المستخدم بعته؟ يعني الموديل اختصر أجزاء — ده أخطر من الخطأ
+function codeInputStats(text) {
+  const t = String(text || '');
+  const ex = codeExtract(t);
+  const biggest = ex.files.slice().sort((a, b) => String(b.code).length - String(a.code).length)[0];
+  const src = biggest ? String(biggest.code) : (/<[a-z][\s\S]*>/i.test(t) ? t : '');
+  const lines = src.split('\n').filter(l => l.trim()).length;
+  const tags = (src.match(/<(section|div|li|p|article|header|footer|form|table|tr|h[1-6])\b/gi) || []).length;
+  return { lines: lines, tags: tags, chars: src.length };
+}
+function codeShrunk(stats, file) {
+  if (!stats || !file) return false;
+  const code = String(file.code || '');
+  const lines = code.split('\n').filter(l => l.trim()).length;
+  if (stats.lines >= 25 && lines < Math.floor(stats.lines * 0.7)) return true;
+  const tags = (code.match(/<(section|div|li|p|article|header|footer|form|table|tr|h[1-6])\b/gi) || []).length;
+  if (stats.tags >= 6 && tags < Math.floor(stats.tags * 0.7)) return true;
+  return false;
+}
 function codeStripEdges(txt) {
   let t = String(txt || '');
   t = t.replace(/^\s*```[^\n]*\n?/, '');
@@ -2807,14 +2826,20 @@ async function codeFixAnswer(opts) {
   let provider = res.model;
   let parsed = codeExtract(res.content);
   let answer = res.content;
+  const inStats = codeInputStats(text);
+  let shrunkFlag = false;
   for (let round = 0; round < 3; round++) {
     const st = codeAssess(parsed.files);
-    if (st.done) break;
-    const trunc = st.kind !== 'missing' && codeTruncated(parsed.files[parsed.files.length - 1], st.problem);
-    const mode = trunc ? 'continue' : st.kind;
+    const short = codeShrunk(inStats, parsed.files[parsed.files.length - 1]);
+    if (st.done && !short) break;
+    if (st.done && short && round > 0) { shrunkFlag = true; break; }
+    const trunc = !short && st.kind !== 'missing' && codeTruncated(parsed.files[parsed.files.length - 1], st.problem);
+    const mode = short ? 'rebuild' : (trunc ? 'continue' : st.kind);
     let ask;
     if (mode === 'continue') {
       ask = '';
+    } else if (mode === 'rebuild') {
+      ask = 'الملف اللي رجّعته ناقص: الملف الأصلي فيه ' + inStats.lines + ' سطر وعندك ' + String((parsed.files[parsed.files.length - 1] || {}).code || '').split('\n').filter(l => l.trim()).length + ' سطر، فناقص أجزاء كاملة. رجّع الملف كامل بكل أجزائه (كل الأقسام والدوال والستايل) مصحّح، من أول سطر لآخر سطر، من غير أي اختصار.';
     } else if (st.kind === 'missing') {
       ask = 'مفيش ملف كامل في ردك. رجّع السبب في سطر واحد وبعده الملف كامل في كود بلوك واحد بالشكل ```لغة:اسم-الملف.';
     } else {
@@ -2862,6 +2887,7 @@ async function codeFixAnswer(opts) {
     const payload = { name: f.name, lang: codeLangOf(f.lang) || codeLangOf(f.name) || 'txt', code: f.code };
     const chk = codeCheck(payload.lang, payload.code);
     if (!chk.ok) payload.warn = chk.problem;
+    if (codeShrunk(inStats, f)) payload.warn = 'الملف ده أقصر من اللي بعتّه — راجعه قبل ما تستخدمه';
     body += '\n\n```yovia-code\n' + JSON.stringify(payload) + '\n```';
   });
   let head = cause;
@@ -3263,4 +3289,4 @@ module.exports = async function handler(req, res) {
 };
 
 // للاختبارات المحلية بس (test/guards.test.js)
-module.exports.__test = { codeWantsFix: codeWantsFix, codeExtract: codeExtract, codeCheck: codeCheck, codeAssess: codeAssess, codeTruncated: codeTruncated, codeFixAnswer: codeFixAnswer, codeCleanProse: codeCleanProse, codeDefaultName: codeDefaultName, runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
+module.exports.__test = { codeWantsFix: codeWantsFix, codeExtract: codeExtract, codeCheck: codeCheck, codeAssess: codeAssess, codeTruncated: codeTruncated, codeShrunk: codeShrunk, codeInputStats: codeInputStats, codeFixAnswer: codeFixAnswer, codeCleanProse: codeCleanProse, codeDefaultName: codeDefaultName, runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
