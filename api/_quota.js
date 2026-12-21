@@ -212,7 +212,7 @@ async function getPlanLimit(userId, userAuth) {
   const source = unlimited ? 'code-map-unlimited' : (fromMap ? 'code-map' : 'fallback');
   return {
     plan: String(plan).toUpperCase(), lim: lim, source: source, period: period, unlimited: unlimited,
-    plan_source: planSource, expires_at: expiresAt,
+    plan_source: planSource, expires_at: vipRow ? null : expiresAt,
     table_says: (isFinite(fromTable) && fromTable > 0) ? fromTable : null,
     read_status: { profiles: prof.status, plans: pl.status, subscriptions: sub.status }
   };
