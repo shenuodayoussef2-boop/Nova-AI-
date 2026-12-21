@@ -362,6 +362,8 @@ function featureFor(plan) {
   const p = String(plan || 'FREE').toUpperCase();
   return PLAN_FEATURES[p] || PLAN_FEATURES.FREE;
 }
+// ذاكرة يوفيا ميزة مدفوعة: مصدر واحد للحقيقة هو PLAN_FEATURES (PRO و ULTRA بس)
+function memoryAllowed(plan) { return featureFor(plan).memory === true; }
 // حدود عدد المواقع لكل باقة. null = بلا حد.
 const SITE_LIMITS = { FREE: 0, GO: 3, PRO: 10, ULTRA: null };
 // رسالة الترقية: جملة واحدة تطلع للمستخدم زي ما هي (مش تعليمات للموديل،
@@ -745,6 +747,6 @@ module.exports = { checkQuota, peekQuota, refundQuota, ensureFormHonestNote, gat
   // مواقع المستخدمين
   // المهام المجدولة
   siteQualityProblems,
-  PLAN_FEATURES, featureFor, upgradeNote, siteLimitForPlan,
+  PLAN_FEATURES, featureFor, upgradeNote, memoryAllowed, siteLimitForPlan,
   JOB_KEY, jobId, parseJob, listJobs, saveJob, deleteJob, nextRunFor, dueJobs, cairoNowParts,
   SITE_LIMITS, siteLimitFor, isCompletePage, parseSiteRow, listSites, getSite, writeSite, deleteSite, siteUrl, findSite, planFor, publishNew, prepareSiteHtml, publicSitePage };
