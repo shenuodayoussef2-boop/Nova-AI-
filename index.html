@@ -483,7 +483,13 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
 .auth-logo{display:flex;justify-content:center;margin-bottom:14px}
 .auth-logo svg{width:52px;height:52px}
 .auth-card h2{font-size:1.25em;text-align:center;font-weight:600}
-.auth-card .auth-sub{text-align:center;color:var(--text-dim);font-size:.9em;margin:4px 0 20px}
+.auth-card .auth-sub{text-align:center;color:var(--text-dim);font-size:.9em;margin:4px 0 20px
+.auth-social{display:flex;flex-direction:column;gap:10px;margin-bottom:4px}
+.auth-social-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:11px 14px;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-md);color:var(--text);font-size:.92em;font-weight:600;cursor:pointer;font-family:inherit;transition:background .15s,border-color .15s}
+.auth-social-btn:hover{background:var(--surface-1);border-color:var(--brand-b)}
+.auth-social-btn svg{width:18px;height:18px;flex:0 0 auto}
+.auth-or{display:flex;align-items:center;gap:10px;margin:14px 0 2px;color:var(--text-dim);font-size:.8em}
+.auth-or::before,.auth-or::after{content:'';flex:1;height:1px;background:var(--border-strong)}
 .auth-field{margin-bottom:12px}
 .auth-field label{display:block;font-size:.82em;color:var(--text-dim);margin-bottom:5px}
 .auth-field input{width:100%;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:var(--r-md);padding:11px 14px;outline:none;transition:border-color .2s}
@@ -540,6 +546,17 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
     <h2 id="authTitle">أهلاً بيك في Yovia 👋</h2>
     <p class="auth-sub" id="authSubtitle">سجّل دخولك وكمّل محادثاتك</p>
     <div class="auth-msg" id="authMessage"></div>
+    <div class="auth-social">
+   <button type="button" class="auth-social-btn" id="authGoogle">
+  <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9 3.6l6.7-6.7C35.6 2.6 30.2 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.8 6.1C12.3 13.2 17.6 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-2.8-.4-4.1H24v9.3h12.5c-.3 2.1-1.6 5.2-4.7 7.3l7.6 5.9c4.5-4.2 6.7-10.3 6.7-18.4z"/><path fill="#FBBC05" d="M10.4 28.7c-.5-1.5-.8-3-.8-4.7s.3-3.2.8-4.7l-7.8-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.8-6.1z"/><path fill="#34A853" d="M24 48c6.2 0 11.5-2 15.4-5.6l-7.6-5.9c-2.1 1.4-4.8 2.4-7.8 2.4-6.4 0-11.7-3.7-13.6-9.1l-7.8 6.1C6.5 42.6 14.6 48 24 48z"/></svg>
+المتابعة بحساب جوجل
+ </button>
+ <button type="button" class="auth-social-btn" id="authFacebook">
+<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1877F2" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.6 4.5-4.6 1.3 0 2.6.2 2.6.2v2.9h-1.5c-1.4 0-1.9.9-1.9 1.8V12h3.2l-.5 3.5h-2.7v8.4A12 12 0 0 0 24 12z"/></svg>
+المتابعة بحساب فيسبوك
+</button>
+<div class="auth-or">أو</div>
+</div>
     <form id="authForm" novalidate>
       <div id="authStepMain">
         <div class="auth-field" id="authNameField" style="display:none"><label for="authName">الاسم</label><input type="text" id="authName" autocomplete="name" placeholder="اسمك"></div>
@@ -4007,6 +4024,20 @@ function setGuestUI(){
   // الضيف مش واخد رصيد حد تاني: قفل الحد بتاع الحساب اللي خرج مينفعش يفضل شغال عليه
   try{ hideQuotaLock(); }catch(e){}
 }
+async function authSocial(provider){
+try{
+authMsg('');
+const c=getSupabaseClient();
+try{await c.auth.signOut({scope:'local'});}catch(e){}
+const {error}=await c.auth.signInWithOAuth({
+provider:provider,
+options:{redirectTo:window.location.origin+'/'}
+});
+if(error)authMsg(authError(error));
+}catch(e){authMsg('مش قادر أسجّل دخول دلوقتي، جرّب تاني.');}
+}
+AU('authGoogle').addEventListener('click',function(){authSocial('google');});
+AU('authFacebook').addEventListener('click',function(){authSocial('facebook');});
 function hideNudge(sticky){
   const g=AU('loginNudge');if(g)g.classList.remove('show');
   if(sticky)try{localStorage.setItem('yovia_nudge_hide','1');}catch(e){}
