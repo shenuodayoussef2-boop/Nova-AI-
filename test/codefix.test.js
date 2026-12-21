@@ -3,7 +3,7 @@
 // الملف المقطوع أو الغلط قبل ما يوصل للمستخدم؟ ولو الرد مفيهوش ملف كامل؟
 const assert = require('assert');
 const T = require('../api/agent').__test;
-const { codeWantsFix, codeExtract, codeCheck, codeAssess, codeCleanProse, codeDefaultName } = T;
+const { codeWantsFix, codeExtract, codeCheck, codeAssess, codeTruncated, codeCleanProse, codeDefaultName } = T;
 let n = 0;
 
 // ---------- ١) كشف نية إصلاح الكود ----------
@@ -117,6 +117,18 @@ assert.strictEqual(codeAssess([{ lang: 'css', name: 'a.css', code: '.a{color:red
 assert.strictEqual(codeAssess([{ lang: 'css', name: 'a.css', code: '.a{color:red', closed: true }]).kind, 'repair');
 assert.strictEqual(codeAssess([{ lang: 'css', name: 'a.css', code: '.a{color:red}', closed: true }]).done, true);
 n += 4;
+
+// ---------- ٤ب) القطع بيتكمّل، والغلط جوه الملف بيترجع للموديل ----------
+// الملف اللي اتقطع لازم يتكمّل مش يتولّد من الأول
+assert.strictEqual(codeTruncated({ lang: 'html', code: '<!DOCTYPE html><html><body><div><p>x</p>' }, 'وسم <div> مفتوح ومتقفلش'), true, 'HTML من غير </html> = اتقطع');
+assert.strictEqual(codeTruncated({ lang: 'html', code: '<!DOCTYPE html><html><body><div>x</div></body></html>' }, ''), false, 'HTML كامل');
+// قوس ناقص جوه ملف باقي الملف موجود: ده غلط بيتصلّح، مش قطع
+assert.strictEqual(codeTruncated({ lang: 'css', code: '.a{color:red;\n}\n.b{color:blue}' }, 'قوس { مفتوح'), false, 'CSS فيه غلط جوه');
+assert.strictEqual(codeTruncated({ lang: 'css', code: '.a{color:red;\n.b{color:blue' }, 'قوس { مفتوح'), true, 'CSS اتقطع في الآخر');
+assert.strictEqual(codeTruncated({ lang: 'js', code: 'function f(){\n  return 1' }, 'خطأ في JavaScript'), true, 'JS اتقطع');
+assert.strictEqual(codeTruncated({ lang: 'js', code: 'function f(){\n  return 1;\n}' }, 'خطأ في JavaScript'), false, 'JS كامل');
+assert.strictEqual(codeTruncated({ lang: 'js', code: 'const a = 1;' }, "Unexpected end of input"), true, 'رسالة القطع من الموديل');
+n += 7;
 
 // ---------- ٥) تنظيف النص: ممنوع تعليمات "غيّر السطر" ----------
 const dirty = 'السبب: قوس ناقص\nغيّر السطر 12 إلى color:red;\n@@ -1,3 +1,3 @@\n--- a/style.css\nده الملف كامل تحت';

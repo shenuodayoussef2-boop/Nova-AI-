@@ -2656,6 +2656,26 @@ function codeAssess(files) {
   }
   return { done: true, kind: 'ok', problem: '' };
 }
+// الملف اتقطع من الآخر ولا فيه غلط جوه؟ القطع بيتكمّل، والغلط بيترجع للموديل تاني
+function codeTruncated(f, problem) {
+  const code = String((f && f.code) || '');
+  const L = codeLangOf(f && f.lang);
+  const lines = code.trim().split('\n').filter(l => l.trim());
+  const last = lines.length ? lines[lines.length - 1].trim() : '';
+  if (/Unexpected end of input|Unterminated|unexpected end/i.test(String(problem || ''))) return true;
+  if (L === 'html' || L === 'svg' || L === 'xml') return !/<\/(html|svg|xml)>\s*$/i.test(code.trim());
+  let depth = 0, str = '', esc = false;
+  for (let i = 0; i < code.length; i++) {
+    const ch = code[i];
+    if (str) { if (esc) { esc = false; continue; } if (ch === '\\') { esc = true; continue; } if (ch === str) str = ''; continue; }
+    if (ch === '"' || ch === "'" || ch === '`') { str = ch; continue; }
+    if (ch === '{') depth++;
+    else if (ch === '}') depth--;
+  }
+  if (str) return true;
+  if (depth > 0 && !/(\}|;)\s*$/.test(last)) return true;
+  return false;
+}
 function codeStripEdges(txt) {
   let t = String(txt || '');
   t = t.replace(/^\s*```[^\n]*\n?/, '');
@@ -2773,31 +2793,38 @@ async function codeFixAnswer(opts) {
   const older = history.filter(m => m && m.role === 'user' && m.content && String(m.content) !== text).slice(-2);
   older.forEach(m => messages.push({ role: 'user', content: 'رسالة أقدم في نفس المحادثة:\n' + String(m.content).slice(0, 6000) }));
   messages.push({ role: 'user', content: text });
-  let res = await codeLLM(messages, 4200, images);
+  let res = await codeLLM(messages, 6000, images);
   if (!res) return { ok: false, reply: 'الخدمة مشغولة دلوقتي. ابعت الكود تاني بعد لحظة وأنا أصلحه على طول.' };
   let provider = res.model;
   let parsed = codeExtract(res.content);
   let answer = res.content;
-  for (let round = 0; round < 2; round++) {
+  for (let round = 0; round < 3; round++) {
     const st = codeAssess(parsed.files);
     if (st.done) break;
+    const trunc = st.kind !== 'missing' && codeTruncated(parsed.files[parsed.files.length - 1], st.problem);
+    const mode = trunc ? 'continue' : st.kind;
     let ask;
-    if (st.kind === 'continue') {
+    if (mode === 'continue') {
       ask = 'الملف اللي كتبته اتقطع في الآخر. كمّله من آخر سطر وقفت عنده بالظبط، واكتب التكملة بس: من غير أي كلام ومن غير ``` في الأول، وكمل لآخر الملف.';
     } else if (st.kind === 'missing') {
       ask = 'مفيش ملف كامل في ردك. رجّع السبب في سطر واحد وبعده الملف كامل في كود بلوك واحد بالشكل ```لغة:اسم-الملف.';
     } else {
       ask = 'الملف اللي رجّعته فيه المشكلة دي: ' + st.problem + '. رجّع الملف كامل مصحّح من أول سطر لآخر سطر، كود بس من غير أي كلام قبله أو بعده.';
     }
-    const follow = await codeLLM(messages.concat([{ role: 'assistant', content: answer.slice(-6000) }, { role: 'user', content: ask }]), 4200, null);
+    const follow = await codeLLM(messages.concat([{ role: 'assistant', content: answer.slice(-6000) }, { role: 'user', content: ask }]), 6000, null);
     if (!follow) break;
     provider = follow.model || provider;
-    if (st.kind === 'continue') {
-      const add = codeStripEdges(follow.content);
+    if (mode === 'continue') {
+      let add = codeStripEdges(follow.content);
       if (!add) break;
       const files = parsed.files.slice();
       const last = files[files.length - 1];
-      last.code = String(last.code).replace(/\s+$/, '') + '\n' + add;
+      // لو الموديل كرر آخر سطر قبل ما يكمّل، بنشيل التكرار
+      const prev = String(last.code).replace(/\s+$/, '');
+      const prevLast = (prev.split('\n').filter(l => l.trim()).pop() || '').trim();
+      const addFirst = (add.split('\n').filter(l => l.trim())[0] || '').trim();
+      if (prevLast && addFirst && prevLast === addFirst) add = add.split('\n').slice(1).join('\n');
+      last.code = prev + '\n' + add;
       last.closed = true;
       parsed = { prose: parsed.prose, files: files };
       answer = parsed.prose + '\n' + files.map(f => '```' + (f.lang || '') + ':' + f.name + '\n' + f.code + '\n```').join('\n');
@@ -3219,4 +3246,4 @@ module.exports = async function handler(req, res) {
 };
 
 // للاختبارات المحلية بس (test/guards.test.js)
-module.exports.__test = { codeWantsFix: codeWantsFix, codeExtract: codeExtract, codeCheck: codeCheck, codeAssess: codeAssess, codeFixAnswer: codeFixAnswer, codeCleanProse: codeCleanProse, codeDefaultName: codeDefaultName, runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
+module.exports.__test = { codeWantsFix: codeWantsFix, codeExtract: codeExtract, codeCheck: codeCheck, codeAssess: codeAssess, codeTruncated: codeTruncated, codeFixAnswer: codeFixAnswer, codeCleanProse: codeCleanProse, codeDefaultName: codeDefaultName, runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
