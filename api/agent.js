@@ -14,9 +14,9 @@ const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 // سلسلة موديلات احتياطية: لو واحد وصل لحده (429) بنجرب اللي بعده. كل موديل له حصته المنفصلة على Groq المجاني.
 // الموديلات دي متأكدين منها بنداء حقيقي (probe): التلاتة بيرجعوا 200 على حساب Groq ده.
 // سلسلة أطول = حد أوسع للتوكنز في الدقيقة قبل ما نروح للمزوّد الاحتياطي.
-// آخر موديل في السلسلة بيشتغل لما الموديلات الكبيرة توصل حد التوكنز: لاما ٨ مليار ليه
-// حد دقيقة أعلى بكتير على الطبقة المجانية، فالمستخدم بياخد رد بدل "الخدمة مشغولة".
-const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant']));
+// ملاحظة (٢٣ ديسمبر): llama-3.1-8b-instant مش متاح على حساب Groq بتاع يوفيا (404)،
+// فشيلناه من السلسلة — وجوده في الآخر كان بيحوّل فشل الموديلات كلها لخطأ 500.
+const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']));
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 // ---- نافذة المسابقة (قرار يوسف، ٢٣ ديسمبر ٦:٣٠ م) ----
@@ -3628,7 +3628,9 @@ module.exports = async function handler(req, res) {
     return res.status(200).json(out);
   } catch (e) {
     console.error('agent error', e && e.message);
-    const busy = e && e.status === 429;
+    // 404 من Groq معناها موديل مش متاح على الحساب، مش خطأ في الطلب: بنقول للمستخدم
+    // إن الخدمة مشغولة بدل "حصلت مشكلة".
+    const busy = e && (e.status === 429 || e.status === 404);
     await logServerError('api/agent', (busy ? '429 ضغط عالي: ' : '') + (e && e.message));
     return res.status(busy ? 429 : 500).json({ error: busy ? 'الخدمة مشغولة دلوقتي. جرّب تبعت الرسالة تاني بعد لحظات.' : 'حصلت مشكلة، جرب تاني.' });
   }
