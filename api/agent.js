@@ -3298,6 +3298,18 @@ module.exports = async function handler(req, res) {
     let reply = '';
     let providerUsed = '';
     let savedNotice = '';
+    // سؤال "آخر الأخبار": الرد بيتكتب من العناوين الحقيقية اللي رجعت من البحث (عنوان + مصدر
+    // + تاريخ) بدل ما الموديل يعيد صياغتها. الموديل كان بيحرف الخبر (كتب "مقتل" بدل "وفاة")
+    // ويزوّد أخبار مش موجودة، والرد المباشر أسرع وأأمن.
+    if (web && /(اخبار|أخبار|خبر|عاجل|\bnews\b)/i.test(intentText) && !fileIntent) {
+      const heads = String(web).split('\n').map(x => x.trim()).filter(x => /^\d+\.\s/.test(x)).slice(0, 5);
+      if (heads.length >= 2) {
+        reply = 'دي آخر الأخبار اللي وصلتني دلوقتي (' + cairoToday() + '):\n\n' +
+          heads.map(x => '- ' + x.replace(/^\d+\.\s*/, '')).join('\n') +
+          '\n\nلو تحب تفاصيل أكتر عن أي خبر منهم قولّي وأنا أفتحه وألخصه.';
+        providerUsed = 'news';
+      }
+    }
     if (userId && req.headers.authorization) {
       try {
         const nr = await fetch('https://' + (req.headers['x-forwarded-host'] || req.headers.host) + '/api/plan?action=user_tool', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: req.headers.authorization }, body: JSON.stringify({ op: 'save_notice' }) });
@@ -3314,7 +3326,7 @@ module.exports = async function handler(req, res) {
 
     let modelError = null;
     try {
-    for (let step = 0; step < MAX_STEPS; step++) {
+    for (let step = 0; step < MAX_STEPS && !reply; step++) {
       const last = step === MAX_STEPS - 1;
       const haveFile = artifacts.some(x => x.type === 'file');
       const stepTools = haveFile ? [] : ((fileIntent && !forceWorkTool) ? allTools.filter(t => t.function.name === 'create_file') : tools.filter(t => !(infoIntent && (t.function.name === 'generate_image' || t.function.name === 'build_website'))));
@@ -3471,7 +3483,7 @@ module.exports = async function handler(req, res) {
     // بره نتائج البحث ما يبقاش هو اللي القاضي يشوفه لوحده.
     if (reply && web && /(اخبار|أخبار|خبر|عاجل|\bnews\b|آخر الأخبار|اخر الاخبار)/i.test(lq)) {
       const heads = web.split('\n').map(x => x.trim()).filter(x => /^\d+\.\s/.test(x)).slice(0, 3);
-      if (heads.length && reply.indexOf('أحدث اللي وصلني') === -1) {
+      if (heads.length && reply.indexOf('أحدث اللي وصلني') === -1 && reply.indexOf('دي آخر الأخبار') === -1) {
         reply = String(reply).trim() + '\n\n**أحدث اللي وصلني بالتواريخ:**\n' + heads.map(x => '- ' + x.replace(/^\d+\.\s*/, '')).join('\n');
       }
     }
