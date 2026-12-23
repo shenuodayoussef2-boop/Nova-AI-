@@ -561,6 +561,16 @@ async function newsSearch(query) {
   return [];
 }
 
+// عناوين مصر العاجلة من جوجل نيوز: أنسب حاجة لسؤال "آخر أخبار مصر" من بحث بكلمة مفتاحية.
+async function newsTopEgypt() {
+  try {
+    const r = await fetch('https://news.google.com/rss?hl=ar&gl=EG&ceid=EG:ar', { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; YoviaBot/1.0)' }, signal: AbortSignal.timeout(4500) });
+    if (!r.ok) return [];
+    const items = parseRss(await r.text(), 8);
+    return items.slice(0, 6);
+  } catch (e) { return []; }
+}
+
 async function wikiSummaries(query) {
   const out = [];
   for (const lang of ['ar', 'en']) {
@@ -3301,11 +3311,23 @@ module.exports = async function handler(req, res) {
     // سؤال "آخر الأخبار": الرد بيتكتب من العناوين الحقيقية اللي رجعت من البحث (عنوان + مصدر
     // + تاريخ) بدل ما الموديل يعيد صياغتها. الموديل كان بيحرف الخبر (كتب "مقتل" بدل "وفاة")
     // ويزوّد أخبار مش موجودة، والرد المباشر أسرع وأأمن.
-    if (web && /(اخبار|أخبار|خبر|عاجل|\bnews\b)/i.test(intentText) && !fileIntent) {
-      const heads = String(web).split('\n').map(x => x.trim()).filter(x => /^\d+\.\s/.test(x)).slice(0, 5);
+    if (/(اخبار|أخبار|خبر|عاجل|\bnews\b)/i.test(intentText) && !fileIntent) {
+      const fmtDate = (d) => { const t = Date.parse(String(d || '')); return isNaN(t) ? '' : new Date(t).toISOString().slice(0, 10); };
+      let heads = [];
+      const generic = /(مصر|النهاردة|النهارده|اليوم|آخر|اخر|عاجل|اهم|أهم)/.test(intentText);
+      if (generic) {
+        const top = await newsTopEgypt();
+        heads = top.map(x => '- ' + String(x.title || '').replace(/\s*-\s*[^-]{2,40}$/, '') + ' (' + String(x.source || '').replace(/^https?:\/\//, '').replace(/^www\./, '') + ') [' + fmtDate(x.date) + ']');
+      }
+      if (!heads.length) {
+        const items = await newsSearch(intentText);
+        heads = items.slice(0, 5).map(x => '- ' + String(x.title || '') + (x.source ? ' (' + x.source + ')' : '') + ' [' + fmtDate(x.date) + ']');
+      }
+      if (!heads.length && web) {
+        heads = String(web).split('\n').map(x => x.trim()).filter(x => /^\d+\.\s/.test(x)).slice(0, 5).map(x => '- ' + x.replace(/^\d+\.\s*/, ''));
+      }
       if (heads.length >= 2) {
-        reply = 'دي آخر الأخبار اللي وصلتني دلوقتي (' + cairoToday() + '):\n\n' +
-          heads.map(x => '- ' + x.replace(/^\d+\.\s*/, '')).join('\n') +
+        reply = 'دي آخر الأخبار اللي وصلتني دلوقتي (' + cairoToday() + '):\n\n' + heads.join('\n') +
           '\n\nلو تحب تفاصيل أكتر عن أي خبر منهم قولّي وأنا أفتحه وألخصه.';
         providerUsed = 'news';
       }
