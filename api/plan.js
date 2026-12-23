@@ -494,23 +494,14 @@ async function handleTelegram(req, res) {
     if (/^\/start(\s|$)/i.test(text)) {
       await tgApi('sendMessage', {
         chat_id: chatId,
-        text: 'أهلاً بيك 👋\nأنا يوفيا. ابعتلي أي سؤال بالكتابة أو برسالة صوتية وأنا أرد عليك (وكمان أرد عليك بالصوت 🎙️).\n'
-          + 'ولو عندك طلب باقة، هيوصلك هنا وتوافق أو ترفض من الأزرار اللي تحت الرسالة.\n'
+        text: 'أهلاً بيك 👋\nده بوت Yovia للتفعيل. أي طلب باقة بيوصلك هنا، وتوافق أو ترفض من الأزرار اللي تحت الرسالة.\n'
           + 'رقم الشات بتاعك: ' + chatId
       });
-    } else {
-      // يوفيا نفسها بترد هنا: فويس أو نص (api/_voice.js). لو حصل أي عطل بيرجع للنص القديم.
-      let handled = false;
-      try {
-        const out = await require('./_voice').handleMessage(msg);
-        handled = !!(out && out.handled);
-      } catch (e) { handled = false; }
-      if (!handled && text) {
-        await tgApi('sendMessage', {
-          chat_id: chatId,
-          text: 'لو عايز توافق أو ترفض طلب، استخدم الأزرار اللي تحت رسالة الطلب نفسها.'
-        });
-      }
+    } else if (text) {
+      await tgApi('sendMessage', {
+        chat_id: chatId,
+        text: 'لو عايز توافق أو ترفض طلب، استخدم الأزرار اللي تحت رسالة الطلب نفسها.'
+      });
     }
     return res.status(200).json({ ok: true });
   }
@@ -594,20 +585,6 @@ async function handleTgCheck(req, res) {
 
 
 // تشخيص تليجرام (أدمن فقط): يبعت رسالة تجربة واحدة ويقول الشات اللي اتبعتت عليه
-// فحص صوت البوت على النشر الحقيقي: بيرجّع مصدر الصوت (جيميني/جوجل) وسبب فشل جيميني لو فشل
-async function handleVoiceProbe(req, res) {
-  if (!adminLimited(req, res)) return;
-  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
-  try {
-    const v = require('./_voice');
-    const text = String((req.query && req.query.text) || 'أهلاً بيك، أنا يوفيا، مساعدك الذكي على تليجرام.');
-    const r = await v.preview(text.slice(0, 300));
-    return res.status(200).json({ ok: true, probe: r, voice_env: { model: process.env.GEMINI_TTS_MODEL || null, voice: process.env.GEMINI_TTS_VOICE || null, has_key: !!process.env.GEMINI_API_KEY } });
-  } catch (e) {
-    return res.status(200).json({ ok: false, error: String((e && e.message) || e) });
-  }
-}
-
 async function handleTgProbe(req, res) {
   if (!adminLimited(req, res)) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
@@ -1611,6 +1588,23 @@ module.exports = async function handler(req, res) {
   try {
     // بوت الأمن الأخلاقي: بوت تليجرام مستقل بنفس الملف، عشان حد الدوال المجاني (12) ما يتعداش
     if (req.query && req.query.__hack === '1') return await handleHackBot(req, res);
+    if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
+
+    // رسائل تليجرام: من غير السر الصح نقفل على طول قبل ما نلمس أي حاجة
+    if (req.method === 'POST' && req.body && req.body.update_id !== undefined) {
+      if (!TG_SECRET || req.headers['x-telegram-bot-api-secret-token'] !== TG_SECRET) {
+        return res.status(401).json({ error: 'unauthorized' });
+      }
+      return await handleTelegram(req, res);
+    }
+
+    // setup وtgcheck محميين بالسر: لازم ?secret= في اللينك
+    if (req.method === 'GET' && req.query && (req.query.action === 'setup' || req.query.action === 'tgcheck')) {
+      if (!setupAuthorized(req)) return res.status(401).send('غير مصرّح');
+      if (req.query.action === 'setup') return await handleSetup(req, res);
+      return await handleTgCheck(req, res);
+    }
+
     // لوحة الأدمن: محمية بباسوردها، ومبتلمسش باقي المسارات
     // حدود الرسائل لكل باقة/فترة: مصدر واحد بتقراه الكروت في الصفحة والعدّاد على السيرفر
     if (req.method === 'GET' && req.query && req.query.action === 'limits') {
@@ -1630,7 +1624,6 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'tg_probe') return await handleTgProbe(req, res);
-    if (req.method === 'GET' && req.query && req.query.action === 'voice_probe') return await handleVoiceProbe(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'tg_resend') return await handleTgResend(req, res);
 
     // صفحة الموقع العامة: /s/<slug> بتتحول هنا — من غير تسجيل دخول، وبترجع HTML بس.
