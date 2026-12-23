@@ -492,6 +492,14 @@ const FEEDBACK_TOOLS = [
   { type: 'function', function: { name: 'file_feedback', description: "Send a feedback note to the Yovia team for the signed-in user. Call it ONLY after the user agreed in this conversation to you sending it (they said yes, تمام, ابعت). Never call it without their yes. text: a clean short summary of the problem or suggestion in the user's own words, 1 to 3 lines, not a chat transcript.", parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } } }
 ];
 
+// كتالوج كل الأدوات بالاسم. بيستخدمه groq: لو الموديل نادى أداة مش متعرضة له
+// (Groq بيرفض النداء كله بـ 400 "not in request.tools") بنعرضها له ونعيد بدل ما
+// الطلب يفشل للمستخدم. الأدوات اللي الباقة بتمنعها بتترفض جوه runTool نفسها.
+const ALL_TOOL_DEFS = {};
+[TOOLS, MEMORY_TOOLS, WORK_TOOLS, LEADS_TOOLS, REPORT_TOOLS, FEEDBACK_TOOLS, SITE_PUB_TOOLS, SCHEDULE_TOOLS, SITE_TOOLS, OWNER_TOOLS, DRAFT_TOOLS].forEach(list => {
+  (list || []).forEach(t => { if (t && t.function && t.function.name) ALL_TOOL_DEFS[t.function.name] = t; });
+});
+
 function isPrivateHost(h) {
   h = String(h || '').toLowerCase();
   return !h || h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') ||
@@ -600,6 +608,10 @@ function cairoToday() {
 }
 const RE_IDENTITY = /(مين|من)\s*(انت|إنت|أنت|صنعك|عملك|طورك|مطورك|مؤسسك|اسسك|أسسك)|انت\s*مين|اسمك|who are you|who made you|who created you|what are you/i;
 const RE_BUILD = /(pdf|docx?|xlsx?|word|excel|وورد|اكسل|إكسل|ملف|تقرير|سيرة ذاتية|ارسم|صورة|صوره|صمم|ابني|اعمل\s*(لي|لى)?\s*(موقع|صفحة|تطبيق|لعبة)|موقع|صفحة هبوط|تطبيق|website|landing page|generate image|draw)/i;
+// طلب صورة بأي صياغة (عربي أو إنجليزي). قبل كده كان الاعتماد على RE_BUILD، وطلب زي
+// "make me an image of a red car" ما كانش بيطابقه، فأداة الصور ما كانتش بتتعرض للموديل،
+// الموديل كان بيناديها برضه، وGroq كان بيرفض النداء كله (٥٠٠ للمستخدم).
+const RE_IMAGE = /(صور|ارسم|رسم|لوجو|إنفوجرافيك|انفوجرافيك|بوستر|\bimage\b|\bpicture\b|\bphoto\b|\billustration\b|\bdrawing?\b|\bdraw\b|\blogo\b|\bposter\b|\bwallpaper\b|\bthumbnail\b|\bavatar\b|\bicon\b)/i;
 function wantsBuild(q) { return RE_BUILD.test(q); }
 
 // مكتبة صور حقيقية جاهزة (Unsplash، ترخيص بيسمح بالاستخدام التجاري بدون مفتاح).
@@ -1571,6 +1583,24 @@ async function groq(messages, allowTools, tools, maxTokens, forceTool, images) {
         // الموديل عنيد: بنشيل تاريخ الأدوات ونعيد نفس الموديل بدل ما الطلب كله يفشل
         workMessages = flattenToolHistory(workMessages);
         lastErr = new Error('tool_choice ignored by ' + model); lastErr.status = 502;
+        continue;
+      }
+      if (r.status === 400 && /tool call validation|not in request\.tools|which was not in/i.test(errMsg)) {
+        // الموديل نادى أداة مش متعرضة له. قبل كده كان الطلب كله بيقع (٥٠٠ للمستخدم).
+        const want = (errMsg.match(/call tool '([^']+)'/i) || [])[1] || '';
+        const def = want ? ALL_TOOL_DEFS[want] : null;
+        const offered = (tools || []).some(t => t && t.function && t.function.name === want);
+        if (def && !offered && allowTools && attempt === 0) {
+          // بنعرض الأداة اللي طلبها ونعيد نفس الموديل
+          tools = (tools || []).concat([def]);
+          lastErr = new Error('tool offered after validation: ' + want); lastErr.status = 502;
+          continue;
+        }
+        // أداة مجهولة: بنشيل الأدوات خالص عشان يرد نص عادي بدل خطأ
+        tools = [];
+        allowTools = false;
+        workMessages = flattenToolHistory(workMessages);
+        lastErr = new Error('tool call dropped: ' + String(want || errMsg).slice(0, 120)); lastErr.status = 502;
         continue;
       }
       const err = new Error((errMsg || 'groq failed') + ' [' + model + ']');
@@ -3131,8 +3161,12 @@ module.exports = async function handler(req, res) {
     // أدوات الذاكرة وملف الشغل متاحة في كل رسالة للمستخدم المسجل، عشان أي معلومة عن شغله تتسجل فورًا
     const alwaysTools = userId ? memToolsOn.concat(memoryOn ? WORK_TOOLS : []).concat(DRAFT_TOOLS).concat(FEEDBACK_TOOLS).concat(SITE_PUB_TOOLS).concat(SCHEDULE_TOOLS) : [];
     const coreTools = toolIntent ? allTools : (web ? [] : allTools.filter(t => t.function.name === 'web_search' || t.function.name === 'calculate'));
+    // طلب صورة: أداة الصور بتتعرض مهما كانت صياغة الطلب، عربي أو إنجليزي.
+    // toolIntent لوحده بياخد كل الأدوات، فبنضيف أداة الصور بس لما يكون مقفول (أرخص في التوكنز).
+    const imageIntent = RE_IMAGE.test(intentText);
+    const imageTools = (imageIntent && !toolIntent) ? TOOLS.filter(t => t.function.name === 'generate_image') : [];
     const seenNames = {};
-    const baseTools = coreTools.concat(alwaysTools).filter(t => (seenNames[t.function.name] ? false : (seenNames[t.function.name] = 1)));
+    const baseTools = coreTools.concat(imageTools, alwaysTools).filter(t => (seenNames[t.function.name] ? false : (seenNames[t.function.name] = 1)));
     const tools = (siteIntent ? SITE_TOOLS : []).concat(ownerIntent ? OWNER_TOOLS : []).concat(baseTools);
     // طلبات العملاء المحتملين والتقرير الأسبوعي بيبنوا الملف بنفسهم، فمنسيبش create_file ياخد الدور
     const fileIntent = wantsFile(intentText) && !/تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly|عميل|عملاء|ليدز|leads|prospect/i.test(intentText);
@@ -3371,6 +3405,11 @@ module.exports = async function handler(req, res) {
         reply = SITES.upgradeNote('files', userPlan);
       }
     }
+    // صورة اتولّدت فعلاً: أي لينك صورة مكتوب في نص الرد بيتشال، لأن الموديل أحيانًا
+    // بيحط لينك وهمي (زي i.imgur.com/your_generated_image.png) والصورة الحقيقية في الكارت.
+    if (reply && artifacts.some(x => x && x.type === 'image')) {
+      reply = String(reply).replace(/!\[[^\]]*\]\((https?:\/\/[^)\s]+)\)/g, '').replace(/\n{3,}/g, '\n\n').trim();
+    }
     if (!reply && artifacts.length) reply = 'تم، دي النتيجة:';
     if (!reply) reply = 'معرفتش أكمل المهمة، جرب تاني بصياغة أبسط.';
     if (savedNotice) reply = savedNotice + '\n\n' + reply;
@@ -3390,4 +3429,4 @@ module.exports = async function handler(req, res) {
 };
 
 // للاختبارات المحلية بس (test/guards.test.js)
-module.exports.__test = { codeWantsFix: codeWantsFix, codeExtract: codeExtract, codeCheck: codeCheck, codeAssess: codeAssess, codeTruncated: codeTruncated, codeShrunk: codeShrunk, codeInputStats: codeInputStats, codeFixAnswer: codeFixAnswer, codeCleanProse: codeCleanProse, codeDefaultName: codeDefaultName, runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
+module.exports.__test = { RE_IMAGE: RE_IMAGE, ALL_TOOL_DEFS: ALL_TOOL_DEFS, codeWantsFix: codeWantsFix, codeExtract: codeExtract, codeCheck: codeCheck, codeAssess: codeAssess, codeTruncated: codeTruncated, codeShrunk: codeShrunk, codeInputStats: codeInputStats, codeFixAnswer: codeFixAnswer, codeCleanProse: codeCleanProse, codeDefaultName: codeDefaultName, runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };

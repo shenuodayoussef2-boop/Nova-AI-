@@ -136,3 +136,30 @@ const { computedBlockRule } = require('../api/agent').__test;
 assert.ok(computedBlockRule('--- حسابات محسوبة بالكود على الملف ---').includes('المصدر الوحيد')); n++;
 assert.strictEqual(computedBlockRule('حلّل الملف ده'), ''); n++;
 console.log('all: ' + n + ' cases passed');
+
+// ===== نية الصورة: أي صياغة لازم تتعرض لها أداة الصور =====
+// الأربع أخطاء بتاعة ٢٢ ديسمبر كانت طلبات صورة بالإنجليزي ما طابقتش الكلمات العربية،
+// فأداة generate_image ما اتعرضتش للموديل، ناداها برضه، وGroq رفض الطلب كله (٥٠٠).
+const { RE_IMAGE, ALL_TOOL_DEFS } = require('../api/agent').__test;
+[
+  'اعملي صورة قطة',
+  'عايز صورة لوجو لشركة قهوة',
+  'ارسملي بحر',
+  'make me an image of a red car',
+  'generate a picture of a dog',
+  'draw a logo for my coffee shop',
+  'can you make a photo of a sunset',
+  'I need an illustration for my post'
+].forEach(q => { assert.ok(RE_IMAGE.test(q), 'صورة لازم تتطابق: ' + q); n++; });
+[
+  'ازيك يا يوفيا',
+  'مين أكبر عميل عندي؟',
+  'احسب ٢ + ٢',
+  'اعمل ملف PDF للسيرة الذاتية',
+  'سعر الدولار النهاردة'
+].forEach(q => { assert.strictEqual(RE_IMAGE.test(q), false, 'مش طلب صورة: ' + q); n++; });
+assert.ok(ALL_TOOL_DEFS.generate_image && ALL_TOOL_DEFS.generate_image.function, 'كتالوج الأدوات فيه generate_image'); n++;
+['web_search', 'create_file', 'build_website', 'weekly_report', 'find_leads'].forEach(nm => {
+  assert.ok(ALL_TOOL_DEFS[nm], 'كتالوج الأدوات فيه ' + nm); n++;
+});
+console.log('image intent: ' + n + ' cases passed');
