@@ -3408,7 +3408,7 @@ module.exports = async function handler(req, res) {
     // صورة اتولّدت فعلاً: أي لينك صورة مكتوب في نص الرد بيتشال، لأن الموديل أحيانًا
     // بيحط لينك وهمي (زي i.imgur.com/your_generated_image.png) والصورة الحقيقية في الكارت.
     if (reply && artifacts.some(x => x && x.type === 'image')) {
-      reply = String(reply).replace(/!\[[^\]]*\]\((https?:\/\/[^)\s]+|data:[^)\s]+)\)/g, '').replace(/\n{3,}/g, '\n\n').trim();
+      reply = String(reply).replace(/!\[[^\]]*\]\([^)\n]*\)/g, '').replace(/!\[[^\]]*\]/g, '').replace(/\n{3,}/g, '\n\n').trim();
     }
     if (!reply && artifacts.length) reply = 'تم، دي النتيجة:';
     if (!reply) reply = 'معرفتش أكمل المهمة، جرب تاني بصياغة أبسط.';
