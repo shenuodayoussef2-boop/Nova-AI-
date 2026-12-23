@@ -56,8 +56,9 @@ function pcmToMp3(pcm, rate) {
   return Buffer.concat(parts, total);
 }
 
+let _ttsErr = '';
 async function geminiSpeak(text) {
-  if (!GEMINI_KEY || !text) return null;
+  if (!GEMINI_KEY || !text) { _ttsErr = 'no key'; return null; }
   try {
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_TTS_MODEL + ':generateContent', {
       method: 'POST',
@@ -71,7 +72,11 @@ async function geminiSpeak(text) {
       }),
       signal: AbortSignal.timeout(25000)
     });
-    if (!r.ok) return null;
+    if (!r.ok) {
+      try { const j = await r.json(); _ttsErr = 'http ' + r.status + ' ' + JSON.stringify(j).slice(0, 240); }
+      catch (e) { _ttsErr = 'http ' + r.status; }
+      return null;
+    }
     const d = await r.json().catch(() => null);
     const parts = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts;
     const part = Array.isArray(parts) ? parts.find(x => x && x.inlineData && x.inlineData.data) : null;
@@ -89,7 +94,7 @@ async function geminiSpeak(text) {
     }
     const mp3 = pcmToMp3(pcm, rate);
     return mp3 && mp3.length > 2000 ? mp3 : null;
-  } catch (e) { return null; }
+  } catch (e) { _ttsErr = 'exception ' + String(e && e.message || e); return null; }
 }
 
 // هوية يوفيا على التليجرام (نفس هوية الموقع)
@@ -318,6 +323,19 @@ async function synthesize(text) {
 }
 
 // ---------- المسار الكامل لرسالة جاية من تليجرام ----------
+// حماية قاطعة: ممنوع أي جملة تقول إن البوت مش بيقدر يبعت فويس، لأن الرد بيتبعت
+// صوت فعلاً بعد النص. لو الموديل كتبها بنشيلها قبل الإرسال.
+function stripVoiceDenial(t) {
+  const s = String(t || '');
+  if (!s) return s;
+  const re = /(مش|مش ممكن|مابقدرش|مقدرش|لا أستطيع|مش قادر|مش هقدر)[^.!؟\n]{0,80}(فويس|صوت|رسالة صوتية|voice)/i;
+  const parts = s.split(/(?<=[.!؟\n])/);
+  const kept = parts.filter(x => !re.test(x));
+  if (kept.length === parts.length) return s;
+  const out = kept.join('').trim();
+  return out || 'أهلاً بيك 👋 اكتب سؤالك وأنا أرد عليك نص وصوت.';
+}
+
 async function handleMessage(msg) {
   const chat = (msg && msg.chat) || {};
   const chatId = chat.id;
@@ -350,7 +368,7 @@ async function handleMessage(msg) {
   }
 
   await tgChatAction(chatId, 'typing');
-  const answer = await askYovia(chatId, question);
+  const answer = stripVoiceDenial(await askYovia(chatId, question));
   if (!answer) {
     await tgSendText(chatId, 'الضغط عالي دلوقتي، جرب تاني بعد دقيقة 🙏', msg.message_id);
     return { handled: true, error: 'model' };
@@ -396,7 +414,7 @@ async function preview(text) {
   const natural = await geminiSpeak(text);
   if (natural) return { source: 'gemini:' + GEMINI_TTS_MODEL + '/' + GEMINI_TTS_VOICE, bytes: natural.length, ms: Date.now() - t0 };
   const g = await synthesize(text);
-  return { source: 'google', bytes: g ? g.length : 0, ms: Date.now() - t0 };
+  return { source: 'google', bytes: g ? g.length : 0, ms: Date.now() - t0, geminiError: _ttsErr || null };
 }
 
-module.exports = { handleMessage, selfTest, synthesize, transcribe, speakable, preview };
+module.exports = { handleMessage, selfTest, synthesize, transcribe, speakable, preview, stripVoiceDenial };

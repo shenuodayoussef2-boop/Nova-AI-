@@ -594,6 +594,20 @@ async function handleTgCheck(req, res) {
 
 
 // تشخيص تليجرام (أدمن فقط): يبعت رسالة تجربة واحدة ويقول الشات اللي اتبعتت عليه
+// فحص صوت البوت على النشر الحقيقي: بيرجّع مصدر الصوت (جيميني/جوجل) وسبب فشل جيميني لو فشل
+async function handleVoiceProbe(req, res) {
+  if (!adminLimited(req, res)) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  try {
+    const v = require('./_voice');
+    const text = String((req.query && req.query.text) || 'أهلاً بيك، أنا يوفيا، مساعدك الذكي على تليجرام.');
+    const r = await v.preview(text.slice(0, 300));
+    return res.status(200).json({ ok: true, probe: r, voice_env: { model: process.env.GEMINI_TTS_MODEL || null, voice: process.env.GEMINI_TTS_VOICE || null, has_key: !!process.env.GEMINI_API_KEY } });
+  } catch (e) {
+    return res.status(200).json({ ok: false, error: String((e && e.message) || e) });
+  }
+}
+
 async function handleTgProbe(req, res) {
   if (!adminLimited(req, res)) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
@@ -1616,6 +1630,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'tg_probe') return await handleTgProbe(req, res);
+    if (req.method === 'GET' && req.query && req.query.action === 'voice_probe') return await handleVoiceProbe(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'tg_resend') return await handleTgResend(req, res);
 
     // صفحة الموقع العامة: /s/<slug> بتتحول هنا — من غير تسجيل دخول، وبترجع HTML بس.
