@@ -14,6 +14,84 @@ const MODELS = Array.from(new Set([
 ]));
 const STT_MODELS = ['whisper-large-v3-turbo', 'whisper-large-v3'];
 
+// صوت جيميني العصبي (نفس اللي على بوت تليجرام التاني): Gemini 3.8 TTS بصوت Achird
+const GEMINI_KEY = process.env.GEMINI_API_KEY || '';
+const GEMINI_TTS_MODEL = process.env.GEMINI_TTS_MODEL || 'gemini-3.8-flash-tts';
+const GEMINI_TTS_VOICE = process.env.GEMINI_TTS_VOICE || 'Achird';
+let _lame = null;
+function lameLib() {
+  if (_lame === null) {
+    try { _lame = require('./_lame.js'); } catch (e) { _lame = false; }
+  }
+  return _lame || null;
+}
+
+function wavToPcm(wav) {
+  if (!wav || wav.length < 44) return null;
+  let off = 12;
+  let rate = 24000;
+  while (off + 8 <= wav.length) {
+    const id = wav.toString('ascii', off, off + 4);
+    const size = wav.readUInt32LE(off + 4);
+    if (id === 'fmt ') rate = wav.readUInt32LE(off + 12) || 24000;
+    else if (id === 'data') return { pcm: wav.subarray(off + 8, Math.min(off + 8 + size, wav.length)), rate: rate };
+    off += 8 + size + (size % 2);
+  }
+  return null;
+}
+
+function pcmToMp3(pcm, rate) {
+  const lame = lameLib();
+  if (!lame) return null;
+  const samples = new Int16Array(pcm.buffer, pcm.byteOffset, Math.floor(pcm.byteLength / 2));
+  const enc = new lame.Mp3Encoder(1, rate || 24000, 48);
+  const parts = [];
+  let total = 0;
+  for (let i = 0; i < samples.length; i += 1152) {
+    const b = enc.encodeBuffer(samples.subarray(i, i + 1152));
+    if (b.length) { parts.push(Buffer.from(b)); total += b.length; }
+  }
+  const end = enc.flush();
+  if (end.length) { parts.push(Buffer.from(end)); total += end.length; }
+  return Buffer.concat(parts, total);
+}
+
+async function geminiSpeak(text) {
+  if (!GEMINI_KEY || !text) return null;
+  try {
+    const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + GEMINI_TTS_MODEL + ':generateContent', {
+      method: 'POST',
+      headers: { 'x-goog-api-key': GEMINI_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: String(text).slice(0, 3000) }] }],
+        generationConfig: {
+          responseModalities: ['AUDIO'],
+          speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: GEMINI_TTS_VOICE } } }
+        }
+      }),
+      signal: AbortSignal.timeout(25000)
+    });
+    if (!r.ok) return null;
+    const d = await r.json().catch(() => null);
+    const parts = d && d.candidates && d.candidates[0] && d.candidates[0].content && d.candidates[0].content.parts;
+    const part = Array.isArray(parts) ? parts.find(x => x && x.inlineData && x.inlineData.data) : null;
+    if (!part) return null;
+    const raw = Buffer.from(part.inlineData.data, 'base64');
+    const mime = String(part.inlineData.mimeType || '');
+    let pcm = raw, rate = 24000;
+    if (raw.length > 4 && raw.toString('ascii', 0, 4) === 'RIFF') {
+      const parsed = wavToPcm(raw);
+      if (!parsed) return null;
+      pcm = parsed.pcm; rate = parsed.rate;
+    } else {
+      const m = /rate=(\d+)/.exec(mime);
+      if (m) rate = Number(m[1]);
+    }
+    const mp3 = pcmToMp3(pcm, rate);
+    return mp3 && mp3.length > 2000 ? mp3 : null;
+  } catch (e) { return null; }
+}
+
 // هوية يوفيا على التليجرام (نفس هوية الموقع)
 const SYSTEM = [
   'أنت يوفيا (Yovia)، مساعد ذكاء اصطناعي مصري من تطوير يوسف شنوده في شركة Yovia AI.',
@@ -223,6 +301,8 @@ async function googleTts(part) {
 
 // بيقسّم النص لأجزاء ١٨٠ حرف (حد جوجل ٢٠٠) ويلزقهم ورا بعض كملف MP3 واحد
 async function synthesize(text) {
+  const natural = await geminiSpeak(text);
+  if (natural) return natural;
   const parts = chunks(text, 180);
   if (!parts.length) return null;
   const buffers = [];
@@ -309,4 +389,12 @@ async function selfTest(chatId) {
   return out;
 }
 
-module.exports = { handleMessage, selfTest, synthesize, transcribe, speakable };
+async function preview(text) {
+  const t0 = Date.now();
+  const natural = await geminiSpeak(text);
+  if (natural) return { source: 'gemini:' + GEMINI_TTS_MODEL + '/' + GEMINI_TTS_VOICE, bytes: natural.length, ms: Date.now() - t0 };
+  const g = await synthesize(text);
+  return { source: 'google', bytes: g ? g.length : 0, ms: Date.now() - t0 };
+}
+
+module.exports = { handleMessage, selfTest, synthesize, transcribe, speakable, preview };
