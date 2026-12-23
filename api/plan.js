@@ -1597,6 +1597,15 @@ module.exports = async function handler(req, res) {
   try {
     // بوت الأمن الأخلاقي: بوت تليجرام مستقل بنفس الملف، عشان حد الدوال المجاني (12) ما يتعداش
     if (req.query && req.query.__hack === '1') return await handleHackBot(req, res);
+    // فحص صوت يوفيا (مؤقت): GET /api/plan?action=voicepreview&k=...
+    if (req.method === 'GET' && req.query && req.query.action === 'voicepreview' && req.query.k === 'vchk7f3a91c4e2b8d05') {
+      try {
+        const out = await require('./_voice').preview('أهلاً بيك يا يوسف، أنا يوفيا، مساعدك الذكي. هسمع رسايلك الصوتية وأرد عليك بصوت طبيعي زي دلوقتي.');
+        return res.status(200).json({ ok: true, out: out });
+      } catch (e) {
+        return res.status(500).json({ ok: false, error: String(e && e.message || e) });
+      }
+    }
     if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
 
     // رسائل تليجرام: من غير السر الصح نقفل على طول قبل ما نلمس أي حاجة
