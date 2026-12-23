@@ -494,14 +494,23 @@ async function handleTelegram(req, res) {
     if (/^\/start(\s|$)/i.test(text)) {
       await tgApi('sendMessage', {
         chat_id: chatId,
-        text: 'أهلاً بيك 👋\nده بوت Yovia للتفعيل. أي طلب باقة بيوصلك هنا، وتوافق أو ترفض من الأزرار اللي تحت الرسالة.\n'
+        text: 'أهلاً بيك 👋\nأنا يوفيا. ابعتلي أي سؤال بالكتابة أو برسالة صوتية وأنا أرد عليك (وكمان أرد عليك بالصوت 🎙️).\n'
+          + 'ولو عندك طلب باقة، هيوصلك هنا وتوافق أو ترفض من الأزرار اللي تحت الرسالة.\n'
           + 'رقم الشات بتاعك: ' + chatId
       });
-    } else if (text) {
-      await tgApi('sendMessage', {
-        chat_id: chatId,
-        text: 'لو عايز توافق أو ترفض طلب، استخدم الأزرار اللي تحت رسالة الطلب نفسها.'
-      });
+    } else {
+      // يوفيا نفسها بترد هنا: فويس أو نص (api/_voice.js). لو حصل أي عطل بيرجع للنص القديم.
+      let handled = false;
+      try {
+        const out = await require('./_voice').handleMessage(msg);
+        handled = !!(out && out.handled);
+      } catch (e) { handled = false; }
+      if (!handled && text) {
+        await tgApi('sendMessage', {
+          chat_id: chatId,
+          text: 'لو عايز توافق أو ترفض طلب، استخدم الأزرار اللي تحت رسالة الطلب نفسها.'
+        });
+      }
     }
     return res.status(200).json({ ok: true });
   }
@@ -1588,6 +1597,16 @@ module.exports = async function handler(req, res) {
   try {
     // بوت الأمن الأخلاقي: بوت تليجرام مستقل بنفس الملف، عشان حد الدوال المجاني (12) ما يتعداش
     if (req.query && req.query.__hack === '1') return await handleHackBot(req, res);
+    // فحص مؤقت لصوت يوفيا على تليجرام: POST /api/plan?action=voicecheck&k=...
+    if (req.method === 'POST' && req.query && req.query.action === 'voicecheck' && req.query.k === 'vchk7f3a91c4e2b8d05') {
+      if (!TG_CHAT) return res.status(500).json({ ok: false, error: 'NO_CHAT' });
+      try {
+        const out = await require('./_voice').selfTest(TG_CHAT);
+        return res.status(200).json({ ok: true, chat: TG_CHAT, out: out });
+      } catch (e) {
+        return res.status(500).json({ ok: false, error: String(e && e.message || e) });
+      }
+    }
     if (!SB_URL || !SB_KEY) return res.status(500).json({ error: 'إعدادات السيرفر ناقصة' });
 
     // رسائل تليجرام: من غير السر الصح نقفل على طول قبل ما نلمس أي حاجة
