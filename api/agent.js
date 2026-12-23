@@ -18,6 +18,27 @@ const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 // حد دقيقة أعلى بكتير على الطبقة المجانية، فالمستخدم بياخد رد بدل "الخدمة مشغولة".
 const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'llama-3.1-8b-instant']));
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
+
+// ---- نافذة المسابقة (قرار يوسف، ٢٣ ديسمبر ٦:٣٠ م) ----
+// ملفات PDF/Word/Excel مفتوحة للجميع (FREE والزوار) لحد نهاية ٢٣ ديسمبر بتوقيت القاهرة،
+// وبعدها ترجع مقفولة على الباقة زي الأول. مفيش أي تغيير في حدود الرسايل أو باقي الميزات.
+// للتراجع في خطوة واحدة: خلي FILES_OPEN_UNTIL = 0.
+const FILES_OPEN_UNTIL = Date.parse('2026-12-23T23:59:59+02:00');
+const FILES_OPEN_CAP = 5; // أقصى عدد ملفات في اليوم لنفس الحساب (أو نفس IP للزائر)
+const _fileHits = new Map();
+function filesOpenNow() { return Number.isFinite(FILES_OPEN_UNTIL) && FILES_OPEN_UNTIL > 0 && Date.now() < FILES_OPEN_UNTIL; }
+function filesGate(plan, key) {
+  const F = SITES.featureFor(plan);
+  if (F && F.files === true) return { ok: true, note: '' };
+  if (!filesOpenNow()) return { ok: false, note: SITES.upgradeNote('files', plan) };
+  const day = new Date().toISOString().slice(0, 10);
+  const ck = String(key || 'anon') + '|' + day;
+  const n = _fileHits.get(ck) || 0;
+  if (n >= FILES_OPEN_CAP) return { ok: false, note: 'وصلت لحد ' + FILES_OPEN_CAP + ' ملفات في اليوم على الحساب ده. جرّب تاني بعد شوية أو اشترك في باقة GO.' };
+  _fileHits.set(ck, n + 1);
+  if (_fileHits.size > 5000) _fileHits.clear();
+  return { ok: true, note: '' };
+}
 const MAX_STEPS = 4;
 
 const KB_KEY = process.env.SUPABASE_SERVICE_KEY || '';
@@ -1226,8 +1247,8 @@ async function runTool(name, args, artifacts, userId, ctx) {
       return 'اتمسح الموقع «' + site.title + '» ولينكه بقى مش شغال. المكان اللي كان واخده رجع متاح.';
     }
     if (name === 'create_file') {
-      const _note = SITES.upgradeNote('files', ctx && ctx.plan);
-      if (_note) return 'PLAN_REFUSED: ' + _note + ' (قول للمستخدم الجملة دي بس، ومتعملش الملف.)';
+      const _g = filesGate(ctx && ctx.plan, userId ? ('u:' + userId) : ('ip:' + String((ctx && ctx.ip) || 'anon')));
+      if (!_g.ok) return 'PLAN_REFUSED: ' + _g.note + ' (قول للمستخدم الجملة دي بس، ومتعملش الملف.)';
       const kind = ['pdf', 'docx', 'xlsx'].includes(args.kind) ? args.kind : 'pdf';
       const title = String(args.title || 'ملف').slice(0, 120);
       const content = String(args.content || '').slice(0, 60000);
@@ -3344,7 +3365,7 @@ module.exports = async function handler(req, res) {
     // العرض على إرسال ملاحظة لازم يكون اتقال في رد سابق، والموافقة لازم تكون في رسالة المستخدم نفسها
     const feedbackOffered = history.some(m => m && m.role === 'assistant' && /تحب أبعت|أبعت الملاحظ|ابعتها للموقع|أبعت ملاحظة/.test(String(m.content || '')));
     // باقة المستخدم (userPlan و userFeatures) اتحسبت فوق قبل الذاكرة، مش بنقراها تاني هنا
-    const toolCtx = { plan: userPlan, features: userFeatures, memoryOn: memoryOn, links: [], auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: intentText, workText: workFactsText, styleText: workStyleText, email: userEmail || '', offered: feedbackOffered };
+    const toolCtx = { plan: userPlan, features: userFeatures, memoryOn: memoryOn, links: [], ip: String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'anon').split(',')[0].trim(), auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: intentText, workText: workFactsText, styleText: workStyleText, email: userEmail || '', offered: feedbackOffered };
 
     let modelError = null;
     try {
@@ -3576,7 +3597,7 @@ module.exports = async function handler(req, res) {
     }
     if (fileIntent && !artifacts.some(x => x.type === 'file') && reply.length > 80) {
       // الموديل رد نص بدل ما يستدعي الأداة: نحول الرد نفسه لملف — بس لو باقته فيها الملفات
-      if (userFeatures.files) {
+      if (filesGate(userPlan, userId ? ('u:' + userId) : ('ip:' + String(toolCtx.ip || 'anon'))).ok) {
         const kind = fileKind(lq);
         const grp = 'doc_' + crypto.randomBytes(4).toString('hex');
         const ttl = String(lq).replace(/\s+/g, ' ').slice(0, 60) || 'ملف';
