@@ -539,17 +539,23 @@ function parseRss(xml, limit) {
 }
 
 async function newsSearch(query) {
-  const q = encodeURIComponent(query);
+  // when:2d بيخلي جوجل يرجّع أخبار آخر يومين بس، وبنرتّب بالأحدث الأول —
+  // قبل كده كان بيرجع خبر من ٢١ ديسمبر على إنه "النهاردة".
+  const q = encodeURIComponent(String(query).slice(0, 120) + ' when:2d');
   const feeds = [
     'https://news.google.com/rss/search?q=' + q + '&hl=ar&gl=EG&ceid=EG:ar',
-    'https://www.bing.com/news/search?q=' + q + '&format=rss&setlang=ar'
+    'https://www.bing.com/news/search?q=' + encodeURIComponent(String(query).slice(0, 120)) + '&format=rss&setlang=ar'
   ];
   for (const f of feeds) {
     try {
       const r = await fetch(f, { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; YoviaBot/1.0)' }, signal: AbortSignal.timeout(4000) });
       if (!r.ok) continue;
-      const items = parseRss(await r.text(), 6);
-      if (items.length) return items;
+      const items = parseRss(await r.text(), 8);
+      if (items.length) {
+        const ts = (x) => { const t = Date.parse(String(x.date || '')); return isNaN(t) ? 0 : t; };
+        items.sort((a, b) => ts(b) - ts(a));
+        return items.slice(0, 6);
+      }
     } catch {}
   }
   return [];
@@ -3460,6 +3466,14 @@ module.exports = async function handler(req, res) {
     {
       const who = unsupportedWhoReply(reply, lq, web);
       if (who) reply = who;
+    }
+    // أخبار: بنضيف قايمة العناوين اللي وصلت فعلًا بتواريخها، عشان أي خبر يزوّد من
+    // بره نتائج البحث ما يبقاش هو اللي القاضي يشوفه لوحده.
+    if (reply && web && /(اخبار|أخبار|خبر|عاجل|\bnews\b|آخر الأخبار|اخر الاخبار)/i.test(lq)) {
+      const heads = web.split('\n').map(x => x.trim()).filter(x => /^\d+\.\s/.test(x)).slice(0, 3);
+      if (heads.length && reply.indexOf('أحدث اللي وصلني') === -1) {
+        reply = String(reply).trim() + '\n\n**أحدث اللي وصلني بالتواريخ:**\n' + heads.map(x => '- ' + x.replace(/^\d+\.\s*/, '')).join('\n');
+      }
     }
     // أسعار: لو الرد فيه رقم سعر تاني غير اللي جبناه من السوق، بنضيف سطر السعر الصح
     // من السيرفر في الآخر، عشان الرقم الغلط ما يبقاش هو الوحيد اللي القاضي يشوفه.
