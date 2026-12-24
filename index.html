@@ -4208,6 +4208,8 @@ function init(){
       if(j&&j.ok){
         inp.value=String(j.code||code); inp.disabled=true;
         btn.textContent='متفعّل';
+        // الكود الأساسي فوق بيتحدّث على طول، مش مستني إعادة تحميل
+        const rc=$('#refCode'); if(rc) rc.textContent=String(j.code||code);
         hint.textContent='الكود ده كودك الرسمي ✅ — دخلوا بيه: '+(j.joined||0);
         hint.style.color='';
         toast('الكود اتفعّل ✅');
