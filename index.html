@@ -695,6 +695,38 @@ body{background:var(--bg);color:var(--text);letter-spacing:0}
 .modal-head{border-bottom:1px solid var(--border)}
 .modal-foot{border-top:1px solid var(--border);background:var(--bg-elev)}
 .field-desc{color:var(--text-mute)}
+
+/* ---------- اللوجو والأفاتار: حرف «ي» نضيف، مفيش مستطيل جوه ---------- */
+.brand-mark{background:#111214;border-radius:50%;width:38px;height:38px;display:grid;place-items:center;box-shadow:none}
+.brand-mark svg{display:none}
+.brand-mark::after{content:'ي';font-family:inherit;font-size:19px;font-weight:700;line-height:1;color:#fff;transform:translateY(-1px)}
+[data-theme="dark"] .brand-mark{background:#f2f3f5}
+[data-theme="dark"] .brand-mark::after{color:#111214}
+.new-chat svg{width:17px;height:17px;stroke-width:2.6}
+.new-chat kbd{background:transparent;border:0;color:inherit;opacity:.45;font-size:11px;margin-inline-start:auto}
+[data-theme="dark"] .new-chat kbd{color:#111214}
+.avatar-sm{border-radius:50%;background:var(--surface-2);color:var(--text);border:0}
+.msg-assistant .msg-avatar{border-radius:50%}
+/* ---------- مفيش خروج بره الحدود ---------- */
+.main,.chat-scroll,.chat-inner,.msg,.msg-body,.msg-content{min-width:0;max-width:100%}
+.msg-content{overflow-wrap:anywhere}
+.code-block{max-width:100%;overflow:hidden}
+.code-block pre{max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left}
+.code-block code{white-space:pre-wrap;word-break:break-word;display:block}
+.code-head{display:flex;align-items:center;justify-content:space-between;gap:10px;direction:ltr}
+.code-btns{display:flex;gap:6px;flex:0 0 auto}
+/* شريط علوي هادي: عنوان يمين وأدوات شمال من غير كبسولة فاضية */
+.topbar .model-btn{border:0;background:transparent;box-shadow:none;padding:6px;border-radius:10px}
+.topbar .model-btn:hover{background:var(--surface-2)}
+.topbar .icon-btn{color:var(--text-mute)}
+.topbar .icon-btn:hover{color:var(--text);background:var(--surface-2)}
+@media (max-width:640px){
+  .chat-inner{padding:18px 14px 6px}
+  .composer-wrap{padding:6px 12px calc(12px + var(--sab))}
+  .msg-user .msg-content{max-width:100%}
+  .topbar{padding:12px 14px 10px}
+}
+
 /* شاشة الذاكرة على نفس الهوية */
 .mem-card{background:var(--surface-2);border:1px solid var(--border);border-radius:14px}
 #memSwitch{background:var(--surface-3)}
@@ -2076,7 +2108,7 @@ function renderMarkdown(src){
         out+='<p class="ypost-note">🎙️ حفظت أسلوبك'+(to&&to.tone?' ('+esc(String(to.tone).slice(0,120))+')':'')+' وهطبّقه على الردود الجاية.</p>';
         continue;
       }
-      out+=`<div class="code-block"><div class="code-head"><span class="code-lang">${esc(lang)||'code'}</span><span class="code-btns">${/^(html?|svg|xhtml)$/i.test(lang)||/<(!doctype html|html|body|svg)[\s>]/i.test(buf.join('\n').slice(0,2000))?'<button class="open-code" type="button">فتح</button>':''}<button class="copy-code" type="button">نسخ</button></span></div><pre><code>${esc(buf.join('\n'))}</code></pre></div>`;
+      out+=`<div class="code-block"><div class="code-head"><span class="code-lang">${esc(lang)||'كود'}</span><span class="code-btns">${/^(html?|svg|xhtml)$/i.test(lang)||/<(!doctype html|html|body|svg)[\s>]/i.test(buf.join('\n').slice(0,2000))?'<button class="open-code" type="button">فتح</button>':''}<button class="copy-code" type="button">نسخ</button></span></div><pre><code>${esc(buf.join('\n'))}</code></pre></div>`;
       continue;
     }
     if(GOV_CHK.test(line)){
