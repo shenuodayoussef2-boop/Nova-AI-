@@ -785,6 +785,25 @@ body{background:var(--bg);color:var(--text);letter-spacing:0}
 .msg-user .msg-body{width:100%}
 .msg-user .msg-head{justify-content:flex-start}
 
+
+/* ---------- الأفاتارات: الحرف يبان دايمًا في الفاتح والداكن ---------- */
+.msg-avatar svg{display:none!important}
+.msg-assistant .msg-avatar{background:#111214!important;color:#fff!important;border:0!important}
+.msg-assistant .msg-avatar::after{content:'ي';font-family:inherit;font-weight:700;font-size:13px;line-height:1}
+[data-theme="dark"] .msg-assistant .msg-avatar{background:#f2f3f5!important;color:#111214!important}
+.msg-user .msg-avatar{background:#111214!important;color:#fff!important;border:0!important}
+.msg-user .msg-avatar::after{content:'أ';font-weight:600;font-size:12px;line-height:1}
+[data-theme="dark"] .msg-user .msg-avatar{background:#2a2a30!important;color:#f2f3f5!important}
+.avatar-sm{background:#111214!important;color:#fff!important;border:0!important;font-weight:700}
+[data-theme="dark"] .avatar-sm{background:#f2f3f5!important;color:#111214!important}
+/* صفوف السايدبار: الأيقونة والنص في سطر واحد من غير قطع */
+.side-item{justify-content:flex-start!important;text-align:start!important;gap:10px!important;min-width:0}
+.side-item span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1;min-width:0}
+.side-item svg{flex:0 0 auto}
+.user{align-items:center}
+.user-info{min-width:0}
+.user-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
 /* شاشة الذاكرة على نفس الهوية */
 .mem-card{background:var(--surface-2);border:1px solid var(--border);border-radius:14px}
 #memSwitch{background:var(--surface-3)}
