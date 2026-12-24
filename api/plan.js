@@ -1764,6 +1764,12 @@ module.exports = async function handler(req, res) {
       const q = require('./_quota');
       const page = await q.publicSitePage(req.query.slug);
       res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      // تحميل الموقع كملف HTML يفتح لوحده
+      if (req.query.dl && page.status === 200) {
+        const fname = String(req.query.slug || 'site').replace(/[^a-zA-Z0-9_-]/g, '') || 'site';
+        res.setHeader('Content-Disposition', 'attachment; filename="' + fname + '.html"');
+        res.setHeader('Cache-Control', 'no-store');
+      }
       res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
       res.setHeader('Content-Security-Policy', 'sandbox allow-scripts allow-forms allow-popups allow-modals allow-downloads allow-popups-to-escape-sandbox');
       res.setHeader('X-Robots-Tag', 'noindex, nofollow');

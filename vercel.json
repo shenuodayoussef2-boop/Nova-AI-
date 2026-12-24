@@ -2,6 +2,10 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "rewrites": [
     {
+      "source": "/s/:slug/download",
+      "destination": "/api/plan?action=public_site&slug=:slug&dl=1"
+    },
+    {
       "source": "/s/:slug",
       "destination": "/api/plan?action=public_site&slug=:slug"
     },

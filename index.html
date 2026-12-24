@@ -264,6 +264,8 @@ a{color:var(--brand-a);text-decoration:none}
 .ysite-ic{font-size:26px}
 .ysite-name{font-weight:600;display:flex;flex-direction:column;word-break:break-word}
 .ysite-name small{font-weight:400;opacity:.62;font-size:12px}
+.ysite-dl{font-size:12.5px;padding:6px 12px;border-radius:10px;border:1px solid var(--border-strong);color:var(--text);text-decoration:none;white-space:nowrap}
+.ysite-dl:hover{background:var(--surface-2)}
 .ysite-link-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
 .ysite-url{flex:1;min-width:190px;direction:ltr;text-align:left;font-size:12.5px;color:var(--brand-a);text-decoration:none;word-break:break-all;background:rgba(0,0,0,.18);padding:8px 10px;border-radius:8px;border:1px solid var(--border)}
 .ysite-copy{padding:8px 12px;border-radius:8px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);font-size:13px;font-weight:600;cursor:pointer}
@@ -2207,7 +2209,7 @@ function renderMarkdown(src){
         let so=null;try{so=JSON.parse(buf.join('\n'));}catch(e){}
         if(so&&so.url){
           const u=esc(so.url);
-          out+='<div class="ysite-card"><div class="ysite-head"><span class="ysite-ic">🌐</span><span class="ysite-name">'+esc(so.title||'موقع')+'<small>موقع منشور — أي حد معاه اللينك يقدر يفتحه</small></span></div><div class="ysite-link-row"><a class="ysite-url" href="'+u+'" target="_blank" rel="noopener">'+u+'</a><button class="ysite-copy" type="button">نسخ اللينك</button><a class="ysite-open" href="'+u+'" target="_blank" rel="noopener">افتح الموقع</a></div><div class="ysite-prev"><div class="ysite-phone"><div class="ysite-bar"><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-addr">'+u.replace(/^https?:\/\//,'')+'</span></div><iframe src="'+u+'" loading="lazy" title="معاينة الموقع"></iframe></div></div></div>';
+          out+='<div class="ysite-card"><div class="ysite-head"><span class="ysite-ic">🌐</span><span class="ysite-name">'+esc(so.title||'موقع')+'<small>موقع منشور — أي حد معاه اللينك يقدر يفتحه</small></span></div><div class="ysite-link-row"><a class="ysite-url" href="'+u+'" target="_blank" rel="noopener">'+u+'</a><button class="ysite-copy" type="button">نسخ اللينك</button><a class="ysite-open" href="'+u+'" target="_blank" rel="noopener">افتح الموقع</a><a class="ysite-dl" href="'+u+'/download" download>تحميل HTML ⬇</a></div><div class="ysite-prev"><div class="ysite-phone"><div class="ysite-bar"><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-addr">'+u.replace(/^https?:\/\//,'')+'</span></div><iframe src="'+u+'" loading="lazy" title="معاينة الموقع"></iframe></div></div></div>';
         }else out+='<p class="ypost-note">⚠️ تعذّر نشر الموقع، جرّب تاني.</p>';
         continue;
       }
