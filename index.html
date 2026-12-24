@@ -804,6 +804,13 @@ body{background:var(--bg);color:var(--text);letter-spacing:0}
 .user-info{min-width:0}
 .user-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
+
+/* الكود: كل سطر بيتحدد اتجاهه لوحده، فالنص العربي جوه البلوك يبان كامل من غير قطع */
+.code-block pre{direction:ltr;unicode-bidi:plaintext;text-align:start}
+.code-block code{direction:ltr;unicode-bidi:plaintext;display:block}
+/* نص رسايل يوفيا: مفيش قطع من الشمال */
+.msg-assistant .msg-content{direction:rtl;text-align:start;unicode-bidi:plaintext;overflow-wrap:anywhere;padding-inline:0}
+
 /* شاشة الذاكرة على نفس الهوية */
 .mem-card{background:var(--surface-2);border:1px solid var(--border);border-radius:14px}
 #memSwitch{background:var(--surface-3)}
