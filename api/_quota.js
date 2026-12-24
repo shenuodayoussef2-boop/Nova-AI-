@@ -208,7 +208,16 @@ async function getPlanLimit(userId, userAuth) {
   const fromMap = limitFor(plan, period);
   // أرقام الكروت هي المصدر: الرقم المنشور هو اللي المستخدم شايفه وبيتحسب عليه.
   // جدول الباقات بيتقرأ للتشخيص بس (table_says) عشان أي اختلاف يبان بدل ما يفضل مستخبي.
-  const lim = unlimited ? null : (fromMap || FALLBACK_LIM);
+  // رسايل إضافية من دعوات الأصدقاء: رصيد بيتجمع في user_memory (sys_bonus_messages)
+  // وبيتضاف على الحد اليومي. لو الرصيد صفر مفيش أي فرق.
+  let bonus = 0;
+  try {
+    const b = await getJsonStatus('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.sys_bonus_messages&select=value&limit=1');
+    const br = (Array.isArray(b.body) && b.body[0]) ? b.body[0] : null;
+    bonus = br ? (parseInt(String(br.value || '0'), 10) || 0) : 0;
+  } catch (e) { bonus = 0; }
+  const baseLim = unlimited ? null : (fromMap || FALLBACK_LIM);
+  const lim = (baseLim == null) ? null : (baseLim + bonus);
   const source = unlimited ? 'code-map-unlimited' : (fromMap ? 'code-map' : 'fallback');
   return {
     plan: String(plan).toUpperCase(), lim: lim, source: source, period: period, unlimited: unlimited,

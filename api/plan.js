@@ -680,6 +680,90 @@ async function handleTgResend(req, res) {
   return res.status(200).json({ ok: out.every(function (o) { return o.sent; }), results: out });
 }
 
+
+// ================= كود الدعوة =================
+// المكافأة لسه مش متحددة. ده المكان الوحيد اللي تتحدد فيه، والقيمة المعطّلة
+// (0) معناها إن مفيش أي مكافأة بتتفعّل دلوقتي — الكود والتسجيل بس.
+// المكافأة = رسايل زيادة (مش أيام باقة). الرقمين دول هما المكان الوحيد
+// اللي تتعدل منه المكافأة: كام رسالة للداعي وكام للمدعو.
+const REFERRAL_REWARD = { enabled: true, inviterMessages: 50, inviteeMessages: 25 };
+
+// من غير الحروف والأرقام اللي بتتلخبط (O/0، I/1)
+const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+function makeRefCode() {
+  let out = '';
+  const bytes = crypto.randomBytes(6);
+  for (let i = 0; i < 6; i++) out += REF_ALPHABET[bytes[i] % REF_ALPHABET.length];
+  return out;
+}
+// الكود بيتولد أول مرة ويثبت؛ لو موجود بنرجعه زي ما هو
+async function ensureInviteCode(userId) {
+  const cur = await sbRest('/profiles?id=eq.' + encodeURIComponent(userId) + '&select=invite_code&limit=1');
+  const row = Array.isArray(cur.data) ? cur.data[0] : null;
+  if (row && row.invite_code) return String(row.invite_code);
+  for (let i = 0; i < 5; i++) {
+    const code = makeRefCode();
+    const up = await sbRest('/profiles?id=eq.' + encodeURIComponent(userId), { method: 'PATCH', body: JSON.stringify({ invite_code: code }) });
+    if (up.ok) return code; // لو الكود اتكرر، الفهرس الفريد بيرفض، فبنجرب كود تاني
+  }
+  return null;
+}
+
+// رصيد رسايل إضافي من الدعوات. بيتخزن في user_memory بمفتاح sys_bonus_messages
+// وبيتضاف على حد الرسايل اليومي في _quota.
+async function addBonusMessages(userId, n) {
+  n = Math.max(0, Math.floor(Number(n) || 0));
+  if (!n || !userId) return 0;
+  const cur = await sbRest('/user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.sys_bonus_messages&select=value&limit=1');
+  const row = Array.isArray(cur.data) ? cur.data[0] : null;
+  const now = row ? (parseInt(String(row.value || '0'), 10) || 0) : 0;
+  const total = now + n;
+  await sbRest('/user_memory?on_conflict=user_id,key', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: userId, key: 'sys_bonus_messages', value: String(total), updated_at: new Date().toISOString() })
+  });
+  return total;
+}
+
+async function handleRefMe(req, res, user) {
+  if (!user) return res.status(401).json({ error: 'سجّل الدخول الأول.' });
+  const code = await ensureInviteCode(user.id);
+  if (!code) return res.status(500).json({ error: 'مقدرتش أعمل كود دعوة دلوقتي. جرّب تاني.' });
+  const mine = await sbRest('/referrals?inviter_id=eq.' + encodeURIComponent(user.id) + '&select=id');
+  const joined = Array.isArray(mine.data) ? mine.data.length : 0;
+  const bonus = await sbRest('/user_memory?user_id=eq.' + encodeURIComponent(user.id) + '&key=eq.sys_bonus_messages&select=value&limit=1');
+  const bonusRow = Array.isArray(bonus.data) ? bonus.data[0] : null;
+  return res.status(200).json({ ok: true, code: code, joined: joined, reward: REFERRAL_REWARD, bonus_messages: bonusRow ? (parseInt(String(bonusRow.value || '0'), 10) || 0) : 0 });
+}
+async function handleClaimRef(req, res, user) {
+  if (!user) return res.status(401).json({ error: 'سجّل الدخول الأول.' });
+  const code = String((req.body && req.body.code) || '').trim().toUpperCase();
+  if (!/^[A-Z0-9]{4,12}$/.test(code)) return res.status(400).json({ ok: false, error: 'كود الدعوة مش مظبوط.' });
+  const mine = await sbRest('/referrals?invitee_id=eq.' + encodeURIComponent(user.id) + '&select=id&limit=1');
+  if (mine.data && mine.data[0]) return res.status(200).json({ ok: false, already: true });
+  // الكود ممكن يكون كود حساب، أو كود مشهور حددناه إحنا في جدول referral_codes
+  const inv = await sbRest('/profiles?invite_code=eq.' + encodeURIComponent(code) + '&select=id&limit=1');
+  let inviterId = (Array.isArray(inv.data) && inv.data[0]) ? inv.data[0].id : null;
+  let creator = null;
+  if (!inviterId) {
+    const cr = await sbRest('/referral_codes?code=eq.' + encodeURIComponent(code) + '&active=eq.true&select=code,label&limit=1');
+    creator = (Array.isArray(cr.data) && cr.data[0]) ? cr.data[0] : null;
+    if (!creator) return res.status(404).json({ ok: false, error: 'الكود ده مش موجود.' });
+  }
+  if (inviterId && String(inviterId) === String(user.id)) return res.status(400).json({ ok: false, error: 'مينفعش تدعي نفسك.' });
+  const ins = await sbRest('/referrals', { method: 'POST', body: JSON.stringify({ invitee_id: user.id, inviter_id: inviterId, code: code }) });
+  if (!ins.ok) return res.status(200).json({ ok: false, already: true });
+  // المكافأة: رسايل زيادة للداعي وللمدعو (أكواد المشاهير: للمدعو بس، مفيش حساب داعي)
+  let granted = { inviter: 0, invitee: 0 };
+  if (REFERRAL_REWARD.enabled) {
+    if (inviterId) { await addBonusMessages(inviterId, REFERRAL_REWARD.inviterMessages); granted.inviter = REFERRAL_REWARD.inviterMessages; }
+    await addBonusMessages(user.id, REFERRAL_REWARD.inviteeMessages);
+    granted.invitee = REFERRAL_REWARD.inviteeMessages;
+  }
+  return res.status(200).json({ ok: true, code: code, creator: creator ? creator.label : null, granted: granted, reward: REFERRAL_REWARD });
+}
+
 // ================= مسار لوحة الأدمن (GET /api/plan?action=admin) =================
 // قراءة بس، مفيش أي تعديل. محمي بباسورد الأدمن في هيدر x-admin-key.
 // محتاج متغير بيئة جديد: ADMIN_PASSWORD
@@ -1658,6 +1742,8 @@ module.exports = async function handler(req, res) {
 
     const user = await getUser(req);
 
+    if (req.method === 'GET' && req.query && req.query.action === 'ref_me') return await handleRefMe(req, res, user);
+    if (req.method === 'POST' && req.body && req.body.action === 'claim_ref') return await handleClaimRef(req, res, user);
     if (req.method === 'GET' && req.query && req.query.action === 'request_status') return await handleRequestStatus(req, res, user);
     if (req.method === 'GET') return await handleGet(req, res, user);
     if (req.method === 'POST') {

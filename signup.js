@@ -17,6 +17,8 @@ signupForm.addEventListener("submit", async function (event) {
     event.preventDefault();
 
     const name = nameInput.value.trim();
+    const refInput = document.getElementById("refCodeInput");
+    const refCode = refInput ? String(refInput.value || "").trim().toUpperCase() : "";
     const email = emailInput.value.trim();
     const password = passwordInput.value;
 
@@ -34,6 +36,9 @@ signupForm.addEventListener("submit", async function (event) {
             throw new Error("Supabase مش متصل.");
         }
 
+        if (/^[A-Z0-9]{4,12}$/.test(refCode)) {
+            try { localStorage.setItem("yovia_ref", refCode); } catch (e) {}
+        }
         const { data, error } =
             await window.novaSupabase.auth.signUp({
                 email: email,
