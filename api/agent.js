@@ -2343,7 +2343,14 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
   if (action === 'memory') {
     // المستخدم بيشوف اللي محفوظ عنه، يعدّله، أو يمسحه. مفيش رسالة بتتخصم (مفيش موديل هنا).
     // وكمان بيقدر يقفل الذاكرة خالص من هنا (off: true/false).
-    const LABELS = { work_company: 'الشركة / النشاط', work_clients: 'العملاء', work_style: 'أسلوب الكتابة', work_offer: 'اللي بتبيعه', work_contact: 'بيانات التواصل', social_tone: 'أسلوب السوشيال' };
+    const LABELS = {
+      work_company: 'الشركة / النشاط', work_clients: 'العملاء', work_style: 'أسلوب الكتابة',
+      work_offer: 'اللي بتبيعه', work_contact: 'بيانات التواصل', social_tone: 'أسلوب السوشيال',
+      company: 'الشركة / النشاط', job: 'الشغل', interests: 'الاهتمامات', city: 'المدينة',
+      name: 'الاسم', nickname: 'الاسم اللي بتحبه', phone: 'رقم الموبايل', email: 'الإيميل',
+      goals: 'الأهداف', projects: 'المشاريع', tools: 'الأدوات اللي بتستخدمها',
+      language: 'اللغة', tone: 'أسلوب الكلام', preferences: 'التفضيلات', notes: 'ملاحظات'
+    };
     const labelOf = (k) => LABELS[k] || k;
     const validKey = (k) => /^[a-z0-9_\u0600-\u06FF-]{1,40}$/i.test(String(k || ''));
     if (body.off === true || body.off === false) {
