@@ -1054,6 +1054,20 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
               افتح شاشة الذاكرة
             </button>
           </div>
+          <div class="field">
+            <label class="field-label">تصدير المحادثات</label>
+            <button class="btn" id="exportBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              تصدير JSON
+            </button>
+          </div>
+          <div class="field">
+            <label class="field-label">منطقة الخطر</label>
+            <button class="btn danger" id="clearAllBtn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              حذف الكل
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -4059,6 +4073,18 @@ function init(){
   $('#maxTokens').addEventListener('input',e=>{
     state.settings.maxTokens=parseInt(e.target.value,10);
     $('#tokensVal').textContent=state.settings.maxTokens;save();
+  });
+
+  $('#exportBtn').addEventListener('click',()=>{
+    const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;a.download=`yovia-${new Date().toISOString().slice(0,10)}.json`;a.click();
+    URL.revokeObjectURL(url);toast('تم التصدير');
+  });
+  $('#clearAllBtn').addEventListener('click',()=>{
+    if(!confirm('حذف كل المحادثات؟'))return;
+    state.chats=[];state.currentId=null;save();renderHistory('');renderChat();toast('تم الحذف');
   });
 
   /* Shortcuts */
