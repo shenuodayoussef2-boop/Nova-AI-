@@ -2737,11 +2737,11 @@ function draftProblems(text, allowedText) {
 // الموديل نسي الكود أو كتبه غلط — عشان مفيش كود يتخترع من الموديل.
 const REF_PLACE = 'الإعدادات ← تبويب «عام»';
 const REF_CODE_WORD = /(كود|الكود|code)/i;
-const REF_CTX_WORD = /(دعو[ةه]|invite|referr?al|بتاعي|بتاعى|كودي|كودى|خاصتي)/i;
+const REF_CTX_WORD = /(دعو[ةه]|دعوت[يىك]|دعوات|invite|referr?al|بتاعي|بتاعى|كودي|كودى|خاصتي|كود\s*حساب[يى])/i;
 const REF_OTHER_WORD = /(بايثون|python|جافا|javascript|html|css|سكربت|script|دالة|function|برمج|console|bug|debug|compile|error in code|خطأ|خطا|غلط)/i;
 const REF_WHERE_WORD = /(فين|ألاقي|الاقي|ألاقيه|الاقيه|مكانه|مكانها|منين|أجيب|اجيب|where|لاقيه|واضح)/i;
 const REF_OWN_WORD = /(بتاعي|بتاعى|كودي|كودى|خاصتي|my code|حقي)/i;
-const REF_BAD_REPLY = /(فريق الدعم|الدعم الفني|support team|الإيميل|الايميل|\bemail\b|مش محفوظ|معنديش|مفيش كود|مش لاقي كود)/i;
+const REF_BAD_REPLY = /(فريق الدعم|الدعم الفني|support team|الإيميل|الايميل|\bemail\b|مش محفوظ|معنديش|ما\s*عنديش|مش عندي|مفيش كود|مش لاقي كود|مفيش معلومات|مش متوفر)/i;
 // السؤال عن الدعوة بس، مش أي كلام عن كود برمجة
 function isRefQuestion(text) {
   const s = String(text || '').trim();

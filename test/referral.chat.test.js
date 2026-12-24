@@ -11,6 +11,11 @@ assert.strictEqual(t.isRefQuestion('كود الدعوة بتاعي ايه'), tru
 assert.strictEqual(t.isRefQuestion('إيه الكود بتاعي؟'), true); n++;
 assert.strictEqual(t.isRefQuestion('فين الكود؟'), true); n++;
 assert.strictEqual(t.isRefQuestion('فين ألاقي كود الدعوة'), true); n++;
+assert.strictEqual(t.isRefQuestion('كود دعوتي ايه'), true, 'صيغة يوسف نفسها'); n++;
+assert.strictEqual(t.isRefQuestion('كود دعوتى ايه'), true); n++;
+assert.strictEqual(t.isRefQuestion('ايه كود حسابي'), true); n++;
+const gBad = t.guardRefReply('معذرةً، ما عنديش أي معلومات عن كود الدعوة الخاص بيك.', { mine: 'YOVIAQA', joined: 0, where: false, own: true, found: [], missing: [] });
+assert.ok(gBad.indexOf('YOVIAQA') !== -1 && gBad.indexOf('ما عنديش') === -1, 'رد «ما عنديش» بيتشال'); n++;
 assert.strictEqual(t.isRefQuestion('اكتبلي كود بايثون يطبع مرحبا'), false, 'كود برمجة مش دعوة'); n++;
 assert.strictEqual(t.isRefQuestion('فين الخطأ في الكود ده؟'), false, 'كود برمجة مش دعوة'); n++;
 assert.strictEqual(t.isRefQuestion('اكتبلي كود HTML لصفحة متجر'), false); n++;
