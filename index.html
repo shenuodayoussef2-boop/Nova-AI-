@@ -775,6 +775,16 @@ body{background:var(--bg);color:var(--text);letter-spacing:0}
   .composer{border-radius:22px}
 }
 
+
+/* مفتاح النموذج في الهيدر: نقطة حالة صغيرة بدل كبسولة فاضية */
+.topbar .model-btn{background:transparent!important;border:0!important;box-shadow:none!important;padding:6px;border-radius:10px}
+.topbar .model-btn .dot{width:8px;height:8px;box-shadow:0 0 0 3px var(--surface-2)}
+.topbar .model-btn:hover{background:var(--surface-2)!important}
+/* رسايل المستخدم: من غير أفاتار مكرر — الاسم فوق والفقاعة تحته زي التصميم */
+.msg-user .msg-avatar{display:none}
+.msg-user .msg-body{width:100%}
+.msg-user .msg-head{justify-content:flex-start}
+
 /* شاشة الذاكرة على نفس الهوية */
 .mem-card{background:var(--surface-2);border:1px solid var(--border);border-radius:14px}
 #memSwitch{background:var(--surface-3)}
