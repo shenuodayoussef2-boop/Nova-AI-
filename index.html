@@ -811,6 +811,15 @@ body{background:var(--bg);color:var(--text);letter-spacing:0}
 /* نص رسايل يوفيا: مفيش قطع من الشمال */
 .msg-assistant .msg-content{direction:rtl;text-align:start;unicode-bidi:plaintext;overflow-wrap:anywhere;padding-inline:0}
 
+
+/* الأفاتارات: حرف غامق على دايرة فاتحة في الفاتح، وحرف فاتح على دايرة غامقة في الداكن */
+.msg-assistant .msg-avatar{background:var(--surface-2)!important;color:#111214!important}
+.msg-user .msg-avatar{background:var(--surface-2)!important;color:#111214!important}
+.avatar-sm{background:var(--surface-2)!important;color:#111214!important}
+[data-theme="dark"] .msg-assistant .msg-avatar,
+[data-theme="dark"] .msg-user .msg-avatar{background:#26262b!important;color:#f4f4f6!important}
+[data-theme="dark"] .avatar-sm{background:#26262b!important;color:#f4f4f6!important}
+
 /* شاشة الذاكرة على نفس الهوية */
 .mem-card{background:var(--surface-2);border:1px solid var(--border);border-radius:14px}
 #memSwitch{background:var(--surface-3)}
