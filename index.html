@@ -1421,6 +1421,14 @@ function load(){
       Object.assign(state.settings,p.settings||{});
       if(p.settings&&p.settings.api)Object.assign(state.settings.api,p.settings.api);
     }
+    // ترحيل مرة واحدة: التصميم الجديد فاتح افتراضيًا. أي حد كان محفوظ له الوضع
+    // القديم (الداكن) من غير ما يختاره بنفسه بيتحول للفاتح مرة واحدة، وبعدها
+    // اختياره هو اللي يتحفظ ويحترم زي ما هو.
+    if(state.settings.skin!==2){
+      state.settings.theme='light';
+      state.settings.skin=2;
+      save();
+    }
   }catch(e){}
 }
 
