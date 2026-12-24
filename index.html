@@ -385,6 +385,21 @@ a{color:var(--brand-a);text-decoration:none}
 .switch::after{content:'';position:absolute;top:3px;inset-inline-start:3px;width:21px;height:21px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .22s cubic-bezier(.22,1,.36,1)}
 .switch.on{background:var(--brand-a)}
 .switch.on::after{transform:translateX(-19px)}
+/* شاشة الذاكرة */
+.mem-top{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px;border-bottom:1px solid var(--border);flex:0 0 auto}
+.mem-top .switch-txt .switch-title{font-size:13.5px;font-weight:500}
+.mem-top .switch-txt .switch-desc{font-size:11.5px;color:var(--text-mute);margin-top:2px;max-width:420px;line-height:1.6}
+.mem-body{padding:14px 18px 18px;overflow:auto;flex:1 1 auto;min-height:180px}
+.mem-card{background:var(--surface-2);border:1px solid var(--border);border-radius:var(--r-sm);padding:11px 13px;margin-bottom:10px}
+.mem-card:last-child{margin-bottom:0}
+.mem-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px}
+.mem-lab{font-size:11.5px;color:var(--text-mute);letter-spacing:.2px}
+.mem-val-txt{font-size:13.5px;line-height:1.8;white-space:pre-wrap;word-break:break-word}
+.mem-del{background:none;border:1px solid rgba(255,120,120,.28);color:#ff9b9b;cursor:pointer;font-family:inherit;font-size:11.5px;padding:4px 10px;border-radius:9px;transition:background .18s}
+.mem-del:hover{background:rgba(255,120,120,.13)}
+.mem-empty{text-align:center;color:var(--text-mute);font-size:13px;padding:30px 12px;line-height:1.9}
+.mem-off-note{font-size:12.5px;color:#ffcf8f;background:rgba(255,180,80,.10);border:1px solid rgba(255,180,80,.25);border-radius:10px;padding:9px 12px;margin:0 0 12px;line-height:1.7}
+.mem-count{font-size:11.5px;color:var(--text-mute);padding:0 18px 8px;flex:0 0 auto}
 .theme-grid{display:flex;gap:10px}
 .theme-card{flex:1;border:2px solid var(--border);border-radius:var(--r-md);padding:10px;transition:border-color .18s,transform .18s;text-align:center;cursor:pointer}
 .theme-card:hover{transform:translateY(-2px)}
@@ -1030,8 +1045,12 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
         <div class="panel" data-panel="data">
           <div class="field">
             <label class="field-label">الذاكرة — اللي يوفيا فاكره عنك</label>
-            <p class="field-desc" id="memHint">سجّل دخولك عشان تشوف اللي محفوظ عنك وتعدّله أو تمسحه.</p>
-            <div id="memList"></div>
+            <p class="field-desc" id="memHint">شوف كل اللي يوفيا فاكره عنك، امسح أي حاجة، أو اقفل الذاكرة خالص.</p>
+            <button class="btn" id="memOpenBtn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-6 6c0 2 1 3 1.5 4.5A3 3 0 0 0 10.5 17h3a3 3 0 0 0 3-3.5C17 12 18 11 18 9a6 6 0 0 0-6-6z"/><path d="M9.5 20.5h5"/></svg>
+              افتح شاشة الذاكرة
+            </button>
+          </div>
           </div>
           <div class="field">
             <label class="field-label">تصدير المحادثات</label>
@@ -1060,6 +1079,28 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 <div id="updateBar" style="display:none;position:fixed;left:12px;right:12px;bottom:14px;z-index:9998;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:14px;background:#1a2436;border:1px solid rgba(255,255,255,.14);color:#e8edf8;font-family:inherit;font-size:14px;box-shadow:0 8px 24px rgba(0,0,0,.35);direction:rtl">
   <span>نسخة جديدة من يوفيا جاهزة</span>
   <button id="updateBarBtn" type="button" style="border:0;border-radius:10px;padding:7px 16px;background:#4d9e7a;color:#fff;font-family:inherit;font-size:14px;font-weight:600">حدّث</button>
+</div>
+<div class="modal-backdrop" id="memModal">
+  <div class="modal" role="dialog" aria-modal="true" aria-label="ذاكرة يوفيا">
+    <div class="modal-head">
+      <h3>ذاكرة يوفيا</h3>
+      <button class="icon-btn" id="memClose" type="button" aria-label="إغلاق">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <div class="mem-top">
+      <div class="switch-txt">
+        <div class="switch-title">خلّي يوفيا يفتكر</div>
+        <div class="switch-desc" id="memSwitchDesc">يوفيا بيسجّل الحاجات المهمة عنك عشان يساعدك أحسن.</div>
+      </div>
+      <div class="switch on" id="memSwitch" role="switch" aria-checked="true" tabindex="0" aria-label="تشغيل أو إيقاف الذاكرة"></div>
+    </div>
+    <div class="mem-count" id="memCount"></div>
+    <div class="mem-body" id="memBody"></div>
+    <div class="modal-foot">
+      <button class="btn primary" id="memDone" type="button">تم</button>
+    </div>
+  </div>
 </div>
 <div class="modal-backdrop" id="privacyModal">
   <div class="modal" style="max-height:min(680px,90dvh)">
@@ -3821,6 +3862,14 @@ function init(){
 
   /* Settings */
   $('#settingsBtn').addEventListener('click',openSettings);
+  if($('#memOpenBtn')) $('#memOpenBtn').addEventListener('click',()=>{closeSettings();openMemScreen();});
+  if($('#memClose')) $('#memClose').addEventListener('click',closeMemScreen);
+  if($('#memDone')) $('#memDone').addEventListener('click',closeMemScreen);
+  if($('#memModal')) $('#memModal').addEventListener('click',e=>{if(e.target===$('#memModal'))closeMemScreen();});
+  if($('#memSwitch')){
+    $('#memSwitch').addEventListener('click',memToggleOff);
+    $('#memSwitch').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();memToggleOff();}});
+  }
   $('#closeSettings').addEventListener('click',closeSettings);
   $('#settingsCloseBtn').addEventListener('click',closeSettings);
   $('#settingsModal').addEventListener('click',e=>{if(e.target===$('#settingsModal'))closeSettings();});
@@ -3857,36 +3906,78 @@ function init(){
   }
   function memEsc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
   async function memPanelLoad(){
-    const box=$('#memList'), hint=$('#memHint');
-    if(!box) return;
-    box.innerHTML='<p class="field-desc">جاري التحميل…</p>';
+    const hint=$('#memHint');
+    if(!hint) return;
     try{
       const j=await memApi({});
-      const fields=(j&&j.fields)||[];
-      if(hint) hint.textContent=fields.length?'دي المعلومات اللي يوفيا فاكرها عنك. عدّل أي حقل واضغط حفظ، أو امسحه خالص.':'مفيش حاجة محفوظة عنك لحد دلوقتي.';
-      box.innerHTML=fields.length?fields.map(f=>'<div class="mem-row" data-k="'+memEsc(f.key)+'"><label class="field-label">'+memEsc(f.label||f.key)+'</label><textarea class="input-text mem-val" rows="2">'+memEsc(f.value)+'</textarea><div class="mem-btns"><button class="btn" type="button" data-mem-save>حفظ</button><button class="btn danger" type="button" data-mem-del>مسح</button></div></div>').join(''):'';
+      const n=((j&&j.fields)||[]).length;
+      if(j&&j.off) hint.textContent='الذاكرة مقفولة دلوقتي — يوفيا مش بيسجّل أي حاجة جديدة.';
+      else hint.textContent=n?('يوفيا فاكر '+n+' حاجة عنك. افتح الشاشة تشوفها أو تمسحها.'):'مفيش حاجة محفوظة عنك لحد دلوقتي.';
     }catch(e){
-      if(hint) hint.textContent='سجّل دخولك عشان تشوف اللي محفوظ عنك وتعدّله أو تمسحه.';
-      box.innerHTML='';
+      hint.textContent='سجّل دخولك عشان تشوف اللي محفوظ عنك وتعدّله أو تمسحه.';
     }
   }
-  document.addEventListener('click',async e=>{
-    const sv=e.target.closest('[data-mem-save]'), dl=e.target.closest('[data-mem-del]');
-    if(!sv&&!dl) return;
-    const row=(sv||dl).closest('.mem-row'); if(!row) return;
-    const key=row.getAttribute('data-k');
+
+  /* ===== شاشة الذاكرة: كل اللي يوفيا فاكره، مسح عنصر، ومفتاح إيقاف ===== */
+  let memOff=false, memFields=[];
+  function memCardHtml(f){
+    return '<div class="mem-card" data-k="'+memEsc(f.key)+'">'
+      + '<div class="mem-card-top"><span class="mem-lab">'+memEsc(f.label||f.key)+'</span>'
+      + '<button class="mem-del" type="button" data-memx-del>مسح</button></div>'
+      + '<div class="mem-val-txt">'+memEsc(f.value)+'</div></div>';
+  }
+  function memRender(){
+    const body=$('#memBody'), sw=$('#memSwitch'), desc=$('#memSwitchDesc'), cnt=$('#memCount');
+    if(!body) return;
+    if(sw){ sw.classList.toggle('on', !memOff); sw.setAttribute('aria-checked', String(!memOff)); }
+    if(desc) desc.textContent = memOff
+      ? 'مقفولة — مش هيتسجّل أي حاجة جديدة، واللي متحفظ لسه زي ما هو.'
+      : 'يوفيا بيسجّل الحاجات المهمة عنك عشان يساعدك أحسن.';
+    if(cnt) cnt.textContent = memFields.length ? (memFields.length+' حاجة محفوظة') : '';
+    if(!memFields.length){
+      body.innerHTML='<div class="mem-empty">مفيش حاجة محفوظة عنك لحد دلوقتي.'
+        + (memOff?'':'<br>لما تتكلم مع يوفيا، الحاجات المهمة بتتسجل هنا وتقدر تمسحها في أي وقت.')+'</div>';
+      return;
+    }
+    body.innerHTML=(memOff?'<div class="mem-off-note">الذاكرة مقفولة: مفيش حاجة جديدة بتتسجل. القديم زي ما هو لحد ما تمسحه.</div>':'')
+      + memFields.map(memCardHtml).join('');
+  }
+  async function memScreenLoad(){
+    const body=$('#memBody');
+    if(!body) return;
+    body.innerHTML='<div class="mem-empty">جاري التحميل…</div>';
     try{
-      if(sv){
-        const val=(row.querySelector('.mem-val')||{}).value||'';
-        await memApi({set:key,value:val});
-        toast('اتحفظ التعديل');
-      }else{
-        if(!confirm('تمسح «'+key+'» من ذاكرتك؟')) return;
-        await memApi({del:key});
-        toast('اتمسح');
-      }
+      const j=await memApi({});
+      memFields=(j&&j.fields)||[];
+      memOff=!!(j&&j.off);
+      memRender();
+    }catch(e){
+      body.innerHTML='<div class="mem-empty">'+memEsc(arErr(e,'سجّل دخولك الأول عشان تشوف ذاكرتك.'))+'</div>';
+    }
+  }
+  function openMemScreen(){ $('#memModal').classList.add('show'); memScreenLoad(); }
+  function closeMemScreen(){ $('#memModal').classList.remove('show'); }
+  async function memToggleOff(){
+    const next=!memOff;
+    try{
+      await memApi({off:next});
+      memOff=next; memRender();
+      toast(next?'الذاكرة اتقفلت — مفيش حاجة جديدة هتتسجل':'الذاكرة اتفتحت تاني');
       memPanelLoad();
-    }catch(err){ toast((err&&err.message)||'مقدرتش أنفّذ الطلب',true); }
+    }catch(e){ toast(arErr(e,'مقدرتش أغيّر الإعداد دلوقتي.'),true); }
+  }
+  document.addEventListener('click',async e=>{
+    const dl=e.target.closest('[data-memx-del]');
+    if(!dl) return;
+    const card=dl.closest('.mem-card'); if(!card) return;
+    const key=card.getAttribute('data-k');
+    const row=memFields.find(f=>String(f.key)===String(key));
+    if(!confirm('تمسح «'+((row&&row.label)||key)+'» من ذاكرة يوفيا؟')) return;
+    try{
+      await memApi({del:key});
+      memFields=memFields.filter(f=>String(f.key)!==String(key));
+      memRender(); toast('اتمسح'); memPanelLoad();
+    }catch(err){ toast(arErr(err,'مقدرتش أمسح العنصر دلوقتي.'),true); }
   });
 
   /* Tabs */

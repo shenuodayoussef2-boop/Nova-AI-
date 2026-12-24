@@ -109,9 +109,35 @@ async function memLoad(userId) {
     return Array.isArray(rows) ? rows : [];
   } catch (e) { console.error('memory load', e && e.message); MEM_DEBUG.errors.push('load ' + (e && e.message)); return []; }
 }
+// مفتاح إيقاف الذاكرة: صف واحد في user_memory بمفتاح sys_memory_off.
+// مش بيتمسح بيه أي حاجة قديمة — بيمنع بس تسجيل حاجات جديدة.
+const MEM_OFF_KEY = 'sys_memory_off';
+async function memIsOff(userId) {
+  try {
+    if (!KB_KEY || !SUPABASE_URL || !userId) return false;
+    const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.' + MEM_OFF_KEY + '&select=value&limit=1', { headers: memHeaders() });
+    if (!r.ok) return false;
+    const rows = await r.json().catch(() => []);
+    return !!(rows && rows[0] && String(rows[0].value) === '1');
+  } catch (e) { return false; }
+}
+async function memSetOff(userId, off) {
+  try {
+    if (!KB_KEY || !SUPABASE_URL || !userId) return false;
+    const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory?on_conflict=user_id,key', {
+      method: 'POST',
+      headers: memHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify({ user_id: userId, key: MEM_OFF_KEY, value: off ? '1' : '0', updated_at: new Date().toISOString() })
+    });
+    if (!r.ok) { await memErr('off', r); return false; }
+    return true;
+  } catch (e) { return false; }
+}
 async function memSave(userId, key, value, maxLen) {
   try {
     if (!KB_KEY || !SUPABASE_URL || !userId) return 'memory off';
+    // المستخدم قفل الذاكرة: مفيش أي حاجة جديدة بتتسجل، من أي مسار
+    if (await memIsOff(userId)) return 'memory off';
     key = String(key || '').toLowerCase().replace(/[^a-z0-9_\u0600-\u06FF-]/g, '_').slice(0, 40);
     value = String(value || '').slice(0, maxLen || 300);
     if (!key || !value) return 'nothing to save';
@@ -2316,9 +2342,15 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
   }
   if (action === 'memory') {
     // المستخدم بيشوف اللي محفوظ عنه، يعدّله، أو يمسحه. مفيش رسالة بتتخصم (مفيش موديل هنا).
+    // وكمان بيقدر يقفل الذاكرة خالص من هنا (off: true/false).
     const LABELS = { work_company: 'الشركة / النشاط', work_clients: 'العملاء', work_style: 'أسلوب الكتابة', work_offer: 'اللي بتبيعه', work_contact: 'بيانات التواصل', social_tone: 'أسلوب السوشيال' };
     const labelOf = (k) => LABELS[k] || k;
     const validKey = (k) => /^[a-z0-9_\u0600-\u06FF-]{1,40}$/i.test(String(k || ''));
+    if (body.off === true || body.off === false) {
+      const okOff = await memSetOff(userId, body.off === true);
+      if (!okOff) return res.status(500).json({ error: 'مقدرتش أغيّر إعداد الذاكرة دلوقتي. جرّب تاني.' });
+      return res.status(200).json({ ok: true, off: body.off === true });
+    }
     if (body.del) {
       const k = String(body.del);
       if (!validKey(k)) return res.status(400).json({ error: 'مفتاح غير صالح.' });
@@ -2340,7 +2372,7 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
       return res.status(200).json({ ok: true, key: k, value: v });
     }
     const rows = ((await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&select=key,value,updated_at&order=updated_at.desc&limit=50')) || []).filter(r => { const k = String(r.key || ''); return k.indexOf('sys_') !== 0 && k.indexOf('feedback_') !== 0 && k.indexOf('share_') !== 0; });
-    return res.status(200).json({ fields: rows.map(r => ({ key: r.key, label: labelOf(r.key), value: r.value, updated_at: r.updated_at })) });
+    return res.status(200).json({ fields: rows.map(r => ({ key: r.key, label: labelOf(r.key), value: r.value, updated_at: r.updated_at })), off: await memIsOff(userId) });
   }
 
   if (action === 'usage') {
