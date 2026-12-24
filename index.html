@@ -727,6 +727,54 @@ body{background:var(--bg);color:var(--text);letter-spacing:0}
   .topbar{padding:12px 14px 10px}
 }
 
+
+/* ---------- إحساس ساسكي: تباين أعمق، صفوف أهدى، عناصر دائرية ---------- */
+:root,[data-theme="light"]{
+  --bg:#fafafa; --bg-elev:#ffffff;
+  --surface:#ffffff; --surface-2:#f2f2f3; --surface-3:#e8e8ea;
+  --border:#ececee; --border-strong:#e0e0e3;
+}
+[data-theme="dark"]{
+  --bg:#0a0a0b; --bg-elev:#0d0d0f;
+  --surface:#131315; --surface-2:#1a1a1d; --surface-3:#232327;
+  --border:#1f1f22; --border-strong:#2b2b30;
+  --text:#f3f3f4; --text-dim:#a7a7ad; --text-mute:#6e6e75;
+}
+/* البراند: الاسم + سطر صغير تحته زي اللوجو-لاين */
+.brand{flex-direction:row;align-items:center;gap:10px}
+.brand-wrap{display:flex;flex-direction:column;line-height:1.15}
+.brand-tag{font-size:9.5px;letter-spacing:1.4px;color:var(--text-mute);text-transform:uppercase;margin-top:2px}
+.brand-name{font-size:16.5px;font-weight:700}
+/* عناصر التنقل: صفوف هادية بمسافات مريحة */
+.side-item{padding:10px 12px;border-radius:10px;font-size:13.5px;color:var(--text-dim)}
+.side-item svg{opacity:.75}
+.side-item:hover{background:var(--surface-2);color:var(--text)}
+.new-chat{border-radius:999px;background:var(--surface-2);color:var(--text);border:1px solid var(--border-strong);font-weight:600}
+[data-theme="dark"] .new-chat{background:#161619;color:var(--text);border-color:#26262b}
+.new-chat:hover{background:var(--surface-3)}
+.search-wrap input{border-radius:999px}
+.hist-item{border-radius:10px}
+/* الشات: عمود أوسط أوسع شوية ومسافات أهدى */
+.chat-inner{max-width:780px;padding:30px 26px 8px}
+.msg{margin-bottom:28px}
+.msg-user .msg-content{border-radius:20px;padding:12px 16px}
+/* شريط الكتابة: كبسولة واسعة زي ساسكي */
+.composer{max-width:780px;border-radius:999px;padding:10px 14px;background:var(--bg-elev)}
+[data-theme="dark"] .composer{background:#141416;border-color:#26262b}
+.composer:focus-within{border-color:var(--border-strong)}
+.composer .input-row{gap:8px}
+.tool-btn,.send-btn{border-radius:50%}
+.send-btn{width:38px;height:38px}
+[data-theme="dark"] .send-btn{background:#f2f3f5;color:#111214}
+.composer-hint{opacity:.85}
+/* الهيدر: عنوان وسطر صغير، وأيقونات هادية */
+.topbar{border-bottom:1px solid var(--border)}
+.topbar-title h1{font-size:15px}
+@media (max-width:640px){
+  .chat-inner{padding:18px 14px 6px}
+  .composer{border-radius:22px}
+}
+
 /* شاشة الذاكرة على نفس الهوية */
 .mem-card{background:var(--surface-2);border:1px solid var(--border);border-radius:14px}
 #memSwitch{background:var(--surface-3)}
@@ -805,7 +853,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 </div>
 </span>
         </span>
-        <span class="brand-name">Yovia</span>
+        <span class="brand-wrap"><span class="brand-name">يوفيا</span><span class="brand-tag">YOVIA AI</span></span>
       </a>
       <button class="icon-btn" id="collapseBtn" aria-label="طي">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18"/></svg>
