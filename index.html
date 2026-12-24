@@ -826,6 +826,10 @@ body{background:var(--bg);color:var(--text);letter-spacing:0}
 .ref-code{display:inline-block;font-family:'JetBrains Mono',monospace;font-size:15px;letter-spacing:2px;font-weight:700;
   background:var(--surface-2);border:1px solid var(--border);border-radius:12px;padding:10px 16px;color:var(--text);direction:ltr}
 .ref-row .btn{flex:0 0 auto}
+.ref-sub{margin-top:16px;padding-top:14px;border-top:1px solid var(--border)}
+.ref-sub .field-desc{margin-bottom:8px}
+.ref-row .input-text{flex:1 1 150px;width:auto;min-width:0}
+.ref-row .btn[disabled]{opacity:.6;cursor:default}
 
 /* شاشة الذاكرة على نفس الهوية */
 .mem-card{background:var(--surface-2);border:1px solid var(--border);border-radius:14px}
@@ -1295,6 +1299,14 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
             <div class="ref-row">
               <code class="ref-code" id="refCode" dir="ltr">…</code>
               <button class="btn" id="refCopy" type="button">نسخ</button>
+            </div>
+          </div>
+          <div class="field ref-sub">
+            <label class="field-label">صانع محتوى؟ اختار كودك الخاص</label>
+            <p class="field-desc" id="crHint">بدّل كودك التلقائي بكود تختاره إنت، وبيبقى كودك الرسمي.</p>
+            <div class="ref-row">
+              <input type="text" class="input-text" id="crCodeInput" placeholder="مثال: AHMED10" maxlength="20" spellcheck="false" autocomplete="off" />
+              <button class="btn" id="crActivate" type="button">تفعيل</button>
             </div>
           </div>
         </div>
@@ -4161,6 +4173,7 @@ function init(){
       const j=await r.json().catch(()=>({}));
       if(!r.ok||!j.code) throw new Error((j&&j.error)||'مقدرتش أجيب الكود');
       el.textContent=j.code;
+      refShowCreator(j&&j.creator_code, j&&j.creator_joined);
       const rw=(j&&j.reward)||{};
       let t='شير الكود ده مع أصحابك، وكل واحد يسجل بيه بيتسجل إنك اللي دعيته.';
       if(rw.enabled) t+=' وتاخد '+rw.inviterMessages+' رسالة زيادة عن كل واحد يدخل بكودك.';
@@ -4170,11 +4183,44 @@ function init(){
     }catch(e){ el.textContent='—'; if(hint) hint.textContent=arErr(e,'مقدرتش أجيب كود الدعوة دلوقتي.'); }
   }
   window.refLoad = refLoad;
-  if($('#refCopy')) $('#refCopy').addEventListener('click',async()=>{
-    const code=($('#refCode')||{}).textContent||'';
-    if(!code||code==='…'||code==='—') return;
-    try{ await navigator.clipboard.writeText(code); toast('اتنسخ كود الدعوة ✅'); }
-    catch(e){ toast('مقدرتش أنسخ، اختار الكود بإيدك',true); }
+  // قسم صانع المحتوى: بيختار كود بدل الكود التلقائي
+  function refShowCreator(code, joined){
+    const inp=$('#crCodeInput'), hint=$('#crHint'), btn=$('#crActivate');
+    if(!inp||!hint||!btn) return;
+    if(!code) return;
+    inp.value=code; inp.disabled=true;
+    btn.textContent='متفعّل'; btn.disabled=true;
+    hint.textContent='الكود ده كودك الرسمي ✅ — دخلوا بيه: '+(joined||0);
+    hint.style.color='';
+  }
+  window.refShowCreator = refShowCreator;
+  if($('#crActivate')) $('#crActivate').addEventListener('click',async()=>{
+    const inp=$('#crCodeInput'), hint=$('#crHint'), btn=$('#crActivate');
+    if(!inp||!hint||!btn) return;
+    const code=String(inp.value||'').trim().toUpperCase().replace(/[\s_-]+/g,'');
+    if(!code){ hint.textContent='اكتب الكود اللي عايزه الأول.'; hint.style.color='var(--danger)'; inp.focus(); return; }
+    let token=null; try{ token=await getYoviaAccessToken(); }catch(e){}
+    if(!token){ toast('سجّل دخولك الأول عشان تفعّل الكود',true); return; }
+    const oldLabel=btn.textContent; btn.disabled=true; btn.textContent='...';
+    try{
+      const r=await fetch('/api/plan',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({action:'set_creator_code',code:code})});
+      const j=await r.json().catch(()=>({}));
+      if(j&&j.ok){
+        inp.value=String(j.code||code); inp.disabled=true;
+        btn.textContent='متفعّل';
+        hint.textContent='الكود ده كودك الرسمي ✅ — دخلوا بيه: '+(j.joined||0);
+        hint.style.color='';
+        toast('الكود اتفعّل ✅');
+        try{ if(window.refLoad) window.refLoad(); }catch(e){}
+        return;
+      }
+      btn.textContent=oldLabel; btn.disabled=false;
+      hint.textContent=(j&&j.error)||'مش قادر أفعّل الكود ده. جرّب كود تاني.';
+      hint.style.color='var(--danger)';
+    }catch(e){
+      btn.textContent=oldLabel; btn.disabled=false;
+      hint.textContent='مش قادر أفعّل الكود دلوقتي. جرّب تاني.'; hint.style.color='var(--danger)';
+    }
   });
   // كود جاي من لينك دعوة أو من شاشة التسجيل: بنستلمه مرة واحدة بعد الدخول
   async function refClaimOnce(){

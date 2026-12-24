@@ -214,7 +214,8 @@ async function getPlanLimit(userId, userAuth) {
   try {
     const b = await getJsonStatus('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.sys_bonus_messages&select=value&limit=1');
     const br = (Array.isArray(b.body) && b.body[0]) ? b.body[0] : null;
-    bonus = br ? (parseInt(String(br.value || '0'), 10) || 0) : 0;
+    // لازم نتأكد إن الصف هو صف المكافأة نفسه، مش أي صف رجع من الاستعلام
+    bonus = (br && String(br.key || '') === 'sys_bonus_messages') ? (parseInt(String(br.value || '0'), 10) || 0) : 0;
   } catch (e) { bonus = 0; }
   const baseLim = unlimited ? null : (fromMap || FALLBACK_LIM);
   const lim = (baseLim == null) ? null : (baseLim + bonus);

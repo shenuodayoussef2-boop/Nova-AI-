@@ -738,7 +738,14 @@ async function handleRefMe(req, res, user) {
   const joined = Array.isArray(mine.data) ? mine.data.length : 0;
   const bonus = await sbRest('/user_memory?user_id=eq.' + encodeURIComponent(user.id) + '&key=eq.sys_bonus_messages&select=value&limit=1');
   const bonusRow = Array.isArray(bonus.data) ? bonus.data[0] : null;
-  return res.status(200).json({ ok: true, code: code, joined: joined, reward: REFERRAL_REWARD, bonus_messages: bonusRow ? (parseInt(String(bonusRow.value || '0'), 10) || 0) : 0 });
+  const cc = await sbRest('/referral_codes?owner_id=eq.' + encodeURIComponent(user.id) + '&active=eq.true&select=code&limit=1');
+  const ccRow = (Array.isArray(cc.data) && cc.data[0]) ? cc.data[0] : null;
+  let creatorJoined = 0;
+  if (ccRow) {
+    const rj = await sbRest('/referrals?code=eq.' + encodeURIComponent(ccRow.code) + '&select=id');
+    creatorJoined = Array.isArray(rj.data) ? rj.data.length : 0;
+  }
+  return res.status(200).json({ ok: true, code: code, joined: joined, reward: REFERRAL_REWARD, bonus_messages: bonusRow ? (parseInt(String(bonusRow.value || '0'), 10) || 0) : 0, creator_code: ccRow ? String(ccRow.code) : null, creator_joined: creatorJoined });
 }
 async function handleClaimRef(req, res, user) {
   if (!user) return res.status(401).json({ error: 'سجّل الدخول الأول.' });
@@ -766,6 +773,42 @@ async function handleClaimRef(req, res, user) {
     granted.invitee = REFERRAL_REWARD.inviteeMessages;
   }
   return res.status(200).json({ ok: true, code: code, creator: creator ? creator.label : null, granted: granted, reward: REFERRAL_REWARD });
+}
+
+// كود صانع محتوى: صاحب الحساب بيختار كود بدل الكود التلقائي.
+// بيتحفظ في referral_codes باسمه (owner_id) وبيبقى كود الحساب الرسمي في profiles.
+// مفيش أي مكافأة بتتفعّل من هنا — التبديل بس.
+const CREATOR_CODE_RE = /^[A-Z0-9]{3,20}$/;
+async function handleSetCreatorCode(req, res, user) {
+  if (!user) return res.status(401).json({ ok: false, error: 'سجّل الدخول الأول.' });
+  const code = String((req.body && req.body.code) || '').trim().toUpperCase().replace(/[\s_-]+/g, '');
+  if (!code) return res.status(200).json({ ok: false, error: 'اكتب الكود اللي عايزه الأول.' });
+  if (!CREATOR_CODE_RE.test(code)) return res.status(200).json({ ok: false, error: 'الكود لازم يكون من 3 لـ 20 حرف أو رقم إنجليزي، من غير مسافات أو رموز.' });
+  const mine = await sbRest('/referral_codes?owner_id=eq.' + encodeURIComponent(user.id) + '&select=code&limit=1');
+  const prev = (Array.isArray(mine.data) && mine.data[0]) ? mine.data[0] : null;
+  if (prev && String(prev.code) === code) return res.status(200).json({ ok: true, already: true, code: code });
+  if (prev) return res.status(200).json({ ok: false, error: 'عندك كود مخصص بالفعل. كلّمنا لو محتاج تغيّره.' });
+  const inProfiles = await sbRest('/profiles?invite_code=eq.' + encodeURIComponent(code) + '&select=id&limit=1');
+  if (Array.isArray(inProfiles.data) && inProfiles.data[0]) return res.status(200).json({ ok: false, error: 'الكود ده محجوز. جرّب كود تاني.' });
+  const inCodes = await sbRest('/referral_codes?code=eq.' + encodeURIComponent(code) + '&select=code&limit=1');
+  if (Array.isArray(inCodes.data) && inCodes.data[0]) return res.status(200).json({ ok: false, error: 'الكود ده محجوز. جرّب كود تاني.' });
+  const label = String((user && user.email) || '').split('@')[0] || null;
+  const ins = await sbRest('/referral_codes', {
+    method: 'POST',
+    headers: { Prefer: 'return=minimal' },
+    body: JSON.stringify({ code: code, label: label, kind: 'creator', active: true, owner_id: user.id })
+  });
+  if (!ins.ok) {
+    await logPlan('creator_code_failed', 'insert ' + ins.status + ' ' + JSON.stringify(ins.data).slice(0, 200));
+    return res.status(200).json({ ok: false, error: 'الكود ده محجوز. جرّب كود تاني.' });
+  }
+  const up = await sbRest('/profiles?id=eq.' + encodeURIComponent(user.id), { method: 'PATCH', body: JSON.stringify({ invite_code: code }) });
+  if (!up.ok) {
+    await sbRest('/referral_codes?code=eq.' + encodeURIComponent(code), { method: 'DELETE' });
+    await logPlan('creator_code_failed', 'patch ' + up.status + ' ' + JSON.stringify(up.data).slice(0, 200));
+    return res.status(200).json({ ok: false, error: 'مش قادر أفعّل الكود دلوقتي. جرّب تاني.' });
+  }
+  return res.status(200).json({ ok: true, code: code, joined: 0 });
 }
 
 // ================= مسار لوحة الأدمن (GET /api/plan?action=admin) =================
@@ -1748,6 +1791,7 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'GET' && req.query && req.query.action === 'ref_me') return await handleRefMe(req, res, user);
     if (req.method === 'POST' && req.body && req.body.action === 'claim_ref') return await handleClaimRef(req, res, user);
+    if (req.method === 'POST' && req.body && req.body.action === 'set_creator_code') return await handleSetCreatorCode(req, res, user);
     if (req.method === 'GET' && req.query && req.query.action === 'request_status') return await handleRequestStatus(req, res, user);
     if (req.method === 'GET') return await handleGet(req, res, user);
     if (req.method === 'POST') {
