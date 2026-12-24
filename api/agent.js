@@ -3422,7 +3422,19 @@ module.exports = async function handler(req, res) {
       /(اعمل|اعملي|اعمللى|اعمليلى|صمم|ابني|انشئ|أنشئ|عايز|عاوز|محتاج|ممكن)/i.test(intentText) &&
       !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير|خلي|خلّي|زود|شيل|امسح|احذف)/i.test(intentText);
     const forcedTool = (forceWorkTool && step === 0) ? forceWorkTool : ((fileIntent && !haveFile && step === 0) ? 'create_file' : ((siteBuildIntent && step === 0 && !artifacts.length) ? 'build_website' : undefined));
-      const msg = await groq(messages, !last, stepTools, maxTok, forcedTool, images);
+      let msg;
+      try {
+        msg = await groq(messages, !last, stepTools, maxTok, forcedTool, images);
+      } catch (e) {
+        // الموديل ساعات بيرجّع tool call مش JSON مظبوط (400 tool_use_failed من Groq).
+        // ده مش عطل في السيرفر: بنعيد النداء مرة واحدة من غير أدوات، فالمستخدم
+        // ياخد رد نصي مفيد بدل "حصلت مشكلة، جرب تاني".
+        const emsg = String((e && e.message) || e);
+        if (stepTools.length && /Failed to parse tool call|tool_use_failed/i.test(emsg)) {
+          await logServerError('api/agent retry', 'tool parse 400 → retry without tools');
+          msg = await groq(messages, !last, [], maxTok, undefined, images);
+        } else throw e;
+      }
       if (!msg) break;
       if (msg.__provider) providerUsed = msg.__provider;
       const calls = msg.tool_calls || [];
