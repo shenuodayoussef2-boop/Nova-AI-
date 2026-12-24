@@ -3795,7 +3795,7 @@ function initSubscriptions(){
 }
 
 /* ---------- Settings ---------- */
-function openSettings(){syncSettingsUI();$('#settingsModal').classList.add('show');try{refLoad();}catch(e){}}
+function openSettings(){syncSettingsUI();$('#settingsModal').classList.add('show');try{if(window.refLoad)window.refLoad();}catch(e){}}
 function closeSettings(){$('#settingsModal').classList.remove('show');}
 function syncSettingsUI(){
   const s=state.settings;const a=s.api;
@@ -4169,6 +4169,7 @@ function init(){
       if(hint) hint.textContent=t;
     }catch(e){ el.textContent='—'; if(hint) hint.textContent=arErr(e,'مقدرتش أجيب كود الدعوة دلوقتي.'); }
   }
+  window.refLoad = refLoad;
   if($('#refCopy')) $('#refCopy').addEventListener('click',async()=>{
     const code=($('#refCode')||{}).textContent||'';
     if(!code||code==='…'||code==='—') return;

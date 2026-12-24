@@ -733,7 +733,7 @@ async function handleRefMe(req, res, user) {
   if (!user) return res.status(401).json({ error: 'سجّل الدخول الأول.' });
   const code = await ensureInviteCode(user.id);
   if (!code) return res.status(500).json({ error: 'مقدرتش أعمل كود دعوة دلوقتي. جرّب تاني.' });
-  if (typeof code === 'object') return res.status(500).json({ error: 'مقدرتش أعمل كود دعوة دلوقتي. جرّب تاني.', detail: code.error });
+  if (typeof code === 'object') return res.status(500).json({ error: 'مقدرتش أعمل كود دعوة دلوقتي. جرّب تاني.' });
   const mine = await sbRest('/referrals?inviter_id=eq.' + encodeURIComponent(user.id) + '&select=id');
   const joined = Array.isArray(mine.data) ? mine.data.length : 0;
   const bonus = await sbRest('/user_memory?user_id=eq.' + encodeURIComponent(user.id) + '&key=eq.sys_bonus_messages&select=value&limit=1');
