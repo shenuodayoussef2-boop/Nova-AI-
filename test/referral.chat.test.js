@@ -49,4 +49,12 @@ assert.ok(g5.indexOf('ZZZZ99') !== -1 && g5.indexOf('مش موجود') !== -1, '
 // 5) الرد المهلوس (مفيش كود / إيميل / فريق دعم) بيتشال ويتحل محله كلام السيرفر
 const g6 = t.guardRefReply('معنديش كود دعوة خاص بيك محفوظ. لو محتاج الكود ممكن تلاقيه في الإيميل أو تسأل فريق الدعم.', { mine: 'SWPK9H', joined: 0, where: false, own: true, found: [], missing: [] });
 assert.ok(g6.indexOf('SWPK9H') !== -1 && g6.indexOf('فريق الدعم') === -1 && g6.indexOf('الإيميل') === -1, 'الرد المهلوس اتشال: ' + g6); n++;
+// 6) كود حد تاني / كود غلط: الإجابة الحتمية من الداتابيز
+assert.strictEqual(t.isRefQuestion('كتبت كود YOVIAQA'), true, 'كود مكتوب مع كلمة كود'); n++;
+assert.strictEqual(t.isRefQuestion('كتبت كود ZZZZ99'), true); n++;
+assert.strictEqual(t.isRefQuestion('اكتبلي كود بايثون يطبع مرحبا'), false, 'لسه مش دعوة'); n++;
+const gOther = t.guardRefReply('تمام، لو محتاج أي مساعدة في الكود قوللي.', { mine: 'QLFKT9', joined: 1, where: false, own: false, found: [{ code: 'YOVIAQA', label: 'yovia.qa.1206a' }], missing: [] });
+assert.ok(gOther.indexOf('YOVIAQA') !== -1 && gOther.indexOf('yovia.qa.1206a') !== -1, 'كود حد تاني بيتقال صح: ' + gOther); n++;
+const gWrong = t.guardRefReply('الكود ده غير صالح في أغلب الأنظمة، أحتاج تفاصيل أكتر.', { mine: 'QLFKT9', joined: 1, where: false, own: false, found: [], missing: ['ZZZZ99'] });
+assert.ok(gWrong.indexOf('ZZZZ99') !== -1 && gWrong.indexOf('مش موجود') !== -1 && gWrong.indexOf('أغلب الأنظمة') === -1, 'الكود الغلط بيتقال صح: ' + gWrong); n++;
 console.log('referral chat: ' + n + ' cases passed');

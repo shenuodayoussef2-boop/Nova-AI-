@@ -2749,6 +2749,8 @@ function isRefQuestion(text) {
   if (!REF_CODE_WORD.test(s)) return false;
   if (REF_CTX_WORD.test(s)) return true;
   if (REF_OTHER_WORD.test(s)) return false;
+  // «كتبت كود AHMED10» أو «الكود QLFKT9» — كود مكتوب مع كلمة كود
+  if (refTokens(s).length) return true;
   return s.length <= 60 && REF_WHERE_WORD.test(s);
 }
 // الأكواد المكتوبة في الرسالة: لازم فيها رقم أو تكون بحروف كابيتال
@@ -2810,12 +2812,26 @@ function refBlockText(r) {
   lines.push('- ممنوع تقول إنك مش لاقي الكود، وممنوع تحوّله لإيميل أو فريق دعم أو أي حاجة مش موجودة. الكود اللي فوق هو الإجابة.');
   return lines.join('\n');
 }
+// الإجابة الحتمية من الداتابيز لما الموديل يلف ويدور بدل ما يقول الحقيقة
+function refAnswer(r) {
+  const parts = [];
+  for (const f of r.found) parts.push('الكود ' + f.code + ' ده بتاع حساب ' + f.label + '.');
+  for (const m of r.missing) parts.push('الكود ' + m + ' مش موجود. اتأكد من الحروف وجرّب تاني.');
+  if (r.mine && !r.found.length && !r.missing.length) parts.push('كود الدعوة بتاعك: ' + r.mine + ' — وهتلاقيه في ' + REF_PLACE + '.');
+  return parts.join(' ');
+}
 // شبكة أمان: الرد النهائي لازم يحتوي الكود الصح اللي جاي من السيرفر
 function guardRefReply(reply, r) {
   if (!r) return reply;
   let out = String(reply || '').trim();
   const has = (x) => out.indexOf(x) !== -1;
   const asksOwn = r.own || (!r.found.length && !r.missing.length);
+  // كود حد تاني أو كود غلط: لو الرد مش قال الحقيقة بالكود، بيتحل محله كلام السيرفر
+  if (r.found.length || r.missing.length) {
+    const okFound = r.found.every(f => has(f.code) && /بتاع حساب|حساب/.test(out));
+    const okMiss = r.missing.every(m => has(m) && /مش موجود|غير صالح|مش صح|مش مظبوط|مش متاح/.test(out));
+    if (!okFound || !okMiss) out = refAnswer(r);
+  }
   // رد مهلوس (مفيش كود / إيميل / فريق دعم) بيتشال بالكامل ويتحل محله كلام السيرفر
   if (r.mine && asksOwn && REF_BAD_REPLY.test(out)) {
     out = 'كود الدعوة بتاعك: ' + r.mine + ' — وهتلاقيه في ' + REF_PLACE + '.';
@@ -3802,4 +3818,4 @@ module.exports = async function handler(req, res) {
 };
 
 // للاختبارات المحلية بس (test/guards.test.js)
-module.exports.__test = { RE_IMAGE: RE_IMAGE, ALL_TOOL_DEFS: ALL_TOOL_DEFS, codeWantsFix: codeWantsFix, codeExtract: codeExtract, codeCheck: codeCheck, codeAssess: codeAssess, codeTruncated: codeTruncated, codeShrunk: codeShrunk, codeInputStats: codeInputStats, codeFixAnswer: codeFixAnswer, codeCleanProse: codeCleanProse, codeDefaultName: codeDefaultName, runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, isRefQuestion: isRefQuestion, refTokens: refTokens, refBlockText: refBlockText, guardRefReply: guardRefReply, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
+module.exports.__test = { RE_IMAGE: RE_IMAGE, ALL_TOOL_DEFS: ALL_TOOL_DEFS, codeWantsFix: codeWantsFix, codeExtract: codeExtract, codeCheck: codeCheck, codeAssess: codeAssess, codeTruncated: codeTruncated, codeShrunk: codeShrunk, codeInputStats: codeInputStats, codeFixAnswer: codeFixAnswer, codeCleanProse: codeCleanProse, codeDefaultName: codeDefaultName, runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, isRefQuestion: isRefQuestion, refTokens: refTokens, refBlockText: refBlockText, guardRefReply: guardRefReply, refAnswer: refAnswer, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
