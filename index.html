@@ -3141,6 +3141,16 @@ async function agentChat(messages,handlers){
   handlers.onToken(out);
   handlers.onDone();
 }
+/* نتيجة مهمة اشتغلت في الخلفية: بتتحول لرسالة من يوفيا جوه الشات الحالي */
+function pushBackgroundMessage(text){
+  try{
+    const chat=currentChat(); if(!chat) return;
+    const m={id:uid(),role:'assistant',text:String(text||''),time:Date.now()};
+    chat.messages.push(m); save();
+    const inner=$('#chatInner');
+    if(inner){ if(inner.querySelector('.welcome')) inner.innerHTML=''; inner.appendChild(messageNode(m)); scrollBottom(); }
+  }catch(e){}
+}
 /* ---------- المهام المجدولة: تشغيل اللي وقته جه لما التطبيق يفتح ---------- */
 let yvDueBusy=false;
 async function yvRunDue(){
@@ -3150,7 +3160,11 @@ async function yvRunDue(){
     const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t},body:JSON.stringify({mode:'agent',action:'run_due'})});
     const j=await r.json().catch(()=>null);
     if(j&&Array.isArray(j.results)&&j.results.length){
-      j.results.forEach(function(x){ toast('⏰ '+String(x.result||x.text||'').slice(0,140)); });
+      j.results.forEach(function(x){
+        const body=String(x.result||'').trim();
+        if(body) pushBackgroundMessage((x.kind==='reminder')?('⏰ '+body):('خلصت المهمة: '+String(x.text||'')+'\n\n'+body));
+        toast('⏰ '+String(x.result||x.text||'').slice(0,140));
+      });
       try{ if(window.Notification&&Notification.permission==='granted'&&document.hidden){ new Notification('يوفيا — مهمة مجدولة',{body:String(j.results[0].result||'').slice(0,120),dir:'rtl'}); } }catch(e){}
     }
   }catch(e){}
@@ -4266,6 +4280,8 @@ function init(){
   }
   try{ const p=new URLSearchParams(location.search).get('ref'); if(p&&/^[A-Za-z0-9]{4,12}$/.test(p)) localStorage.setItem('yovia_ref',p.toUpperCase()); }catch(e){}
   setTimeout(refClaimOnce,2500);
+
+
   if($('#memOpenBtn')) $('#memOpenBtn').addEventListener('click',()=>{closeSettings();openMemScreen();});
   if($('#memClose')) $('#memClose').addEventListener('click',closeMemScreen);
   if($('#memDone')) $('#memDone').addEventListener('click',closeMemScreen);
