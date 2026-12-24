@@ -4183,6 +4183,31 @@ function init(){
     }catch(e){ el.textContent='—'; if(hint) hint.textContent=arErr(e,'مقدرتش أجيب كود الدعوة دلوقتي.'); }
   }
   window.refLoad = refLoad;
+  // نسخ الكود: clipboard API ولو فشل (متصفح قديم أو سياق مش آمن) بنستخدم textarea مخفي
+  async function copyPlain(text){
+    let t=String(text||'').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/\s+/g,'');
+    if(!t) return false;
+    try{ if(navigator.clipboard&&window.isSecureContext){ await navigator.clipboard.writeText(t); return true; } }catch(e){}
+    try{
+      const ta=document.createElement('textarea');
+      ta.value=t; ta.setAttribute('readonly','');
+      ta.style.cssText='position:fixed;top:-1000px;left:-1000px;opacity:0';
+      document.body.appendChild(ta);
+      ta.select(); try{ ta.setSelectionRange(0,t.length); }catch(e){}
+      const ok=document.execCommand('copy');
+      document.body.removeChild(ta);
+      return !!ok;
+    }catch(e){ return false; }
+  }
+  window.copyPlain = copyPlain;
+  if($('#refCopy')) $('#refCopy').addEventListener('click',async()=>{
+    const el=$('#refCode');
+    const code=el?(el.textContent||''):'';
+    if(!code||code==='…'||code==='—'){ toast('الكود لسه مش ظاهر، استنى لحظة',true); return; }
+    const ok=await copyPlain(code);
+    if(ok){ toast('اتنسخ كود الدعوة ✅'); }
+    else{ toast('مقدرتش أنسخ، اختار الكود بإيدك',true); }
+  });
   // قسم صانع المحتوى: بيختار كود بدل الكود التلقائي
   function refShowCreator(code, joined){
     const inp=$('#crCodeInput'), hint=$('#crHint'), btn=$('#crActivate');
