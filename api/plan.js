@@ -701,12 +701,15 @@ async function ensureInviteCode(userId) {
   const cur = await sbRest('/profiles?id=eq.' + encodeURIComponent(userId) + '&select=invite_code&limit=1');
   const row = Array.isArray(cur.data) ? cur.data[0] : null;
   if (row && row.invite_code) return String(row.invite_code);
+  let lastErr = '';
   for (let i = 0; i < 5; i++) {
     const code = makeRefCode();
     const up = await sbRest('/profiles?id=eq.' + encodeURIComponent(userId), { method: 'PATCH', body: JSON.stringify({ invite_code: code }) });
     if (up.ok) return code; // لو الكود اتكرر، الفهرس الفريد بيرفض، فبنجرب كود تاني
+    lastErr = 'patch ' + up.status + ' ' + JSON.stringify(up.data).slice(0, 160);
+    await logPlan('ref_code_failed', lastErr);
   }
-  return null;
+  return { error: lastErr };
 }
 
 // رصيد رسايل إضافي من الدعوات. بيتخزن في user_memory بمفتاح sys_bonus_messages
@@ -730,6 +733,7 @@ async function handleRefMe(req, res, user) {
   if (!user) return res.status(401).json({ error: 'سجّل الدخول الأول.' });
   const code = await ensureInviteCode(user.id);
   if (!code) return res.status(500).json({ error: 'مقدرتش أعمل كود دعوة دلوقتي. جرّب تاني.' });
+  if (typeof code === 'object') return res.status(500).json({ error: 'مقدرتش أعمل كود دعوة دلوقتي. جرّب تاني.', detail: code.error });
   const mine = await sbRest('/referrals?inviter_id=eq.' + encodeURIComponent(user.id) + '&select=id');
   const joined = Array.isArray(mine.data) ? mine.data.length : 0;
   const bonus = await sbRest('/user_memory?user_id=eq.' + encodeURIComponent(user.id) + '&key=eq.sys_bonus_messages&select=value&limit=1');
