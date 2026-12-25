@@ -3664,7 +3664,7 @@ async function refreshCurrentPlan(){
     window.yoviaVip=(d.vip===true);
     try{ applyVipPlanUI(); }catch(e){}
     try{ renderPrevPlan(); }catch(e){}
-    const p=$('#userMode');if(p)p.textContent='باقة '+window.yoviaCurrentPlan;
+    const p=$('#userMode');if(p)p.textContent=(state.settings&&state.settings.lang==='en'?'Plan ':'باقة ')+window.yoviaCurrentPlan;
     const cur=$('#subsCurrent');
     if(cur){
       if(window.yoviaCurrentPlan==='FREE'){cur.style.display='none';}
@@ -6331,7 +6331,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if(sb&&!document.getElementById('agentsBtn')){
       var b=document.createElement('button');
       b.className='side-item'; b.id='agentsBtn';
-      b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/><path d="M19 4l.8 2.2L22 7l-2.2.8L19 10l-.8-2.2L16 7l2.2-.8z"/></svg><span>الوكلاء</span>';
+      b.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.2"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/><path d="M19 4l.8 2.2L22 7l-2.2.8L19 10l-.8-2.2L16 7l2.2-.8z"/></svg><span>'+(state.settings&&state.settings.lang===\'en\'?'Agents':'الوكلاء')+'</span>';
       b.onclick=openScreen;
       sb.insertBefore(b,sb.firstChild);
     }
