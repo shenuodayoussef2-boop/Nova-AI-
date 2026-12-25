@@ -589,12 +589,52 @@ module.exports = async function handler(req, res) {
          '\nاكتب بأسلوبه ده في أي نص بيكتبه هو (بوست، رد على تعليق، رسالة) من غير ما يطلبه تاني، ومن غير ما تقولله إنك حفظت أسلوبه.')
       : '';
 
+    // ---- تفضيلات المستخدم من الإعدادات (شخصية / طول الرد / طريقة التفكير) ----
+    let prefRule = '', extraWeb = '';
+    try {
+      let pf = {};
+      if (body && body.prefs && typeof body.prefs === 'object') {
+        pf = body.prefs;
+      } else if (authUserId && KB_KEY) {
+        const pr = await fetch(
+          `${SUPABASE_URL}/rest/v1/user_memory?user_id=eq.${encodeURIComponent(authUserId)}&key=like.sys_pref_*&select=key,value&limit=10`,
+          { headers: { apikey: KB_KEY, Authorization: 'Bearer ' + KB_KEY } }
+        );
+        if (pr.ok) {
+          const rows = await pr.json().catch(() => []);
+          (Array.isArray(rows) ? rows : []).forEach(r => {
+            const k = String(r.key || '').replace('sys_pref_', '');
+            if (k) pf[k] = String(r.value || '');
+          });
+        }
+      }
+      const bits = [];
+      const persona = String(pf.persona || 'auto');
+      if (persona === 'egy') bits.push('شخصية يوفيا المختارة: مصري ودود. اتكلم بالعامية المصرية، بأسلوب قريب ومباشر، من غير فصحى متكلفة.');
+      else if (persona === 'fusha') bits.push('شخصية يوفيا المختارة: فصحى. اكتب بعربية فصحى سهلة وواضحة، من غير عامية.');
+      else if (persona === 'brief') bits.push('شخصية يوفيا المختارة: مختصر جدا. اجاباتك في سطر او سطرين، من غير مقدمات ولا اعادة للسؤال.');
+      const plen = String(pf.length || 'balanced');
+      if (plen === 'short') bits.push('طول الرد المختار: موجز. خليك في صلب الموضوع، ٢-٤ سطور او نقاط قصيرة، ولو التفاصيل مطلوبة اسال الاول.');
+      else if (plen === 'long') bits.push('طول الرد المختار: مفصل. اشرح بالتفصيل مع خطوات وامثلة، وقسم الرد بعناوين قصيرة.');
+      const think = String(pf.thinking || 'normal');
+      if (think === 'deep') bits.push('طريقة التفكير المختارة: عميق. فكر خطوة بخطوة قبل ما ترد، ووضح الاسباب والافتراضات، وراجع اجابتك قبل الارسال.');
+      else if (think === 'search') {
+        bits.push('طريقة التفكير المختارة: بحث. اعتمد على نتائج البحث المرفقة فوق اي معلومة من ذاكرتك، واذكر المصدر لما يكون متاح، ولو مفيش نتائج قول انك مش متاكد.');
+        if (!webContext && lastUser) {
+          try { const w2 = await webLookup(lastUser.content, false); if (w2) extraWeb = w2; } catch (e) {}
+        }
+      }
+      if (bits.length) prefRule = 'تفضيلات المستخدم من إعداداته (اتبعها في كل رد):\n- ' + bits.join('\n- ');
+    } catch (e) { console.error('prefs', e && e.message); }
+
     const systemInstruction = [
       SYSTEM_PROMPT,
       suppliedSystem,
       toneRule,
+      prefRule,
       kbContext,
       webContext,
+      extraWeb,
       noLiveNewsRule
     ]
       .filter(Boolean)

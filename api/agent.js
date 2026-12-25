@@ -2476,6 +2476,100 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     return res.status(200).json({ fields: rows.map(r => ({ key: r.key, label: labelOf(r.key), value: r.value, updated_at: r.updated_at })), off: await memIsOff(userId) });
   }
 
+  if (action === 'prefs_get') {
+    // تفضيلات الإعدادات: بتتخزن في user_memory بمفاتيح sys_pref_ (مش بتظهر في مركز الذاكرة)
+    const rows = (await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=like.sys_pref_*&select=key,value&limit=10')) || [];
+    const prefs = {};
+    rows.forEach(function (r) { const k = String(r.key || '').replace('sys_pref_', ''); if (k) prefs[k] = String(r.value || ''); });
+    return res.status(200).json({ ok: true, prefs: prefs });
+  }
+
+  if (action === 'prefs_save') {
+    const P = (body.prefs && typeof body.prefs === 'object') ? body.prefs : body;
+    const allow = { persona: ['auto', 'egy', 'fusha', 'brief'], length: ['short', 'balanced', 'long'], thinking: ['normal', 'deep', 'search'] };
+    const out = {};
+    for (const k of Object.keys(allow)) {
+      const v = String(P[k] || '').trim();
+      if (!v) continue;
+      if (allow[k].indexOf(v) === -1) return res.status(400).json({ error: 'قيمة غير صالحة: ' + k });
+      out[k] = v;
+    }
+    if (!Object.keys(out).length) return res.status(400).json({ error: 'مفيش تفضيلات تتحفظ.' });
+    for (const k of Object.keys(out)) {
+      const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory?on_conflict=user_id,key', {
+        method: 'POST', headers: agH({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+        body: JSON.stringify({ user_id: userId, key: 'sys_pref_' + k, value: out[k], updated_at: new Date().toISOString() })
+      });
+      if (!r.ok) return res.status(500).json({ error: 'مقدرتش أحفظ التفضيلات دلوقتي. جرّب تاني.' });
+    }
+    return res.status(200).json({ ok: true, prefs: out });
+  }
+
+  if (action === 'jobs') {
+    // مهام الإعدادات: عرض / إضافة هدف / إيقاف / مسح. نفس جدول مهام الشات.
+    const op = String(body.op || 'list');
+    if (op === 'add') {
+      const text = String(body.text || '').trim().slice(0, 600);
+      if (text.length < 4) return res.status(400).json({ error: 'اكتب الهدف الأول.' });
+      const jobs0 = await SITES.listJobs(userId);
+      if (jobs0.length >= 30) return res.status(400).json({ error: 'وصلت لحد ٣٠ مهمة. امسح واحدة الأول.' });
+      const id = crypto.randomBytes(4).toString('hex');
+      const now = new Date().toISOString();
+      const ok = await SITES.saveJob(userId, { id: id, kind: 'task', text: text, cadence: { type: 'once', at: now }, next_run: now, status: 'active', created: now });
+      if (!ok) return res.status(500).json({ error: 'مقدرتش أضيف المهمة دلوقتي. جرّب تاني.' });
+      return res.status(200).json({ ok: true, id: id });
+    }
+    if (op === 'del') {
+      const ok = await SITES.deleteJob(userId, String(body.id || ''));
+      return ok ? res.status(200).json({ ok: true }) : res.status(500).json({ error: 'مقدرتش أمسح المهمة.' });
+    }
+    if (op === 'pause' || op === 'resume') {
+      const jobs1 = await SITES.listJobs(userId);
+      const job = jobs1.find(function (j) { return j.id === String(body.id || ''); });
+      if (!job) return res.status(404).json({ error: 'المهمة مش موجودة.' });
+      job.status = op === 'pause' ? 'paused' : 'active';
+      const ok = await SITES.saveJob(userId, job);
+      return ok ? res.status(200).json({ ok: true, status: job.status }) : res.status(500).json({ error: 'مقدرتش أعدّل المهمة.' });
+    }
+    const jobs = await SITES.listJobs(userId);
+    return res.status(200).json({
+      ok: true,
+      jobs: jobs.map(function (j) {
+        return { id: j.id, kind: j.kind, text: String(j.text || '').slice(0, 200), status: j.status, next_run: j.next_run, last_result: String(j.last_result || '').slice(0, 200) };
+      })
+    });
+  }
+
+  if (action === 'account_delete') {
+    // حذف الحساب نهائيًا: بياناته الأول، وبعدها الحساب نفسه من Auth. لازم المستخدم يكتب DELETE.
+    if (String(body.confirm || '').trim().toUpperCase() !== 'DELETE') return res.status(400).json({ error: 'اكتب DELETE للتأكيد.' });
+    const uid = encodeURIComponent(userId);
+    const del = async function (path) {
+      try { const r = await fetch(SUPABASE_URL + '/rest/v1/' + path, { method: 'DELETE', headers: agH({ Prefer: 'return=minimal' }) }); return r.ok; } catch (e) { return false; }
+    };
+    try {
+      const tasks = (await agSelect('yovia_agent_tasks?user_id=eq.' + uid + '&select=id&limit=500')) || [];
+      if (tasks.length) {
+        const ids = tasks.map(function (t) { return encodeURIComponent(t.id); }).join(',');
+        await del('yovia_agent_steps?task_id=in.(' + ids + ')');
+      }
+    } catch (e) {}
+    const tables = ['yovia_agent_tasks', 'user_memory', 'yovia_subscriptions', 'yovia_daily_usage', 'yovia_usage', 'nova_daily_usage', 'nova_chat_usage', 'yovia_device_subscriptions', 'yovia_connections', 'referral_codes', 'referrals', 'yovia_referrals'];
+    for (const t of tables) { await del(t + '?user_id=eq.' + uid); }
+    await del('profiles?id=eq.' + uid);
+    try {
+      const r = await fetch(SUPABASE_URL + '/auth/v1/admin/users/' + uid, { method: 'DELETE', headers: agH() });
+      if (!r.ok) {
+        const txt = await r.text().catch(function () { return ''; });
+        console.error('account_delete auth', r.status, txt.slice(0, 200));
+        return res.status(500).json({ error: 'اتمسحت بياناتك، بس مقدرتش أمسح الحساب نفسه. كلّم الدعم.' });
+      }
+    } catch (e) {
+      return res.status(500).json({ error: 'اتمسحت بياناتك، بس مقدرتش أمسح الحساب نفسه. كلّم الدعم.' });
+    }
+    return res.status(200).json({ ok: true, deleted: true });
+  }
+
   if (action === 'usage') {
     const day = new Date().toISOString().slice(0, 10);
     const tasks = (await agSelect('yovia_agent_tasks?user_id=eq.' + encodeURIComponent(userId) + '&select=id,status,created_at&order=created_at.desc&limit=500')) || [];
@@ -3453,7 +3547,7 @@ module.exports = async function handler(req, res) {
       // القراءة بس (شاشة الاستخدام وقائمة المهام) ممنوعة تخصم رسالة وممنوعة تتقفل عند الحد:
       // check_message_limit بيخصم رسالة كل نداء، فبنعدّي القراءة من غير خصم ولا حجب.
       const readOnly = body && body.mode === 'agent' &&
-        ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'build', 'feedback', 'share_list', 'share_revoke', 'share_create'].indexOf(String(body.action || 'list')) !== -1;
+        ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'build', 'feedback', 'share_list', 'share_revoke', 'share_create', 'prefs_get', 'prefs_save', 'jobs', 'account_delete'].indexOf(String(body.action || 'list')) !== -1;
       if (!readOnly) {
         const lim = await planLimitCheck(userId, auth);
         if (lim && lim.ok === false) {

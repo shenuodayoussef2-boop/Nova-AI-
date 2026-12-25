@@ -350,6 +350,26 @@ a{color:var(--brand-a);text-decoration:none}
 .drop-overlay .drop-inner{text-align:center;color:var(--brand-a);font-weight:600}
 .drop-overlay svg{width:44px;height:44px;margin-bottom:8px}
 
+/* Settings — 7 tabs (ساسكي style, minimal) */
+.set-h{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--text-dim);text-transform:none;margin:2px 0 10px}
+.panel > .set-h:not(:first-child){margin-top:24px;padding-top:18px;border-top:1px solid var(--border)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--border);border-radius:12px;background:var(--bg-soft,#f1f2f6)}
+.seg button{padding:7px 14px;border-radius:9px;font-family:inherit;font-size:13px;color:var(--text-dim);background:transparent;transition:background .15s,color .15s}
+.seg button.active{background:var(--bg-elev,#fff);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.mini-list{margin:10px 0 0;display:flex;flex-direction:column;gap:8px}
+.mini-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:11px;font-size:13px;line-height:1.7}
+.mini-row .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.mini-row .dim{color:var(--text-dim);font-size:11.5px}
+.mini-row .btn{padding:5px 11px;font-size:12px;flex:0 0 auto}
+.set-card{border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin:0 0 14px}
+.set-card .plan-name{font-size:15px;font-weight:700}
+.set-card .bar{height:8px;border-radius:6px;background:rgba(0,0,0,.08);overflow:hidden;margin:10px 0 8px}
+.set-card .bar i{display:block;height:100%;background:linear-gradient(90deg,#4d9e7a,#6c8cff)}
+.set-card .line{font-size:12.5px;color:var(--text-dim);margin:3px 0}
+.code-doc{font-family:'JetBrains Mono',monospace;font-size:11.5px;direction:ltr;text-align:left;background:rgba(0,0,0,.05);border-radius:10px;padding:10px 12px;overflow-x:auto;white-space:pre;line-height:1.7}
+body[data-gap="compact"] .msg{margin-bottom:12px}
+body[data-gap="cozy"] .msg{margin-bottom:40px}
+
 /* Settings */
 .modal-backdrop{position:fixed;inset:0;z-index:200;background:rgba(4,5,10,.70);backdrop-filter:blur(8px);display:grid;place-items:center;padding:20px;opacity:0;pointer-events:none;transition:opacity .24s}
 .modal-backdrop.show{opacity:1;pointer-events:auto}
@@ -1195,101 +1215,52 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
     </div>
     <div class="modal-body">
       <nav class="settings-tabs" id="settingsTabs">
-        <button class="st-tab active" data-tab="api">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 7h3a5 5 0 0 1 0 10h-3"/><path d="M9 17H6a5 5 0 0 1 0-10h3"/><line x1="8" y1="12" x2="16" y2="12"/></svg>
-          <span>API</span>
-          <span class="badge" id="apiBadge" style="display:none">✓</span>
-        </button>
-        <button class="st-tab" data-tab="model">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2v2M15 2v2M9 20v2M15 20v2M2 9h2M2 15h2M20 9h2M20 15h2"/></svg>
-          <span>النموذج</span>
-        </button>
-        <button class="st-tab" data-tab="general">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9c.14.35.44.62.83.74H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span>عام</span>
-        </button>
-        <button class="st-tab" data-tab="appearance">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><circle cx="6.5" cy="12.5" r="1.5"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
-          <span>المظهر</span>
-        </button>
-        <button class="st-tab" data-tab="data">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
-          <span>البيانات</span>
-        </button>
+        <button class="st-tab active" data-tab="general"><span>عام</span></button>
+        <button class="st-tab" data-tab="personal"><span>التخصيص</span></button>
+        <button class="st-tab" data-tab="data"><span>الذاكرة والبيانات</span></button>
+        <button class="st-tab" data-tab="notif"><span>الإشعارات</span></button>
+        <button class="st-tab" data-tab="plan"><span>الخطة والاستهلاك</span></button>
+        <button class="st-tab" data-tab="devs"><span>المطورون والشركاء</span></button>
+        <button class="st-tab" data-tab="privacy"><span>الخصوصية</span></button>
       </nav>
 
       <div class="settings-panels">
-        <!-- API -->
-        <div class="panel active" data-panel="api">
-          <div class="note-box">
-            🔒 <strong>اتصال آمن:</strong> Yovia AI متصل بخادم مركزي. لا تحتاج لإضافة مفتاح API؛ مفاتيح الخدمة محفوظة على الخادم ولا تظهر في متصفحك.
-          </div>
+        <!-- 1) عام -->
+        <div class="panel active" data-panel="general">
           <div class="field">
-            <label class="field-label">مزود الخدمة</label>
-            <select class="select" id="apiProvider">
-              <option value="openrouter">OpenRouter (مجاني — Llama, Qwen, Gemma)</option>
-              <option value="groq">Groq (سريع جداً — طبقة مجانية)</option>
-              <option value="together">Together AI (رصيد مجاني)</option>
-              <option value="ollama">Ollama محلي</option>
-              <option value="custom">مخصص (OpenAI-compatible)</option>
-            </select>
-          </div>
-          <div class="field">
-            <label class="field-label">مفتاح API</label>
-            <p class="field-desc" id="apiKeyHint">احصل على مفتاح مجاني من openrouter.ai/keys</p>
-            <input type="password" class="input-text" id="apiKey" placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false" />
-          </div>
-          <div class="field">
-            <label class="field-label">Endpoint</label>
-            <input type="text" class="input-text" id="apiBaseUrl" spellcheck="false" />
-          </div>
-          <div class="field">
-            <label class="field-label">اسم الموديل</label>
-            <p class="field-desc">مثال: <code style="font-family:'JetBrains Mono',monospace;font-size:11px">meta-llama/llama-3.3-70b-instruct:free</code></p>
-            <input type="text" class="input-text" id="apiModel" spellcheck="false" />
-            <button class="btn" id="loadModelsBtn" style="margin-top:10px">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-              جلب الموديلات
-            </button>
-          </div>
-          <div class="field">
-            <label class="field-label">System Prompt</label>
-            <p class="field-desc">تعليمات توجّه شخصية المساعد.</p>
-            <textarea class="input-text" id="systemPrompt" rows="3" style="font-family:'IBM Plex Sans Arabic',sans-serif;direction:rtl;font-size:13px;resize:vertical;min-height:70px"></textarea>
-          </div>
-          <button class="btn primary" id="testConnectionBtn" style="width:100%">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-            اختبار الاتصال
-          </button>
-        </div>
-
-        <!-- Model -->
-        <div class="panel" data-panel="model">
-          <div class="field">
-            <label class="field-label">درجة الإبداع</label>
-            <div class="range-row">
-              <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.7" />
-              <span class="range-val" id="tempVal">0.7</span>
+            <label class="field-label">المظهر</label>
+            <div class="theme-grid">
+              <button class="theme-card" data-theme-val="system"><div class="theme-preview system"></div><span>تلقائي</span></button>
+              <button class="theme-card" data-theme-val="light"><div class="theme-preview light"></div><span>فاتح</span></button>
+              <button class="theme-card" data-theme-val="dark"><div class="theme-preview dark"></div><span>داكن</span></button>
             </div>
           </div>
           <div class="field">
-            <label class="field-label">الحد الأقصى للرد</label>
-            <div class="range-row">
-              <input type="range" id="maxTokens" min="256" max="8192" step="256" value="2048" />
-              <span class="range-val" id="tokensVal">2048</span>
+            <label class="field-label">لون التمييز</label>
+            <div class="swatches" id="swatches"></div>
+          </div>
+          <div class="field">
+            <label class="field-label">حجم الخط</label>
+            <div class="seg" data-seg="fontScale">
+              <button data-v="0.9">صغير</button><button data-v="1">متوسط</button><button data-v="1.15">كبير</button>
             </div>
           </div>
-        </div>
-
-        <!-- General -->
-        <div class="panel" data-panel="general">
+          <div class="field">
+            <label class="field-label">تباعد الرسائل</label>
+            <div class="seg" data-seg="msgGap">
+              <button data-v="compact">مضغوط</button><button data-v="normal">عادي</button><button data-v="cozy">مريح</button>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">اللغة</label>
+            <div class="seg" data-seg="lang">
+              <button data-v="ar">عربي</button><button data-v="en">English</button>
+            </div>
+            <p class="field-desc">لغة واجهة التطبيق. يوفيا بيرد بلغة رسالتك.</p>
+          </div>
           <div class="switch-row">
             <div class="switch-txt"><div class="switch-title">الإرسال بزر Enter</div><div class="switch-desc">عند الإيقاف استخدم Ctrl+Enter</div></div>
             <div class="switch on" data-switch="enterToSend"></div>
-          </div>
-          <div class="switch-row">
-            <div class="switch-txt"><div class="switch-title">الإشعارات الصوتية</div><div class="switch-desc">نغمة عند اكتمال الرد</div></div>
-            <div class="switch" data-switch="sound"></div>
           </div>
           <div class="switch-row">
             <div class="switch-txt"><div class="switch-title">حفظ المحادثات</div><div class="switch-desc">في هذا المتصفح فقط</div></div>
@@ -1313,56 +1284,192 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
           </div>
         </div>
 
-        <!-- Appearance -->
-        <div class="panel" data-panel="appearance">
+        <!-- 2) التخصيص -->
+        <div class="panel" data-panel="personal">
           <div class="field">
-            <label class="field-label">سمة الواجهة</label>
-            <div class="theme-grid">
-              <button class="theme-card" data-theme-val="dark"><div class="theme-preview dark"></div><span>داكن</span></button>
-              <button class="theme-card" data-theme-val="light"><div class="theme-preview light"></div><span>فاتح</span></button>
-              <button class="theme-card" data-theme-val="system"><div class="theme-preview system"></div><span>النظام</span></button>
+            <label class="field-label">شخصية يوفيا</label>
+            <div class="seg" data-seg="persona">
+              <button data-v="auto">تلقائي</button><button data-v="egy">مصري ودود</button><button data-v="fusha">فصحى</button><button data-v="brief">مختصر جدًا</button>
             </div>
           </div>
           <div class="field">
-            <label class="field-label">لون التمييز</label>
-            <div class="swatches" id="swatches"></div>
+            <label class="field-label">طول الرد</label>
+            <div class="seg" data-seg="length">
+              <button data-v="short">موجز</button><button data-v="balanced">متوازن</button><button data-v="long">مفصل</button>
+            </div>
           </div>
           <div class="field">
-            <label class="field-label">حجم الخط</label>
-            <div class="range-row">
-              <input type="range" id="fontScale" min="0.85" max="1.25" step="0.05" value="1" />
-              <span class="range-val" id="fontScaleVal">100%</span>
+            <label class="field-label">طريقة التفكير</label>
+            <div class="seg" data-seg="thinking">
+              <button data-v="normal">عادي</button><button data-v="deep">عميق</button><button data-v="search">بحث</button>
+            </div>
+            <p class="field-desc">«بحث» بيخلي يوفيا يدور على الويب قبل ما يرد.</p>
+          </div>
+          <div class="field">
+            <label class="field-label">ذاكرة شخصية</label>
+            <p class="field-desc" id="prefMemHint">أي حاجة تكتبها هنا يوفيا يفتكرها عنك.</p>
+            <div class="ref-row">
+              <input type="text" class="input-text" id="prefMemInput" placeholder="مثال: بحب الردود القصيرة" maxlength="300" autocomplete="off" />
+              <button class="btn" id="prefMemAdd" type="button">إضافة</button>
+            </div>
+            <div class="mini-list" id="prefMemList"></div>
+            <button class="btn" id="memOpenBtn2" type="button" style="margin-top:10px">مركز الذاكرة الكامل</button>
+          </div>
+        </div>
+
+        <!-- 3) الذاكرة والبيانات -->
+        <div class="panel" data-panel="data">
+          <div class="field">
+            <label class="field-label">مركز الذاكرة</label>
+            <p class="field-desc" id="memHint">شوف كل اللي يوفيا فاكره عنك، امسح أي حاجة، أو اقفل الذاكرة خالص.</p>
+            <button class="btn" id="memOpenBtn" type="button">افتح شاشة الذاكرة</button>
+          </div>
+          <div class="field">
+            <label class="field-label">تنزيل بياناتك</label>
+            <p class="field-desc">محادثاتك وإعداداتك في ملف JSON على جهازك.</p>
+            <button class="btn" id="exportBtn">تنزيل نسخة</button>
+          </div>
+          <div class="field">
+            <label class="field-label">المهام المجدولة</label>
+            <p class="field-desc">تذكيرات ومهام يوفيا بينفّذها لوحده في وقتها.</p>
+            <div class="mini-list" id="setJobs"><div class="mini-row"><span class="grow dim">بتحمّل…</span></div></div>
+            <button class="btn" id="setJobsRefresh" type="button" style="margin-top:10px">تحديث</button>
+          </div>
+          <div class="field">
+            <label class="field-label">هدف تنفذه يوفيا</label>
+            <p class="field-desc">اكتب هدف وراه نتيجة مطلوبة، ويوفيا ينفّذه ويرجعلك بالنتيجة في الشات.</p>
+            <textarea class="input-text" id="goalText" rows="3" placeholder="مثال: دوّر على أرخص لابتوب i7 في مصر وقارن الأسعار" style="resize:vertical;min-height:70px"></textarea>
+            <button class="btn primary" id="goalAdd" type="button" style="margin-top:10px">أضف الهدف</button>
+          </div>
+          <div class="field">
+            <label class="field-label">منطقة الخطر</label>
+            <p class="field-desc">حذف الحساب بيمسح بياناتك ومحادثاتك ومهامك نهائيًا ومش بيرجع. اكتب <b>DELETE</b> وأكد.</p>
+            <div class="ref-row">
+              <input type="text" class="input-text" id="delConfirm" placeholder="DELETE" dir="ltr" autocomplete="off" />
+              <button class="btn danger" id="delAccountBtn" type="button">حذف الحساب</button>
             </div>
           </div>
         </div>
 
-        <!-- Data -->
-        <div class="panel" data-panel="data">
+        <!-- 4) الإشعارات -->
+        <div class="panel" data-panel="notif">
+          <div class="switch-row">
+            <div class="switch-txt"><div class="switch-title">الإشعارات</div><div class="switch-desc">إشعارات المتصفح والمهام</div></div>
+            <div class="switch" data-switch="notifOn"></div>
+          </div>
+          <div class="switch-row">
+            <div class="switch-txt"><div class="switch-title">نغمة الرد</div><div class="switch-desc">صوت خفيف لما الرد يخلص</div></div>
+            <div class="switch" data-switch="sound"></div>
+          </div>
+          <div class="field" style="margin-top:16px">
+            <label class="field-label">نوع الإشعارات</label>
+            <div class="switch-row">
+              <div class="switch-txt"><div class="switch-title">ردود يوفيا</div><div class="switch-desc">لما يخلص رد والتطبيق في الخلفية</div></div>
+              <div class="switch on" data-switch="notifReplies"></div>
+            </div>
+            <div class="switch-row">
+              <div class="switch-txt"><div class="switch-title">المهام المجدولة</div><div class="switch-desc">لما مهمة تخلص أو يحين وقتها</div></div>
+              <div class="switch on" data-switch="notifJobs"></div>
+            </div>
+            <div class="switch-row">
+              <div class="switch-txt"><div class="switch-title">تحديثات ومهام جديدة</div><div class="switch-desc">أخبار المنتج والميزات الجديدة</div></div>
+              <div class="switch" data-switch="notifUpdates"></div>
+            </div>
+          </div>
+          <button class="btn" id="notifPermBtn" type="button" style="margin-top:14px">اسمح لإشعارات المتصفح</button>
+        </div>
+
+        <!-- 5) الخطة والاستهلاك -->
+        <div class="panel" data-panel="plan">
+          <div class="set-card" id="setPlanBox">
+            <div class="line">بتحمّل…</div>
+          </div>
+          <button class="btn primary" id="setPlanBtn" type="button" style="width:100%">الباقات والترقية</button>
+          <p class="field-desc" style="margin-top:10px">الاستهلاك بيتجدد كل يوم الساعة ١٢ بالليل بتوقيت القاهرة. الشات والـAPI من نفس الرصيد.</p>
+        </div>
+
+        <!-- 6) المطورون والشركاء -->
+        <div class="panel" data-panel="devs">
           <div class="field">
-            <label class="field-label">الذاكرة — اللي يوفيا فاكره عنك</label>
-            <p class="field-desc" id="memHint">شوف كل اللي يوفيا فاكره عنك، امسح أي حاجة، أو اقفل الذاكرة خالص.</p>
-            <button class="btn" id="memOpenBtn" type="button">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0-6 6c0 2 1 3 1.5 4.5A3 3 0 0 0 10.5 17h3a3 3 0 0 0 3-3.5C17 12 18 11 18 9a6 6 0 0 0-6-6z"/><path d="M9.5 20.5h5"/></svg>
-              افتح شاشة الذاكرة
-            </button>
+            <label class="field-label">مفاتيح API بتاعتك</label>
+            <p class="field-desc">المفتاح بيشتغل على نفس رصيد باقتك، وبيتقفل لو لغيت المفتاح.</p>
+            <div class="ref-row">
+              <input type="text" class="input-text" id="keyLabel" placeholder="اسم المفتاح (اختياري)" maxlength="60" autocomplete="off" />
+              <button class="btn" id="keyCreateBtn" type="button">إنشاء مفتاح</button>
+            </div>
+            <div class="mini-list" id="setKeys"><div class="mini-row"><span class="grow dim">بتحمّل…</span></div></div>
           </div>
           <div class="field">
-            <label class="field-label">تصدير المحادثات</label>
-            <button class="btn" id="exportBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-              تصدير JSON
-            </button>
+            <label class="field-label">توثيق سريع</label>
+            <p class="field-desc">ابعت رسالة للموديل من أي كود بمفتاحك:</p>
+            <div class="code-doc">POST https://yovia-ai-one-cyan.vercel.app/api/plan?action=v1
+Authorization: Bearer yv_...
+Content-Type: application/json
+
+{"messages":[{"role":"user","content":"مرحبا"}]}</div>
+          </div>
+          <div class="set-h" style="margin-top:22px">إعدادات متقدمة (موديلك الخاص)</div>
+          <div class="note-box">🔒 <strong>اتصال آمن:</strong> Yovia AI متصل بخادم مركزي. مش محتاج مفتاح API؛ مفاتيح الخدمة محفوظة على الخادم.</div>
+          <div class="field">
+            <label class="field-label">مزود الخدمة</label>
+            <select class="select" id="apiProvider">
+              <option value="openrouter">OpenRouter (مجاني — Llama, Qwen, Gemma)</option>
+              <option value="groq">Groq (سريع جداً — طبقة مجانية)</option>
+              <option value="together">Together AI (رصيد مجاني)</option>
+              <option value="ollama">Ollama محلي</option>
+              <option value="custom">مخصص (OpenAI-compatible)</option>
+            </select>
           </div>
           <div class="field">
-            <label class="field-label">منطقة الخطر</label>
-            <button class="btn danger" id="clearAllBtn">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-              حذف الكل
-            </button>
+            <label class="field-label">مفتاح API</label>
+            <p class="field-desc" id="apiKeyHint">احصل على مفتاح مجاني من openrouter.ai/keys</p>
+            <input type="password" class="input-text" id="apiKey" placeholder="sk-or-v1-..." autocomplete="off" spellcheck="false" />
+          </div>
+          <div class="field">
+            <label class="field-label">Endpoint</label>
+            <input type="text" class="input-text" id="apiBaseUrl" spellcheck="false" />
+          </div>
+          <div class="field">
+            <label class="field-label">اسم الموديل</label>
+            <input type="text" class="input-text" id="apiModel" spellcheck="false" />
+            <button class="btn" id="loadModelsBtn" style="margin-top:10px">جلب الموديلات</button>
+          </div>
+          <div class="field">
+            <label class="field-label">System Prompt</label>
+            <textarea class="input-text" id="systemPrompt" rows="3" style="font-family:'IBM Plex Sans Arabic',sans-serif;direction:rtl;font-size:13px;resize:vertical;min-height:70px"></textarea>
+          </div>
+          <div class="field">
+            <label class="field-label">درجة الإبداع</label>
+            <div class="range-row">
+              <input type="range" id="temperature" min="0" max="2" step="0.1" value="0.7" />
+              <span class="range-val" id="tempVal">0.7</span>
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label">الحد الأقصى للرد</label>
+            <div class="range-row">
+              <input type="range" id="maxTokens" min="256" max="8192" step="256" value="2048" />
+              <span class="range-val" id="tokensVal">2048</span>
+            </div>
+          </div>
+          <button class="btn primary" id="testConnectionBtn" style="width:100%">اختبار الاتصال</button>
+        </div>
+
+        <!-- 7) الخصوصية -->
+        <div class="panel" data-panel="privacy">
+          <div class="field">
+            <label class="field-label">الروابط اللي شاركتها</label>
+            <p class="field-desc">أي حد معاه اللينك يقدر يقرأ المحادثة. تلغي اللينك في أي وقت من هنا.</p>
+            <div class="mini-list" id="setShares"><div class="mini-row"><span class="grow dim">بتحمّل…</span></div></div>
+            <button class="btn" id="setSharesRefresh" type="button" style="margin-top:10px">تحديث</button>
+          </div>
+          <div class="field">
+            <label class="field-label">اللي بيتحفظ عنك</label>
+            <p class="field-desc">يوفيا بيحفظ حقائق عنك عشان يخدمك أحسن. تشوفها وتمسحها من مركز الذاكرة، وتقدر تقفل الذاكرة خالص.</p>
+            <button class="btn" id="memOpenBtn3" type="button">مركز الذاكرة</button>
           </div>
         </div>
       </div>
-    </div>
     <div class="modal-foot">
       <button class="btn" id="settingsCloseBtn">إغلاق</button>
       <button class="btn primary" id="settingsSaveBtn">حفظ</button>
@@ -1525,7 +1632,7 @@ const STORE_KEY='Yovia.v3';
 let state={
   chats:[],currentId:null,
   settings:{
-    theme:'light',accent:'slate',fontScale:1,
+    theme:'light',accent:'slate',fontScale:1,msgGap:'normal',lang:'ar',persona:'auto',length:'balanced',thinking:'normal',notifOn:false,notifReplies:true,notifJobs:true,notifUpdates:false,
     enterToSend:true,sound:false,autosave:true,
     temperature:0.7,maxTokens:2048,
     api:{
@@ -2696,7 +2803,8 @@ async function streamChat(messages, handlers) {
       body: JSON.stringify({
         messages,
         temperature: Number(state.settings.temperature),
-        max_tokens: Number(state.settings.maxTokens)
+        max_tokens: Number(state.settings.maxTokens),
+        prefs: { persona: state.settings.persona, length: state.settings.length, thinking: state.settings.thinking }
       }),
       signal: abortController.signal
     });
@@ -3327,7 +3435,7 @@ function beep(){
 function updateModeUI(){
   $('#modelLabel').textContent=modeLabel();
   $('#userMode').textContent='متصل عبر خادم Yovia';
-  $('#apiBadge').style.display='inline-block';
+  if($('#apiBadge'))$('#apiBadge').style.display='inline-block';
 }
 
 /* ---------- Model dropdown ---------- */
@@ -3823,8 +3931,274 @@ function initSubscriptions(){
 }
 
 /* ---------- Settings ---------- */
-function openSettings(){syncSettingsUI();$('#settingsModal').classList.add('show');try{if(window.refLoad)window.refLoad();}catch(e){}}
+function openSettings(){
+  syncSettingsUI();$('#settingsModal').classList.add('show');
+  try{if(window.refLoad)window.refLoad();}catch(e){}
+  try{prefsLoad();}catch(e){}
+  try{loadPlanBox();}catch(e){}
+  try{loadJobs();}catch(e){}
+  try{loadShares();}catch(e){}
+  try{loadKeys();}catch(e){}
+  try{loadPrefMem();}catch(e){}
+  applyLang();
+}
 function closeSettings(){$('#settingsModal').classList.remove('show');}
+/* ---------- الإعدادات: التبويبات السبعة ---------- */
+function arErr(e,fallback){ const m=String((e&&e.message)||e||'').trim(); return m||fallback||'حصل خطأ'; }
+function copyText(t){ return (navigator.clipboard&&navigator.clipboard.writeText)?navigator.clipboard.writeText(String(t)):Promise.reject(new Error('no clipboard')); }
+function memApiG(p){ return (window.memApi?window.memApi(p):Promise.reject(new Error('الذاكرة مش جاهزة، افتح الصفحة تاني'))); }
+const LANG_DICT = {
+  'عام':'General','التخصيص':'Personalization','الذاكرة والبيانات':'Memory & data','الإشعارات':'Notifications',
+  'الخطة والاستهلاك':'Plan & usage','المطورون والشركاء':'Developers','الخصوصية':'Privacy',
+  'المظهر':'Appearance','لون التمييز':'Accent color','حجم الخط':'Font size','تباعد الرسائل':'Message spacing',
+  'اللغة':'Language','صغير':'Small','متوسط':'Medium','كبير':'Large','مضغوط':'Compact','عادي':'Normal','مريح':'Comfortable',
+  'عربي':'Arabic','تلقائي':'Auto','فاتح':'Light','داكن':'Dark',
+  'الإرسال بزر Enter':'Send with Enter','عند الإيقاف استخدم Ctrl+Enter':'When off, use Ctrl+Enter',
+  'حفظ المحادثات':'Save chats','في هذا المتصفح فقط':'In this browser only','كود الدعوة':'Invite code',
+  'شخصية يوفيا':'Yovia personality','مصري ودود':'Egyptian, friendly','فصحى':'Formal Arabic','مختصر جدًا':'Very brief',
+  'طول الرد':'Answer length','موجز':'Brief','متوازن':'Balanced','مفصل':'Detailed',
+  'طريقة التفكير':'Thinking mode','عميق':'Deep','بحث':'Search',
+  'ذاكرة شخصية':'Personal memory','إضافة':'Add','مركز الذاكرة الكامل':'Open full memory center',
+  'مركز الذاكرة':'Memory center','افتح شاشة الذاكرة':'Open memory screen','تنزيل بياناتك':'Download your data',
+  'تنزيل نسخة':'Download a copy','المهام المجدولة':'Scheduled tasks','تحديث':'Refresh',
+  'هدف تنفذه يوفيا':'A goal for Yovia','أضف الهدف':'Add the goal','منطقة الخطر':'Danger zone','حذف الحساب':'Delete account',
+  'نغمة الرد':'Reply sound','نوع الإشعارات':'Notification types','ردود يوفيا':'Yovia replies',
+  'تحديثات ومهام جديدة':'Updates and new tasks',
+  'اسمح لإشعارات المتصفح':'Allow browser notifications','الباقات والترقية':'Plans and upgrade',
+  'مفاتيح API بتاعتك':'Your API keys','إنشاء مفتاح':'Create key','توثيق سريع':'Quick docs',
+  'إعدادات متقدمة (موديلك الخاص)':'Advanced (your own model)','مزود الخدمة':'Provider','مفتاح API':'API key',
+  'اسم الموديل':'Model name','جلب الموديلات':'Load models','درجة الإبداع':'Creativity','الحد الأقصى للرد':'Max reply length',
+  'اختبار الاتصال':'Test connection','الروابط اللي شاركتها':'Links you shared','اللي بيتحفظ عنك':'What is remembered about you',
+  'إغلاق':'Close','حفظ':'Save','الإعدادات':'Settings'
+};
+function applyLang(){
+  const en = state.settings.lang==='en';
+  document.documentElement.setAttribute('dir', en?'ltr':'rtl');
+  document.documentElement.setAttribute('lang', en?'en':'ar');
+  const root=$('#settingsModal');
+  if(root){
+    root.querySelectorAll('span,button,label,.field-label,.switch-title,.switch-desc,.set-h,.field-desc,h3,.theme-card span').forEach(function(el){
+      if(el.children.length && !el.classList.contains('theme-card')) return;
+      if(el.querySelector('b,code,input,textarea,select,svg')) return;
+      if(!el.dataset.ar) el.dataset.ar=el.textContent.trim();
+      const ar=el.dataset.ar;
+      const t = en ? (LANG_DICT[ar]||ar) : ar;
+      if(el.textContent!==t) el.textContent=t;
+    });
+  }
+  const chrome=[['#newChatBtn','محادثة جديدة','New chat'],['#settingsBtn','الإعدادات','Settings']];
+  chrome.forEach(function(c){
+    const el=$(c[0]); if(!el) return;
+    if(!el.dataset.ar) el.dataset.ar=c[1];
+    const t = en ? c[2] : el.dataset.ar;
+    if(el.textContent.trim()!==t) el.textContent=t;
+  });
+  const si=$('#searchInput');
+  if(si){ if(!si.dataset.arph) si.dataset.arph=si.placeholder||'بحث'; si.placeholder = en?'Search':si.dataset.arph; }
+  const inp=$('#input');
+  if(inp){ if(!inp.dataset.arph) inp.dataset.arph=inp.placeholder||''; if(inp.dataset.arph) inp.placeholder = en?'Message Yovia…':inp.dataset.arph; }
+}
+function applyGap(){
+  document.body.dataset.gap = state.settings.msgGap||'normal';
+}
+function syncSegs(){
+  $$('.seg').forEach(function(seg){
+    const k=seg.dataset.seg;
+    let cur=state.settings[k];
+    if(k==='fontScale') cur=String(parseFloat(state.settings.fontScale));
+    seg.querySelectorAll('button').forEach(function(b){
+      b.classList.toggle('active', String(b.dataset.v)===String(cur));
+    });
+  });
+}
+function segWire(){
+  $$('.seg').forEach(function(seg){
+    seg.querySelectorAll('button').forEach(function(b){
+      b.addEventListener('click',function(){
+        const k=seg.dataset.seg, v=b.dataset.v;
+        if(k==='fontScale'){ state.settings.fontScale=parseFloat(v); applyTheme(); }
+        else if(k==='msgGap'){ state.settings.msgGap=v; applyGap(); }
+        else if(k==='lang'){ state.settings.lang=v; applyLang(); }
+        else if(k==='persona'||k==='length'||k==='thinking'){ state.settings[k]=v; prefsSave(); }
+        save(); syncSegs();
+        if(k==='lang') toast(v==='en'?'Language: English':'اللغة: عربي');
+      });
+    });
+  });
+}
+function setRow(html){ return '<div class="mini-row">'+html+'</div>'; }
+async function setApi(payload){
+  const token=await getYoviaAccessToken().catch(function(){return null;});
+  if(!token) throw new Error('سجّل الدخول الأول');
+  const r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify(Object.assign({mode:'agent'},payload))});
+  const j=await r.json().catch(function(){return {};});
+  if(!r.ok) throw new Error((j&&j.error)||'حصل خطأ');
+  return j||{};
+}
+async function prefsLoad(){
+  try{
+    const j=await setApi({action:'prefs_get'});
+    const p=(j&&j.prefs)||{};
+    if(p.persona) state.settings.persona=p.persona;
+    if(p.length) state.settings.length=p.length;
+    if(p.thinking) state.settings.thinking=p.thinking;
+    save(); syncSegs();
+  }catch(e){}
+}
+async function prefsSave(){
+  try{ await setApi({action:'prefs_save',prefs:{persona:state.settings.persona,length:state.settings.length,thinking:state.settings.thinking}}); }
+  catch(e){ toast('مقدرتش أحفظ التفضيلات: '+arErr(e,'جرّب تاني'),true); }
+}
+async function loadPrefMem(){
+  const box=$('#prefMemList'); if(!box) return;
+  box.innerHTML=setRow('<span class="grow dim">بتحمّل…</span>');
+  try{
+    const j=await memApiG({});
+    const rows=(j&&j.fields)||[];
+    if(!rows.length){ box.innerHTML=setRow('<span class="grow dim">لسه مفيش حاجة محفوظة.</span>'); return; }
+    box.innerHTML=rows.slice(0,6).map(function(f){
+      return setRow('<span class="grow"><b>'+esc(f.label||f.key)+':</b> '+esc(String(f.value||'').slice(0,90))+'</span><button class="btn" data-memdel="'+esc(f.key)+'" type="button">مسح</button>');
+    }).join('');
+    box.querySelectorAll('[data-memdel]').forEach(function(b){
+      b.addEventListener('click',async function(){
+        try{ await memApiG({del:b.dataset.memdel}); toast('اتمسح'); loadPrefMem(); }catch(e){ toast(arErr(e,'مقدرتش أمسح'),true); }
+      });
+    });
+  }catch(e){ box.innerHTML=setRow('<span class="grow dim">'+esc(arErr(e,'مقدرتش أجيب الذاكرة'))+'</span>'); }
+}
+async function addPrefMem(){
+  const inp=$('#prefMemInput'); if(!inp) return;
+  const v=String(inp.value||'').trim(); if(!v) return;
+  try{
+    let cur='';
+    try{ const j=await memApiG({}); const f=((j&&j.fields)||[]).find(function(x){return x.key==='notes';}); if(f) cur=String(f.value||''); }catch(e){}
+    const merged=(cur?cur+' • ':'')+v;
+    await memApiG({set:'notes',value:merged});
+    inp.value=''; toast('اتحفظت في الذاكرة'); loadPrefMem();
+  }catch(e){ toast(arErr(e,'مقدرتش أضيفها'),true); }
+}
+async function loadJobs(){
+  const box=$('#setJobs'); if(!box) return;
+  box.innerHTML=setRow('<span class="grow dim">بتحمّل…</span>');
+  try{
+    const j=await setApi({action:'jobs',op:'list'});
+    const jobs=(j&&j.jobs)||[];
+    if(!jobs.length){ box.innerHTML=setRow('<span class="grow dim">مفيش مهام مجدولة دلوقتي.</span>'); return; }
+    const st={active:'شغالة',paused:'موقوفة',done:'خلصت'};
+    box.innerHTML=jobs.map(function(t){
+      return setRow('<span class="grow">'+esc(String(t.text||'').slice(0,110))+'<div class="dim">'+(st[t.status]||t.status)+' · '+esc(String(t.next_run||'').slice(0,16).replace('T',' '))+'</div></span>'
+        +'<button class="btn" data-jobpause="'+esc(t.id)+'" data-st="'+(t.status==='paused'?'resume':'pause')+'" type="button">'+(t.status==='paused'?'تشغيل':'إيقاف')+'</button>'
+        +'<button class="btn danger" data-jobdel="'+esc(t.id)+'" type="button">مسح</button>');
+    }).join('');
+    box.querySelectorAll('[data-jobdel]').forEach(function(b){ b.addEventListener('click',async function(){
+      try{ await setApi({action:'jobs',op:'del',id:b.dataset.jobdel}); loadJobs(); }catch(e){ toast(arErr(e,'مقدرتش أمسح'),true); } }); });
+    box.querySelectorAll('[data-jobpause]').forEach(function(b){ b.addEventListener('click',async function(){
+      try{ await setApi({action:'jobs',op:b.dataset.st,id:b.dataset.jobpause}); loadJobs(); }catch(e){ toast(arErr(e,'مقدرتش أعدّل'),true); } }); });
+  }catch(e){ box.innerHTML=setRow('<span class="grow dim">'+esc(arErr(e,'مقدرتش أجيب المهام'))+'</span>'); }
+}
+async function addGoal(){
+  const t=$('#goalText'); const v=String((t&&t.value)||'').trim();
+  if(v.length<4){ toast('اكتب الهدف الأول',true); return; }
+  const btn=$('#goalAdd'); if(btn){btn.disabled=true;btn.textContent='بيتحفظ…';}
+  try{
+    await setApi({action:'jobs',op:'add',text:v});
+    if(t) t.value='';
+    toast('اتضاف. يوفيا هينفّذه ويرجعلك بالنتيجة في الشات.');
+    loadJobs();
+  }catch(e){ toast(arErr(e,'مقدرتش أضيف الهدف'),true); }
+  finally{ if(btn){btn.disabled=false;btn.textContent='أضف الهدف';} }
+}
+async function loadShares(){
+  const box=$('#setShares'); if(!box) return;
+  box.innerHTML=setRow('<span class="grow dim">بتحمّل…</span>');
+  try{
+    const j=await shareApi({action:'share_list'});
+    const sh=(j&&j.shares)||[];
+    if(!sh.length){ box.innerHTML=setRow('<span class="grow dim">مفيش روابط مشاركة.</span>'); return; }
+    box.innerHTML=sh.map(function(x){
+      return setRow('<span class="grow">'+esc(x.title||'محادثة')+'<div class="dim" dir="ltr">'+esc(String(x.token||'').slice(0,10))+'… · '+esc(String(x.updated_at||'').slice(0,10))+'</div></span><button class="btn danger" data-revoke="'+esc(x.token)+'" type="button">إلغاء</button>');
+    }).join('');
+    box.querySelectorAll('[data-revoke]').forEach(function(b){ b.addEventListener('click',async function(){
+      try{ await shareApi({action:'share_revoke',token:b.dataset.revoke}); toast('اتلغى اللينك'); loadShares(); }catch(e){ toast(arErr(e,'مقدرتش ألغي'),true); } }); });
+  }catch(e){ box.innerHTML=setRow('<span class="grow dim">'+esc(arErr(e,'مقدرتش أجيب الروابط'))+'</span>'); }
+}
+async function loadKeys(){
+  const box=$('#setKeys'); if(!box) return;
+  box.innerHTML=setRow('<span class="grow dim">بتحمّل…</span>');
+  try{
+    const token=await getYoviaAccessToken();
+    if(!token){ box.innerHTML=setRow('<span class="grow dim">سجّل دخولك الأول.</span>'); return; }
+    const r=await fetch('/api/plan?action=my_keys',{headers:{'Authorization':'Bearer '+token}});
+    const j=await r.json().catch(function(){return {};});
+    if(!r.ok) throw new Error((j&&(j.error||j.error_en))||'حصل خطأ');
+    const keys=(j&&j.keys)||[];
+    if(!keys.length){ box.innerHTML=setRow('<span class="grow dim">مفيش مفاتيح لسه.</span>'); return; }
+    box.innerHTML=keys.map(function(k){
+      return setRow('<span class="grow" dir="ltr" style="font-family:monospace;font-size:12px">'+esc(k.key_prefix||'')+'••••<div class="dim" style="font-family:inherit">'+esc(k.label||'')+' · '+(k.revoked?'موقوف':'شغال')+' · '+(k.used_today||0)+'/'+(k.daily_limit||'-')+'</div></span>'
+        +(k.revoked?'':'<button class="btn danger" data-keyrev="'+esc(k.id)+'" type="button">إيقاف</button>'));
+    }).join('');
+    box.querySelectorAll('[data-keyrev]').forEach(function(b){ b.addEventListener('click',async function(){
+      try{
+        const t2=await getYoviaAccessToken();
+        const rr=await fetch('/api/plan?action=my_key_revoke',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+t2},body:JSON.stringify({id:b.dataset.keyrev})});
+        const jj=await rr.json().catch(function(){return {};});
+        if(!rr.ok) throw new Error((jj&&(jj.error||jj.error_en))||'حصل خطأ');
+        toast('اتوقف المفتاح'); loadKeys();
+      }catch(e){ toast(arErr(e,'مقدرتش أوقف المفتاح'),true); }
+    }); });
+  }catch(e){ box.innerHTML=setRow('<span class="grow dim">'+esc(arErr(e,'مقدرتش أجيب المفاتيح'))+'</span>'); }
+}
+async function createKey(){
+  const inp=$('#keyLabel'); const label=String((inp&&inp.value)||'').trim();
+  const btn=$('#keyCreateBtn'); if(btn){btn.disabled=true;btn.textContent='…';}
+  try{
+    const token=await getYoviaAccessToken();
+    const r=await fetch('/api/plan?action=my_key_create',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:JSON.stringify({label:label||undefined})});
+    const j=await r.json().catch(function(){return {};});
+    if(!r.ok) throw new Error((j&&(j.error||j.error_en))||'حصل خطأ');
+    if(inp) inp.value='';
+    const box=$('#setKeys');
+    if(box&&j.key){
+      box.insertAdjacentHTML('afterbegin','<div class="mini-row" style="border-color:#4d9e7a"><span class="grow" dir="ltr" style="font-family:monospace;font-size:12px;word-break:break-all">'+esc(j.key)+'<div class="dim" style="font-family:inherit">انسخه دلوقتي — مش هيظهر تاني</div></span><button class="btn" type="button" id="keyCopyNew">نسخ</button></div>');
+      const cb=$('#keyCopyNew');
+      if(cb) cb.addEventListener('click',function(){ copyText(j.key).then(function(){toast('اتنسخ');}).catch(function(){toast('مقدرتش أنسخ',true);}); });
+    }
+    loadKeys();
+  }catch(e){ toast(arErr(e,'مقدرتش أعمل المفتاح'),true); }
+  finally{ if(btn){btn.disabled=false;btn.textContent='إنشاء مفتاح';} }
+}
+async function loadPlanBox(){
+  const box=$('#setPlanBox'); if(!box) return;
+  box.innerHTML='<div class="line">بتحمّل…</div>';
+  try{
+    const j=await setApi({action:'quota'});
+    const q=(j&&j.quota)||j||{};
+    const plan=String(q.plan||'FREE').toUpperCase();
+    const lim=(q.lim===null||q.lim===undefined)?null:Number(q.lim);
+    const rem=(q.remaining===null||q.remaining===undefined)?null:Number(q.remaining);
+    const used=(q.used!==undefined&&q.used!==null)?Number(q.used):(lim!==null&&rem!==null?Math.max(0,lim-rem):null);
+    const pct=(lim&&used!==null)?Math.min(100,Math.round(used/lim*100)):0;
+    const reset=String(q.reset_at||'').replace('T',' ').slice(0,16);
+    box.innerHTML='<div class="plan-name">باقة '+esc(plan)+'</div>'
+      +'<div class="bar"><i style="width:'+pct+'%"></i></div>'
+      +'<div class="line">'+(used!==null?('استخدمت <b>'+used+'</b>'+(lim!==null?(' من <b>'+lim+'</b>'):'')+' رسالة النهارده'):'الاستهلاك مش متاح دلوقتي')+'</div>'
+      +(rem!==null?'<div class="line">فاضل: <b>'+rem+'</b></div>':'')
+      +(reset?('<div class="line">بيتجدد: '+esc(reset)+'</div>'):'');
+  }catch(e){ box.innerHTML='<div class="line">'+esc(arErr(e,'مقدرتش أجيب الاستهلاك'))+'</div>'; }
+}
+async function deleteAccount(){
+  const inp=$('#delConfirm'); const code=String((inp&&inp.value)||'').trim().toUpperCase();
+  if(code!=='DELETE'){ toast('اكتب DELETE للتأكيد',true); return; }
+  if(!confirm('متأكد؟ الحساب وكل بياناتك هيتمسحوا نهائيًا ومش هيرجعوا.')) return;
+  const btn=$('#delAccountBtn'); if(btn){btn.disabled=true;btn.textContent='بيتمسح…';}
+  try{
+    await setApi({action:'account_delete',confirm:'DELETE'});
+    try{ localStorage.clear(); }catch(e){}
+    toast('اتمسح الحساب.');
+    setTimeout(function(){ location.href='/'; },1200);
+  }catch(e){ toast(arErr(e,'مقدرتش أمسح الحساب'),true); if(btn){btn.disabled=false;btn.textContent='حذف الحساب';} }
+}
+
 function syncSettingsUI(){
   const s=state.settings;const a=s.api;
   $('#apiProvider').value=a.provider;
@@ -3837,9 +4211,8 @@ function syncSettingsUI(){
   $('#tempVal').textContent=Number(s.temperature).toFixed(1);
   $('#maxTokens').value=s.maxTokens;
   $('#tokensVal').textContent=s.maxTokens;
-  $('#fontScale').value=s.fontScale;
-  $('#fontScaleVal').textContent=Math.round(s.fontScale*100)+'%';
   $$('.switch').forEach(sw=>sw.classList.toggle('on',!!s[sw.dataset.switch]));
+  syncSegs();
   updateModeUI();
 }
 
@@ -4329,7 +4702,7 @@ function init(){
     const hint=$('#memHint');
     if(!hint) return;
     try{
-      const j=await memApi({});
+      const j=await memApiG({});
       const n=((j&&j.fields)||[]).length;
       if(j&&j.off) hint.textContent='الذاكرة مقفولة دلوقتي — يوفيا مش بيسجّل أي حاجة جديدة.';
       else hint.textContent=n?('يوفيا فاكر '+n+' حاجة عنك. افتح الشاشة تشوفها أو تمسحها.'):'مفيش حاجة محفوظة عنك لحد دلوقتي.';
@@ -4367,7 +4740,7 @@ function init(){
     if(!body) return;
     body.innerHTML='<div class="mem-empty">جاري التحميل…</div>';
     try{
-      const j=await memApi({});
+      const j=await memApiG({});
       memFields=(j&&j.fields)||[];
       memOff=!!(j&&j.off);
       memRender();
@@ -4380,7 +4753,7 @@ function init(){
   async function memToggleOff(){
     const next=!memOff;
     try{
-      await memApi({off:next});
+      await memApiG({off:next});
       memOff=next; memRender();
       toast(next?'الذاكرة اتقفلت — مفيش حاجة جديدة هتتسجل':'الذاكرة اتفتحت تاني');
       memPanelLoad();
@@ -4394,13 +4767,35 @@ function init(){
     const row=memFields.find(f=>String(f.key)===String(key));
     if(!confirm('تمسح «'+((row&&row.label)||key)+'» من ذاكرة يوفيا؟')) return;
     try{
-      await memApi({del:key});
+      await memApiG({del:key});
       memFields=memFields.filter(f=>String(f.key)!==String(key));
       memRender(); toast('اتمسح'); memPanelLoad();
     }catch(err){ toast(arErr(err,'مقدرتش أمسح العنصر دلوقتي.'),true); }
   });
 
   /* Tabs */
+  try{window.memApi=memApi;}catch(e){}
+  segWire(); applyGap(); applyLang();
+  const jr=$('#setJobsRefresh'); if(jr) jr.addEventListener('click',loadJobs);
+  const sr=$('#setSharesRefresh'); if(sr) sr.addEventListener('click',loadShares);
+  const gAdd=$('#goalAdd'); if(gAdd) gAdd.addEventListener('click',addGoal);
+  const kCreate=$('#keyCreateBtn'); if(kCreate) kCreate.addEventListener('click',createKey);
+  const dBtn=$('#delAccountBtn'); if(dBtn) dBtn.addEventListener('click',deleteAccount);
+  const mAdd=$('#prefMemAdd'); if(mAdd) mAdd.addEventListener('click',addPrefMem);
+  ['#memOpenBtn2','#memOpenBtn3'].forEach(function(sel){ const b=$(sel); if(b) b.addEventListener('click',function(){ closeSettings(); openMemScreen(); }); });
+  const planBtn=$('#setPlanBtn'); if(planBtn) planBtn.addEventListener('click',function(){ closeSettings(); openSubscriptions(); });
+  const permBtn=$('#notifPermBtn'); if(permBtn) permBtn.addEventListener('click',async function(){
+    try{
+      if(!window.Notification){ toast('المتصفح ده مش بيدعم الإشعارات',true); return; }
+      const p=await Notification.requestPermission();
+      if(p==='granted'){ state.settings.notifOn=true; save(); syncSettingsUI(); toast('تم تفعيل الإشعارات'); }
+      else toast('الإشعارات متقفلة من إعدادات المتصفح',true);
+    }catch(e){ toast('مقدرتش أطلب الإشعارات',true); }
+  });
+  const notifSw=document.querySelector('[data-switch="notifOn"]');
+  if(notifSw) notifSw.addEventListener('click',function(){
+    if(state.settings.notifOn && window.Notification && Notification.permission==='default'){ try{Notification.requestPermission();}catch(e){} }
+  });
   $$('.st-tab').forEach(tab=>{
     tab.addEventListener('click',()=>{
       $$('.st-tab').forEach(t=>t.classList.remove('active'));
@@ -4479,11 +4874,6 @@ function init(){
     card.addEventListener('click',()=>{state.settings.theme=card.dataset.themeVal;applyTheme();save();});
   });
 
-  $('#fontScale').addEventListener('input',e=>{
-    state.settings.fontScale=parseFloat(e.target.value);
-    $('#fontScaleVal').textContent=Math.round(state.settings.fontScale*100)+'%';
-    applyTheme();save();
-  });
   $('#temperature').addEventListener('input',e=>{
     state.settings.temperature=parseFloat(e.target.value);
     $('#tempVal').textContent=Number(state.settings.temperature).toFixed(1);save();
@@ -4500,7 +4890,7 @@ function init(){
     a.href=url;a.download=`yovia-${new Date().toISOString().slice(0,10)}.json`;a.click();
     URL.revokeObjectURL(url);toast('تم التصدير');
   });
-  $('#clearAllBtn').addEventListener('click',()=>{
+  if($('#clearAllBtn'))$('#clearAllBtn').addEventListener('click',()=>{
     if(!confirm('حذف كل المحادثات؟'))return;
     state.chats=[];state.currentId=null;save();renderHistory('');renderChat();toast('تم الحذف');
   });
