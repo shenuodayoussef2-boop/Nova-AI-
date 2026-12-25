@@ -4089,6 +4089,9 @@ function applyLang(){
   const hint=document.querySelector('.composer-hint');
   if(hint){ hint.innerHTML = en ? 'Press <kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line' : 'اضغط <kbd>Enter</kbd> للإرسال · <kbd>Shift</kbd> + <kbd>Enter</kbd> لسطر جديد'; }
   try{ applyI18n(document); }catch(e){}
+  // 25 ديسمبر: الشاشة الحالية بتتعاد باللغة الجديدة (شاشة الترحيب والعنوان الافتراضي)
+  try{ renderChat(); }catch(e){}
+  try{ renderHistory($('#searchInput')?$('#searchInput').value:''); }catch(e){}
   const si=$('#searchInput');
   if(si){ if(!si.dataset.arph) si.dataset.arph=si.placeholder||'بحث'; si.placeholder = en?'Search':si.dataset.arph; }
   const inp=$('#input');
