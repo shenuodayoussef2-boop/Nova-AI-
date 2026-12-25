@@ -1757,7 +1757,7 @@ async function sitePhotosFor(keywords) {
     try {
       const url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=' +
         encodeURIComponent(q) + '&gsrnamespace=6&gsrlimit=5&prop=imageinfo&iiprop=url&iiurlwidth=900';
-      const r = await fetch(url);
+      const r = await fetch(url, { headers: { 'User-Agent': 'YoviaSiteBuilder/1.0 (https://yovia-ai-one-cyan.vercel.app)' }, signal: AbortSignal.timeout(4000) });
       const j = await r.json().catch(function () { return null; });
       const pages = (j && j.query && j.query.pages) || {};
       Object.keys(pages).forEach(function (k) {
@@ -1779,7 +1779,9 @@ function siteTidyHtml(html, brief, photos) {
     const alt = (tag.match(/\balt\s*=\s*["']([^"']*)["']/i) || [])[1] || '';
     if (!pool.length) {
       if (!m || !m[1] || /^#/.test(m[1])) return '';
-      return tag.replace(/\s+onerror\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i, '') + '';
+      n++;
+      const kw2 = String(siteKeywordFor(brief || '')).split(',')[0] || 'business';
+      return '<img src="https://picsum.photos/seed/' + encodeURIComponent(kw2 + n) + '/800/560" alt="' + String(alt).replace(/"/g, '') + '" loading="lazy" onerror="this.style.display=\'none\'">';
     }
     const src = pool[n % pool.length];
     n++;
