@@ -353,9 +353,15 @@ a{color:var(--brand-a);text-decoration:none}
 /* Settings — 7 tabs (ساسكي style, minimal) */
 .set-h{font-size:12px;font-weight:700;letter-spacing:.02em;color:var(--text-dim);text-transform:none;margin:2px 0 10px}
 .panel > .set-h:not(:first-child){margin-top:24px;padding-top:18px;border-top:1px solid var(--border)}
-.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--border);border-radius:12px;background:var(--bg-soft,#f1f2f6)}
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
 .seg button{padding:7px 14px;border-radius:9px;font-family:inherit;font-size:13px;color:var(--text-dim);background:transparent;transition:background .15s,color .15s}
-.seg button.active{background:var(--bg-elev,#fff);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.seg button.active{background:var(--surface,#fff);color:var(--text);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+[data-theme="dark"] .seg{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.12)}
+[data-theme="dark"] .seg button{color:#a9b0c2}
+[data-theme="dark"] .seg button.active{background:rgba(255,255,255,.16);color:#fff;box-shadow:none}
+[data-theme="dark"] .mini-row{border-color:rgba(255,255,255,.10)}
+[data-theme="dark"] .set-card{border-color:rgba(255,255,255,.10)}
+[data-theme="dark"] .theme-card{border-color:rgba(255,255,255,.10)}
 .mini-list{margin:10px 0 0;display:flex;flex-direction:column;gap:8px}
 .mini-row{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border);border-radius:11px;font-size:13px;line-height:1.7}
 .mini-row .grow{flex:1;min-width:0;overflow-wrap:anywhere}
@@ -5293,10 +5299,17 @@ document.addEventListener('DOMContentLoaded',authInit);
     if(saved){for(var i=0;i<arVoices.length;i++){if(arVoices[i].name===saved){voiceIdx=i;break;}}}
     if(voiceIdx>=arVoices.length) voiceIdx=0;
     pickedVoice=arVoices[voiceIdx]||null;
-    var b=$('#yvVoice');
-    if(b) b.textContent=pickedVoice?('🎙 '+(pickedVoice.name||'صوت عربي').replace(/\s*[-–].*$/,'').slice(0,24)):'🎙 مفيش صوت عربي';
+    refreshVoiceLabel();
   }
   function voice(){return pickedVoice||null;}
+  // اختيار الصوت: شاكر/سلمى من السيرفر، وبعدهم أي صوت عربي على الجهاز
+  var srvVoice='shakir';
+  function refreshVoiceLabel(){
+    var b=$('#yvVoice'); if(!b) return;
+    var t = srvVoice ? ('🎙 '+(srvVoice==='salma'?'سلمى':'شاكر')+' (سيرفر)')
+                     : (pickedVoice ? ('🎙 '+String(pickedVoice.name||'صوت عربي').replace(/\s*[-–].*$/,'').slice(0,22)) : '🎙 صوت المتصفح');
+    b.textContent=t;
+  }
   function clean(t){return String(t||'').replace(/```[\s\S]*?```/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/[`*_#>|~\[\]()]/g,' ').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,' ').replace(/\s+/g,' ').trim();}
   function stopRec(){if(rec){rec.onend=rec.onerror=rec.onresult=null;try{rec.abort();}catch(e){}rec=null;}}
   function listen(){
@@ -5324,20 +5337,41 @@ document.addEventListener('DOMContentLoaded',authInit);
     setTimeout(function(){if(sb&&!sb.disabled)sb.click();else{waitReply=false;listen();}},60);
     clearTimeout(watch);watch=setTimeout(function(){if(active&&state==='thinking'){waitReply=false;listen();}},60000);
   }
+  // صوت المكالمة: سيرفر /api/tts الأول (شاكر أو سلمى)، ولو وقع نرجع لصوت المتصفح
   function speak(text){
-    var t=clean(text);if(!t||!synth){listen();return;}
-    stopRec();synth.cancel();setState('speaking');
+    var t=clean(text);if(!t){listen();return;}
+    stopRec();if(synth)synth.cancel();stopAudio();setState('speaking');
     var parts=t.match(/[^.!?؟۔\n]+[.!?؟]?/g)||[t],ch=[],cur='';
     parts.forEach(function(p){if((cur+p).length>170){if(cur)ch.push(cur);cur=p;}else cur+=p;});if(cur)ch.push(cur);
-    ch=ch.slice(0,14);var v=voice(),done=0;
-    ch.forEach(function(c,i){
-      var u=new SpeechSynthesisUtterance(c);u.lang=v?v.lang:'ar-EG';if(v)u.voice=v;u.rate=0.95;u.pitch=1;u.volume=1;
-      u.onend=u.onerror=function(){done++;if(done>=ch.length&&active&&state==='speaking')listen();};
-      synth.speak(u);
-    });
+    ch=ch.slice(0,14);
     tx.textContent=t.slice(0,140)+(t.length>140?'…':'');
+    if(srvVoice) speakServer(ch,0); else speakBrowser(ch,0);
   }
-  function hang(){active=false;clearTimeout(watch);stopRec();if(synth)synth.cancel();setState('idle');call.classList.remove('open');call.setAttribute('aria-hidden','true');}
+  function stopAudio(){ if(window.__yvAudio){try{window.__yvAudio.pause();}catch(e){} window.__yvAudio=null;} }
+  function speakServer(ch,i){
+    if(!active||state!=='speaking')return;
+    if(i>=ch.length){listen();return;}
+    fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:ch[i],voice:srvVoice})})
+      .then(function(r){if(!r.ok)throw new Error('tts '+r.status);return r.blob();})
+      .then(function(b){
+        if(!active||state!=='speaking')return;
+        var a=new Audio(URL.createObjectURL(b));window.__yvAudio=a;
+        a.onended=function(){try{URL.revokeObjectURL(a.src);}catch(e){}speakServer(ch,i+1);};
+        a.onerror=function(){speakBrowser(ch,i);};
+        var pr=a.play();if(pr&&pr.catch)pr.catch(function(){speakBrowser(ch,i);});
+      })
+      .catch(function(){speakBrowser(ch,i);});
+  }
+  function speakBrowser(ch,i){
+    if(!synth){listen();return;}
+    if(!active||state!=='speaking')return;
+    if(i>=ch.length){listen();return;}
+    var v=voice(),u=new SpeechSynthesisUtterance(ch[i]);
+    u.lang=v?v.lang:'ar-EG';if(v)u.voice=v;u.rate=0.95;u.pitch=1;u.volume=1;
+    u.onend=u.onerror=function(){if(active&&state==='speaking')speakBrowser(ch,i+1);};
+    synth.speak(u);
+  }
+  function hang(){active=false;clearTimeout(watch);stopRec();if(synth)synth.cancel();stopAudio();setState('idle');call.classList.remove('open');call.setAttribute('aria-hidden','true');}
   function start(){
     if(!SR){alert('المتصفح ده مش بيدعم المكالمة الصوتية. افتح الموقع من كروم');return;}
     active=true;call.setAttribute('aria-hidden','false');
@@ -5352,13 +5386,17 @@ document.addEventListener('DOMContentLoaded',authInit);
   }
   var vBtn=$('#yvVoice');
   if(vBtn) vBtn.addEventListener('click',function(){
-    if(!arVoices.length){ refreshVoices(); }
-    if(!arVoices.length){ alert('جهازك مفيهوش صوت عربي متاح للمتصفح. جرّب تفتح من كروم أو إيدج، أو ثبّت صوت عربي من إعدادات ويندوز.'); return; }
-    voiceIdx=(voiceIdx+1)%arVoices.length;
-    pickedVoice=arVoices[voiceIdx];
-    try{localStorage.setItem('yovia_voice',pickedVoice.name);}catch(e){}
-    vBtn.textContent='🎙 '+(pickedVoice.name||'صوت عربي').replace(/\s*[-–].*$/,'').slice(0,24);
-    if(active){ setState('speaking'); var u=new SpeechSynthesisUtterance('ده صوتي الجديد، تمام؟'); u.lang=pickedVoice.lang; u.voice=pickedVoice; u.rate=0.95; synth.cancel(); synth.speak(u); }
+    if(!arVoices.length) refreshVoices();
+    if(srvVoice==='shakir'){ srvVoice='salma'; }
+    else if(srvVoice==='salma'){ if(arVoices.length){ srvVoice=''; voiceIdx=0; pickedVoice=arVoices[0]; } else { srvVoice='shakir'; } }
+    else if(arVoices.length){ voiceIdx=(voiceIdx+1)%arVoices.length; pickedVoice=arVoices[voiceIdx]; }
+    else { srvVoice='shakir'; }
+    try{localStorage.setItem('yovia_voice',srvVoice||('dev:'+((pickedVoice&&pickedVoice.name)||'')));}catch(e){}
+    refreshVoiceLabel();
+    if(active){ setState('speaking'); stopAudio(); if(synth)synth.cancel();
+      var demo=['ده صوتي الجديد، تمام؟'];
+      if(srvVoice) speakServer(demo,0); else speakBrowser(demo,0);
+    }
   });
   $('#yvEnd').addEventListener('click',hang);
   orb.addEventListener('click',function(){if(!active)return;if(state==='speaking'||state==='listening'||state==='thinking'){waitReply=false;listen();}});
