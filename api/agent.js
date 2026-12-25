@@ -1733,7 +1733,7 @@ function siteStripFences(t) {
 async function buildSiteTwoPhase(intentText) {
   const brief = String(intentText || '').replace(/\s+/g, ' ').slice(0, 700);
   const planMsg = await groq([
-    { role: 'system', content: 'انت مخطط مواقع. رجّع JSON فقط بالشكل: {"title":"","brand":"","tagline":"","colors":{"bg":"","fg":"","accent":""},"sections":[{"heading":"","lines":[""]}]} — من ٤ لـ٦ أقسام، محتوى حقيقي عن النشاط المطلوب، ممنوع أي ذكر ليوفيا أو لأي حساب، وممنوع أي كلام خارج JSON.' },
+    { role: 'system', content: 'انت مخطط مواقع. هتاخد طلب المستخدم زي ما هو. لازم تلتزم بيه حرفيًا: نفس اسم النشاط ونفس نوعه ونفس المدينة. رجّع JSON فقط بالشكل: {"title":"","brand":"","tagline":"","colors":{"bg":"","fg":"","accent":""},"sections":[{"heading":"","lines":[""]}]} — من ٤ لـ٦ أقسام. ممنوع تغيّر نوع النشاط أو تخترع نشاط تاني. ممنوع أي ذكر ليوفيا أو لأي حساب، وممنوع أي كلام خارج JSON.' },
     { role: 'user', content: brief }
   ], false, null, 800);
   let plan = agJson(planMsg && planMsg.content) || {};
@@ -1774,6 +1774,20 @@ async function buildSiteTwoPhase(intentText) {
       ], false, null, 1800);
       const extra = siteStripFences(fix && fix.content).replace(/^<!DOCTYPE[^>]*>/i, '').replace(/<html[^>]*>/i, '').replace(/<\/html>\s*$/i, '');
       if (extra && extra.length > 40) html = html.replace(/<\/body>/i, extra + '\n</body>');
+    } catch (e) {}
+  }
+  // تأكد إن الصفحة فعلًا عن اللي المستخدم طلبه، مش نشاط تاني
+  const words = String(brief).replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)
+    .filter(w => w.length >= 4 && !/^(اعمل|اعملي|موقع|صفحة|عايز|عاوز|محتاج|ممكن|فيه|فيها|اللي|عشان|يكون)$/.test(w)).slice(0, 12);
+  const hit = words.filter(w => html.indexOf(w) !== -1).length;
+  if (words.length >= 3 && hit === 0) {
+    try {
+      const fix = await groq([
+        { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح خارج الكود.' },
+        { role: 'user', content: 'الصفحة دي كانت عن نشاط غلط. اكتب من الأول صفحة HTML كاملة عن النشاط ده بالظبط: «' + brief + '». نفس الشروط: viewport، header/nav، ٤ أقسام <section>، footer، style فيه @media، script يخلي الأزرار واللينكات تعمل حاجة، صورة لكل قسم من https://picsum.photos/seed/NAME/600/400 مع onerror، ومحتوى حقيقي عن النشاط المطلوب بالاسم والمدينة المذكورين.' }
+      ], false, null, 3000);
+      const rebuilt = siteStripFences(fix && fix.content);
+      if (rebuilt && /<footer[\s>]/i.test(rebuilt) && /<script[\s>]/i.test(rebuilt)) html = rebuilt;
     } catch (e) {}
   }
   return html;
