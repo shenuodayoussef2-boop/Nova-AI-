@@ -515,6 +515,18 @@ const OWNER_TOOLS = [
   { type: 'function', function: { name: 'owner_dashboard', description: 'Yovia owner only (works after the user saved the correct ADMIN_PASSWORD through the yovia-admin link). Read the Yovia admin dashboard (subscribers, plans, errors, activity) using the saved encrypted login. Returns raw data to summarize in Arabic.', parameters: { type: 'object', properties: {} } } },
 ];
 
+// ===== شغل في الخلفية: لو الطلب واضح إنه «اشتغل عليها وبلغني» =====
+// الموديل مش مضمون إنه ينادي الأداة، فالسيرفر بيضمن إن المهمة اتسجلت.
+const BG_STRONG = /(لاقيلي|لاقى\s*لي|دورلي|دوّرلي|ابحثلي|جيبلي|هاتلي|جهزلي|حضرلي|راقبلي|تابعلي|قارنلي)/;
+const BG_SOFT = /(شوفلي|دور\s*على|ابحث\s*عن|عايز\s*بحث|محتاج\s*بحث)/;
+const BG_TAIL = /(وبلغني|وابلغني|وقولي|وابلغك|بعدين|لما\s*تخلص|وراقب|راقب\s*السعر|سعر)/;
+function wantsBackgroundWork(text) {
+  const t = String(text || '').trim();
+  if (!t || t.length > 300) return false;
+  if (BG_STRONG.test(t)) return true;
+  return BG_SOFT.test(t) && BG_TAIL.test(t);
+}
+
 async function siteCall(ctx, op, extra) {
   const r = await fetch('https://' + ctx.host + '/api/plan?action=user_tool', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: ctx.auth }, body: JSON.stringify(Object.assign({ op }, extra || {})) });
   return (await r.text()).slice(0, 5000);
@@ -3681,6 +3693,20 @@ module.exports = async function handler(req, res) {
     }
     if (toolCtx && toolCtx.forcedReply) reply = toolCtx.forcedReply; // أرقام التقرير بتتكتب من الكود مش من الموديل
     reply = String(reply || '').replace(/【[^】]*】/g, '').trim();
+    // طلب شغل في الخلفية من غير ما الموديل ينادي الأداة: السيرفر بيسجّل المهمة بنفسه
+    if (userId && !quotedText && !(toolCtx && toolCtx.jobsChanged) && wantsBackgroundWork(intentText)) {
+      try {
+        const _jobs = await SITES.listJobs(userId);
+        if (_jobs.length < 30) {
+          const nowIso = new Date().toISOString();
+          const job = { id: SITES.jobId(), kind: 'task', text: String(intentText).slice(0, 600), cadence: { type: 'once', at: nowIso }, next_run: nowIso, status: 'active', created: nowIso, seen: true };
+          if (await SITES.saveJob(userId, job)) {
+            reply = 'ماشي، هشتغل عليها وأبلغك — النتيجة هتظهر هنا في الشات، ولو قفلت التطبيق هتلاقيها لما ترجع.';
+            toolCtx.jobsChanged = true;
+          }
+        }
+      } catch (e) {}
+    }
     // كود الدعوة: الرد بيتظبط من السيرفر لو الكود مش فيه أو مكتوب غلط
     if (refInfo) reply = guardRefReply(reply, refInfo);
     // سؤال الذاكرة بيتجاوب من السيرفر من الصفوف المحفوظة، مش من الموديل
