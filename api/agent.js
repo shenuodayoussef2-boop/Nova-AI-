@@ -2863,7 +2863,10 @@ function refTokens(text) {
 }
 async function refLookup(userId, ctx, text) {
   const t = String(text || '');
-  if (!userId || !isRefQuestion(t)) return null;
+  if (!userId) return null;
+  // رسالة فاضية غير كود واحد مكتوب لوحده: بنحاول نلاقيه، ومبنقولش "مش موجود" لو مش لاقيينه
+  const _bare = !isRefQuestion(t) && t.length <= 40 && refTokens(t).length === 1 && t.replace(/[A-Za-z0-9\s]/g, '') === '';
+  if (!isRefQuestion(t) && !_bare) return null;
   const out = { mine: '', joined: 0, where: REF_WHERE_WORD.test(t), own: REF_OWN_WORD.test(t), found: [], missing: [] };
   // كوده هو: من نفس مسار الإعدادات، فبيتولد لو لسه مش موجود
   try {
@@ -2889,6 +2892,11 @@ async function refLookup(userId, ctx, text) {
     const cr = (Array.isArray(c) && c[0]) ? c[0] : null;
     if (cr) { out.found.push({ code: tok, label: String(cr.label || 'حساب تاني') }); continue; }
     out.missing.push(tok);
+  }
+  if (_bare) {
+    // كود مكتوب لوحده ومش موجود: مفيش رد خاص، الموديل يرد طبيعي
+    if (!out.found.length) return null;
+    out.missing = [];
   }
   return out;
 }
