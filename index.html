@@ -5212,6 +5212,11 @@ function authError(e){
   if(m.includes('signups not allowed')||m.includes('signups disabled'))return t('authErrSignupsClosed');
   return (e&&e.message)||t('authErrGeneric');
 }
+function authShowSocial(on){
+  var a=document.querySelector('.auth-social'),o=document.querySelector('.auth-or');
+  if(a)a.style.display=on?'':'none';
+  if(o)o.style.display=on?'':'none';
+}
 function applyAuthModeTexts(){
   var signup=authMode==='signup',forgot=authMode==='forgot';
   AU('authTitle').textContent=signup?t('authTitleSignup'):forgot?t('authTitleForgot'):t('authTitleLogin');
@@ -5245,6 +5250,7 @@ function setAuthMode(mode){
   AU('authStepMain').style.display='block';
   AU('authStepCode').style.display='none';
   AU('authStepNewPass').style.display='none';newPassPending=false;
+  authShowSocial(true);
   const signup=mode==='signup',forgot=mode==='forgot';
   AU('authSwitchRow').style.display=forgot?'none':'block';
   applyAuthModeTexts();
@@ -5290,6 +5296,7 @@ function showNewPassStep(){
   AU('authStepMain').style.display='none';
   AU('authStepCode').style.display='none';
   AU('authStepNewPass').style.display='block';
+  authShowSocial(false);
   AU('authSwitchRow').style.display='none';
   AU('authTitle').textContent=t('authTitleNewPass');
   AU('authSubtitle').textContent=t('authSubNewPass');
@@ -5305,6 +5312,7 @@ function showCodeStep(type,email){
   authEmailPending=email;authCodeType=type;
   AU('authStepMain').style.display='none';
   AU('authStepCode').style.display='block';
+  authShowSocial(false);
   AU('authSwitchRow').style.display='none';
   AU('authTitle').textContent=t('authTitleCode');
   AU('authSubtitle').textContent=type==='signup'?t('authSubCodeSignup'):t('authSubCodeForgot');
