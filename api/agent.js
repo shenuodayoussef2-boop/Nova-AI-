@@ -1192,6 +1192,18 @@ async function runTool(name, args, artifacts, userId, ctx) {
       const html = String(args.html || '');
       const title = String(args.title || 'موقع').slice(0, 80);
       const _q = SITES.isCompletePage(html) ? SITES.siteQualityProblems(html) : ['الصفحة نفسها مش كاملة'];
+      // أرقام مخترعة: ممنوع رقم تليفون أو عنوان مش من كلام المستخدم (نفس قاعدة المسودات)
+      {
+        const allowed = new Set(draftNumbers(String((ctx && ctx.userText) || '') + '\n' + String((ctx && ctx.workText) || '')));
+        const inPage = Array.from(new Set(draftNumbers(String(html).replace(/https?:\/\/[^"'\s>]+/g, ' ').replace(/\d{4}-\d{2}-\d{2}/g, ' '))));
+        const invented = inPage.filter(n => !allowed.has(n) && !/^(19|20)\d{2}$/.test(n));
+        if (invented.length) _q.push('أرقام مش من كلامه: ' + invented.slice(0, 4).join('، '));
+        const userGavePhone = /(\+?20|0)1[0125][0-9]{8}/.test(String((ctx && ctx.userText) || '').replace(/[\s-]/g, ''));
+        if (!userGavePhone) {
+          if (/wa\.me|whatsapp\.com|tel:\+?\d/i.test(html)) _q.push('لينك واتساب أو اتصال من غير رقم حقيقي');
+          if (html.indexOf('ضع رقم التواصل هنا') === -1) _q.push('مفيش مكان ظاهر لرقم التواصل [ضع رقم التواصل هنا]');
+        }
+      }
       if (_q.length) {
         return 'الصفحة مش جاهزة للنشر، ناقصها: ' + _q.join('، ') + '. ابنِ الصفحة كاملة من أول وجديد (ملف HTML واحد) بحيث تكون صفحة احترافية كأن مبرمج عملها: هيدر ثابت فيه اللوجو وروابط الأقسام، منيو موبايل بتفتح وتقفل بجافاسكريبت، هيرو بصورة حقيقية، ٣ أقسام على الأقل، فورم أو أزرار كل واحد منها بيعمل حاجة فعلاً (سكرول، فتح منيو، إرسال رسالة نجاح)، فوتر، وأنيميشن خفيف، وكله متجاوب. مفيش placeholders ومفيش زرار بلا وظيفة. متحاولش تنشر الصفحة الناقصة دي.';
       }
