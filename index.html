@@ -3222,7 +3222,7 @@ async function agentChat(messages,handlers){
     res=await fetch('/api/agent',{
       method:'POST',
       headers:Object.assign({'Content-Type':'application/json'},token?{'Authorization':'Bearer '+token}:{}),
-      body:JSON.stringify({messages:messages.filter(m=>m.role!=='system')}),
+      body:JSON.stringify({messages:messages.filter(m=>m.role!=='system'),voice_call:!!window.__yvInCall}),
       signal:abortController.signal
     });
   }catch(error){
