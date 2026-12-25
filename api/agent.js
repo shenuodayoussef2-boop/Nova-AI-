@@ -1732,29 +1732,31 @@ function siteStripFences(t) {
 }
 async function buildSiteTwoPhase(intentText) {
   const brief = String(intentText || '').replace(/\s+/g, ' ').slice(0, 700);
-  const planMsg = await groq([
-    { role: 'system', content: 'انت مخطط مواقع. هتاخد طلب المستخدم زي ما هو. لازم تلتزم بيه حرفيًا: نفس اسم النشاط ونفس نوعه ونفس المدينة. رجّع JSON فقط بالشكل: {"title":"","brand":"","tagline":"","colors":{"bg":"","fg":"","accent":""},"sections":[{"heading":"","lines":[""]}]} — من ٤ لـ٦ أقسام. ممنوع تغيّر نوع النشاط أو تخترع نشاط تاني. ممنوع أي ذكر ليوفيا أو لأي حساب، وممنوع أي كلام خارج JSON.' },
-    { role: 'user', content: brief }
-  ], false, null, 800);
-  let plan = agJson(planMsg && planMsg.content) || {};
-  const planTxt = JSON.stringify(plan).slice(0, 2000);
-  const rules = 'قواعد إلزامية لازم كلها تتحقق: (١) ملف HTML واحد كامل من <!DOCTYPE html> لـ</html>، dir="rtl" و lang="ar". (٢) <meta name="viewport" content="width=device-width, initial-scale=1"> في الهيد. (٣) <header> أو <nav> فيه اسم النشاط ولينكات. (٤) ٤ أقسام على الأقل بوسم <section>. (٥) <footer> في الآخر فيه اسم النشاط وبيانات التواصل. (٦) CSS جوه <style> فيه @media للموبايل. (٧) <script> جوه الصفحة يخلي كل زرار وكل لينك يعمل حاجة فعلية: تمرير ناعم للأقسام (scrollIntoView أو روابط # مع scroll-behavior:smooth)، قائمة موبايل تفتح وتقفل، وفورم فيه preventDefault ورسالة نجاح. (٨) أي فورم لازم جواه سطر واضح: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٩) صورة لكل قسم/منتج من https://loremflickr.com/600/400/KEYWORD?lock=N مع onerror. (١٠) محتوى حقيقي عن النشاط، ممنوع placeholders أو lorem ipsum، وممنوع أي كلام عن يوفيا أو عن حساب المستخدم.';
+  // حقائق ثابتة من كلام المستخدم نفسه — مش من الموديل، عشان الصفحة تفضل عن نفس النشاط
+  const brand = (brief.match(/[«"]([^»"]{2,40})[»"]/) || [])[1]
+    || (brief.match(/اسمه\s+([^\n،,.]+)/) || [])[1]
+    || '';
+  const city = (brief.match(/في\s+([^\n،,.]+)/) || [])[1] || '';
+  const facts = 'النشاط المطلوب حرفيًا (من كلام المستخدم): «' + brief + '»' +
+    (brand ? '\nاسم النشاط بالظبط: ' + String(brand).trim() : '') +
+    (city ? '\nالمدينة: ' + String(city).trim().slice(0, 30) : '') +
+    '\nممنوع تغيّر نوع النشاط أو الاسم أو المدينة، وممنوع تخترع نشاط تاني.';
+  const rules = 'قواعد إلزامية لازم كلها تتحقق: (١) ملف HTML واحد كامل من <!DOCTYPE html> لـ</html>، dir="rtl" و lang="ar". (٢) <meta name="viewport" content="width=device-width, initial-scale=1"> في الهيد. (٣) <header> أو <nav> فيه اسم النشاط ولينكات. (٤) ٤ أقسام على الأقل بوسم <section>. (٥) <footer> في الآخر فيه اسم النشاط وبيانات التواصل. (٦) CSS جوه <style> فيه @media للموبايل. (٧) <script> جوه الصفحة يخلي كل زرار وكل لينك يعمل حاجة فعلية: تمرير ناعم للأقسام (scrollIntoView أو روابط # مع scroll-behavior:smooth)، قائمة موبايل تفتح وتقفل، وفورم فيه preventDefault ورسالة نجاح. (٨) أي فورم لازم جواه سطر واضح: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٩) صورة لكل قسم/منتج من https://picsum.photos/seed/KEYWORD/600/400 مع onerror. (١٠) محتوى حقيقي عن النشاط المطلوب بالاسم والمدينة، ممنوع placeholders أو lorem ipsum، وممنوع أي كلام عن يوفيا أو عن حساب المستخدم.';
   const p1Msg = await groq([
     { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
-    { role: 'user', content: 'اكتب الجزء الأول من الصفحة: <!DOCTYPE html> + <head> + <style> + الهيدر/الناڤ + الهيرو + أول قسمين. الخطة: ' + planTxt + '\n' + rules + '\nاقفل الجزء بسطر <!--YV:MORE--> بالظبط، ومتكتبش أي قسم بعده.' }
+    { role: 'user', content: facts + '\n\nاكتب الجزء الأول من الصفحة: <!DOCTYPE html> + <head> + <style> + الهيدر/الناڤ + الهيرو + أول قسمين، بمحتوى حقيقي عن النشاط ده بالظبط. ' + rules + '\nاقفل الجزء بسطر <!--YV:MORE--> بالظبط، ومتكتبش أي قسم بعده.' }
   ], false, null, 2400);
   const part1 = siteStripFences(p1Msg && p1Msg.content);
   if (!part1 || !/<\/style>/i.test(part1)) return '';
-  const p2 = await groq([
+  const p2Msg = await groq([
     { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
-    { role: 'user', content: 'دي بداية صفحة HTML:\n' + part1.slice(-5000) + '\n\nكمّل باقي الصفحة: باقي الأقسام + الفوتر + <script> بالتفاعل، واقفل بـ</body></html>. الخطة: ' + planTxt + '\n' + rules + '\nمتكررش اللي اتكتب فوق ومتكتبش <!DOCTYPE html> تاني.' }
+    { role: 'user', content: facts + '\n\nدي بداية صفحة HTML:\n' + part1.slice(-5000) + '\n\nكمّل باقي الصفحة: باقي الأقسام + الفوتر + <script> بالتفاعل، واقفل بـ</body></html>. ' + rules + '\nمتكررش اللي اتكتب فوق ومتكتبش <!DOCTYPE html> تاني.' }
   ], false, null, 2400);
-  let part2 = siteStripFences(p2 && p2.content);
+  let part2 = siteStripFences(p2Msg && p2Msg.content);
   part2 = part2.replace(/^<!DOCTYPE[^>]*>/i, '').replace(/<html[^>]*>/i, '')
     .replace(/<head[\s\S]*?<\/head>/i, '').replace(/<\/html>\s*$/i, '');
   const inner = (h) => { const m = String(h).match(/<body[^>]*>([\s\S]*)<\/body>/i); return m ? m[1] : String(h); };
   let p1 = part1.replace(/<!--YV:MORE-->/g, '').trim();
-  // لو الموديل كتب صفحة كاملة في الجزء الأول، بنفكّ آخرها ونكمّل عليه
   p1 = p1.replace(/<\/body>[\s\S]*$/i, '').replace(/<\/html>\s*$/i, '').trim();
   let html = p1 + '\n' + inner(part2).trim();
   if (!/<\/body>/i.test(html)) html += '\n</body>';
@@ -1770,7 +1772,7 @@ async function buildSiteTwoPhase(intentText) {
     try {
       const fix = await groq([
         { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح خارج الكود.' },
-        { role: 'user', content: 'الصفحة دي ناقصها: ' + missing.join(' + ') + '. اكتب الأجزاء الناقصة بس كـ HTML جاهز للّصق قبل </body> (أقسام <section> جديدة بمحتوى حقيقي عن: ' + brief.slice(0, 200) + '، والفوتر، والسكريبت). ممنوع <!DOCTYPE> أو <html> أو <head>.' }
+        { role: 'user', content: facts + '\n\nالصفحة دي ناقصها: ' + missing.join(' + ') + '. اكتب الأجزاء الناقصة بس كـ HTML جاهز للّصق قبل </body> (أقسام <section> جديدة بمحتوى حقيقي عن النشاط ده، والفوتر، والسكريبت). ممنوع <!DOCTYPE> أو <html> أو <head>.' }
       ], false, null, 1800);
       const extra = siteStripFences(fix && fix.content).replace(/^<!DOCTYPE[^>]*>/i, '').replace(/<html[^>]*>/i, '').replace(/<\/html>\s*$/i, '');
       if (extra && extra.length > 40) html = html.replace(/<\/body>/i, extra + '\n</body>');
@@ -1784,7 +1786,7 @@ async function buildSiteTwoPhase(intentText) {
     try {
       const fix = await groq([
         { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح خارج الكود.' },
-        { role: 'user', content: 'الصفحة دي كانت عن نشاط غلط. اكتب من الأول صفحة HTML كاملة عن النشاط ده بالظبط: «' + brief + '». نفس الشروط: viewport، header/nav، ٤ أقسام <section>، footer، style فيه @media، script يخلي الأزرار واللينكات تعمل حاجة، صورة لكل قسم من https://picsum.photos/seed/NAME/600/400 مع onerror، ومحتوى حقيقي عن النشاط المطلوب بالاسم والمدينة المذكورين.' }
+        { role: 'user', content: 'الصفحة دي كانت عن نشاط غلط. اكتب من الأول صفحة HTML كاملة عن النشاط ده بالظبط: «' + brief + '». ' + rules }
       ], false, null, 3000);
       const rebuilt = siteStripFences(fix && fix.content);
       if (rebuilt && /<footer[\s>]/i.test(rebuilt) && /<script[\s>]/i.test(rebuilt)) html = rebuilt;
