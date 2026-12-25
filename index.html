@@ -2618,6 +2618,14 @@ var I18N={
   authTerms:{ar:'الشروط',en:'Terms'},
   authTermsAnd:{ar:'و',en:'and'},
   authPrivacy:{ar:'سياسة الخصوصية',en:'Privacy Policy'},
+  pwWeak:{ar:'سهل',en:'Weak'},
+  pwMedium:{ar:'متوسط',en:'Medium'},
+  pwStrong:{ar:'صعب',en:'Strong'},
+  pwStrongTip:{ar:'كلمة سر قوية 👌',en:'Strong password'},
+  pwTip8:{ar:'استخدم 8 حروف أو أكتر',en:'Use at least 8 characters'},
+  pwTipCase:{ar:'ادخل حروف كبيرة وصغيرة',en:'Mix upper and lower case'},
+  pwTipDigits:{ar:'ضيف أرقام',en:'Add numbers'},
+  pwTipSymbols:{ar:'استخدم رموز',en:'Add symbols'},
   authEmailLabel:{ar:'الإيميل',en:'Email'},
   authPasswordLabel:{ar:'الباسورد',en:'Password'},
   authNameLabel:{ar:'الاسم',en:'Name'},
@@ -5282,14 +5290,14 @@ function updateStrength(){
   var p=AU('authNewPass').value,bar=AU('authStrengthBar'),lb=AU('authStrengthLabel'),tp=AU('authStrengthTip');
   if(!p){bar.style.width='0';lb.textContent='';tp.textContent='';return;}
   var sc=passScore(p),lvl=(p.length<6||sc<=2)?1:(sc<=3?2:3);
-  var cfg={1:['33%','#e5484d','سهل'],2:['66%','#f5a524','متوسط'],3:['100%','#30a46c','صعب']}[lvl];
+  var cfg={1:['33%','#e5484d',t('pwWeak')],2:['66%','#f5a524',t('pwMedium')],3:['100%','#30a46c',t('pwStrong')]}[lvl];
   bar.style.width=cfg[0];bar.style.background=cfg[1];lb.textContent=cfg[2];lb.style.color=cfg[1];
   var tips=[];
-  if(p.length<8)tips.push('استخدم 8 حروف أو أكتر');
-  if(!(/[a-z]/.test(p)&&/[A-Z]/.test(p)))tips.push('ادخل حروف كبيرة وصغيرة');
-  if(!/\d/.test(p))tips.push('ضيف أرقام');
-  if(!/[^A-Za-z0-9]/.test(p))tips.push('استخدم رموز');
-  tp.textContent=lvl===3?'كلمة سر قوية 👌':tips.join(' • ');
+  if(p.length<8)tips.push(t('pwTip8'));
+  if(!(/[a-z]/.test(p)&&/[A-Z]/.test(p)))tips.push(t('pwTipCase'));
+  if(!/\d/.test(p))tips.push(t('pwTipDigits'));
+  if(!/[^A-Za-z0-9]/.test(p))tips.push(t('pwTipSymbols'));
+  tp.textContent=lvl===3?t('pwStrongTip'):tips.join(' • ');
 }
 function showNewPassStep(){
   newPassPending=true;
