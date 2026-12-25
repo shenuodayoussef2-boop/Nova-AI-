@@ -5390,7 +5390,14 @@ document.addEventListener("DOMContentLoaded",function(){
     setState('thinking');waitReply=true;sentAt=Date.now();
     inp.value=t;inp.dispatchEvent(new Event('input',{bubbles:true}));
     var ti=$('#yvTypeInput');if(ti)ti.value='';
-    setTimeout(function(){if(!sb.disabled)sb.click();else{waitReply=false;listen();}},60);
+    // 25 ديسمبر: زرار الإرسال ممكن يكون مقفول لحظة الضغط (رد لسه بيتبني)، وكان الكود
+    // بيسيب المكالمة ساكتة من غير ما يبعت. بنستنى لحد 3 ثواني وبنقول للمستخدم لو فشل.
+    var tries=0;
+    (function fire(){
+      if(!active)return;
+      if(sb.disabled){ if(++tries<=9){ setTimeout(fire,350); return; } waitReply=false; setState('idle'); st.textContent='الشات مشغول دلوقتي — اقفل المكالمة وابعت من الشات'; return; }
+      sb.click();
+    })();
     clearTimeout(watch);watch=setTimeout(function(){if(active&&state==='thinking'){waitReply=false;listen();}},60000);
   }
   // صوت المكالمة: سيرفر /api/tts الأول (شاكر أو سلمى)، ولو وقع نرجع لصوت المتصفح
