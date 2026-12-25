@@ -5236,6 +5236,17 @@ document.addEventListener('DOMContentLoaded',authInit);
 </script>
 <!-- Yovia call mode: مكالمة صوتية بدون ايد. الصقه قبل </body> -->
 <style>
+#yvPre{position:fixed;inset:0;z-index:2147483000;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.74);backdrop-filter:blur(7px);padding:18px}
+#yvPre.show{display:flex}
+#yvPreCard{width:min(420px,94vw);background:#12100a;border:1px solid rgba(240,214,140,.18);border-radius:22px;padding:26px 22px 20px;color:#f3efe4;text-align:center;direction:rtl;font-family:inherit;box-shadow:0 30px 80px -20px rgba(0,0,0,.8)}
+.yvWave{width:62px;height:62px;border-radius:50%;background:#fff;display:grid;place-items:center;margin:0 auto 16px;color:#12100a}
+#yvPreTitle{font-size:19px;font-weight:700;color:#f6e6b8}
+#yvPreSub{font-size:12.5px;opacity:.6;margin:7px 0 18px;line-height:1.7}
+.yvLang{display:block;width:100%;text-align:center;padding:13px;border-radius:14px;border:1px solid rgba(255,255,255,.10);background:rgba(255,255,255,.04);color:#f3efe4;font-family:inherit;font-size:14px;margin-bottom:9px;cursor:pointer;transition:border-color .15s,background .15s}
+.yvLang.on{border-color:#e3bf62;background:rgba(227,191,98,.12);color:#ffe9ae}
+#yvStartBtn{width:100%;padding:14px;border-radius:16px;border:0;background:linear-gradient(135deg,#f6e6b8,#d9b45a);color:#1a1508;font-weight:700;font-size:15px;font-family:inherit;margin-top:6px;cursor:pointer}
+#yvNotNow{display:inline-block;margin-top:12px;font-size:12.5px;opacity:.6;background:none;border:0;color:#f3efe4;cursor:pointer;font-family:inherit}
+#yvPreNote{font-size:11px;opacity:.4;margin-top:14px;line-height:1.8}
 #yvCall{position:fixed;inset:0;z-index:100000;display:none;flex-direction:column;align-items:center;justify-content:space-between;background:radial-gradient(circle at 50% 35%,#1b1708,#0a0a0a 68%);color:#f3efe4;direction:rtl;font-family:inherit;padding:calc(34px + env(safe-area-inset-top,0px)) 18px calc(26px + env(safe-area-inset-bottom,0px))}
 #yvCall.open{display:flex}
 .yvTop{text-align:center}
@@ -5277,8 +5288,11 @@ document.addEventListener('DOMContentLoaded',authInit);
   var $=function(s){return document.querySelector(s);};
   var call=$('#yvCall'),orb=$('#yvOrb'),st=$('#yvStatus'),tx=$('#yvText');
   var active=false,state='idle',rec=null,pulse=null,watch=null,gotText=false,waitReply=false,sentAt=0,errs=0;
-  var LAB={listening:'بسمعك… اتكلم',thinking:'بفكر…',speaking:'Yovia بيتكلم',idle:''};
+  var LAB={listening:'بيسمعك',thinking:'بيفكّر',speaking:'بيتكلم',idle:'مستني قرارك'};
+  var LANGS={eg:{rec:'ar-EG',srv:'shakir',label:'مصري'},fusha:{rec:'ar-SA',srv:'hamed',label:'فصحى'},en:{rec:'en-US',srv:'aria',label:'English'}};
+  var lang='eg';
   function setState(s){state=s;call.className=active?('open '+s):'';st.textContent=LAB[s]||'';
+    var sn=$('#yvSendNow'); if(sn) sn.style.display=(s==='listening')?'grid':'none';
     clearInterval(pulse);orb.style.transform='';
     if(s==='speaking'){pulse=setInterval(function(){orb.style.transform='scale('+(1+Math.random()*.22).toFixed(3)+')';},110);}
   }
@@ -5307,11 +5321,10 @@ document.addEventListener('DOMContentLoaded',authInit);
   function voice(){return pickedVoice||null;}
   // اختيار الصوت: شاكر/سلمى من السيرفر، وبعدهم أي صوت عربي على الجهاز
   var srvVoice='shakir';
+  function applyLang(){var L=LANGS[lang]||LANGS.eg;srvVoice=L.srv;var b=$('#yvVoice');if(b)b.textContent=L.label;}
   function refreshVoiceLabel(){
     var b=$('#yvVoice'); if(!b) return;
-    var t = srvVoice ? ('🎙 '+(srvVoice==='salma'?'سلمى':'شاكر')+' (سيرفر)')
-                     : (pickedVoice ? ('🎙 '+String(pickedVoice.name||'صوت عربي').replace(/\s*[-–].*$/,'').slice(0,22)) : '🎙 صوت المتصفح');
-    b.textContent=t;
+    b.textContent=(LANGS[lang]||LANGS.eg).label;
   }
   function clean(t){return String(t||'').replace(/```[\s\S]*?```/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/[`*_#>|~\[\]()]/g,' ').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,' ').replace(/\s+/g,' ').trim();}
   function stopRec(){if(rec){rec.onend=rec.onerror=rec.onresult=null;try{rec.abort();}catch(e){}rec=null;}}
@@ -5322,8 +5335,8 @@ document.addEventListener('DOMContentLoaded',authInit);
     if(muted){setState('idle');st.textContent='مكتوم';return;}
     if(!SR){typeRow(true);setState('idle');st.textContent='المايك مش متاح هنا — اكتب في الخانة تحت';return;}
     setState('listening');gotText=false;tx.textContent='';
-    var r=new SR(),fin='';rec=r;r.lang='ar-EG';r.interimResults=true;r.continuous=false;
-    r.onresult=function(e){var s='';for(var i=0;i<e.results.length;i++){s+=e.results[i][0].transcript;}fin=s;tx.textContent=s;errs=0;};
+    var r=new SR(),fin='';rec=r;r.lang=(LANGS[lang]||LANGS.eg).rec;r.interimResults=true;r.continuous=false;
+    r.onresult=function(e){var s='';for(var i=0;i<e.results.length;i++){s+=e.results[i][0].transcript;}fin=s;tx.textContent=s;errs=0;if(active)st.textContent='بيفهم كلامك';};
     r.onerror=function(e){
       var er=e&&e.error||'';
       if(er==='not-allowed'||er==='service-not-allowed'){
@@ -5415,7 +5428,25 @@ document.addEventListener('DOMContentLoaded',authInit);
     }
     listen();
   }
-  $('#yvCallBtn').addEventListener('click',start);
+  var pre=$('#yvPre');
+  function openPre(){ if(pre){pre.classList.add('show');pre.setAttribute('aria-hidden','false');} }
+  function closePre(){ if(pre){pre.classList.remove('show');pre.setAttribute('aria-hidden','true');} }
+  $('#yvCallBtn').addEventListener('click',openPre);
+  $$('.yvLang').forEach(function(b){ b.addEventListener('click',function(){
+    lang=b.dataset.lang; applyLang();
+    $$('.yvLang').forEach(function(x){x.classList.toggle('on',x===b);});
+  }); });
+  var startBtn=$('#yvStartBtn');
+  if(startBtn) startBtn.addEventListener('click',function(){ closePre(); start(); });
+  var notNow=$('#yvNotNow');
+  if(notNow) notNow.addEventListener('click',closePre);
+  if(pre) pre.addEventListener('click',function(e){ if(e.target===pre) closePre(); });
+  applyLang();
+  var sendNow=$('#yvSendNow');
+  if(sendNow) sendNow.addEventListener('click',function(){
+    var t=String(tx.textContent||'').trim();
+    if(t) send(t); else { typeRow(true); var ti=$('#yvTypeInput'); if(ti) ti.focus(); }
+  });
   if(synth){
     refreshVoices();
     if(typeof synth.onvoiceschanged!=='undefined') synth.onvoiceschanged=refreshVoices;
@@ -5438,17 +5469,9 @@ document.addEventListener('DOMContentLoaded',authInit);
   if(tInp) tInp.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();var v=String(tInp.value||'').trim();if(v)send(v);}});
   var vBtn=$('#yvVoice');
   if(vBtn) vBtn.addEventListener('click',function(){
-    if(!arVoices.length) refreshVoices();
-    if(srvVoice==='shakir'){ srvVoice='salma'; }
-    else if(srvVoice==='salma'){ if(arVoices.length){ srvVoice=''; voiceIdx=0; pickedVoice=arVoices[0]; } else { srvVoice='shakir'; } }
-    else if(arVoices.length){ voiceIdx=(voiceIdx+1)%arVoices.length; pickedVoice=arVoices[voiceIdx]; }
-    else { srvVoice='shakir'; }
-    try{localStorage.setItem('yovia_voice',srvVoice||('dev:'+((pickedVoice&&pickedVoice.name)||'')));}catch(e){}
-    refreshVoiceLabel();
-    if(active){ setState('speaking'); stopAudio(); if(synth)synth.cancel();
-      var demo=['ده صوتي الجديد، تمام؟'];
-      if(srvVoice) speakServer(demo,0); else speakBrowser(demo,0);
-    }
+    lang = (lang==='eg')?'fusha':(lang==='fusha'?'en':'eg');
+    applyLang();
+    if(active){stopRec();setTimeout(function(){listen();},250);}
   });
   $('#yvEnd').addEventListener('click',hang);
   orb.addEventListener('click',function(){if(!active)return;if(state==='speaking'||state==='listening'||state==='thinking'){waitReply=false;listen();}});
@@ -6269,6 +6292,21 @@ document.addEventListener('DOMContentLoaded',authInit);
   document.body.appendChild(box);
 })();
 </script>
+<div id="yvPre" role="dialog" aria-modal="true" aria-hidden="true">
+  <div id="yvPreCard">
+    <div class="yvWave">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
+    </div>
+    <div id="yvPreTitle">يلا نتكلم</div>
+    <div id="yvPreSub">اختار لغة المكالمة. تقدر تفاعلني في أي وقت.</div>
+    <button class="yvLang on" data-lang="eg" type="button">عربي مصري</button>
+    <button class="yvLang" data-lang="fusha" type="button">العربية الفصحى</button>
+    <button class="yvLang" data-lang="en" type="button">English</button>
+    <button id="yvStartBtn" type="button">ابدأ المكالمة</button>
+    <button id="yvNotNow" type="button">مش دلوقتي</button>
+    <div id="yvPreNote">الصوت بيتحول لنص وما بيتسجلش كتسجيل. النص بيتحفظ في المحادثة.</div>
+  </div>
+</div>
 <div id="yvCall" aria-hidden="true">
   <div class="yvTop">
     <div id="yvTitle">يوفيا</div>
@@ -6281,8 +6319,9 @@ document.addEventListener('DOMContentLoaded',authInit);
     <div id="yvTypeRow"><input id="yvTypeInput" type="text" placeholder="اكتب هنا لو المايك مش شغال…" autocomplete="off" /><button id="yvTypeSend" type="button">إرسال</button></div>
     <div id="yvBtns">
       <button id="yvMute" class="yvBtn" type="button" title="كتم المايك">🎤</button>
+      <button id="yvSendNow" class="yvBtn" type="button" title="ابعت اللي قلته">➤</button>
+      <button id="yvVoice" class="yvBtn small" type="button" title="تغيير لغة المكالمة">مصري</button>
       <button id="yvSpk" class="yvBtn" type="button" title="السماعة">🔊</button>
-      <button id="yvVoice" class="yvBtn small" type="button" title="تغيير الصوت">شاكر</button>
       <button id="yvEnd" class="yvEnd" type="button" title="إنهاء المكالمة">✕</button>
     </div>
     <div id="yvHint">اضغط على الكرة عشان تقاطعه وتتكلم</div>
