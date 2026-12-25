@@ -730,7 +730,9 @@ module.exports = async function handler(req, res) {
       { name: 'openrouter', url: 'https://openrouter.ai/api/v1/chat/completions', key: (process.env.OPENROUTER_API_KEY && process.env.OPENROUTER_MODEL) ? process.env.OPENROUTER_API_KEY : '', model: process.env.OPENROUTER_MODEL || '' },
       { name: 'cloudflare', url: `https://api.cloudflare.com/client/v4/accounts/${process.env.CLOUDFLARE_ACCOUNT_ID || ''}/ai/v1/chat/completions`, key: (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) ? process.env.CLOUDFLARE_API_TOKEN : '', model: process.env.CLOUDFLARE_MODEL || '@cf/meta/llama-3.3-70b-instruct-fp8-fast' }
     ];
-    const providers = selfHostedProvider.concat(externalProviders).filter(p => p.key);
+    // 25 ديسمبر: جروب الأول دايماً — المستخدم المسجل مش لازم يعدي على السيلف-هوستد
+    // قبل ما يوصل للمزوّد الشغال؛ السيلف-هوستد بيفضل آخر خيار لو موجود.
+    const providers = externalProviders.concat(selfHostedProvider).filter(p => p.key);
 
     let groqResponse = null;
     let lastDetails = '';
@@ -824,9 +826,10 @@ module.exports = async function handler(req, res) {
         if (r.status === 429) {
           sawBusy = true;
           await logProviderFail('429 ' + p.name + ' ' + (hasVision ? 'vision' : 'text') + ' ' + t.slice(0, 160));
-          // في وضع الصور: استنى ثانيتين ونص وجرب نفس المزوّد مرة واحدة قبل ما نعدّيه
-          if (hasVision && Date.now() < providerDeadline) {
-            await new Promise(res => setTimeout(res, 2500));
+          // 429 = حد الطلبات/التوكنز في الدقيقة. استنى ثانيتين وجرب نفس المزوّد مرة واحدة
+          // قبل ما نعدّيه — النص العادي كمان مش الصور بس.
+          if (Date.now() < providerDeadline) {
+            await new Promise(res => setTimeout(res, 2000));
             try {
               const r2 = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${p.key}` }, body: JSON.stringify(payload) });
               if (r2.ok && r2.body) { groqResponse = r2; break; }
