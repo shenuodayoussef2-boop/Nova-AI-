@@ -651,8 +651,13 @@ module.exports = async function handler(req, res) {
       return -1;
     })();
 
+    // 25 ديسمبر: وضع المكالمة الصوتية — التطبيق بيقرأ الرد بصوت، والموديل ميعتذرش عن الصوت
+    const voiceCall = !!(req.body && req.body.voice_call);
+    const voiceCallNote = voiceCall
+      ? '\n\n[وضع المكالمة الصوتية]\nالمستخدم بيكلمك دلوقتي في مكالمة صوتية، والتطبيق بيحوّل ردك لصوت ويشغّله له تلقائيًا — انت مش محتاج تعمل أي حاجة للصوت.\nقواعد إلزامية في الوضع ده: (١) جاوب على السؤال نفسه على طول من غير أي اعتذار عن الصوت ومتقولش أبدًا «مش قادر أرد بالصوت» أو «مش قادر أتكلم» أو أي حاجة زي كده. (٢) ردود قصيرة: من ١ لـ ٣ جمل، بدون عناوين ولا جداول ولا كود ولا Markdown تقيل، عشان الصوت يبقى مفهوم. (٣) اتكلم بصيغة الكلام العادي (مصري أو فصحى مبسطة حسب لغة المستخدم).'
+      : '';
     const groqMessages = [
-      { role: 'system', content: systemInstruction },
+      { role: 'system', content: systemInstruction + voiceCallNote },
       ...messages.map((message, index) => {
         if (hasVision && index === lastUserIndex) {
           return {

@@ -2810,7 +2810,9 @@ async function streamChat(messages, handlers) {
         messages,
         temperature: Number(state.settings.temperature),
         max_tokens: Number(state.settings.maxTokens),
-        prefs: { persona: state.settings.persona, length: state.settings.length, thinking: state.settings.thinking }
+        prefs: { persona: state.settings.persona, length: state.settings.length, thinking: state.settings.thinking },
+        // 25 ديسمبر: وضع المكالمة — السيرفر بيقول للموديل إن الرد بيتقرأ بصوت
+        voice_call: !!window.__yvInCall
       }),
       signal: abortController.signal
     });
@@ -5435,7 +5437,7 @@ document.addEventListener("DOMContentLoaded",function(){
     u.onend=u.onerror=function(){if(active&&state==='speaking')speakBrowser(ch,i+1);};
     synth.speak(u);
   }
-  function hang(){active=false;clearTimeout(watch);stopRec();if(synth)synth.cancel();stopAudio();setState('idle');typeRow(false);st.textContent='';var mb=$('#yvMute');if(mb)mb.classList.remove('off');muted=false;call.classList.remove('open');call.setAttribute('aria-hidden','true');}
+  function hang(){active=false;window.__yvInCall=false;clearTimeout(watch);stopRec();if(synth)synth.cancel();stopAudio();setState('idle');typeRow(false);st.textContent='';var mb=$('#yvMute');if(mb)mb.classList.remove('off');muted=false;call.classList.remove('open');call.setAttribute('aria-hidden','true');}
   async function askMic(){
     try{
       if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) return false;
@@ -5446,7 +5448,7 @@ document.addEventListener("DOMContentLoaded",function(){
   }
   async function start(){
     detach(call);
-    active=true;call.setAttribute('aria-hidden','false');
+    active=true;window.__yvInCall=true;call.setAttribute('aria-hidden','false');
     setState('idle');st.textContent='بجهّز المايك…';typeRow(false);
     if(synth){try{var u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u);}catch(e){}}
     micAsked=true;
@@ -5511,12 +5513,15 @@ document.addEventListener("DOMContentLoaded",function(){
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&active)hang();});
   var inner=$('#chatInner');
   if(inner)new MutationObserver(function(ms){
-    if(!active||!waitReply)return;
+    // 25 ديسمبر: المكالمة بتتكلم أي رد مساعد بيوصل وهي مفتوحة، مش بس اللي هي بتبدأه
+    if(!active)return;
     ms.forEach(function(m){m.addedNodes.forEach(function(n){
       if(n.nodeType!==1||!n.classList.contains('msg-actions'))return;
       var msg=n.closest('.msg-assistant');if(!msg)return;
-      var c=msg.querySelector('[data-content]');waitReply=false;clearTimeout(watch);
-      if(c&&c.querySelector('.msg-error')){listen();return;}
+      var c=msg.querySelector('[data-content]');
+      if(c&&c.querySelector('.msg-error')){ if(waitReply){waitReply=false;clearTimeout(watch);listen();} return; }
+      if(state==='speaking')return;
+      waitReply=false;clearTimeout(watch);
       speak(c?c.innerText:msg.innerText);
     });});
   }).observe(inner,{childList:true,subtree:true});
