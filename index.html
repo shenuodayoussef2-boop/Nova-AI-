@@ -569,7 +569,7 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
   box-shadow:0 40px 90px -42px rgba(0,0,0,.95),inset 0 1px 0 rgba(255,255,255,.09);
   -webkit-backdrop-filter:blur(18px) saturate(120%);backdrop-filter:blur(18px) saturate(120%)}
 .auth-card::before{content:'';position:absolute;inset:-1px;border-radius:26px;pointer-events:none;background:radial-gradient(120% 70% at 14% 0%,rgba(230,196,110,.15),transparent 62%)}
-.auth-card h2{position:relative;font-size:26px;font-weight:700;color:#fff;margin:0 0 6px;letter-spacing:-.01em;text-align:start}
+.auth-card h2{position:relative;font-size:28px;font-weight:700;color:#fff;margin:0 0 6px;letter-spacing:-.01em;text-align:start}
 .auth-card .auth-sub{position:relative;color:#9b9689;font-size:13.5px;margin:0 0 18px;text-align:start}
 .auth-msg{position:relative;display:none;margin:0 0 14px;padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.65}
 .auth-msg.show{display:block}
@@ -591,6 +591,8 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
 .pw-wrap input{padding-left:80px}
 .pw-act{position:absolute;bottom:10px;left:8px;width:32px;height:32px;display:flex;align-items:center;justify-content:center;background:transparent;border:0;border-radius:10px;cursor:pointer;font-size:14px;line-height:1;opacity:.55;color:#cfc9bb;transition:opacity .15s,background .15s}
 .pw-copy{left:44px}
+#authPassField .pw-copy{display:none}
+#authPassField .pw-wrap input,.auth-field#authPassField input{padding-left:52px}
 .pw-act:hover,.pw-act.on{opacity:1;background:rgba(255,255,255,.08)}
 .pw-wrap input.revealed{direction:ltr;text-align:left;user-select:text;-webkit-user-select:text}
 .auth-field input#authCode{direction:ltr;text-align:center;letter-spacing:10px;font-size:1.15em;font-weight:700;text-indent:10px}
@@ -918,8 +920,8 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 <div class="auth-overlay" id="authOverlay">
   <div class="auth-shell">
     <div class="auth-top">
+      <div class="auth-brand"><span class="auth-brand-mark">Y</span><span class="auth-brand-name">Yovia</span></div>
       <button type="button" class="auth-langpill" id="authLangPill" aria-label="language">EN</button>
-      <div class="auth-brand"><span class="auth-brand-name">Yovia</span><span class="auth-brand-mark">Y</span></div>
     </div>
     <div class="auth-card">
     <h2 id="authTitle">تسجيل الدخول</h2>
