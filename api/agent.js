@@ -3628,6 +3628,11 @@ module.exports = async function handler(req, res) {
     // باقة المستخدم (userPlan و userFeatures) اتحسبت فوق قبل الذاكرة، مش بنقراها تاني هنا
     const toolCtx = { plan: userPlan, features: userFeatures, memoryOn: memoryOn, links: [], ip: String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'anon').split(',')[0].trim(), auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: intentText, workText: workFactsText, styleText: workStyleText, email: userEmail || '', offered: feedbackOffered };
 
+    // بناء موقع: الصفحة بتتكتب في بلوك HTML واحد والسيرفر بينشرها،
+    // لأن تمرير صفحة كاملة جوه tool call بيرجّع JSON ناقص عند الموديل.
+    if (userId && /(موقع|صفحة|لاندنج|site|page)/i.test(intentText) && /(اعمل|اعملي|اعمللى|اعمليلى|صمم|ابني|انشئ|أنشئ|عايز|عاوز|محتاج|ممكن)/i.test(intentText) && !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير)/i.test(intentText)) {
+      messages[0].content += '\n\n- طلب موقع: اكتب الصفحة كاملة كملف HTML واحد جوه بلوك ```html في ردك (مش بأداة build_website). ممنوع أي كلام قبل البلوك أو بعده غير سطر واحد قصير في الآخر.';
+    }
     let modelError = null;
     try {
     for (let step = 0; step < MAX_STEPS && !reply; step++) {
@@ -3640,7 +3645,7 @@ module.exports = async function handler(req, res) {
       /(موقع|صفحة|لاندنج|site|page|تطبيق|لعبة)/i.test(intentText) &&
       /(اعمل|اعملي|اعمللى|اعمليلى|صمم|ابني|انشئ|أنشئ|عايز|عاوز|محتاج|ممكن)/i.test(intentText) &&
       !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير|خلي|خلّي|زود|شيل|امسح|احذف)/i.test(intentText);
-    const forcedTool = (forceWorkTool && step === 0) ? forceWorkTool : ((fileIntent && !haveFile && step === 0) ? 'create_file' : ((siteBuildIntent && step === 0 && !artifacts.length) ? 'build_website' : undefined));
+    const forcedTool = (forceWorkTool && step === 0) ? forceWorkTool : ((fileIntent && !haveFile && step === 0) ? 'create_file' : undefined);
       let msg;
       try {
         msg = await groq(messages, !last, stepTools, maxTok, forcedTool, images);
