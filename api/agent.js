@@ -1750,6 +1750,15 @@ function siteKeywordFor(brief) {
   return 'business,shop';
 }
 // صور حقيقية بكلمات مفتاحية من ويكيميديا كومنز (مجاني، بدون مفتاح)
+const SITE_PHOTO_FALLBACK = {
+  dentist: ['https://commons.wikimedia.org/wiki/Special:FilePath/Dentist_in_Mexico_attending_a_child.jpg?width=900'],
+  fashion: [
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5e/Ally_Fashion_Store_at_Warnbro.jpg/960px-Ally_Fashion_Store_at_Warnbro.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/0/04/Women%27s_clothing_store_%27des_Notions%27_%284623130679%29.jpg/960px-Women%27s_clothing_store_%27des_Notions%27_%284623130679%29.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d0/Women_Fashion_store_at_Jordan_HK.jpg/960px-Women_Fashion_store_at_Jordan_HK.jpg',
+    'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/A_Tea_house_and_A_Women_Fashion_store_in_buiding.jpg/960px-A_Tea_house_and_A_Women_Fashion_store_in_buiding.jpg'
+  ]
+};
 async function sitePhotosFor(keywords) {
   const out = [];
   const qs = String(keywords || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 3);
@@ -1766,6 +1775,11 @@ async function sitePhotosFor(keywords) {
         if (u && /\.(jpe?g|png|webp)$/i.test(u) && out.indexOf(u) === -1) out.push(u);
       });
     } catch (e) {}
+  }
+  if (!out.length) {
+    const k = String(keywords || '');
+    if (/dentist|clinic/.test(k)) return SITE_PHOTO_FALLBACK.dentist.slice();
+    if (/fashion|clothing/.test(k)) return SITE_PHOTO_FALLBACK.fashion.slice();
   }
   return out.slice(0, 8);
 }
