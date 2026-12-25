@@ -212,7 +212,7 @@ async function getPlanLimit(userId, userAuth) {
   // وبيتضاف على الحد اليومي. لو الرصيد صفر مفيش أي فرق.
   let bonus = 0;
   try {
-    const b = await getJsonStatus('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.sys_bonus_messages&select=value&limit=1');
+    const b = await getJsonStatus('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.sys_bonus_messages&select=key,value&limit=1');
     const br = (Array.isArray(b.body) && b.body[0]) ? b.body[0] : null;
     // لازم نتأكد إن الصف هو صف المكافأة نفسه، مش أي صف رجع من الاستعلام
     bonus = (br && String(br.key || '') === 'sys_bonus_messages') ? (parseInt(String(br.value || '0'), 10) || 0) : 0;
