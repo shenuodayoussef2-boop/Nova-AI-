@@ -2599,6 +2599,7 @@ function renderChat(){
   if(!chat||chat.messages.length===0){inner.appendChild(welcomeNode());return;}
   chat.messages.forEach(m=>inner.appendChild(messageNode(m)));
   try{ applyI18n(inner); }catch(e){}
+  try{ if(window.__yvCallRelabel) window.__yvCallRelabel(); }catch(e){}
   scrollBottom(false);
 }
 function welcomeNode(){
