@@ -527,7 +527,9 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
   .modal{max-height:92dvh;border-radius:var(--r-lg) var(--r-lg) 0 0;align-self:end}
   .modal-backdrop{padding:0;align-items:end}
   .modal-body{flex-direction:column}
-  .settings-tabs{width:100%;flex:0 0 auto;flex-direction:row;overflow-x:auto;border-inline-end:none;border-bottom:1px solid var(--border);padding:10px;scrollbar-width:none}
+  /* 25 ديسمبر: على الموبايل التبويبات السبعة كانت بتتقص — بنكسرها على سطرين بدل السكرول الأفقي */
+  .settings-tabs{width:100%;flex:0 0 auto;flex-direction:row;flex-wrap:wrap;overflow:visible;border-inline-end:none;border-bottom:1px solid var(--border);padding:10px;gap:6px}
+  .settings-tabs .st-tab{flex:0 0 auto;font-size:12.5px;padding:7px 10px}
   .settings-tabs::-webkit-scrollbar{display:none}
   .st-tab{white-space:nowrap;width:auto}
   .topbar{padding:calc(10px + var(--sat)) 12px 10px}
