@@ -3594,18 +3594,16 @@ module.exports = async function handler(req, res) {
       try {
         msg = await groq(messages, !last, stepTools, maxTok, forcedTool, images);
       } catch (e) {
-        // الموديل ساعات بيرجّع tool call مش JSON مظبوط (400 tool_use_failed من Groq).
-        // ده مش عطل في السيرفر: بنعيد النداء مرة واحدة من غير أدوات، فالمستخدم
-        // ياخد رد نصي مفيد بدل "حصلت مشكلة، جرب تاني".
+        // سلسلة احتياطية: إجبار أداة → اختيار حر → بدون أدوات.
+        // أي موديل بيرفض tool_choice أو بيرجّع tool call مش JSON مظبوط مش المفروض يوقّع الطلب.
         const emsg = String((e && e.message) || e);
-        if (stepTools.length && /Failed to parse tool call|tool_use_failed/i.test(emsg)) {
-          await logServerError('api/agent retry', 'tool parse 400 → retry without tools');
-          msg = await groq(messages, !last, [], maxTok, undefined, images);
-        } else if (stepTools.length && /tool_choice ignored|tool_choice is not supported|tool_choice/i.test(emsg)) {
-          // موديل مش بيدعم إجبار أداة معينة: بنسيب له الأدوات يختار هو بدل ما الطلب يفشل
-          await logServerError('api/agent retry', 'tool_choice unsupported → retry with free choice');
+        await logServerError('api/agent retry', 'fallback chain: ' + emsg.slice(0, 120));
+        try {
           msg = await groq(messages, !last, stepTools, maxTok, undefined, images);
-        } else throw e;
+        } catch (e2) {
+          await logServerError('api/agent retry', 'fallback 2: ' + String((e2 && e2.message) || e2).slice(0, 120));
+          msg = await groq(messages, !last, [], maxTok, undefined, images);
+        }
       }
       if (!msg) break;
       if (msg.__provider) providerUsed = msg.__provider;
