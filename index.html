@@ -515,8 +515,11 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
 @keyframes toastOut{to{opacity:0;transform:translateY(10px) scale(.96)}}
 
 @media (max-width:900px){
-  .sidebar{position:fixed;inset-block:0;inset-inline-start:0;z-index:60;transform:translateX(100%);transition:transform .3s cubic-bezier(.22,1,.36,1);box-shadow:var(--shadow-lg);width:290px;flex-basis:290px}
-  .sidebar.open{transform:translateX(0)}
+  /* 25 ديسمبر: الاتجاه بيتحدد بالـ dir — في الإنجليزي (LTR) الشريط بيتقفل على الشمال،
+     وكان بيتحرك +100% فيفضل ظاهر جزء منه على الموبايل. */
+  .sidebar{position:fixed;inset-block:0;inset-inline-start:0;z-index:60;transform:translateX(-100%);transition:transform .3s cubic-bezier(.22,1,.36,1);box-shadow:var(--shadow-lg);width:290px;flex-basis:290px;max-width:86vw;visibility:hidden}
+  html[dir="rtl"] .sidebar{transform:translateX(100%)}
+  .sidebar.open{transform:translateX(0)!important;visibility:visible}
   .sidebar.collapsed{width:290px;flex-basis:290px;opacity:1;pointer-events:auto}
   .chat-inner{padding:20px 16px 32px}
   .composer-wrap{padding:0 14px calc(14px + var(--sab))}
@@ -2291,7 +2294,7 @@ function renderMarkdown(src){
       if(lang==='yovia-draft'){
         let dr=null;try{dr=JSON.parse(buf.join('\n'));}catch(e){}
         if(dr){
-          out+='<div class="ydraft-card" data-ydraft="'+esc(encodeURIComponent(JSON.stringify(dr)))+'"><div class="ydraft-head"><span class="ydraft-ic">📝</span><span class="ydraft-title">مسودة'+(dr.to?' لـ '+esc(String(dr.to)):'')+'<small>لسه ما اتبعتتش — راجعها الأول</small></span></div><pre class="ydraft-body">'+esc(String(dr.text||''))+'</pre><div class="ydraft-btns"><button class="btn" type="button" data-draft-copy>نسخ النص</button><button class="btn primary" type="button" data-draft-ok>موافق على النص</button></div><p class="ydraft-note" data-draft-note></p>'+(dr.styleWarning?'<p class="ydraft-warn">⚠️ المسودة دي مش بأسلوبك بالظبط (أطول أو أفصح من كلامك) — راجعها أو قولي أعيدها بأسلوبك.</p>':'')+'</div>';
+          out+='<div class="ydraft-card" data-ydraft="'+esc(encodeURIComponent(JSON.stringify(dr)))+'"><div class="ydraft-head"><span class="ydraft-ic">📝</span><span class="ydraft-title">مسودة'+(dr.to?' لـ '+esc(String(dr.to)):'')+'<small>لسه ما اتبعتتش — راجعها الأول</small></span></div><pre class="ydraft-body">'+esc(String(dr.text||''))+'</pre><div class="ydraft-btns"><button class="btn" type="button" data-draft-copy data-i18n="copyText">نسخ النص</button><button class="btn primary" type="button" data-draft-ok>موافق على النص</button></div><p class="ydraft-note" data-draft-note></p>'+(dr.styleWarning?'<p class="ydraft-warn">⚠️ المسودة دي مش بأسلوبك بالظبط (أطول أو أفصح من كلامك) — راجعها أو قولي أعيدها بأسلوبك.</p>':'')+'</div>';
         }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز المسودة، جرّب تاني.</p>';
         continue;
       }
@@ -2322,7 +2325,7 @@ function renderMarkdown(src){
         let so=null;try{so=JSON.parse(buf.join('\n'));}catch(e){}
         if(so&&so.url){
           const u=esc(so.url);
-          out+='<div class="ysite-card"><div class="ysite-head"><span class="ysite-ic">🌐</span><span class="ysite-name">'+esc(so.title||'موقع')+'<small>موقع منشور — أي حد معاه اللينك يقدر يفتحه</small></span></div><div class="ysite-link-row"><a class="ysite-url" href="'+u+'" target="_blank" rel="noopener">'+u+'</a><button class="ysite-copy" type="button">نسخ اللينك</button><a class="ysite-open" href="'+u+'" target="_blank" rel="noopener">افتح الموقع</a><a class="ysite-dl" href="'+u+'/download" download>تحميل HTML ⬇</a></div><div class="ysite-prev"><div class="ysite-phone"><div class="ysite-bar"><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-addr">'+u.replace(/^https?:\/\//,'')+'</span></div><iframe src="'+u+'" loading="lazy" title="معاينة الموقع"></iframe></div></div></div>';
+          out+='<div class="ysite-card"><div class="ysite-head"><span class="ysite-ic">🌐</span><span class="ysite-name">'+esc(so.title||'موقع')+'<small>موقع منشور — أي حد معاه اللينك يقدر يفتحه</small></span></div><div class="ysite-link-row"><a class="ysite-url" href="'+u+'" target="_blank" rel="noopener">'+u+'</a><button class="ysite-copy" type="button" data-i18n="copyLink">نسخ اللينك</button><a class="ysite-open" href="'+u+'" target="_blank" rel="noopener" data-i18n="openSite">افتح الموقع</a><a class="ysite-dl" href="'+u+'/download" download data-i18n="downloadHtml">تحميل HTML ⬇</a></div><div class="ysite-prev"><div class="ysite-phone"><div class="ysite-bar"><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-addr">'+u.replace(/^https?:\/\//,'')+'</span></div><iframe src="'+u+'" loading="lazy" title="معاينة الموقع"></iframe></div></div></div>';
         }else out+='<p class="ypost-note">⚠️ تعذّر نشر الموقع، جرّب تاني.</p>';
         continue;
       }
@@ -2334,7 +2337,7 @@ function renderMarkdown(src){
           const cLines=String(co.code).split('\n').length;
           const cName=esc(co.name||('file.'+(cLang||'txt')));
           const canOpen=/^(html|svg)$/.test(cLang);
-          out+='<div class="ycode-card" data-ycode="'+esc(encodeURIComponent(JSON.stringify(co)))+'"><div class="ycode-head"><span class="yfile-ic">'+cIc+'</span><span class="yfile-name">'+cName+'<small>'+(cLang?cLang.toUpperCase()+' · ':'')+cLines+' سطر · ملف كامل'+(co.warn?' · فيه ملاحظة':'')+'</small></span><span class="ycode-btns">'+(canOpen?'<button class="ycode-open" type="button">فتح</button>':'')+'<button class="ycode-copy" type="button">نسخ الكود</button><button class="yfile-btn ycode-dl" type="button">⬇ تنزيل الملف</button></span></div>'+(co.warn?'<div class="ycode-warn">⚠️ '+esc(co.warn)+'</div>':'')+'<details class="ycode-body"><summary>اعرض الكود الكامل</summary><pre><code>'+esc(co.code)+'</code></pre></details></div>';
+          out+='<div class="ycode-card" data-ycode="'+esc(encodeURIComponent(JSON.stringify(co)))+'"><div class="ycode-head"><span class="yfile-ic">'+cIc+'</span><span class="yfile-name">'+cName+'<small>'+(cLang?cLang.toUpperCase()+' · ':'')+cLines+' سطر · ملف كامل'+(co.warn?' · فيه ملاحظة':'')+'</small></span><span class="ycode-btns">'+(canOpen?'<button class="ycode-open" type="button" data-i18n="open">'+t('open')+'</button>':'')+'<button class="ycode-copy" type="button" data-i18n="copyCode">نسخ الكود</button><button class="yfile-btn ycode-dl" type="button" data-i18n="downloadFile">⬇ تنزيل الملف</button></span></div>'+(co.warn?'<div class="ycode-warn">⚠️ '+esc(co.warn)+'</div>':'')+'<details class="ycode-body"><summary data-i18n="showCode">'+t('showCode')+'</summary><pre><code>'+esc(co.code)+'</code></pre></details></div>';
         }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز الملف، جرّب تاني.</p>';
         continue;
       }
@@ -2343,7 +2346,7 @@ function renderMarkdown(src){
         out+='<p class="ypost-note">🎙️ حفظت أسلوبك'+(to&&to.tone?' ('+esc(String(to.tone).slice(0,120))+')':'')+' وهطبّقه على الردود الجاية.</p>';
         continue;
       }
-      out+=`<div class="code-block"><div class="code-head"><span class="code-lang">${esc(lang)||'كود'}</span><span class="code-btns">${/^(html?|svg|xhtml)$/i.test(lang)||/<(!doctype html|html|body|svg)[\s>]/i.test(buf.join('\n').slice(0,2000))?'<button class="open-code" type="button">فتح</button>':''}<button class="copy-code" type="button">نسخ</button></span></div><pre><code>${esc(buf.join('\n'))}</code></pre></div>`;
+      out+=`<div class="code-block"><div class="code-head"><span class="code-lang">${esc(lang)||'كود'}</span><span class="code-btns">${/^(html?|svg|xhtml)$/i.test(lang)||/<(!doctype html|html|body|svg)[\s>]/i.test(buf.join('\n').slice(0,2000))?'<button class="open-code" type="button" data-i18n="open">'+t('open')+'</button>':''}<button class="copy-code" type="button" data-i18n="copy">نسخ</button></span></div><pre><code>${esc(buf.join('\n'))}</code></pre></div>`;
       continue;
     }
     if(GOV_CHK.test(line)){
@@ -2450,7 +2453,9 @@ function renderHistory(filter){
     if(!list.length)return;
     html+=`<div class="hist-group-title">${lbl}</div>`;
     list.forEach(c=>{
-      html+=`<div class="hist-item ${c.id===state.currentId?'active':''}" data-id="${c.id}">${ICON.msg}<span class="hist-title">${esc(c.title||'محادثة')}</span><button class="hist-del" data-del="${c.id}">${ICON.trash}</button></div>`;
+      var _raw=String(c.title||''); var _def=!_raw||/^(محادثة جديدة|New chat|Chat|محادثة)$/.test(_raw);
+      var _title=_def?((state.settings&&state.settings.lang==='en')?'New chat':'محادثة جديدة'):_raw;
+      html+=`<div class="hist-item ${c.id===state.currentId?'active':''}" data-id="${c.id}">${ICON.msg}<span class="hist-title">${esc(_title)}</span><button class="hist-del" data-del="${c.id}">${ICON.trash}</button></div>`;
     });
   });
   box.innerHTML=html;
@@ -2505,25 +2510,69 @@ function messageNode(msg){
     filesHtml='<div class="msg-files">'+msg.files.map(f=>`<div class="file-pill"><div class="file-ico">${fileIcon(f.name)}</div><div class="file-meta"><div class="file-name">${esc(f.name)}</div><div class="file-size">${fmtSize(f.size)}</div></div></div>`).join('')+'</div>';
   }
   const content=isUser?esc(msg.text):renderMarkdown(msg.text||'');
-  const actions=`<div class="msg-actions"><button class="msg-act" data-act="copy" title="نسخ">${ICON.copy}</button>${!isUser?`<button class="msg-act" data-act="regen" title="إعادة">${ICON.refresh}</button><button class="msg-act" data-act="like" title="إعجاب">${ICON.thumbUp}</button><button class="msg-act" data-act="dislike" title="عدم إعجاب">${ICON.thumbDown}</button>`:''}</div>`;
+  const actions=`<div class="msg-actions"><button class="msg-act" data-act="copy" data-i18n-title="copy" title="نسخ">${ICON.copy}</button>${!isUser?`<button class="msg-act" data-act="regen" data-i18n-title="regenerate" title="إعادة">${ICON.refresh}</button><button class="msg-act" data-act="like" data-i18n-title="like" title="إعجاب">${ICON.thumbUp}</button><button class="msg-act" data-act="dislike" data-i18n-title="dislike" title="عدم إعجاب">${ICON.thumbDown}</button>`:''}</div>`;
   el.innerHTML=`${avatar}<div class="msg-body"><div class="msg-head"><span class="msg-name">${isUser?'أنت':'Yovia'}</span><span class="msg-time">${time}</span></div><div class="msg-content" data-content>${content}</div>${filesHtml}${actions}</div>`;
   setTimeout(()=>{try{ypostRenderAll(el);}catch(e){}},0);
   return el;
+}
+// 25 ديسمبر: قاموس بالمفاتيح — ممنوع مطابقة النص العربي في الـ DOM (كانت بتقلب اللغة)
+var I18N={
+  copy:{ar:'نسخ',en:'Copy'},
+  copyCode:{ar:'نسخ الكود',en:'Copy code'},
+  copyLink:{ar:'نسخ اللينك',en:'Copy link'},
+  copyText:{ar:'نسخ النص',en:'Copy text'},
+  copyNumber:{ar:'انسخ الرقم',en:'Copy number'},
+  copied:{ar:'تم النسخ ✓',en:'Copied ✓'},
+  open:{ar:'فتح',en:'Open'},
+  openSite:{ar:'افتح الموقع',en:'Open site'},
+  downloadFile:{ar:'تنزيل الملف',en:'Download file'},
+  downloadHtml:{ar:'تحميل HTML',en:'Download HTML'},
+  showCode:{ar:'اعرض الكود الكامل',en:'Show full code'},
+  code:{ar:'كود',en:'code'},
+  regenerate:{ar:'إعادة',en:'Regenerate'},
+  like:{ar:'إعجاب',en:'Like'},
+  dislike:{ar:'عدم إعجاب',en:'Dislike'},
+  sitePublished:{ar:'موقع منشور — أي حد معاه اللينك يقدر يفتحه',en:'Published site — anyone with the link can open it'},
+  draft:{ar:'مسودة',en:'Draft'},
+  draftNotSent:{ar:'لسه ما اتبعتتش — راجعها الأول',en:'Not sent yet — review it first'},
+  approveText:{ar:'موافق على النص',en:'Approve the text'},
+  showPassword:{ar:'إظهار كلمة السر',en:'Show password'},
+  copyPassword:{ar:'نسخ كلمة السر',en:'Copy password'}
+};
+function uiLangNow(){ return (state.settings&&state.settings.lang==='en')?'en':'ar'; }
+function t(key, lang){ var e=I18N[key]; if(!e) return key; return e[lang||uiLangNow()]||e.ar; }
+// أي عنصر عليه data-i18n / data-i18n-title بيتظبط من القاموس — مفيش قراءة نص من الـ DOM
+function applyI18n(root){
+  var lang=uiLangNow();
+  var scope=root||document;
+  Array.prototype.forEach.call(scope.querySelectorAll('[data-i18n]'),function(el){
+    var k=el.getAttribute('data-i18n'); var v=t(k,lang);
+    if(el.textContent.trim()!==v) el.textContent=v;
+  });
+  Array.prototype.forEach.call(scope.querySelectorAll('[data-i18n-title]'),function(el){
+    var k=el.getAttribute('data-i18n-title'); el.setAttribute('title',t(k,lang));
+  });
 }
 function renderChat(){
   const inner=$('#chatInner');
   const chat=currentChat();
   inner.innerHTML='';
   if(chat){
-    $('#chatTitle').textContent=chat.title||'محادثة';
-    $('#chatSubtitle').textContent=`${chat.messages.length} رسالة · ${modeLabel()}`;
+    var enUI2=!!(state.settings&&state.settings.lang==='en');
+    // 25 ديسمبر: العنوان الافتراضي يتبع اللغة — عناوين المستخدم و المحادثات اللي فيها رسايل زي ما هي
+    var rawTitle=String(chat.title||'');
+    var isDefaultTitle=!rawTitle||/^(محادثة جديدة|New chat|Chat|محادثة)$/.test(rawTitle);
+    $('#chatTitle').textContent=isDefaultTitle?(enUI2?'New chat':'محادثة جديدة'):rawTitle;
+    $('#chatSubtitle').textContent=enUI2?(`${chat.messages.length} messages · ${modeLabel()}`):(`${chat.messages.length} رسالة · ${modeLabel()}`);
   }else{
-    $('#chatTitle').textContent='محادثة جديدة';
-    $('#chatSubtitle').textContent=isApiMode()?'جاهز للمساعدة':'أضف مفتاح API لبدء المحادثة';
+    var enUI=!!(state.settings&&state.settings.lang==='en');
+    $('#chatTitle').textContent=enUI?'New chat':'محادثة جديدة';
+    $('#chatSubtitle').textContent=isApiMode()?(enUI?'Ready to help':'جاهز للمساعدة'):(enUI?'Add an API key to start chatting':'أضف مفتاح API لبدء المحادثة');
   }
   updateModeUI();
   if(!chat||chat.messages.length===0){inner.appendChild(welcomeNode());return;}
   chat.messages.forEach(m=>inner.appendChild(messageNode(m)));
+  try{ applyI18n(inner); }catch(e){}
   scrollBottom(false);
 }
 function welcomeNode(){
@@ -2822,7 +2871,8 @@ async function streamChat(messages, handlers) {
         max_tokens: Number(state.settings.maxTokens),
         prefs: { persona: state.settings.persona, length: state.settings.length, thinking: state.settings.thinking },
         // 25 ديسمبر: وضع المكالمة — السيرفر بيقول للموديل إن الرد بيتقرأ بصوت
-        voice_call: !!window.__yvInCall
+        voice_call: !!window.__yvInCall,
+        ui_lang: (state.settings&&state.settings.lang)||'ar'
       }),
       signal: abortController.signal
     });
@@ -3232,7 +3282,7 @@ async function agentChat(messages,handlers){
     res=await fetch('/api/agent',{
       method:'POST',
       headers:Object.assign({'Content-Type':'application/json'},token?{'Authorization':'Bearer '+token}:{}),
-      body:JSON.stringify({messages:messages.filter(m=>m.role!=='system'),voice_call:!!window.__yvInCall}),
+      body:JSON.stringify({messages:messages.filter(m=>m.role!=='system'),voice_call:!!window.__yvInCall,ui_lang:(state.settings&&state.settings.lang)||'ar'}),
       signal:abortController.signal
     });
   }catch(error){
@@ -3419,8 +3469,9 @@ async function sendMessage(){
     try{ notifyReply(finalText); }catch(e){}
     if(!botEl.querySelector('.msg-actions')){
       const body=botEl.querySelector('.msg-body');
-      body.insertAdjacentHTML('beforeend',`<div class="msg-actions"><button class="msg-act" data-act="copy" title="نسخ">${ICON.copy}</button><button class="msg-act" data-act="regen" title="إعادة">${ICON.refresh}</button><button class="msg-act" data-act="like" title="إعجاب">${ICON.thumbUp}</button><button class="msg-act" data-act="dislike" title="عدم إعجاب">${ICON.thumbDown}</button></div>`);
+      body.insertAdjacentHTML('beforeend',`<div class="msg-actions"><button class="msg-act" data-act="copy" data-i18n-title="copy" title="نسخ">${ICON.copy}</button><button class="msg-act" data-act="regen" data-i18n-title="regenerate" title="إعادة">${ICON.refresh}</button><button class="msg-act" data-act="like" data-i18n-title="like" title="إعجاب">${ICON.thumbUp}</button><button class="msg-act" data-act="dislike" data-i18n-title="dislike" title="عدم إعجاب">${ICON.thumbDown}</button></div>`);
     }
+    try{ applyI18n(botEl); }catch(e){}
     if(state.settings.sound)beep();
   }
   function finishError(err){
@@ -4037,6 +4088,7 @@ function applyLang(){
   });
   const hint=document.querySelector('.composer-hint');
   if(hint){ hint.innerHTML = en ? 'Press <kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line' : 'اضغط <kbd>Enter</kbd> للإرسال · <kbd>Shift</kbd> + <kbd>Enter</kbd> لسطر جديد'; }
+  try{ applyI18n(document); }catch(e){}
   const si=$('#searchInput');
   if(si){ if(!si.dataset.arph) si.dataset.arph=si.placeholder||'بحث'; si.placeholder = en?'Search':si.dataset.arph; }
   const inp=$('#input');
@@ -4564,7 +4616,7 @@ function init(){
     const chat=currentChat();
     const msg=chat&&chat.messages.find(m=>m.id===msgEl.dataset.id);
     if(!msg)return;
-    if(act.dataset.act==='copy')navigator.clipboard.writeText(msg.text).then(()=>toast('تم النسخ'));
+    if(act.dataset.act==='copy')navigator.clipboard.writeText(msg.text).then(()=>toast(t('copied')));
     if(act.dataset.act==='like'){
       act.classList.toggle('liked');
       act.parentElement.querySelector('[data-act="dislike"]')?.classList.remove('disliked');

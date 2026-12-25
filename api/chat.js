@@ -656,8 +656,13 @@ module.exports = async function handler(req, res) {
     const voiceCallNote = voiceCall
       ? '\n\n[وضع المكالمة الصوتية]\nالمستخدم بيكلمك دلوقتي في مكالمة صوتية، والتطبيق بيحوّل ردك لصوت ويشغّله له تلقائيًا — انت مش محتاج تعمل أي حاجة للصوت.\nقواعد إلزامية في الوضع ده: (١) جاوب على السؤال نفسه على طول من غير أي اعتذار عن الصوت ومتقولش أبدًا «مش قادر أرد بالصوت» أو «مش قادر أتكلم» أو أي حاجة زي كده. (٢) ردود قصيرة: من ١ لـ ٣ جمل، بدون عناوين ولا جداول ولا كود ولا Markdown تقيل، عشان الصوت يبقى مفهوم. (٣) اتكلم بصيغة الكلام العادي (مصري أو فصحى مبسطة حسب لغة المستخدم).'
       : '';
+    // 25 ديسمبر: لغة الواجهة — الرد يتبع لغة الواجهة إلا لو المستخدم كتب بلغة تانية
+    const uiLang = String((req.body && req.body.ui_lang) || '').toLowerCase() === 'en' ? 'en' : 'ar';
+    const uiLangNote = uiLang === 'en'
+      ? '\n\n[لغة الواجهة: English] اكتب ردك بالإنجليزي دايماً، إلا لو المستخدم كتب رسالته بلغة تانية غير الإنجليزي — ساعتها رد بنفس لغته.'
+      : '\n\n[لغة الواجهة: عربي] اكتب ردك بالعربي دايماً، إلا لو المستخدم كتب رسالته بلغة تانية غير العربي — ساعتها رد بنفس لغته.';
     const groqMessages = [
-      { role: 'system', content: systemInstruction + voiceCallNote },
+      { role: 'system', content: systemInstruction + voiceCallNote + uiLangNote },
       ...messages.map((message, index) => {
         if (hasVision && index === lastUserIndex) {
           return {
