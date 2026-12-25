@@ -1739,22 +1739,43 @@ async function buildSiteTwoPhase(intentText) {
   let plan = agJson(planMsg && planMsg.content) || {};
   const planTxt = JSON.stringify(plan).slice(0, 2000);
   const rules = 'قواعد إلزامية لازم كلها تتحقق: (١) ملف HTML واحد كامل من <!DOCTYPE html> لـ</html>، dir="rtl" و lang="ar". (٢) <meta name="viewport" content="width=device-width, initial-scale=1"> في الهيد. (٣) <header> أو <nav> فيه اسم النشاط ولينكات. (٤) ٤ أقسام على الأقل بوسم <section>. (٥) <footer> في الآخر فيه اسم النشاط وبيانات التواصل. (٦) CSS جوه <style> فيه @media للموبايل. (٧) <script> جوه الصفحة يخلي كل زرار وكل لينك يعمل حاجة فعلية: تمرير ناعم للأقسام (scrollIntoView أو روابط # مع scroll-behavior:smooth)، قائمة موبايل تفتح وتقفل، وفورم فيه preventDefault ورسالة نجاح. (٨) أي فورم لازم جواه سطر واضح: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٩) صورة لكل قسم/منتج من https://loremflickr.com/600/400/KEYWORD?lock=N مع onerror. (١٠) محتوى حقيقي عن النشاط، ممنوع placeholders أو lorem ipsum، وممنوع أي كلام عن يوفيا أو عن حساب المستخدم.';
-  const p1 = await groq([
+  const p1Msg = await groq([
     { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
     { role: 'user', content: 'اكتب الجزء الأول من الصفحة: <!DOCTYPE html> + <head> + <style> + الهيدر/الناڤ + الهيرو + أول قسمين. الخطة: ' + planTxt + '\n' + rules + '\nاقفل الجزء بسطر <!--YV:MORE--> بالظبط، ومتكتبش أي قسم بعده.' }
   ], false, null, 2400);
-  const part1 = siteStripFences(p1 && p1.content);
+  const part1 = siteStripFences(p1Msg && p1Msg.content);
   if (!part1 || !/<\/style>/i.test(part1)) return '';
   const p2 = await groq([
     { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
     { role: 'user', content: 'دي بداية صفحة HTML:\n' + part1.slice(-5000) + '\n\nكمّل باقي الصفحة: باقي الأقسام + الفوتر + <script> بالتفاعل، واقفل بـ</body></html>. الخطة: ' + planTxt + '\n' + rules + '\nمتكررش اللي اتكتب فوق ومتكتبش <!DOCTYPE html> تاني.' }
   ], false, null, 2400);
   let part2 = siteStripFences(p2 && p2.content);
-  part2 = part2.replace(/^<!DOCTYPE[^>]*>/i, '').replace(/^<html[^>]*>/i, '').replace(/<head[\s\S]*?<\/head>/i, '');
-  let html = part1.replace(/<!--YV:MORE-->/g, '').trim();
-  if (!/<\/body>/i.test(html)) html = html + '\n' + part2.trim();
-  html = html.replace(/<\/body>[\s\S]*$/i, '</body>\n</html>');
+  part2 = part2.replace(/^<!DOCTYPE[^>]*>/i, '').replace(/<html[^>]*>/i, '')
+    .replace(/<head[\s\S]*?<\/head>/i, '').replace(/<\/html>\s*$/i, '');
+  const inner = (h) => { const m = String(h).match(/<body[^>]*>([\s\S]*)<\/body>/i); return m ? m[1] : String(h); };
+  let p1 = part1.replace(/<!--YV:MORE-->/g, '').trim();
+  // لو الموديل كتب صفحة كاملة في الجزء الأول، بنفكّ آخرها ونكمّل عليه
+  p1 = p1.replace(/<\/body>[\s\S]*$/i, '').replace(/<\/html>\s*$/i, '').trim();
+  let html = p1 + '\n' + inner(part2).trim();
+  if (!/<\/body>/i.test(html)) html += '\n</body>';
   if (!/<\/html>/i.test(html)) html += '\n</html>';
+
+  // إصلاح أخير: أي جزء أساسي ناقص بنطلبه لوحده ونحطه قبل </body>
+  const missing = [];
+  if (!/<footer[\s>]/i.test(html)) missing.push('فوتر <footer> فيه اسم النشاط وبيانات التواصل');
+  if (!/<script[\s>]/i.test(html)) missing.push('<script> فيه جافاسكريبت حقيقي يخلي الأزرار واللينكات تعمل حاجة (scrollIntoView، قائمة موبايل، preventDefault للفورم)');
+  const secs = (html.match(/<section[\s>]/gi) || []).length;
+  if (secs < 4) missing.push('أقسام <section> ناقصة (المطلوب ٤ على الأقل وفيه ' + secs + ')');
+  if (missing.length) {
+    try {
+      const fix = await groq([
+        { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح خارج الكود.' },
+        { role: 'user', content: 'الصفحة دي ناقصها: ' + missing.join(' + ') + '. اكتب الأجزاء الناقصة بس كـ HTML جاهز للّصق قبل </body> (أقسام <section> جديدة بمحتوى حقيقي عن: ' + brief.slice(0, 200) + '، والفوتر، والسكريبت). ممنوع <!DOCTYPE> أو <html> أو <head>.' }
+      ], false, null, 1800);
+      const extra = siteStripFences(fix && fix.content).replace(/^<!DOCTYPE[^>]*>/i, '').replace(/<html[^>]*>/i, '').replace(/<\/html>\s*$/i, '');
+      if (extra && extra.length > 40) html = html.replace(/<\/body>/i, extra + '\n</body>');
+    } catch (e) {}
+  }
   return html;
 }
 
