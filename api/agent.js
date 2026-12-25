@@ -1730,6 +1730,53 @@ function siteStripFences(t) {
   x = x.replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/i, '');
   return x.trim();
 }
+// كلمات مفتاحية إنجليزية حسب نوع النشاط، عشان الصور تبقى مناسبة مش عشوائية
+function siteKeywordFor(brief) {
+  const t = String(brief || '');
+  const map = [
+    [/(مطعم|مشوي|مشويات|كباب|كري|فراخ|سمك|غدا|أكل|اكل|وجبات)/, 'kebab,grill,food'],
+    [/(كافيه|مقهى|قهوة|كوفي)/, 'cafe,coffee'],
+    [/(عيادة|أسنان|اسنان|طبيب|دكتور|علاج|مستشفى|صح[ةه])/, 'dentist,clinic'],
+    [/(ملابس|أزياء|فساتين|بوتيك|عبايات|تيشيرت)/, 'fashion,clothing'],
+    [/(مكتبة|كتاب|كتب|قراءة)/, 'books,library'],
+    [/(جيم|رياضة|لياقة|فتنس)/, 'gym,fitness'],
+    [/(حلاق|باربر|تجميل|سبا|مكياج)/, 'salon,barber'],
+    [/(مدرسة|تعليم|كورس|دورات|تدريب|أطفال)/, 'classroom,education'],
+    [/(عقار|عقارات|شقق|شقة|إيجار)/, 'apartment,realestate'],
+    [/(حلويات|كيك|بسكوت)/, 'dessert,cake'],
+    [/(سوبر|بقالة|ماركت|تموينات)/, 'grocery,supermarket'],
+  ];
+  for (const [re, kw] of map) if (re.test(t)) return kw;
+  return 'business,shop';
+}
+function siteTidyHtml(html, brief) {
+  let h = String(html || '');
+  const kws = siteKeywordFor(brief).split(',');
+  let n = 0;
+  // صور: من picsum العشوائي لمصدر بكلمات مفتاحية مناسبة
+  h = h.replace(/https:\/\/(?:picsum\.photos|source\.unsplash\.com|loremflickr\.com)\/[^"'\s>)]*/gi, function () {
+    const kw = kws[n % kws.length];
+    n++;
+    return 'https://loremflickr.com/640/420/' + encodeURIComponent(kw) + '?lock=' + n;
+  });
+  // أي <img> من غير src أو بمسار فاضي بيتشال
+  h = h.replace(/<img\b[^>]*>/gi, function (tag) {
+    const m = tag.match(/\bsrc\s*=\s*["']?([^"'\s>]+)/i);
+    if (!m || !m[1] || /^#/.test(m[1])) return '';
+    return tag;
+  });
+  // عناوين مكررة: بنسيب أول واحد ونشيل الباقي
+  const seen = {};
+  h = h.replace(/<(h[1-4])\b([^>]*)>([\s\S]*?)<\/\1>/gi, function (all, tag, attrs, inner) {
+    const txt = String(inner).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!txt) return all;
+    const key = txt.replace(/[^\p{L}\p{N} ]/gu, '');
+    if (seen[key]) return '';
+    seen[key] = 1;
+    return all;
+  });
+  return h;
+}
 async function buildSiteTwoPhase(intentText) {
   const brief = String(intentText || '').replace(/\s+/g, ' ').slice(0, 700);
   // حقائق ثابتة من كلام المستخدم نفسه — مش من الموديل، عشان الصفحة تفضل عن نفس النشاط
@@ -1741,7 +1788,7 @@ async function buildSiteTwoPhase(intentText) {
     (brand ? '\nاسم النشاط بالظبط: ' + String(brand).trim() : '') +
     (city ? '\nالمدينة: ' + String(city).trim().slice(0, 30) : '') +
     '\nممنوع تغيّر نوع النشاط أو الاسم أو المدينة، وممنوع تخترع نشاط تاني.';
-  const rules = 'قواعد إلزامية لازم كلها تتحقق: (١) ملف HTML واحد كامل من <!DOCTYPE html> لـ</html>، dir="rtl" و lang="ar". (٢) <meta name="viewport" content="width=device-width, initial-scale=1"> في الهيد. (٣) <header> أو <nav> فيه اسم النشاط ولينكات. (٤) ٤ أقسام على الأقل بوسم <section>. (٥) <footer> في الآخر فيه اسم النشاط وبيانات التواصل. (٦) CSS جوه <style> فيه @media للموبايل. (٧) <script> جوه الصفحة يخلي كل زرار وكل لينك يعمل حاجة فعلية: تمرير ناعم للأقسام (scrollIntoView أو روابط # مع scroll-behavior:smooth)، قائمة موبايل تفتح وتقفل، وفورم فيه preventDefault ورسالة نجاح. (٨) أي فورم لازم جواه سطر واضح: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٩) صورة لكل قسم/منتج من https://picsum.photos/seed/KEYWORD/600/400 مع onerror. (١٠) محتوى حقيقي عن النشاط المطلوب بالاسم والمدينة، ممنوع placeholders أو lorem ipsum، وممنوع أي كلام عن يوفيا أو عن حساب المستخدم.';
+  const rules = 'الهوية البصرية الافتراضية: خلفية بيضاء (#ffffff) ونص غامق (#111827) ولمسة واحدة هادية (رمادي/أسود) زي هوية يوفيا المينيمال — ممنوع ألوان صارخة زي الأحمر الفاقع أو الأصفر، إلا لو المستخدم طلب لون معين بنفسه. الهيرو لازم يكون صورة عليها طبقة تعتيم غامقة عشان النص يبان. كل عنوان يظهر مرة واحدة بس وممنوع تكرار نفس العنوان في أكتر من قسم. ممنوع أي <img> من غير src حقيقي. قواعد إلزامية لازم كلها تتحقق: (١) ملف HTML واحد كامل من <!DOCTYPE html> لـ</html>، dir="rtl" و lang="ar". (٢) <meta name="viewport" content="width=device-width, initial-scale=1"> في الهيد. (٣) <header> أو <nav> فيه اسم النشاط ولينكات. (٤) ٤ أقسام على الأقل بوسم <section>. (٥) <footer> في الآخر فيه اسم النشاط وبيانات التواصل. (٦) CSS جوه <style> فيه @media للموبايل. (٧) <script> جوه الصفحة يخلي كل زرار وكل لينك يعمل حاجة فعلية: تمرير ناعم للأقسام (scrollIntoView أو روابط # مع scroll-behavior:smooth)، قائمة موبايل تفتح وتقفل، وفورم فيه preventDefault ورسالة نجاح. (٨) أي فورم لازم جواه سطر واضح: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٩) صورة لكل قسم/منتج من https://picsum.photos/seed/KEYWORD/600/400 مع onerror. (١٠) محتوى حقيقي عن النشاط المطلوب بالاسم والمدينة، ممنوع placeholders أو lorem ipsum، وممنوع أي كلام عن يوفيا أو عن حساب المستخدم.';
   const p1Msg = await groq([
     { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
     { role: 'user', content: facts + '\n\nاكتب الجزء الأول من الصفحة: <!DOCTYPE html> + <head> + <style> + الهيدر/الناڤ + الهيرو + أول قسمين، بمحتوى حقيقي عن النشاط ده بالظبط. ' + rules + '\nاقفل الجزء بسطر <!--YV:MORE--> بالظبط، ومتكتبش أي قسم بعده.' }
@@ -1778,6 +1825,7 @@ async function buildSiteTwoPhase(intentText) {
       if (extra && extra.length > 40) html = html.replace(/<\/body>/i, extra + '\n</body>');
     } catch (e) {}
   }
+  html = siteTidyHtml(html, brief);
   // تأكد إن الصفحة فعلًا عن اللي المستخدم طلبه، مش نشاط تاني
   const words = String(brief).replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)
     .filter(w => w.length >= 4 && !/^(اعمل|اعملي|موقع|صفحة|عايز|عاوز|محتاج|ممكن|فيه|فيها|اللي|عشان|يكون)$/.test(w)).slice(0, 12);
