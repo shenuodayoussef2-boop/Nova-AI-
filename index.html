@@ -4119,6 +4119,7 @@ function applyLang(){
   // 25 ديسمبر: الشاشة الحالية بتتعاد باللغة الجديدة (شاشة الترحيب والعنوان الافتراضي)
   try{ renderChat(); }catch(e){}
   try{ renderHistory($('#searchInput')?$('#searchInput').value:''); }catch(e){}
+  try{ if(window.__yvCallRelabel) window.__yvCallRelabel(); }catch(e){}
   const si=$('#searchInput');
   if(si){ if(!si.dataset.arph) si.dataset.arph=si.placeholder||'بحث'; si.placeholder = en?'Search':si.dataset.arph; }
   const inp=$('#input');
@@ -5423,7 +5424,7 @@ document.addEventListener("DOMContentLoaded",function(){
   var LAB_AR={listening:'بيسمعك',thinking:'بيفكّر',speaking:'بيتكلم',idle:'مستني قرارك'};
   var LAB_EN={listening:'Listening',thinking:'Thinking',speaking:'Speaking',idle:'Waiting for you'};
   function LABS(){return uiLangNow()==='en'?LAB_EN:LAB_AR;}
-  var LANGS={eg:{rec:'ar-EG',srv:'shakir',label:'مصري'},fusha:{rec:'ar-SA',srv:'hamed',label:'فصحى'},en:{rec:'en-US',srv:'aria',label:'English'}};
+  var LANGS={eg:{rec:'ar-EG',srv:'shakir',label:'مصري',labelEn:'Egyptian'},fusha:{rec:'ar-SA',srv:'hamed',label:'فصحى',labelEn:'Fusha'},en:{rec:'en-US',srv:'aria',label:'English',labelEn:'English'}};
   var lang='eg';
   function setState(s){state=s;call.className=active?('open '+s):'';st.textContent=(LABS()[s]||'');
     var sn=$('#yvSendNow'); if(sn) sn.style.display=(s==='listening')?'grid':'none';
@@ -5455,7 +5456,8 @@ document.addEventListener("DOMContentLoaded",function(){
   function voice(){return pickedVoice||null;}
   // اختيار الصوت: شاكر/سلمى من السيرفر، وبعدهم أي صوت عربي على الجهاز
   var srvVoice='shakir';
-  function applyLang(){var L=LANGS[lang]||LANGS.eg;srvVoice=L.srv;var b=$('#yvVoice');if(b)b.textContent=L.label;}
+  function applyLang(){var L=LANGS[lang]||LANGS.eg;srvVoice=L.srv;var b=$('#yvVoice');if(b)b.textContent=(uiLangNow()==='en'?(L.labelEn||L.label):L.label);}
+  window.__yvCallRelabel=applyLang;
   function refreshVoiceLabel(){
     var b=$('#yvVoice'); if(!b) return;
     b.textContent=(LANGS[lang]||LANGS.eg).label;
