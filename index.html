@@ -5436,9 +5436,9 @@ document.addEventListener("DOMContentLoaded",function(){
   function openPre(){ detach(pre); detach(call); if(pre){pre.classList.add('show');pre.setAttribute('aria-hidden','false');} }
   function closePre(){ if(pre){pre.classList.remove('show');pre.setAttribute('aria-hidden','true');} }
   $('#yvCallBtn').addEventListener('click',openPre);
-  $$('.yvLang').forEach(function(b){ b.addEventListener('click',function(){
+  document.querySelectorAll('.yvLang').forEach(function(b){ b.addEventListener('click',function(){
     lang=b.dataset.lang; applyLang();
-    $$('.yvLang').forEach(function(x){x.classList.toggle('on',x===b);});
+    document.querySelectorAll('.yvLang').forEach(function(x){x.classList.toggle('on',x===b);});
   }); });
   var startBtn=$('#yvStartBtn');
   if(startBtn) startBtn.addEventListener('click',function(){ closePre(); start(); });
