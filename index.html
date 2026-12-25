@@ -5416,6 +5416,7 @@ document.addEventListener("DOMContentLoaded",function(){
     }catch(e){return false;}
   }
   async function start(){
+    detach(call);
     active=true;call.setAttribute('aria-hidden','false');
     setState('idle');st.textContent='بجهّز المايك…';typeRow(false);
     if(synth){try{var u=new SpeechSynthesisUtterance(' ');u.volume=0;synth.speak(u);}catch(e){}}
@@ -5431,7 +5432,8 @@ document.addEventListener("DOMContentLoaded",function(){
     listen();
   }
   var pre=$('#yvPre');
-  function openPre(){ if(pre){pre.classList.add('show');pre.setAttribute('aria-hidden','false');} }
+  function detach(el){ try{ if(el&&el.parentElement&&el.parentElement!==document.body) document.body.appendChild(el); }catch(e){} }
+  function openPre(){ detach(pre); detach(call); if(pre){pre.classList.add('show');pre.setAttribute('aria-hidden','false');} }
   function closePre(){ if(pre){pre.classList.remove('show');pre.setAttribute('aria-hidden','true');} }
   $('#yvCallBtn').addEventListener('click',openPre);
   $$('.yvLang').forEach(function(b){ b.addEventListener('click',function(){
