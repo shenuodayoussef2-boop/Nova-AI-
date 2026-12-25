@@ -3234,6 +3234,10 @@ async function agentChat(messages,handlers){
   if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
   if(data&&data.locked){ showQuotaLock(data.quota||{}); } else if(data&&data.quota&&data.quota.ok!==false){ hideQuotaLock(); }
   let out=data.reply||'';
+  // 25 ديسمبر: ممنوع تطلع فقاعة فاضية للمستخدم — لو الرد رجع فاضي نطلع رسالة واضحة
+  if(!String(out).trim() && !(data.artifacts||[]).length){
+    out='معلش، الرد مش رجع كامل دلوقتي. ابعت الرسالة تاني بعد لحظة وأنا أرد عليك على طول.';
+  }
   (data.artifacts||[]).forEach(a=>{
     if(a.type==='image')out+='\n\n[🖼️ افتح الصورة]('+a.url+')';
     if(a.type==='html'&&!a.url)out+='\n\n```html\n'+a.html+'\n```'; // المنشور بياخد كارته من السيرفر جوه الرد
