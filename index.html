@@ -899,27 +899,27 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 </div>
     <form id="authForm" novalidate>
       <div id="authStepMain">
-        <div class="auth-field" id="authNameField" style="display:none"><label for="authName">الاسم</label><input type="text" id="authName" autocomplete="name" placeholder="اسمك"></div>
-        <div class="auth-field"><label for="authEmail">الإيميل</label><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"></div>
-        <div class="auth-field pw-wrap" id="authPassField"><label for="authPassword">الباسورد</label><input type="password" id="authPassword" autocomplete="current-password" placeholder="••••••••"><button type="button" class="pw-act pw-eye" data-act="eye" data-for="authPassword" aria-label="إظهار كلمة السر" aria-pressed="false" title="إظهار/إخفاء">👁</button><button type="button" class="pw-act pw-copy" data-act="copy" data-for="authPassword" aria-label="نسخ كلمة السر" title="نسخ">⧉</button></div>
+        <div class="auth-field" id="authNameField" style="display:none"><label for="authName" data-i18n="authNameLabel">الاسم</label><input type="text" id="authName" autocomplete="name" placeholder="اسمك" data-i18n-ph="authNamePh"></div>
+        <div class="auth-field"><label for="authEmail" data-i18n="authEmailLabel">الإيميل</label><input type="email" id="authEmail" autocomplete="email" placeholder="you@example.com"></div>
+        <div class="auth-field pw-wrap" id="authPassField"><label for="authPassword" data-i18n="authPasswordLabel">الباسورد</label><input type="password" id="authPassword" autocomplete="current-password" placeholder="••••••••"><button type="button" class="pw-act pw-eye" data-act="eye" data-for="authPassword" aria-label="إظهار كلمة السر" aria-pressed="false" title="إظهار/إخفاء" data-i18n-title="showHidePw">👁</button><button type="button" class="pw-act pw-copy" data-act="copy" data-for="authPassword" aria-label="نسخ كلمة السر" title="نسخ" data-i18n-title="copy">⧉</button></div>
         <button type="submit" class="auth-submit" id="authSubmit">تسجيل الدخول</button>
-        <button type="button" class="auth-link" id="authForgot">نسيت الباسورد؟</button>
+        <button type="button" class="auth-link" id="authForgot" data-i18n="authForgot">نسيت الباسورد؟</button>
       </div>
       <div id="authStepCode" style="display:none">
         <p class="auth-code-hint" id="authCodeHint"></p>
-        <div class="auth-field"><label for="authCode">الكود</label><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" id="authCode" autocomplete="one-time-code" placeholder="••••••"></div>
+        <div class="auth-field"><label for="authCode" data-i18n="authCodeLabel">الكود</label><input type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" id="authCode" autocomplete="one-time-code" placeholder="••••••"></div>
         <div id="authTimer" style="text-align:center;font-size:13px;margin:6px 0;color:#888"></div>
-        <button type="submit" class="auth-submit" id="authVerify">تأكيد الدخول</button>
-        <button type="button" class="auth-link" id="authResend">إعادة إرسال الكود</button>
-        <button type="button" class="auth-link" id="authBack">رجوع لتسجيل الدخول</button>
+        <button type="submit" class="auth-submit" id="authVerify" data-i18n="authVerify">تأكيد الدخول</button>
+        <button type="button" class="auth-link" id="authResend" data-i18n="authResend">إعادة إرسال الكود</button>
+        <button type="button" class="auth-link" id="authBack" data-i18n="authBack">رجوع لتسجيل الدخول</button>
       </div>
       <div id="authStepNewPass" style="display:none">
-        <div class="auth-field pw-wrap"><label for="authNewPass">كلمة السر الجديدة</label><input type="password" id="authNewPass" autocomplete="new-password" placeholder="••••••••"><button type="button" class="pw-act pw-eye" data-act="eye" data-for="authNewPass" aria-label="إظهار كلمة السر" aria-pressed="false" title="إظهار/إخفاء">👁</button><button type="button" class="pw-act pw-copy" data-act="copy" data-for="authNewPass" aria-label="نسخ كلمة السر" title="نسخ">⧉</button></div>
-        <div class="auth-field pw-wrap"><label for="authNewPass2">تكرار كلمة السر</label><input type="password" id="authNewPass2" autocomplete="new-password" placeholder="••••••••"><button type="button" class="pw-act pw-eye" data-act="eye" data-for="authNewPass2" aria-label="إظهار كلمة السر" aria-pressed="false" title="إظهار/إخفاء">👁</button><button type="button" class="pw-act pw-copy" data-act="copy" data-for="authNewPass2" aria-label="نسخ كلمة السر" title="نسخ">⧉</button></div>
+        <div class="auth-field pw-wrap"><label for="authNewPass" data-i18n="authNewPassLabel">كلمة السر الجديدة</label><input type="password" id="authNewPass" autocomplete="new-password" placeholder="••••••••"><button type="button" class="pw-act pw-eye" data-act="eye" data-for="authNewPass" aria-label="إظهار كلمة السر" aria-pressed="false" title="إظهار/إخفاء" data-i18n-title="showHidePw">👁</button><button type="button" class="pw-act pw-copy" data-act="copy" data-for="authNewPass" aria-label="نسخ كلمة السر" title="نسخ" data-i18n-title="copy">⧉</button></div>
+        <div class="auth-field pw-wrap"><label for="authNewPass2" data-i18n="authNewPass2Label">تكرار كلمة السر</label><input type="password" id="authNewPass2" autocomplete="new-password" placeholder="••••••••"><button type="button" class="pw-act pw-eye" data-act="eye" data-for="authNewPass2" aria-label="إظهار كلمة السر" aria-pressed="false" title="إظهار/إخفاء" data-i18n-title="showHidePw">👁</button><button type="button" class="pw-act pw-copy" data-act="copy" data-for="authNewPass2" aria-label="نسخ كلمة السر" title="نسخ" data-i18n-title="copy">⧉</button></div>
         <div class="auth-strength"><i id="authStrengthBar"></i></div>
         <div class="auth-strength-label" id="authStrengthLabel"></div>
         <div class="auth-strength-tip" id="authStrengthTip"></div>
-        <button type="submit" class="auth-submit" id="authNewPassSubmit">حفظ كلمة السر</button>
+        <button type="submit" class="auth-submit" id="authNewPassSubmit" data-i18n="authNewPassSubmit">حفظ كلمة السر</button>
       </div>
     </form>
     <div class="auth-switch" id="authSwitchRow"><span id="authSwitchText">معندكش حساب؟</span><button type="button" id="authSwitch">إنشاء حساب</button></div>
@@ -2521,6 +2521,54 @@ var I18N={
   continueGoogle:{ar:'المتابعة بحساب جوجل',en:'Continue with Google'},
   continueFacebook:{ar:'المتابعة بحساب فيسبوك',en:'Continue with Facebook'},
   authOr:{ar:'أو',en:'or'},
+  authTitleLogin:{ar:'أهلاً بيك في Yovia 👋',en:'Welcome to Yovia 👋'},
+  authTitleSignup:{ar:'اعمل حساب جديد 🚀',en:'Create your account 🚀'},
+  authTitleForgot:{ar:'استرجاع الباسورد 🔑',en:'Reset your password 🔑'},
+  authTitleNewPass:{ar:'إنشاء كلمة السر 🔐',en:'Set a new password 🔐'},
+  authTitleCode:{ar:'أدخل الكود 📩',en:'Enter the code 📩'},
+  authSubLogin:{ar:'سجّل دخولك وكمّل محادثاتك',en:'Sign in and pick up your chats'},
+  authSubSignup:{ar:'سجّل حسابك وابدأ تستخدم Yovia',en:'Create your account and start using Yovia'},
+  authSubForgot:{ar:'اكتب إيميلك وهنبعتلك كود دخول على طول',en:'Enter your email and we will send you a sign-in code'},
+  authSubNewPass:{ar:'اكتب كلمة سر جديدة وكررها',en:'Type a new password twice'},
+  authSubCodeSignup:{ar:'بقالك خطوة واحدة: أكد حسابك الجديد',en:'One step left: confirm your new account'},
+  authSubCodeForgot:{ar:'استرجاع الباسورد من غير ما تحتاج الباسورد القديم',en:'Recover your password without the old one'},
+  authSubmitLogin:{ar:'تسجيل الدخول',en:'Sign in'},
+  authSubmitSignup:{ar:'إنشاء الحساب',en:'Create account'},
+  authSubmitForgot:{ar:'ابعتلي الكود',en:'Send me the code'},
+  authVerify:{ar:'تأكيد الدخول',en:'Confirm sign-in'},
+  authResend:{ar:'إعادة إرسال الكود',en:'Resend the code'},
+  authBack:{ar:'رجوع لتسجيل الدخول',en:'Back to sign in'},
+  authNewPassSubmit:{ar:'حفظ كلمة السر',en:'Save password'},
+  authSwitchHasAccount:{ar:'عندك حساب بالفعل؟',en:'Already have an account?'},
+  authSwitchNoAccount:{ar:'معندكش حساب؟',en:"Don't have an account?"},
+  authSwitchToLogin:{ar:'تسجيل الدخول',en:'Sign in'},
+  authSwitchToSignup:{ar:'إنشاء حساب',en:'Create account'},
+  authForgot:{ar:'نسيت الباسورد؟',en:'Forgot password?'},
+  authEmailLabel:{ar:'الإيميل',en:'Email'},
+  authPasswordLabel:{ar:'الباسورد',en:'Password'},
+  authNameLabel:{ar:'الاسم',en:'Name'},
+  authCodeLabel:{ar:'الكود',en:'Code'},
+  authNewPassLabel:{ar:'كلمة السر الجديدة',en:'New password'},
+  authNewPass2Label:{ar:'تكرار كلمة السر',en:'Repeat password'},
+  authNamePh:{ar:'اسمك',en:'Your name'},
+  authCodeHintPre:{ar:'بعثنا كود من 6 أرقام على ',en:'We sent a 6-digit code to '},
+  authCodeHintPost:{ar:' — بص في الإيميل ولو مش لاقيه شوف الـ Spam. الكود صالح 5 دقايق.',en:' - check your inbox, and the spam folder if you cannot find it. The code is valid for 5 minutes.'},
+  showHidePw:{ar:'إظهار/إخفاء',en:'Show/hide'},
+  authLoadingSaving:{ar:'جاري الحفظ...',en:'Saving...'},
+  authLoadingConfirming:{ar:'جاري التأكيد...',en:'Confirming...'},
+  authLoadingSending:{ar:'جاري إرسال الكود...',en:'Sending the code...'},
+  authLoadingSignup:{ar:'جاري إنشاء الحساب...',en:'Creating your account...'},
+  authLoadingLogin:{ar:'جاري تسجيل الدخول...',en:'Signing you in...'},
+  authErrCredentials:{ar:'الإيميل أو الباسورد غلط.',en:'Wrong email or password.'},
+  authErrNotConfirmed:{ar:'أكد إيميلك الأول من الرسالة اللي اتبعتتلك.',en:'Confirm your email first from the message we sent you.'},
+  authErrWeakPass:{ar:'الباسورد لازم يكون 6 حروف أو أكتر.',en:'The password needs to be at least 6 characters.'},
+  authErrSamePass:{ar:'اختار كلمة سر مختلفة عن القديمة.',en:'Pick a password different from the old one.'},
+  authErrAlready:{ar:'الإيميل ده مسجل بالفعل، جرّب تسجيل الدخول.',en:'That email is already registered - sign in instead.'},
+  authErrCode:{ar:'الكود غلط أو منتهي الصلاحية. اطلب كود جديد وجرب تاني.',en:'That code is wrong or expired. Ask for a new one and try again.'},
+  authErrRate:{ar:'استنى شوية وجرب تاني.',en:'Wait a moment and try again.'},
+  authErrBadEmail:{ar:'الإيميل ده مش مظبوط، تأكد منه.',en:'That email does not look right - check it.'},
+  authErrSignupsClosed:{ar:'التسجيل مقفول حالياً.',en:'Sign-ups are closed right now.'},
+  authErrGeneric:{ar:'حصلت مشكلة، جرّب تاني.',en:'Something went wrong, try again.'},
   copy:{ar:'نسخ',en:'Copy'},
   copyCode:{ar:'نسخ الكود',en:'Copy code'},
   copyLink:{ar:'نسخ اللينك',en:'Copy link'},
@@ -4124,6 +4172,7 @@ function applyLang(){
   try{ renderChat(); }catch(e){}
   try{ renderHistory($('#searchInput')?$('#searchInput').value:''); }catch(e){}
   try{ if(window.__yvCallRelabel) window.__yvCallRelabel(); }catch(e){}
+  try{ if(window.__yvAuthRelabel) window.__yvAuthRelabel(); }catch(e){}
   const si=$('#searchInput');
   if(si){ if(!si.dataset.arph) si.dataset.arph=si.placeholder||'بحث'; si.placeholder = en?'Search':si.dataset.arph; }
   const inp=$('#input');
@@ -5078,29 +5127,51 @@ function showAuth(){AU('authOverlay').classList.add('show');setAuthMode('login')
 function hideAuth(){AU('authOverlay').classList.remove('show');}
 function authError(e){
   const m=String(e&&e.message||'').toLowerCase();
-  if(m.includes('invalid login credentials'))return 'الإيميل أو الباسورد غلط.';
-  if(m.includes('email not confirmed'))return 'أكد إيميلك الأول من الرسالة اللي اتبعتتلك.';
-  if(m.includes('password')&&m.includes('at least'))return 'الباسورد لازم يكون 6 حروف أو أكتر.';
-  if(m.includes('different from the old'))return 'اختار كلمة سر مختلفة عن القديمة.';
-  if(m.includes('already registered'))return 'الإيميل ده مسجل بالفعل، جرّب تسجيل الدخول.';
-  if(m.includes('token has expired')||m.includes('otp expired')||(m.includes('invalid')&&m.includes('token')))return 'الكود غلط أو منتهي الصلاحية. اطلب كود جديد وجرب تاني.';
-  if(m.includes('rate limit')||m.includes('too many'))return 'استنى شوية وجرب تاني.';
-  if(m.includes('unable to validate')||m.includes('invalid email'))return 'الإيميل ده مش مظبوط، تأكد منه.';
-  if(m.includes('signups not allowed')||m.includes('signups disabled'))return 'التسجيل مقفول حالياً.';
-  return (e&&e.message)||'حصلت مشكلة، جرّب تاني.';
+  if(m.includes('invalid login credentials'))return t('authErrCredentials');
+  if(m.includes('email not confirmed'))return t('authErrNotConfirmed');
+  if(m.includes('password')&&m.includes('at least'))return t('authErrWeakPass');
+  if(m.includes('different from the old'))return t('authErrSamePass');
+  if(m.includes('already registered'))return t('authErrAlready');
+  if(m.includes('token has expired')||m.includes('otp expired')||(m.includes('invalid')&&m.includes('token')))return t('authErrCode');
+  if(m.includes('rate limit')||m.includes('too many'))return t('authErrRate');
+  if(m.includes('unable to validate')||m.includes('invalid email'))return t('authErrBadEmail');
+  if(m.includes('signups not allowed')||m.includes('signups disabled'))return t('authErrSignupsClosed');
+  return (e&&e.message)||t('authErrGeneric');
 }
+function applyAuthModeTexts(){
+  var signup=authMode==='signup',forgot=authMode==='forgot';
+  AU('authTitle').textContent=signup?t('authTitleSignup'):forgot?t('authTitleForgot'):t('authTitleLogin');
+  AU('authSubtitle').textContent=signup?t('authSubSignup'):forgot?t('authSubForgot'):t('authSubLogin');
+  AU('authSubmit').textContent=signup?t('authSubmitSignup'):forgot?t('authSubmitForgot'):t('authSubmitLogin');
+  AU('authSwitchText').textContent=signup?t('authSwitchHasAccount'):t('authSwitchNoAccount');
+  AU('authSwitch').textContent=signup?t('authSwitchToLogin'):t('authSwitchToSignup');
+}
+// إعادة تسمية شاشة الدخول لما لغة الواجهة تتغير — من غير ما نغيّر الخطوة اللي واقف عليها
+function relabelAuth(){
+  try{
+    var st=AU('authStepNewPass'),sc=AU('authStepCode');
+    if(st&&st.style.display!=='none'){
+      AU('authTitle').textContent=t('authTitleNewPass');
+      AU('authSubtitle').textContent=t('authSubNewPass');
+    }else if(sc&&sc.style.display!=='none'){
+      AU('authTitle').textContent=t('authTitleCode');
+      AU('authSubtitle').textContent=authCodeType==='signup'?t('authSubCodeSignup'):t('authSubCodeForgot');
+      if(authEmailPending)AU('authCodeHint').textContent=t('authCodeHintPre')+authEmailPending+t('authCodeHintPost');
+    }else{
+      applyAuthModeTexts();
+    }
+    applyI18n(AU('authOverlay'));
+  }catch(e){}
+}
+window.__yvAuthRelabel=relabelAuth;
 function setAuthMode(mode){
   authMode=mode;authMsg('');
   AU('authStepMain').style.display='block';
   AU('authStepCode').style.display='none';
   AU('authStepNewPass').style.display='none';newPassPending=false;
   const signup=mode==='signup',forgot=mode==='forgot';
-  AU('authTitle').textContent=signup?'اعمل حساب جديد 🚀':forgot?'استرجاع الباسورد 🔑':'أهلاً بيك في Yovia 👋';
-  AU('authSubtitle').textContent=signup?'سجّل حسابك وابدأ تستخدم Yovia':forgot?'اكتب إيميلك وهنبعتلك كود دخول على طول':'سجّل دخولك وكمّل محادثاتك';
-  AU('authSubmit').textContent=signup?'إنشاء الحساب':forgot?'ابعتلي الكود':'تسجيل الدخول';
   AU('authSwitchRow').style.display=forgot?'none':'block';
-  AU('authSwitchText').textContent=signup?'عندك حساب بالفعل؟':'معندكش حساب؟';
-  AU('authSwitch').textContent=signup?'تسجيل الدخول':'إنشاء حساب';
+  applyAuthModeTexts();
   AU('authNameField').style.display=signup?'block':'none';
   AU('authPassField').style.display=forgot?'none':'block';
   AU('authForgot').style.display=signup||forgot?'none':'block';
@@ -5144,8 +5215,8 @@ function showNewPassStep(){
   AU('authStepCode').style.display='none';
   AU('authStepNewPass').style.display='block';
   AU('authSwitchRow').style.display='none';
-  AU('authTitle').textContent='إنشاء كلمة السر 🔐';
-  AU('authSubtitle').textContent='اكتب كلمة سر جديدة وكررها';
+  AU('authTitle').textContent=t('authTitleNewPass');
+  AU('authSubtitle').textContent=t('authSubNewPass');
   AU('authNewPass').value='';AU('authNewPass2').value='';updateStrength();
   setTimeout(()=>AU('authNewPass').focus(),50);
 }
@@ -5159,9 +5230,9 @@ function showCodeStep(type,email){
   AU('authStepMain').style.display='none';
   AU('authStepCode').style.display='block';
   AU('authSwitchRow').style.display='none';
-  AU('authTitle').textContent='أدخل الكود 📩';
-  AU('authSubtitle').textContent=type==='signup'?'بقالك خطوة واحدة: أكد حسابك الجديد':'استرجاع الباسورد من غير ما تحتاج الباسورد القديم';
-  AU('authCodeHint').textContent='بعثنا كود من 6 أرقام على '+email+' — بص في الإيميل ولو مش لاقيه شوف الـ Spam. الكود صالح 5 دقايق.';
+  AU('authTitle').textContent=t('authTitleCode');
+  AU('authSubtitle').textContent=type==='signup'?t('authSubCodeSignup'):t('authSubCodeForgot');
+  AU('authCodeHint').textContent=t('authCodeHintPre')+email+t('authCodeHintPost');
   AU('authCode').value='';startCodeTimer();
   setTimeout(()=>AU('authCode').focus(),50);
 }
@@ -5267,7 +5338,7 @@ async function authInit(){
       const p1=AU('authNewPass').value,p2=AU('authNewPass2').value;
       if(p1.length<6){authMsg('الباسورد لازم يكون 6 حروف أو أكتر.');AU('authNewPass').focus();return;}
       if(p1!==p2){authMsg('كلمتين السر مش زي بعض.');AU('authNewPass2').focus();return;}
-      const btn=AU('authNewPassSubmit');btn.disabled=true;btn.textContent='جاري الحفظ...';
+      const btn=AU('authNewPassSubmit');btn.disabled=true;btn.textContent=t('authLoadingSaving');
       try{
         const {data,error}=await getSupabaseClient().auth.updateUser({password:p1});
         if(error)throw error;
@@ -5276,7 +5347,7 @@ async function authInit(){
         if(data&&data.user)applyUser(data.user);
         hideAuth();setAuthMode('login');
       }catch(e){authMsg(authError(e));}
-      finally{btn.disabled=false;btn.textContent='حفظ كلمة السر';}
+      finally{btn.disabled=false;btn.textContent=t('authNewPassSubmit');}
       return;
     }
     if(AU('authStepCode').style.display!=='none'){
@@ -5285,7 +5356,7 @@ async function authInit(){
       // لازم نعلّم إن احنا في مسار كلمة سر جديدة قبل verifyOtp، لأن Supabase بيبعت SIGNED_IN
       // في نفس اللحظة والليسنر كان بيدخل الشات قبل ما شاشة كلمة السر تظهر
       if(authCodeType==='recovery')newPassPending=true;
-      const btn=AU('authVerify');btn.disabled=true;btn.textContent='جاري التأكيد...';
+      const btn=AU('authVerify');btn.disabled=true;btn.textContent=t('authLoadingConfirming');
       try{
         const {data,error}=await getSupabaseClient().auth.verifyOtp({email:authEmailPending,token,type:authCodeType});
         if(error)throw error;
@@ -5296,27 +5367,27 @@ async function authInit(){
         applyUser(data.user);hideAuth();
         setAuthMode('login');AU('authEmail').value=em;
       }catch(e){authMsg(authError(e));}
-      finally{btn.disabled=false;btn.textContent='تأكيد الدخول';}
+      finally{btn.disabled=false;btn.textContent=t('authVerify');}
       return;
     }
     const email=AU('authEmail').value.trim();
     if(!email){authMsg('اكتب إيميلك الأول.');AU('authEmail').focus();return;}
     const c=getSupabaseClient();
     if(authMode==='forgot'){
-      const btn=AU('authSubmit');btn.disabled=true;btn.textContent='جاري إرسال الكود...';
+      const btn=AU('authSubmit');btn.disabled=true;btn.textContent=t('authLoadingSending');
       try{
         const {error}=await c.auth.resetPasswordForEmail(email);
         if(error)throw error;
         showCodeStep('recovery',email);
         authMsg('الكود اتبعت ✅','success');
       }catch(e){authMsg(authError(e));}
-      finally{btn.disabled=false;btn.textContent='ابعتلي الكود';}
+      finally{btn.disabled=false;btn.textContent=t('authSubmitForgot');}
       return;
     }
     const password=AU('authPassword').value,name=AU('authName').value.trim();
     if(!password){authMsg('اكتب الباسورد الأول.');AU('authPassword').focus();return;}
     if(authMode==='signup'&&!name){authMsg('اكتب اسمك الأول.');AU('authName').focus();return;}
-    const btn=AU('authSubmit');btn.disabled=true;btn.textContent=authMode==='signup'?'جاري إنشاء الحساب...':'جاري تسجيل الدخول...';
+    const btn=AU('authSubmit');btn.disabled=true;btn.textContent=authMode==='signup'?t('authLoadingSignup'):t('authLoadingLogin');
     try{
       if(authMode==='signup'){
         const {data,error}=await c.auth.signUp({email,password,options:{data:{name}}});
@@ -5332,7 +5403,7 @@ async function authInit(){
       }
       AU('authPassword').value='';
     }catch(e){authMsg(authError(e));}
-    finally{btn.disabled=false;btn.textContent=authMode==='signup'?'إنشاء الحساب':'تسجيل الدخول';}
+    finally{btn.disabled=false;btn.textContent=authMode==='signup'?t('authSubmitSignup'):t('authSubmitLogin');}
   });
   AU('logoutBtn').addEventListener('click',async()=>{
     try{await getSupabaseClient().auth.signOut();}catch(e){}
