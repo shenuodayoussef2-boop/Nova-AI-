@@ -2526,9 +2526,16 @@ function renderChat(){
 function welcomeNode(){
   const wrap=document.createElement('div');
   wrap.className='welcome';
+  const enUI = !!(state.settings && state.settings.lang==='en');
   const hour=new Date().getHours();
-  const greet=hour<12?'صباح الخير':'مساء الخير';
-  const suggestions=[
+  // 25 ديسمبر: شاشة الترحيب بتتبع لغة الواجهة
+  const greet = enUI ? (hour<12?'Good morning':'Good evening') : (hour<12?'صباح الخير':'مساء الخير');
+  const suggestions = enUI ? [
+    {ico:ICON.pen,t:'Write a professional email',s:'An email asking a client for a meeting'},
+    {ico:ICON.chart,t:'Analyse a file and summarise it',s:'Upload a CSV or PDF and I will pull out the key points'},
+    {ico:ICON.code,t:'Build a UI component',s:'A React component for a sortable table'},
+    {ico:ICON.bulb,t:'Explain a complex idea',s:'Generative AI, in plain words'}
+  ] : [
     {ico:ICON.pen,t:'اكتب رسالة بريد احترافية',s:'بريد لطلب اجتماع مع عميل'},
     {ico:ICON.chart,t:'حلّل ملفاً ولخّصه',s:'ارفع CSV أو PDF وسأستخرج النقاط'},
     {ico:ICON.code,t:'اكتب كود لمكوّن واجهة',s:'مكوّن React لجدول قابل للفرز'},
@@ -2537,8 +2544,8 @@ function welcomeNode(){
   wrap.innerHTML=`
     <div class="welcome-logo">${ICON.bot}</div>
     <h2>${greet} 👋</h2>
-    <p>أنا <strong>Yovia</strong> — مساعدك الذكي. اسألني أي شيء وسأساعدك.</p>
-    <div class="mode-pill">${ICON.plug}<span>متصل عبر خادم Yovia</span></div>
+    <p>${enUI ? 'I am <strong>Yovia</strong> — your smart assistant. Ask me anything.' : 'أنا <strong>Yovia</strong> — مساعدك الذكي. اسألني أي شيء وسأساعدك.'}</p>
+    <div class="mode-pill">${ICON.plug}<span>${enUI ? 'Connected via Yovia server' : 'متصل عبر خادم Yovia'}</span></div>
     <div class="suggestions">
       ${suggestions.map(s=>`<button class="sugg" data-prompt="${esc(s.s)}"><span class="s-ico">${s.ico}</span><span><span class="s-title">${esc(s.t)}</span><span class="s-sub">${esc(s.s)}</span></span></button>`).join('')}
     </div>`;
