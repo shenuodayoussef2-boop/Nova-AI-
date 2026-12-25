@@ -5270,25 +5270,7 @@ document.addEventListener('DOMContentLoaded',authInit);
 #yvHint{font-size:11.5px;opacity:.42;margin-top:2px;text-align:center}
 @media(max-width:420px){#yvOrb{width:min(62vw,190px)}.yvBtn{width:46px;height:46px}.yvEnd{width:54px;height:54px}}
 </style>
-<div id="yvCall" aria-hidden="true">
-  <div class="yvTop">
-    <div id="yvTitle">يوفيا</div>
-    <div id="yvSub">مكالمة صوتية</div>
-  </div>
-  <div id="yvStage"><div id="yvOrb"></div></div>
-  <div id="yvBottom">
-    <div id="yvStatus"></div>
-    <div id="yvText"></div>
-    <div id="yvTypeRow"><input id="yvTypeInput" type="text" placeholder="اكتب هنا لو المايك مش شغال…" autocomplete="off" /><button id="yvTypeSend" type="button">إرسال</button></div>
-    <div id="yvBtns">
-      <button id="yvMute" class="yvBtn" type="button" title="كتم المايك">🎤</button>
-      <button id="yvSpk" class="yvBtn" type="button" title="السماعة">🔊</button>
-      <button id="yvVoice" class="yvBtn small" type="button" title="تغيير الصوت">شاكر</button>
-      <button id="yvEnd" class="yvEnd" type="button" title="إنهاء المكالمة">✕</button>
-    </div>
-    <div id="yvHint">اضغط على الكرة عشان تقاطعه وتتكلم</div>
-  </div>
-</div>
+
 <script>
 (function(){
   var SR=window.SpeechRecognition||window.webkitSpeechRecognition,synth=window.speechSynthesis;
@@ -6287,5 +6269,24 @@ document.addEventListener('DOMContentLoaded',authInit);
   document.body.appendChild(box);
 })();
 </script>
+<div id="yvCall" aria-hidden="true">
+  <div class="yvTop">
+    <div id="yvTitle">يوفيا</div>
+    <div id="yvSub">مكالمة صوتية</div>
+  </div>
+  <div id="yvStage"><div id="yvOrb"></div></div>
+  <div id="yvBottom">
+    <div id="yvStatus"></div>
+    <div id="yvText"></div>
+    <div id="yvTypeRow"><input id="yvTypeInput" type="text" placeholder="اكتب هنا لو المايك مش شغال…" autocomplete="off" /><button id="yvTypeSend" type="button">إرسال</button></div>
+    <div id="yvBtns">
+      <button id="yvMute" class="yvBtn" type="button" title="كتم المايك">🎤</button>
+      <button id="yvSpk" class="yvBtn" type="button" title="السماعة">🔊</button>
+      <button id="yvVoice" class="yvBtn small" type="button" title="تغيير الصوت">شاكر</button>
+      <button id="yvEnd" class="yvEnd" type="button" title="إنهاء المكالمة">✕</button>
+    </div>
+    <div id="yvHint">اضغط على الكرة عشان تقاطعه وتتكلم</div>
+  </div>
+</div>
 </body>
 </html>
