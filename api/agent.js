@@ -1057,6 +1057,26 @@ async function weeklyReport(userId, days) {
 
 // رنر المهام المجدولة: نفس الدالة بتتنادى من cron-job.org أو من cron فيرشل
 // أو من التطبيق لما يفتح — فمفيش ارتباط بمُشغّل واحد.
+// ===== خصوصية البحث في المهام الخلفية =====
+// المهمة بتتنفذ بكلام المستخدم، والكلام ده ممكن يكون فيه بيانات خاصة (إيميل، تليفون،
+// رقم قومي، رقم فاتورة، بيانات عميل). القاعدة: اللي بيطلع للبحث الخارجي كلام عام بس.
+// أي مهمة فيها بيانات من النوع ده بتتنفذ من غير بحث خارجي خالص.
+const PRIV_EMAIL = /[\w.+-]+@[\w-]+\.[\w.]{2,}/;
+const PRIV_PHONE = /(\+?20|0)1[0125][0-9]{8}/;
+const PRIV_LONGNUM = /\d{6,}/;
+function searchSafeQuery(text) {
+  const raw = String(text || '');
+  const risky = PRIV_EMAIL.test(raw) || PRIV_PHONE.test(raw.replace(/[\s-]/g, '')) || PRIV_LONGNUM.test(raw);
+  let q = raw
+    .replace(/[\w.+-]+@[\w-]+\.[\w.]{2,}/g, ' ')
+    .replace(/\+?\d[\d\s\-()]{7,}\d/g, ' ')
+    .replace(/\d{6,}/g, ' ')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { query: q.slice(0, 180), risky: risky, empty: !q };
+}
+
 async function runDueJobs(userId, limit) {
   const due = await SITES.dueJobs(userId || null, new Date().toISOString(), limit || 10);
   const out = [];
@@ -1069,8 +1089,15 @@ async function runDueJobs(userId, limit) {
         // المهمة بتشتغل بنفس أدوات الشات: بحث حي على الويب، والنتيجة من المصادر مش من دماغ الموديل
         let web = '';
         try {
-          // المهمة بحث بطبيعتها: بنبحث على طول من غير فلتر skipSearch بتاع الشات
-          const res = await webSearch(String(job.text || '').slice(0, 220));
+          // المهمة بحث بطبيعتها: بنبحث على طول من غير فلتر skipSearch بتاع الشات،
+          // بس بالكلام العام بس — مفيش بيانات خاصة بتطلع بره.
+          const _sq = searchSafeQuery(job.text);
+          if (_sq.risky || _sq.empty) {
+            await logServerError('api/agent run_due', 'private data in job → no external search');
+            web = '\n\n(المهمة فيها بيانات خاصة، فاتنفذت من غير بحث خارجي. جاوب من معرفتك العامة بس، وقول للمستخدم إنه لو عايز بحث حقيقي يبعت الطلب من غير البيانات الخاصة.)';
+            throw new Error('no-search');
+          }
+          const res = await webSearch(_sq.query);
           if (res && typeof res === 'object') {
             const lines = [];
             if (res.answer) lines.push('ملخص: ' + String(res.answer).slice(0, 400));
@@ -1080,7 +1107,7 @@ async function runDueJobs(userId, limit) {
             });
             if (lines.length) web = '\n\nنتائج بحث حي من الويب (' + cairoToday() + '):\n' + lines.join('\n');
           }
-        } catch (e) { web = ''; }
+        } catch (e) { if (String((e && e.message) || '') !== 'no-search') web = ''; }
         const r = await groq([
           { role: 'system', content: 'أنت Yovia. نفّذ الطلب ده واكتب النتيجة جاهزة للمستخدم بالعربي المصري في أقل من ١٥٠ كلمة. تحت في نتائج بحث حي من الويب: استخدمها كأساس، ولو فيها سعر أو رقم اذكره مع اسم المتجر، ولو مفيش سعر حقيقي في النتائج قول بصراحة إنك مش لاقي سعر مؤكد دلوقتي. ممنوع تخترع أرقام أو أسعار أو أسماء أو مواصفات، وممنوع تقول إنك جبت حاجة مش في النتائج.' },
           { role: 'user', content: job.text + (web ? web : '\n\n(مفيش نتائج بحث متاحة دلوقتي)') }
@@ -3882,4 +3909,4 @@ module.exports = async function handler(req, res) {
 };
 
 // للاختبارات المحلية بس (test/guards.test.js)
-module.exports.__test = { RE_IMAGE: RE_IMAGE, ALL_TOOL_DEFS: ALL_TOOL_DEFS, codeWantsFix: codeWantsFix, codeExtract: codeExtract, codeCheck: codeCheck, codeAssess: codeAssess, codeTruncated: codeTruncated, codeShrunk: codeShrunk, codeInputStats: codeInputStats, codeFixAnswer: codeFixAnswer, codeCleanProse: codeCleanProse, codeDefaultName: codeDefaultName, runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, isRefQuestion: isRefQuestion, refTokens: refTokens, refBlockText: refBlockText, guardRefReply: guardRefReply, refAnswer: refAnswer, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
+module.exports.__test = { RE_IMAGE: RE_IMAGE, ALL_TOOL_DEFS: ALL_TOOL_DEFS, codeWantsFix: codeWantsFix, codeExtract: codeExtract, codeCheck: codeCheck, codeAssess: codeAssess, codeTruncated: codeTruncated, codeShrunk: codeShrunk, codeInputStats: codeInputStats, codeFixAnswer: codeFixAnswer, codeCleanProse: codeCleanProse, codeDefaultName: codeDefaultName, runTool: runTool, docRowsFromMarkdown: docRowsFromMarkdown, markdownFromSheets: markdownFromSheets, altProviders: altProviders, runDueJobs: runDueJobs, extractHtmlDoc: extractHtmlDoc, sitePhotoCategory: sitePhotoCategory, sitePhotosBlock: sitePhotosBlock, guardNoFileReply: guardNoFileReply, NO_FILE_LINE: NO_FILE_LINE, workScope: workScope, cameFromUser: cameFromUser, userTokens: userTokens, draftProblems: draftProblems, guardSendClaim: guardSendClaim, isRefQuestion: isRefQuestion, refTokens: refTokens, refBlockText: refBlockText, guardRefReply: guardRefReply, refAnswer: refAnswer, searchSafeQuery: searchSafeQuery, styleProfile: styleProfile, draftStyleProblems: draftStyleProblems, unreadableAttachment: unreadableAttachment, computedBlockRule: computedBlockRule };
