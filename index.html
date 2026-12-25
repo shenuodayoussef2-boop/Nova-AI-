@@ -3472,6 +3472,7 @@ async function sendMessage(){
       body.insertAdjacentHTML('beforeend',`<div class="msg-actions"><button class="msg-act" data-act="copy" data-i18n-title="copy" title="نسخ">${ICON.copy}</button><button class="msg-act" data-act="regen" data-i18n-title="regenerate" title="إعادة">${ICON.refresh}</button><button class="msg-act" data-act="like" data-i18n-title="like" title="إعجاب">${ICON.thumbUp}</button><button class="msg-act" data-act="dislike" data-i18n-title="dislike" title="عدم إعجاب">${ICON.thumbDown}</button></div>`);
     }
     try{ applyI18n(botEl); }catch(e){}
+    try{ applyI18n(botEl); }catch(e){} // بعد إضافة أزرار الرسالة (نسخ/إعادة/إعجاب)
     if(state.settings.sound)beep();
   }
   function finishError(err){
