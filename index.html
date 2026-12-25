@@ -4842,6 +4842,8 @@ document.addEventListener('DOMContentLoaded',authInit);
 <style>
 #yvCall{position:fixed;inset:0;z-index:100000;display:none;flex-direction:column;align-items:center;justify-content:space-between;background:radial-gradient(circle at 50% 40%,#16203a,#07080d 70%);color:#e8e9ee;direction:rtl;font-family:inherit;padding:calc(40px + env(safe-area-inset-top,0px)) 20px calc(40px + env(safe-area-inset-bottom,0px))}
 #yvCall.open{display:flex}
+#yvVoice{position:fixed;top:calc(18px + env(safe-area-inset-top,0px));left:16px;z-index:100001;background:rgba(255,255,255,.10);color:#e8e9ee;border:1px solid rgba(255,255,255,.18);border-radius:12px;padding:7px 12px;font-family:inherit;font-size:12.5px;cursor:pointer;max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#yvVoice:hover{background:rgba(255,255,255,.18)}
 #yvTitle{font-size:20px;font-weight:700;opacity:.9}
 #yvStage{flex:1;display:flex;align-items:center;justify-content:center;width:100%}
 #yvOrb{width:min(52vw,230px);aspect-ratio:1;border-radius:50%;cursor:pointer;position:relative;background:radial-gradient(circle at 35% 30%,#d9ecff,#6aa7e8 40%,#2c4f9e 75%,#16244f);box-shadow:0 0 60px 10px rgba(106,167,232,.45),0 0 140px 40px rgba(70,110,220,.25);transition:transform .12s linear,box-shadow .3s,filter .3s;will-change:transform}
@@ -4866,6 +4868,7 @@ document.addEventListener('DOMContentLoaded',authInit);
   <div style="text-align:center">
     <div id="yvStatus"></div><div id="yvText"></div>
     <button id="yvEnd" type="button" title="إنهاء المكالمة">✕</button>
+    <button id="yvVoice" type="button" title="تغيير صوت المكالمة">🎙 الصوت</button>
     <div id="yvHint">اضغط على الكرة عشان تقاطعه وتتكلم</div>
   </div>
 </div>
@@ -4880,7 +4883,30 @@ document.addEventListener('DOMContentLoaded',authInit);
     clearInterval(pulse);orb.style.transform='';
     if(s==='speaking'){pulse=setInterval(function(){orb.style.transform='scale('+(1+Math.random()*.22).toFixed(3)+')';},110);}
   }
-  function voice(){var v=synth?synth.getVoices():[];return v.find(function(x){return /^ar[-_]EG/i.test(x.lang);})||v.find(function(x){return /^ar/i.test(x.lang);})||null;}
+  // اختيار أفضل صوت عربي متاح على الجهاز: مصري أولًا، وبعده أي عربي،
+  // والأصوات Natural/Neural بتتكسب، ويوسف يقدر يبدّل من زرار الصوت
+  var arVoices=[],voiceIdx=0,pickedVoice=null;
+  function scoreVoice(v){
+    var n=String(v&&v.name||''),l=String(v&&v.lang||'');
+    if(!/^ar/i.test(l)) return -1;
+    var sc=0;
+    if(/^ar[-_]EG/i.test(l)) sc+=100;
+    if(/natural|neural|online/i.test(n)) sc+=30;
+    if(/salma|shahin|hoda|naayf|zeina|amina|layla/i.test(n)) sc+=12;
+    if(v.localService) sc+=6;
+    return sc;
+  }
+  function refreshVoices(){
+    var all=synth?synth.getVoices():[];
+    arVoices=all.filter(function(v){return scoreVoice(v)>=0;}).sort(function(a,b){return scoreVoice(b)-scoreVoice(a);});
+    var saved=null; try{saved=localStorage.getItem('yovia_voice');}catch(e){}
+    if(saved){for(var i=0;i<arVoices.length;i++){if(arVoices[i].name===saved){voiceIdx=i;break;}}}
+    if(voiceIdx>=arVoices.length) voiceIdx=0;
+    pickedVoice=arVoices[voiceIdx]||null;
+    var b=$('#yvVoice');
+    if(b) b.textContent=pickedVoice?('🎙 '+(pickedVoice.name||'صوت عربي').replace(/\s*[-–].*$/,'').slice(0,24)):'🎙 مفيش صوت عربي';
+  }
+  function voice(){return pickedVoice||null;}
   function clean(t){return String(t||'').replace(/```[\s\S]*?```/g,' ').replace(/https?:\/\/\S+/g,' ').replace(/[`*_#>|~\[\]()]/g,' ').replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\u{FE0F}]/gu,' ').replace(/\s+/g,' ').trim();}
   function stopRec(){if(rec){rec.onend=rec.onerror=rec.onresult=null;try{rec.abort();}catch(e){}rec=null;}}
   function listen(){
@@ -4915,7 +4941,7 @@ document.addEventListener('DOMContentLoaded',authInit);
     parts.forEach(function(p){if((cur+p).length>170){if(cur)ch.push(cur);cur=p;}else cur+=p;});if(cur)ch.push(cur);
     ch=ch.slice(0,14);var v=voice(),done=0;
     ch.forEach(function(c,i){
-      var u=new SpeechSynthesisUtterance(c);u.lang=v?v.lang:'ar-EG';if(v)u.voice=v;u.rate=1;
+      var u=new SpeechSynthesisUtterance(c);u.lang=v?v.lang:'ar-EG';if(v)u.voice=v;u.rate=0.95;u.pitch=1;u.volume=1;
       u.onend=u.onerror=function(){done++;if(done>=ch.length&&active&&state==='speaking')listen();};
       synth.speak(u);
     });
@@ -4929,6 +4955,21 @@ document.addEventListener('DOMContentLoaded',authInit);
     listen();
   }
   $('#yvCallBtn').addEventListener('click',start);
+  if(synth){
+    refreshVoices();
+    if(typeof synth.onvoiceschanged!=='undefined') synth.onvoiceschanged=refreshVoices;
+    setTimeout(refreshVoices,300); setTimeout(refreshVoices,1200);
+  }
+  var vBtn=$('#yvVoice');
+  if(vBtn) vBtn.addEventListener('click',function(){
+    if(!arVoices.length){ refreshVoices(); }
+    if(!arVoices.length){ alert('جهازك مفيهوش صوت عربي متاح للمتصفح. جرّب تفتح من كروم أو إيدج، أو ثبّت صوت عربي من إعدادات ويندوز.'); return; }
+    voiceIdx=(voiceIdx+1)%arVoices.length;
+    pickedVoice=arVoices[voiceIdx];
+    try{localStorage.setItem('yovia_voice',pickedVoice.name);}catch(e){}
+    vBtn.textContent='🎙 '+(pickedVoice.name||'صوت عربي').replace(/\s*[-–].*$/,'').slice(0,24);
+    if(active){ setState('speaking'); var u=new SpeechSynthesisUtterance('ده صوتي الجديد، تمام؟'); u.lang=pickedVoice.lang; u.voice=pickedVoice; u.rate=0.95; synth.cancel(); synth.speak(u); }
+  });
   $('#yvEnd').addEventListener('click',hang);
   orb.addEventListener('click',function(){if(!active)return;if(state==='speaking'||state==='listening'||state==='thinking'){waitReply=false;listen();}});
   document.addEventListener('keydown',function(e){if(e.key==='Escape'&&active)hang();});
