@@ -308,7 +308,7 @@ a{color:var(--brand-a);text-decoration:none}
 .msg-act svg{width:15px;height:15px}
 .msg-act.liked{color:var(--ok)}
 .msg-act.disliked{color:var(--danger)}
-.typing-dots{display:inline-flex;gap:5px;align-items:center;padding:12px 4px}
+.typing-dots{display:flex;gap:5px;align-items:center;padding:12px 4px;width:100%;direction:rtl;unicode-bidi:isolate;justify-content:flex-start}
 .typing-dots span{width:7px;height:7px;border-radius:50%;background:var(--brand-a);animation:bounce 1.3s infinite ease-in-out}
 .typing-dots span:nth-child(2){animation-delay:.16s;opacity:.75}
 .typing-dots span:nth-child(3){animation-delay:.32s;opacity:.5}
