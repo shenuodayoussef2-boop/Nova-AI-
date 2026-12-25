@@ -1749,22 +1749,44 @@ function siteKeywordFor(brief) {
   for (const [re, kw] of map) if (re.test(t)) return kw;
   return 'business,shop';
 }
-function siteTidyHtml(html, brief) {
+// صور حقيقية بكلمات مفتاحية من ويكيميديا كومنز (مجاني، بدون مفتاح)
+async function sitePhotosFor(keywords) {
+  const out = [];
+  const qs = String(keywords || '').split(',').map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 3);
+  for (const q of qs) {
+    try {
+      const url = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&generator=search&gsrsearch=' +
+        encodeURIComponent(q) + '&gsrnamespace=6&gsrlimit=5&prop=imageinfo&iiprop=url&iiurlwidth=900';
+      const r = await fetch(url);
+      const j = await r.json().catch(function () { return null; });
+      const pages = (j && j.query && j.query.pages) || {};
+      Object.keys(pages).forEach(function (k) {
+        const ii = pages[k].imageinfo && pages[k].imageinfo[0];
+        const u = ii && ii.thumburl ? String(ii.thumburl).split('?')[0] : '';
+        if (u && /\.(jpe?g|png|webp)$/i.test(u) && out.indexOf(u) === -1) out.push(u);
+      });
+    } catch (e) {}
+  }
+  return out.slice(0, 8);
+}
+function siteTidyHtml(html, brief, photos) {
   let h = String(html || '');
-  const kws = siteKeywordFor(brief).split(',');
+  const pool = Array.isArray(photos) ? photos.filter(Boolean) : [];
   let n = 0;
-  // صور: من picsum العشوائي لمصدر بكلمات مفتاحية مناسبة
-  h = h.replace(/https:\/\/(?:picsum\.photos|source\.unsplash\.com|loremflickr\.com)\/[^"'\s>)]*/gi, function () {
-    const kw = kws[n % kws.length];
-    n++;
-    return 'https://loremflickr.com/640/420/' + encodeURIComponent(kw) + '?lock=' + n;
-  });
-  // أي <img> من غير src أو بمسار فاضي بيتشال
+  // كل صورة بتتحول لصورة حقيقية من نفس نوع النشاط
   h = h.replace(/<img\b[^>]*>/gi, function (tag) {
     const m = tag.match(/\bsrc\s*=\s*["']?([^"'\s>]+)/i);
-    if (!m || !m[1] || /^#/.test(m[1])) return '';
-    return tag;
+    const alt = (tag.match(/\balt\s*=\s*["']([^"']*)["']/i) || [])[1] || '';
+    if (!pool.length) {
+      if (!m || !m[1] || /^#/.test(m[1])) return '';
+      return tag.replace(/\s+onerror\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/i, '') + '';
+    }
+    const src = pool[n % pool.length];
+    n++;
+    return '<img src="' + src + '" alt="' + String(alt).replace(/"/g, '') + '" loading="lazy" onerror="this.style.display=\'none\'">';
   });
+  // خلفية ناعمة تحت أي صورة: مفيش أيقونة مكسورة لو التحميل فشل
+  if (/<\/style>/i.test(h)) h = h.replace(/<\/style>/i, 'img{background:linear-gradient(135deg,#eef2f7,#dde5ee);object-fit:cover}</style>');
   // عناوين مكررة: بنسيب أول واحد ونشيل الباقي
   const seen = {};
   h = h.replace(/<(h[1-4])\b([^>]*)>([\s\S]*?)<\/\1>/gi, function (all, tag, attrs, inner) {
@@ -1825,7 +1847,9 @@ async function buildSiteTwoPhase(intentText) {
       if (extra && extra.length > 40) html = html.replace(/<\/body>/i, extra + '\n</body>');
     } catch (e) {}
   }
-  html = siteTidyHtml(html, brief);
+  let _photos = [];
+  try { _photos = await sitePhotosFor(siteKeywordFor(brief)); } catch (e) {}
+  html = siteTidyHtml(html, brief, _photos);
   // تأكد إن الصفحة فعلًا عن اللي المستخدم طلبه، مش نشاط تاني
   const words = String(brief).replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)
     .filter(w => w.length >= 4 && !/^(اعمل|اعملي|موقع|صفحة|عايز|عاوز|محتاج|ممكن|فيه|فيها|اللي|عشان|يكون)$/.test(w)).slice(0, 12);
