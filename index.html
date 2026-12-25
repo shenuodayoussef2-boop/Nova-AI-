@@ -2434,7 +2434,10 @@ function timeGroup(chats){
     else if(t>=startToday-7*86400000)g.week.push(c);
     else g.older.push(c);
   });
-  return [['اليوم',g.today],['أمس',g.yesterday],['آخر ٧ أيام',g.week],['أقدم',g.older]];
+  const enUI = !!(state.settings && state.settings.lang==='en');
+  return enUI
+    ? [['Today',g.today],['Yesterday',g.yesterday],['Last 7 days',g.week],['Older',g.older]]
+    : [['اليوم',g.today],['أمس',g.yesterday],['آخر ٧ أيام',g.week],['أقدم',g.older]];
 }
 function renderHistory(filter){
   const box=$('#history');
@@ -4024,6 +4027,15 @@ function applyLang(){
     const t = en ? c[2] : el.dataset.ar;
     if(el.textContent.trim()!==t) el.textContent=t;
   });
+  // 25 ديسمبر: عناصر الشريط الجانبي والتلميحات — النص بس جوه الـ span عشان الأيقونات تفضل
+  const pairs=[['#agentsBtn span','الوكلاء','Agents'],['#subscriptionsBtn span','الاشتراكات والباقات','Plans and billing'],['#settingsBtn span','الإعدادات','Settings']];
+  pairs.forEach(function(pr){
+    const el=document.querySelector(pr[0]); if(!el) return;
+    const t = en ? pr[2] : pr[1];
+    if(el.textContent!==t) el.textContent=t;
+  });
+  const hint=document.querySelector('.composer-hint');
+  if(hint){ hint.innerHTML = en ? 'Press <kbd>Enter</kbd> to send · <kbd>Shift</kbd> + <kbd>Enter</kbd> for a new line' : 'اضغط <kbd>Enter</kbd> للإرسال · <kbd>Shift</kbd> + <kbd>Enter</kbd> لسطر جديد'; }
   const si=$('#searchInput');
   if(si){ if(!si.dataset.arph) si.dataset.arph=si.placeholder||'بحث'; si.placeholder = en?'Search':si.dataset.arph; }
   const inp=$('#input');
