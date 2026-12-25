@@ -1189,8 +1189,20 @@ async function runTool(name, args, artifacts, userId, ctx) {
       return 'image created and shown to the user';
     }
     if (name === 'build_website') {
-      const html = String(args.html || '');
+      let html = String(args.html || '');
       const title = String(args.title || 'موقع').slice(0, 80);
+      // رقم تواصل مخترع: بيتحول لمكان ظاهر، ولينكات الاتصال والواتساب بتتشال
+      {
+        const _u = String((ctx && ctx.userText) || '').replace(/[\s-]/g, '');
+        const userPhone = /(\+?20|0)1[0125][0-9]{8}/.test(_u);
+        if (!userPhone) {
+          const hadPhone = /0\d{10}/.test(html);
+          html = html.replace(/0\d{10}/g, '[ضع رقم التواصل هنا]')
+                     .replace(/(href\s*=\s*["'])tel:[^"']*\1/gi, '$1#$1')
+                     .replace(/(href\s*=\s*["'])https?:\/\/wa\.me\/[^"']*\1/gi, '$1#$1');
+          if (hadPhone) await logServerError('api/agent sites', 'invented phone replaced with placeholder');
+        }
+      }
       const _q = SITES.isCompletePage(html) ? SITES.siteQualityProblems(html) : ['الصفحة نفسها مش كاملة'];
       // أرقام مخترعة: ممنوع رقم تليفون أو عنوان مش من كلام المستخدم (نفس قاعدة المسودات)
       {
