@@ -3279,7 +3279,7 @@ async function yvRunDue(){
         if(body) pushBackgroundMessage((x.kind==='reminder')?('⏰ '+body):('خلصت المهمة: '+String(x.text||'')+'\n\n'+body));
         toast('⏰ '+String(x.result||x.text||'').slice(0,140));
       });
-      try{ if(window.Notification&&Notification.permission==='granted'&&document.hidden){ new Notification('يوفيا — مهمة مجدولة',{body:String(j.results[0].result||'').slice(0,120),dir:'rtl'}); } }catch(e){}
+      try{ if(window.Notification&&Notification.permission==='granted'&&document.hidden&&notifEnabled('job')){ new Notification('يوفيا — مهمة مجدولة',{body:String(j.results[0].result||'').slice(0,120),dir:'rtl'}); } }catch(e){}
     }
   }catch(e){}
   finally{ yvDueBusy=false; }
@@ -3288,10 +3288,21 @@ setTimeout(yvRunDue,4000);
 setInterval(yvRunDue,60000);
 
 /* ---------- إشعار لما يوفيا تخلص الرد والتاب مش قدامه ---------- */
+function notifEnabled(kind){
+  try{
+    const st=state.settings||{};
+    if(!st.notifOn) return false;
+    if(kind==='reply' && st.notifReplies===false) return false;
+    if(kind==='job' && st.notifJobs===false) return false;
+    if(kind==='update' && st.notifUpdates===false) return false;
+    return true;
+  }catch(e){ return false; }
+}
 function askNotifyPermission(){
   // بنطلب الإذن وقت الإرسال، مش أول ما الصفحة تفتح
   try{
     if(!('Notification' in window)) return;
+    if(!notifEnabled('reply')) return;
     if(Notification.permission==='default'){ Notification.requestPermission().catch(function(){}); }
   }catch(e){}
 }
@@ -3302,6 +3313,7 @@ function firstLineOf(text){
 function notifyReply(text){
   try{
     if(!('Notification' in window)) return false;
+    if(!notifEnabled('reply')) return false;
     if(Notification.permission!=='granted') return false;
     // لو التاب قدامه ومتركّز عليه: مفيش إشعار
     if(!document.hidden && document.hasFocus()) return false;
@@ -4173,6 +4185,15 @@ async function createKey(){
   }catch(e){ toast(arErr(e,'مقدرتش أعمل المفتاح'),true); }
   finally{ if(btn){btn.disabled=false;btn.textContent='إنشاء مفتاح';} }
 }
+function cairoStamp(iso){
+  try{
+    if(!iso) return '';
+    const d=new Date(iso);
+    if(isNaN(d.getTime())) return String(iso).replace('T',' ').slice(0,16);
+    const f=new Intl.DateTimeFormat('ar-EG',{timeZone:'Africa/Cairo',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
+    return f.format(d)+' (القاهرة)';
+  }catch(e){ return String(iso||'').replace('T',' ').slice(0,16); }
+}
 async function loadPlanBox(){
   const box=$('#setPlanBox'); if(!box) return;
   box.innerHTML='<div class="line">بتحمّل…</div>';
@@ -4184,7 +4205,7 @@ async function loadPlanBox(){
     const rem=(q.remaining===null||q.remaining===undefined)?null:Number(q.remaining);
     const used=(q.used!==undefined&&q.used!==null)?Number(q.used):(lim!==null&&rem!==null?Math.max(0,lim-rem):null);
     const pct=(lim&&used!==null)?Math.min(100,Math.round(used/lim*100)):0;
-    const reset=String(q.reset_at||'').replace('T',' ').slice(0,16);
+    const reset=cairoStamp(q.reset_at);
     box.innerHTML='<div class="plan-name">باقة '+esc(plan)+'</div>'
       +'<div class="bar"><i style="width:'+pct+'%"></i></div>'
       +'<div class="line">'+(used!==null?('استخدمت <b>'+used+'</b>'+(lim!==null?(' من <b>'+lim+'</b>'):'')+' رسالة النهارده'):'الاستهلاك مش متاح دلوقتي')+'</div>'
@@ -4801,6 +4822,7 @@ function init(){
   const notifSw=document.querySelector('[data-switch="notifOn"]');
   if(notifSw) notifSw.addEventListener('click',function(){
     if(state.settings.notifOn && window.Notification && Notification.permission==='default'){ try{Notification.requestPermission();}catch(e){} }
+    if(!state.settings.notifOn && window.Notification && Notification.permission==='granted'){ try{ state.settings.notifOn=true; save(); syncSettingsUI(); }catch(e){} }
   });
   $$('.st-tab').forEach(tab=>{
     tab.addEventListener('click',()=>{
