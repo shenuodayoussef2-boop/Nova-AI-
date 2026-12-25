@@ -3601,6 +3601,10 @@ module.exports = async function handler(req, res) {
         if (stepTools.length && /Failed to parse tool call|tool_use_failed/i.test(emsg)) {
           await logServerError('api/agent retry', 'tool parse 400 → retry without tools');
           msg = await groq(messages, !last, [], maxTok, undefined, images);
+        } else if (stepTools.length && /tool_choice ignored|tool_choice is not supported|tool_choice/i.test(emsg)) {
+          // موديل مش بيدعم إجبار أداة معينة: بنسيب له الأدوات يختار هو بدل ما الطلب يفشل
+          await logServerError('api/agent retry', 'tool_choice unsupported → retry with free choice');
+          msg = await groq(messages, !last, stepTools, maxTok, undefined, images);
         } else throw e;
       }
       if (!msg) break;
