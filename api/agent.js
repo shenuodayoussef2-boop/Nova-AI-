@@ -1787,6 +1787,24 @@ function siteTidyHtml(html, brief, photos) {
     n++;
     return '<img src="' + src + '" alt="' + String(alt).replace(/"/g, '') + '" loading="lazy" onerror="this.style.display=\'none\'">';
   });
+  // صور الخلفية في CSS (الهيرو) بتتحول هي كمان لصورة حقيقية
+  h = h.replace(/url\((['"]?)(https?:\/\/[^)'"]+)\1\)/gi, function (all, q, u) {
+    if (!/picsum\.photos|loremflickr|source\.unsplash|placehold/i.test(u)) return all;
+    if (!pool.length) return all;
+    const src = pool[n % pool.length];
+    n++;
+    return 'url(' + src + ')';
+  });
+  // هوية يوفيا المينيمال افتراضيًا: لون واحد هادي — إلا لو المستخدم طلب لون
+  const askedColor = /(أحمر|احمر|أزرق|ازرق|أخضر|اخضر|ذهبي|وردي|برتقالي|بنفسجي|أصفر|اصفر|تركواز|لون\s)/.test(String(brief || ''));
+  if (!askedColor && /<\/style>/i.test(h)) {
+    h = h.replace(/<\/style>/i, 'header,nav{background:#ffffff!important;color:#111827!important;border-bottom:1px solid #e5e7eb!important}' +
+      'header a,nav a{color:#111827!important}' +
+      'h1,h2,h3{color:#111827!important}' +
+      'button,.btn,a.btn{background:#111827!important;color:#fff!important;border-color:#111827!important}' +
+      '.hero h1,.hero p{color:#ffffff!important}' +
+      '</style>');
+  }
   // خلفية ناعمة تحت أي صورة: مفيش أيقونة مكسورة لو التحميل فشل
   if (/<\/style>/i.test(h)) h = h.replace(/<\/style>/i, 'img{background:linear-gradient(135deg,#eef2f7,#dde5ee);object-fit:cover}</style>');
   // عناوين مكررة: بنسيب أول واحد ونشيل الباقي
