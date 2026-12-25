@@ -27,6 +27,10 @@
     },
     "api/plan.js": {
       "maxDuration": 60
+    },
+    "api/tts.py": {
+      "runtime": "@vercel/python@4.3.0",
+      "maxDuration": 60
     }
   },
   "crons": [
