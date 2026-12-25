@@ -3751,6 +3751,11 @@ module.exports = async function handler(req, res) {
       } else if (raw && _qS.length) {
         artifacts.length = 0;
         reply = 'الصفحة اللي جات ناقصة (' + _qS.join('، ') + ')، فمش هينفع ننشرها كده. قولي تاني وأنا أبنيها كاملة.';
+      } else if (!raw && /<!doctype html|<html[\s>]/i.test(String(reply || ''))) {
+        // صفحة اتقطعت في النص: مينفعش تتحول لكود خام في الشات
+        artifacts.length = 0;
+        reply = 'الصفحة اتقطعت وأنا ببنيها، فمش هينفع ننشرها ناقصة. قولي «كمّل» وأنا أبنيها من الأول.';
+        await logServerError('api/agent site publish', 'truncated html in reply');
       }
     }
     if (userId && toolCtx && toolCtx.jobsChanged) {
