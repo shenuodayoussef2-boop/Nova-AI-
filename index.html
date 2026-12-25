@@ -2539,7 +2539,28 @@ var I18N={
   draftNotSent:{ar:'لسه ما اتبعتتش — راجعها الأول',en:'Not sent yet — review it first'},
   approveText:{ar:'موافق على النص',en:'Approve the text'},
   showPassword:{ar:'إظهار كلمة السر',en:'Show password'},
-  copyPassword:{ar:'نسخ كلمة السر',en:'Copy password'}
+  copyPassword:{ar:'نسخ كلمة السر',en:'Copy password'},
+  voiceCall:{ar:'مكالمة صوتية',en:'Voice call'},
+  send:{ar:'إرسال',en:'Send'},
+  sendWhatSaid:{ar:'ابعت اللي قلته',en:'Send what you said'},
+  changeCallLang:{ar:'تغيير لغة المكالمة',en:'Change call language'},
+  speaker:{ar:'السماعة',en:'Speaker'},
+  endCall:{ar:'إنهاء المكالمة',en:'End call'},
+  muteMic:{ar:'كتم المايك',en:'Mute microphone'},
+  callHint:{ar:'اضغط على الكرة عشان تقاطعه وتتكلم',en:'Tap the orb to interrupt and speak'},
+  typeIfMicOff:{ar:'اكتب هنا لو المايك مش شغال…',en:'Type here if the mic is not working…'},
+  muted:{ar:'مكتوم',en:'Muted'},
+  listening:{ar:'بيسمعك',en:'Listening'},
+  thinking:{ar:'بيفكّر',en:'Thinking'},
+  speaking:{ar:'بيتكلم',en:'Speaking'},
+  idleWait:{ar:'مستني قرارك',en:'Waiting for you'},
+  micUnavailable:{ar:'المايك مش متاح هنا — اكتب في الخانة تحت',en:'The mic is not available here — type below'},
+  micDenied:{ar:'المايك مقفول أو مرفوض — اسمح له من المتصفح، أو اكتب تحت',en:'The mic is blocked or denied — allow it in the browser, or type below'},
+  micDenied2:{ar:'المايك مرفوض — اسمح للميكروفون من إعدادات المتصفح، أو اكتب تحت',en:'The mic was denied — allow it in the browser settings, or type below'},
+  micNotHeard:{ar:'مش سامع المايك — اكتب في الخانة تحت وأنا هرد بالصوت',en:'I cannot hear the mic — type below and I will answer by voice'},
+  micCantStart:{ar:'مش قادر أشغّل المايك — اكتب تحت',en:'I cannot start the mic — type below'},
+  cantSendHere:{ar:'مش قادر أبعت من هنا — اقفل المكالمة وابعت من الشات',en:'I cannot send from here — close the call and send from the chat'},
+  chatBusyClose:{ar:'الشات مشغول دلوقتي — اقفل المكالمة وابعت من الشات',en:'The chat is busy — close the call and send from the chat'}
 };
 function uiLangNow(){ return (state.settings&&state.settings.lang==='en')?'en':'ar'; }
 function t(key, lang){ var e=I18N[key]; if(!e) return key; return e[lang||uiLangNow()]||e.ar; }
@@ -2553,6 +2574,9 @@ function applyI18n(root){
   });
   Array.prototype.forEach.call(scope.querySelectorAll('[data-i18n-title]'),function(el){
     var k=el.getAttribute('data-i18n-title'); el.setAttribute('title',t(k,lang));
+  });
+  Array.prototype.forEach.call(scope.querySelectorAll('[data-i18n-ph]'),function(el){
+    var k=el.getAttribute('data-i18n-ph'); el.setAttribute('placeholder',t(k,lang));
   });
 }
 function renderChat(){
@@ -5396,10 +5420,12 @@ document.addEventListener("DOMContentLoaded",function(){
   var $=function(s){return document.querySelector(s);};
   var call=$('#yvCall'),orb=$('#yvOrb'),st=$('#yvStatus'),tx=$('#yvText');
   var active=false,state='idle',rec=null,pulse=null,watch=null,gotText=false,waitReply=false,sentAt=0,errs=0;
-  var LAB={listening:'بيسمعك',thinking:'بيفكّر',speaking:'بيتكلم',idle:'مستني قرارك'};
+  var LAB_AR={listening:'بيسمعك',thinking:'بيفكّر',speaking:'بيتكلم',idle:'مستني قرارك'};
+  var LAB_EN={listening:'Listening',thinking:'Thinking',speaking:'Speaking',idle:'Waiting for you'};
+  function LABS(){return uiLangNow()==='en'?LAB_EN:LAB_AR;}
   var LANGS={eg:{rec:'ar-EG',srv:'shakir',label:'مصري'},fusha:{rec:'ar-SA',srv:'hamed',label:'فصحى'},en:{rec:'en-US',srv:'aria',label:'English'}};
   var lang='eg';
-  function setState(s){state=s;call.className=active?('open '+s):'';st.textContent=LAB[s]||'';
+  function setState(s){state=s;call.className=active?('open '+s):'';st.textContent=(LABS()[s]||'');
     var sn=$('#yvSendNow'); if(sn) sn.style.display=(s==='listening')?'grid':'none';
     clearInterval(pulse);orb.style.transform='';
     if(s==='speaking'){pulse=setInterval(function(){orb.style.transform='scale('+(1+Math.random()*.22).toFixed(3)+')';},110);}
@@ -5440,17 +5466,17 @@ document.addEventListener("DOMContentLoaded",function(){
   function typeRow(on){var tr=$('#yvTypeRow');if(tr)tr.classList.toggle('show',!!on);}
   function listen(){
     if(!active)return;stopRec();if(synth)synth.cancel();
-    if(muted){setState('idle');st.textContent='مكتوم';return;}
-    if(!SR){typeRow(true);setState('idle');st.textContent='المايك مش متاح هنا — اكتب في الخانة تحت';return;}
+    if(muted){setState('idle');st.textContent=t('muted');return;}
+    if(!SR){typeRow(true);setState('idle');st.textContent=t('micUnavailable');return;}
     setState('listening');gotText=false;tx.textContent='';
     var r=new SR(),fin='';rec=r;r.lang=(LANGS[lang]||LANGS.eg).rec;r.interimResults=true;r.continuous=false;
-    r.onresult=function(e){var s='';for(var i=0;i<e.results.length;i++){s+=e.results[i][0].transcript;}fin=s;tx.textContent=s;errs=0;if(active)st.textContent='بيفهم كلامك';};
+    r.onresult=function(e){var s='';for(var i=0;i<e.results.length;i++){s+=e.results[i][0].transcript;}fin=s;tx.textContent=s;errs=0;if(active)st.textContent=(uiLangNow()==='en'?'Understanding you':'بيفهم كلامك');};
     r.onerror=function(e){
       var er=e&&e.error||'';
       if(er==='not-allowed'||er==='service-not-allowed'){
         micOK=false;muted=true;typeRow(true);
         var mb=$('#yvMute');if(mb)mb.classList.add('off');
-        setState('idle');st.textContent='المايك مرفوض — اسمح للميكروفون من إعدادات المتصفح، أو اكتب تحت';
+        setState('idle');st.textContent=t('micDenied2');
         return;
       }
       errs++;
@@ -5460,16 +5486,16 @@ document.addEventListener("DOMContentLoaded",function(){
       if(fin.trim()){send(fin.trim());return;}
       if(errs>3){
         typeRow(true);setState('idle');
-        st.textContent='مش سامع المايك — اكتب في الخانة تحت وأنا هرد بالصوت';
+        st.textContent=t('micNotHeard');
         return;
       }
       setTimeout(listen,errs>1?900:200);
     };
-    try{r.start();}catch(e){typeRow(true);setState('idle');st.textContent='مش قادر أشغّل المايك — اكتب تحت';}
+    try{r.start();}catch(e){typeRow(true);setState('idle');st.textContent=t('micCantStart');}
   }
   function send(t){
     var inp=$('#input'),sb=$('#sendBtn');
-    if(!inp||!sb){typeRow(true);st.textContent='مش قادر أبعت من هنا — اقفل المكالمة وابعت من الشات';return;}
+    if(!inp||!sb){typeRow(true);st.textContent=t('cantSendHere');return;}
     if(typeof isGenerating!=='undefined'&&isGenerating){setTimeout(function(){send(t);},400);return;}
     setState('thinking');waitReply=true;sentAt=Date.now();
     inp.value=t;inp.dispatchEvent(new Event('input',{bubbles:true}));
@@ -5479,7 +5505,7 @@ document.addEventListener("DOMContentLoaded",function(){
     var tries=0;
     (function fire(){
       if(!active)return;
-      if(sb.disabled){ if(++tries<=9){ setTimeout(fire,350); return; } waitReply=false; setState('idle'); st.textContent='الشات مشغول دلوقتي — اقفل المكالمة وابعت من الشات'; return; }
+      if(sb.disabled){ if(++tries<=9){ setTimeout(fire,350); return; } waitReply=false; setState('idle'); st.textContent=t('chatBusyClose'); return; }
       sb.click();
     })();
     clearTimeout(watch);watch=setTimeout(function(){if(active&&state==='thinking'){waitReply=false;listen();}},60000);
@@ -5539,7 +5565,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if(!micOK){
       muted=true;var mb=$('#yvMute');if(mb)mb.classList.add('off');
       typeRow(true);
-      setState('idle');st.textContent='المايك مقفول أو مرفوض — اسمح له من المتصفح، أو اكتب تحت';
+      setState('idle');st.textContent=t('micDenied');
       return;
     }
     listen();
@@ -5572,7 +5598,7 @@ document.addEventListener("DOMContentLoaded",function(){
   var muteBtn=$('#yvMute');
   if(muteBtn) muteBtn.addEventListener('click',function(){
     muted=!muted;muteBtn.classList.toggle('off',muted);
-    if(muted){stopRec();setState('idle');st.textContent='مكتوم';typeRow(true);}
+    if(muted){stopRec();setState('idle');st.textContent=t('muted');typeRow(true);}
     else{typeRow(false);listen();}
   });
   var spkBtn=$('#yvSpk');
@@ -6431,21 +6457,21 @@ document.addEventListener("DOMContentLoaded",function(){
 <div id="yvCall" aria-hidden="true">
   <div class="yvTop">
     <div id="yvTitle">يوفيا</div>
-    <div id="yvSub">مكالمة صوتية</div>
+    <div id="yvSub" data-i18n="voiceCall">مكالمة صوتية</div>
   </div>
   <div id="yvStage"><div id="yvOrb"></div></div>
   <div id="yvBottom">
     <div id="yvStatus"></div>
     <div id="yvText"></div>
-    <div id="yvTypeRow"><input id="yvTypeInput" type="text" placeholder="اكتب هنا لو المايك مش شغال…" autocomplete="off" /><button id="yvTypeSend" type="button">إرسال</button></div>
+    <div id="yvTypeRow"><input id="yvTypeInput" type="text" placeholder="اكتب هنا لو المايك مش شغال…" data-i18n-ph="typeIfMicOff" autocomplete="off" /><button id="yvTypeSend" type="button" data-i18n="send">إرسال</button></div>
     <div id="yvBtns">
-      <button id="yvMute" class="yvBtn" type="button" title="كتم المايك">🎤</button>
-      <button id="yvSendNow" class="yvBtn" type="button" title="ابعت اللي قلته">➤</button>
-      <button id="yvVoice" class="yvBtn small" type="button" title="تغيير لغة المكالمة">مصري</button>
-      <button id="yvSpk" class="yvBtn" type="button" title="السماعة">🔊</button>
-      <button id="yvEnd" class="yvEnd" type="button" title="إنهاء المكالمة">✕</button>
+      <button id="yvMute" class="yvBtn" type="button" data-i18n-title="muteMic" title="كتم المايك">🎤</button>
+      <button id="yvSendNow" class="yvBtn" type="button" data-i18n-title="sendWhatSaid" title="ابعت اللي قلته">➤</button>
+      <button id="yvVoice" class="yvBtn small" type="button" data-i18n-title="changeCallLang" title="تغيير لغة المكالمة">مصري</button>
+      <button id="yvSpk" class="yvBtn" type="button" data-i18n-title="speaker" title="السماعة">🔊</button>
+      <button id="yvEnd" class="yvEnd" type="button" data-i18n-title="endCall" title="إنهاء المكالمة">✕</button>
     </div>
-    <div id="yvHint">اضغط على الكرة عشان تقاطعه وتتكلم</div>
+    <div id="yvHint" data-i18n="callHint">اضغط على الكرة عشان تقاطعه وتتكلم</div>
   </div>
 </div>
 </body>
