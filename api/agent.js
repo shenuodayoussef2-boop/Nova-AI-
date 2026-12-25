@@ -14,9 +14,9 @@ const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 // سلسلة موديلات احتياطية: لو واحد وصل لحده (429) بنجرب اللي بعده. كل موديل له حصته المنفصلة على Groq المجاني.
 // الموديلات دي متأكدين منها بنداء حقيقي (probe): التلاتة بيرجعوا 200 على حساب Groq ده.
 // سلسلة أطول = حد أوسع للتوكنز في الدقيقة قبل ما نروح للمزوّد الاحتياطي.
-// ملاحظة (٢٣ ديسمبر): llama-3.1-8b-instant مش متاح على حساب Groq بتاع يوفيا (404)،
-// فشيلناه من السلسلة — وجوده في الآخر كان بيحوّل فشل الموديلات كلها لخطأ 500.
-const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']));
+// ٢٥ ديسمبر: أي موديل بيرجع 404 على حساب Groq (سلَج اتشال) بيتشال من السلسلة نهائي —
+// وجوده كان بيضيّع خطوة في كل طلب ويحوّل فشل الموديلات كلها لخطأ 500.
+const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']));
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
 // ---- نافذة المسابقة (قرار يوسف، ٢٣ ديسمبر ٦:٣٠ م) ----
@@ -1504,8 +1504,7 @@ const MODEL_CTX = {
   'openai/gpt-oss-120b': 131072,
   'openai/gpt-oss-20b': 131072,
   'qwen/qwen3.8-27b': 32768,
-  'llama-3.3-70b-instruct': 32768,
-  'llama-3.1-8b-instant': 131072
+  'llama-3.3-70b-instruct': 32768
 };
 function ctxForModel(model) {
   const k = String(model || '');
@@ -1520,8 +1519,7 @@ const MODEL_INPUT_BUDGET = {
   'openai/gpt-oss-120b': 3500,
   'openai/gpt-oss-20b': 3500,
   'qwen/qwen3.8-27b': 3000,
-  'llama-3.3-70b-instruct': 3000,
-  'llama-3.1-8b-instant': 3000
+  'llama-3.3-70b-instruct': 3000
 };
 function inputBudgetFor(model) {
   const k = String(model || '');
@@ -1666,8 +1664,7 @@ const MODEL_TPM = {
   'openai/gpt-oss-120b': 8000,
   'openai/gpt-oss-20b': 8000,
   'qwen/qwen3.8-27b': 6000,
-  'llama-3.3-70b-instruct': 6000,
-  'llama-3.1-8b-instant': 6000
+  'llama-3.3-70b-instruct': 6000
 };
 function tpmFor(model) {
   const env = Number(process.env.GROQ_TPM || 0);
@@ -2552,7 +2549,7 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
   if (action === 'health') {
     // probe=1: بنبعت طلب صغير جدًا لكل موديل مرشح ونرجّع حالته (تشخيص بس، بيتنادى بإيدينا)
     if (body && body.probe) {
-      const candidates = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile', 'llama-3.1-8b-instant']));
+      const candidates = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']));
       const results = [];
       for (const m of candidates) {
         try {

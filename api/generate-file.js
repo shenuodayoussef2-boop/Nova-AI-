@@ -10,7 +10,7 @@ const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
 const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 // سلسلة موديلات احتياطية: لو واحد وصل لحده (429) بنجرب اللي بعده. كل موديل له حصته المنفصلة على Groq المجاني.
-const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b']));
+const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']));
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 const MAX_STEPS = 4;
 
@@ -101,7 +101,7 @@ async function memExtract(userId, history, existing) {
     const known = existing.length ? existing.map(f => f.key + ': ' + f.value).join('\n') : '(لا شيء)';
     const sys = 'استخرج من آخر رسالة للمستخدم أي معلومات دائمة عنه شخصيًا (الاسم، الشغل، الدراسة، المدينة، السن، الاهتمامات، التفضيلات، المشاريع، العائلة). تجاهل الأسئلة والطلبات والأخبار والكلام المؤقت. المعلومات المحفوظة حاليًا:\n' + known + '\nلو معلومة جديدة تغيّر معلومة محفوظة استخدم نفس المفتاح. المفاتيح إنجليزية قصيرة مثل name, job, city, age, interests, projects, likes. القيم قصيرة وبنفس لغة المستخدم. ردّ JSON فقط بهذا الشكل: {"facts":[{"key":"name","value":"..."}]} ولو مفيش شيء: {"facts":[]}';
     let r = null, j = {};
-    for (const mm of [process.env.GROQ_MEMORY_MODEL || 'llama-3.1-8b-instant', 'openai/gpt-oss-20b']) {
+    for (const mm of [process.env.GROQ_MEMORY_MODEL || 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']) {
       const isOss = /gpt-oss/.test(mm);
       r = await fetch(GROQ_URL, {
         method: 'POST',

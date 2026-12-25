@@ -8,7 +8,7 @@ const TG_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
 const GROQ_KEY = process.env.GROQ_API_KEY;
 const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 // سلسلة موديلات للمفتاح العام: لو موديل وقع أو وصل لحده بنجرب اللي بعده (زي /api/agent بالظبط)
-const V1_MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'openai/gpt-oss-20b'].filter(Boolean)));
+const V1_MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'].filter(Boolean)));
 const crypto = require('crypto');
 
 async function getUser(req) {
