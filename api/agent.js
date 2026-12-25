@@ -1068,7 +1068,19 @@ async function runDueJobs(userId, limit) {
       } else {
         // المهمة بتشتغل بنفس أدوات الشات: بحث حي على الويب، والنتيجة من المصادر مش من دماغ الموديل
         let web = '';
-        try { web = await searchContext([{ role: 'user', content: job.text }]); } catch (e) { web = ''; }
+        try {
+          // المهمة بحث بطبيعتها: بنبحث على طول من غير فلتر skipSearch بتاع الشات
+          const res = await webSearch(String(job.text || '').slice(0, 220));
+          if (res && typeof res === 'object') {
+            const lines = [];
+            if (res.answer) lines.push('ملخص: ' + String(res.answer).slice(0, 400));
+            (res.results || []).slice(0, 6).forEach(function (x, n) {
+              let host = ''; try { host = new URL(x.url).hostname.replace(/^www\./, ''); } catch (e2) {}
+              lines.push((n + 1) + '. ' + (x.title || '') + (host ? ' (' + host + ')' : '') + (x.date ? ' [' + String(x.date).slice(0, 16) + ']' : '') + ': ' + (x.snippet || ''));
+            });
+            if (lines.length) web = '\n\nنتائج بحث حي من الويب (' + cairoToday() + '):\n' + lines.join('\n');
+          }
+        } catch (e) { web = ''; }
         const r = await groq([
           { role: 'system', content: 'أنت Yovia. نفّذ الطلب ده واكتب النتيجة جاهزة للمستخدم بالعربي المصري في أقل من ١٥٠ كلمة. تحت في نتائج بحث حي من الويب: استخدمها كأساس، ولو فيها سعر أو رقم اذكره مع اسم المتجر، ولو مفيش سعر حقيقي في النتائج قول بصراحة إنك مش لاقي سعر مؤكد دلوقتي. ممنوع تخترع أرقام أو أسعار أو أسماء أو مواصفات، وممنوع تقول إنك جبت حاجة مش في النتائج.' },
           { role: 'user', content: job.text + (web ? web : '\n\n(مفيش نتائج بحث متاحة دلوقتي)') }
@@ -3697,7 +3709,12 @@ module.exports = async function handler(req, res) {
     if (userId && !quotedText && !(toolCtx && toolCtx.jobsChanged) && wantsBackgroundWork(intentText)) {
       try {
         const _jobs = await SITES.listJobs(userId);
-        if (_jobs.length < 30) {
+        // نفس الطلب متكرر: مفيش مهمة تانية، والرد بيقول إنها شغالة بالفعل
+        const _same = _jobs.find(function (j) { return String(j.text || '').trim() === String(intentText).trim().slice(0, 600) && j.status !== 'done'; });
+        if (_same) {
+          reply = 'المهمة دي شغالة عندي بالفعل — هتلاقي نتيجتها هنا في الشات.';
+          toolCtx.jobsChanged = true;
+        } else if (_jobs.length < 30) {
           const nowIso = new Date().toISOString();
           const job = { id: SITES.jobId(), kind: 'task', text: String(intentText).slice(0, 600), cadence: { type: 'once', at: nowIso }, next_run: nowIso, status: 'active', created: nowIso, seen: true };
           if (await SITES.saveJob(userId, job)) {
