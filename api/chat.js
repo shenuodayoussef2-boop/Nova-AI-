@@ -823,6 +823,22 @@ module.exports = async function handler(req, res) {
         await logProviderFail(p.name + ' ' + r.status + ' ' + (hasVision ? 'vision' : 'text') + ' ' + t.slice(0, 160));
         // 429 = الموديل مشغول أو الحد اليومي. 404/402/403 = الموديل ده مش متاح
         // على الحساب (سلَج فري اتشال) أو مفيش رصيد: بنعدّي المزوّد بدل ما نعتبره فشل نهائي.
+        if (r.status === 429 && p.name === 'groq') {
+          // 25 ديسمبر: حد الطلبات على الموديل ده بس. كل موديل في Groq له سلَج لوحده،
+          // فبنجرب موديل تاني على نفس المفتاح قبل ما نقول للمستخدم "مشغول".
+          const alts = String(process.env.GROQ_CHAT_FALLBACKS || 'llama-3.3-70b-versatile,openai/gpt-oss-20b,qwen/qwen3.8-27b')
+            .split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+          for (const alt of alts) {
+            if (alt === payload.model) continue;
+            try {
+              const ra = await fetch(p.url, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + p.key }, body: JSON.stringify({ ...payload, model: alt }) });
+              if (ra.ok && ra.body) { groqResponse = ra; payload.model = alt; break; }
+              const ta = await ra.text().catch(function () { return ''; });
+              await logProviderFail('alt ' + alt + ' ' + ra.status + ' ' + ta.slice(0, 120));
+            } catch (e) {}
+          }
+          if (groqResponse) break;
+        }
         if (r.status === 429) {
           sawBusy = true;
           await logProviderFail('429 ' + p.name + ' ' + (hasVision ? 'vision' : 'text') + ' ' + t.slice(0, 160));
