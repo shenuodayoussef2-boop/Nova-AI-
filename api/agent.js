@@ -1722,6 +1722,42 @@ function groqRelease() {
   if (next) next();
   else _groqActive = Math.max(0, _groqActive - 1);
 }
+
+// ===== بناء الموقع على مرحلتين: خطة + جزء أول + جزء تاني =====
+// السبب: صفحة كاملة في نداء واحد بتعدي حد الـ60 ثانية وحد الموديل، وبتطلع ناقصة.
+function siteStripFences(t) {
+  let x = String(t || '').trim();
+  x = x.replace(/^```(?:html)?\s*/i, '').replace(/```\s*$/i, '');
+  return x.trim();
+}
+async function buildSiteTwoPhase(intentText) {
+  const brief = String(intentText || '').replace(/\s+/g, ' ').slice(0, 700);
+  const planMsg = await groq([
+    { role: 'system', content: 'انت مخطط مواقع. رجّع JSON فقط بالشكل: {"title":"","brand":"","tagline":"","colors":{"bg":"","fg":"","accent":""},"sections":[{"heading":"","lines":[""]}]} — من ٤ لـ٦ أقسام، محتوى حقيقي عن النشاط المطلوب، ممنوع أي ذكر ليوفيا أو لأي حساب، وممنوع أي كلام خارج JSON.' },
+    { role: 'user', content: brief }
+  ], false, null, 800);
+  let plan = agJson(planMsg && planMsg.content) || {};
+  const planTxt = JSON.stringify(plan).slice(0, 2000);
+  const rules = 'قواعد إلزامية: ملف HTML واحد كامل، dir="rtl" و lang="ar"، متجاوب مع الموبايل، كل الـCSS جوه <style> وكل الـJS جوه <script>، وكل زرار وكل لينك لازم يعمل حاجة فعلية (تمرير ناعم للأقسام، قائمة موبايل تفتح وتقفل، فورم بيعرض رسالة تأكيد)، صورة لكل قسم/منتج من https://loremflickr.com/600/400/KEYWORD?lock=N مع onerror، تصميم حديث ونظيف بألوان الخطة، وممنوع أي كلام عن يوفيا أو عن حساب المستخدم.';
+  const p1 = await groq([
+    { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
+    { role: 'user', content: 'اكتب الجزء الأول من الصفحة: <!DOCTYPE html> + <head> + <style> + الهيدر/الناڤ + الهيرو + أول قسمين. الخطة: ' + planTxt + '\n' + rules + '\nاقفل الجزء بسطر <!--YV:MORE--> بالظبط، ومتكتبش أي قسم بعده.' }
+  ], false, null, 2400);
+  const part1 = siteStripFences(p1 && p1.content);
+  if (!part1 || !/<\/style>/i.test(part1)) return '';
+  const p2 = await groq([
+    { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
+    { role: 'user', content: 'دي بداية صفحة HTML:\n' + part1.slice(-5000) + '\n\nكمّل باقي الصفحة: باقي الأقسام + الفوتر + <script> بالتفاعل، واقفل بـ</body></html>. الخطة: ' + planTxt + '\n' + rules + '\nمتكررش اللي اتكتب فوق ومتكتبش <!DOCTYPE html> تاني.' }
+  ], false, null, 2400);
+  let part2 = siteStripFences(p2 && p2.content);
+  part2 = part2.replace(/^<!DOCTYPE[^>]*>/i, '').replace(/^<html[^>]*>/i, '').replace(/<head[\s\S]*?<\/head>/i, '');
+  let html = part1.replace(/<!--YV:MORE-->/g, '').trim();
+  if (!/<\/body>/i.test(html)) html = html + '\n' + part2.trim();
+  html = html.replace(/<\/body>[\s\S]*$/i, '</body>\n</html>');
+  if (!/<\/html>/i.test(html)) html += '\n</html>';
+  return html;
+}
+
 async function groqSlot(deadline) {
   if (_groqActive < MAX_CONCURRENT_GROQ) { _groqActive++; return true; }
   return await new Promise((resolve) => {
@@ -3734,6 +3770,20 @@ module.exports = async function handler(req, res) {
     // لأن تمرير صفحة كاملة جوه tool call بيرجّع JSON ناقص عند الموديل.
     if (userId && /(موقع|صفحة|لاندنج|site|page)/i.test(intentText) && /(اعمل|اعملي|اعمللى|اعمليلى|صمم|ابني|انشئ|أنشئ|عايز|عاوز|محتاج|ممكن)/i.test(intentText) && !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير)/i.test(intentText)) {
       messages[0].content += '\n\n- طلب موقع: اكتب الصفحة كاملة كملف HTML واحد جوه بلوك ```html في ردك (مش بأداة build_website). ممنوع أي كلام قبل البلوك أو بعده غير سطر واحد قصير في الآخر.';
+    }
+    // طلب موقع: بنبنيه على مرحلتين قبل أي أداة، عشان يخلص في الوقت ويطلع كامل
+    const _siteAsk = !!userId && !fileIntent && !infoIntent && wantsBuild(intentText) &&
+      /(موقع|صفحة|لاندنج|site|page|تطبيق|لعبة)/i.test(intentText) &&
+      /(اعمل|اعملي|اعمللى|اعمليلى|صمم|ابني|انشئ|أنشئ|عايز|عاوز|محتاج|ممكن)/i.test(intentText) &&
+      !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير|خلي|خلّي|زود|شيل|امسح|احذف)/i.test(intentText);
+    if (_siteAsk && !reply) {
+      try {
+        const _html = await buildSiteTwoPhase(intentText);
+        if (_html) reply = _html;
+        else await logServerError('site two-phase', 'empty result');
+      } catch (e) {
+        await logServerError('site two-phase', String((e && e.message) || e).slice(0, 200));
+      }
     }
     let modelError = null;
     try {
