@@ -826,7 +826,7 @@ module.exports = async function handler(req, res) {
         if (r.status === 429 && p.name === 'groq') {
           // 25 ديسمبر: حد الطلبات على الموديل ده بس. كل موديل في Groq له سلَج لوحده،
           // فبنجرب موديل تاني على نفس المفتاح قبل ما نقول للمستخدم "مشغول".
-          const alts = String(process.env.GROQ_CHAT_FALLBACKS || 'llama-3.3-70b-versatile,openai/gpt-oss-20b,qwen/qwen3.8-27b')
+          const alts = String(process.env.GROQ_CHAT_FALLBACKS || 'openai/gpt-oss-20b,qwen/qwen3.8-27b')
             .split(',').map(function (x) { return x.trim(); }).filter(Boolean);
           for (const alt of alts) {
             if (alt === payload.model) continue;
