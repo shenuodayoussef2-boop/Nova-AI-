@@ -2175,7 +2175,10 @@ async function connProbe(provider, f) {
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'Yovia', version: '1.0' } } }) });
     if (!res.ok) throw connErr(res);
     const info = (res.json && res.json.result && res.json.result.serverInfo) || null;
-    if (!info && !(res.json && res.json.result)) { const e = new Error('السيرفر مردش بتهيئة MCP صحيحة'); e.code = 'MCP_BAD'; throw e; }
+    if (!info && !(res.json && res.json.result)) {
+      const e = new Error('السيرفر مردش بتهيئة MCP صحيحة: ' + String(res.text || '').replace(/\s+/g, ' ').slice(0, 120));
+      e.code = 'MCP_BAD'; throw e;
+    }
     return { detail: (info && info.name ? info.name : 'MCP') + (info && info.version ? ' · ' + info.version : ''), server: u.hostname, user: null };
   }
   throw new Error('موصّل غير معروف');
