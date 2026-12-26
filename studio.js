@@ -33,7 +33,20 @@
   function note(cls, html) { out.innerHTML = '<div class="ap-note ' + cls + '">' + html + '</div>'; }
 
   async function token() {
-    try { if (window.getYoviaAccessToken) { var t = await window.getYoviaAccessToken(); if (t) return t; } } catch (e) {}
+    try { if (typeof window.getYoviaAccessToken === 'function') { var t = await window.getYoviaAccessToken(); if (t) return t; } } catch (e) {}
+    try {
+      var keys = [], i;
+      for (i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+      for (i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (!k || k.indexOf('sb-') !== 0 || k.indexOf('-auth-token') === -1) continue;
+        var raw = null; try { raw = localStorage.getItem(k) || sessionStorage.getItem(k); } catch (e) {}
+        if (!raw) continue;
+        var o = JSON.parse(raw), ss = o && (o.currentSession || o.session || o);
+        var t2 = ss && (ss.access_token || (ss.session && ss.session.access_token));
+        if (t2) return t2;
+      }
+    } catch (e) {}
     return null;
   }
 
