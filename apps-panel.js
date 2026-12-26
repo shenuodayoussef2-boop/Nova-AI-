@@ -118,6 +118,7 @@
       state.apps = d.apps || [];
       state.loaded = true;
       render();
+      try { renderSrcs(); } catch (e) {}
       return d;
     } catch (e) { if (!silent) toast('مقدرتش أحمّل التطبيقات'); }
   }
@@ -207,6 +208,110 @@
     if (state.poll) { clearInterval(state.poll); state.poll = null; }
   }
 
+
+  /* ---------- عقل البيانات ---------- */
+  var brain = { files: [], db: {}, busy: false };
+  var $srcs = document.getElementById('apSrcs'), $opps = document.getElementById('apOpps'), $msg = document.getElementById('apBrainMsg');
+
+  function brainSourcesCount() { return brain.files.length + Object.keys(brain.db).filter(function (k) { return brain.db[k]; }).length; }
+
+  function renderSrcs() {
+    if (!$srcs) return;
+    var dbApps = state.apps.filter(function (a) { return a.kind === 'db' && a.state === 'connected'; });
+    var html = '';
+    dbApps.forEach(function (a) {
+      html += '<button class="ap-src' + (brain.db[a.id] ? ' on' : '') + '" data-ap-db="' + a.id + '" type="button">' +
+        (brain.db[a.id] ? '✓ ' : '+ ') + esc(a.name) + '</button>';
+    });
+    brain.files.forEach(function (f, i) {
+      html += '<span class="ap-src on">' + esc(f.name) + ' <b class="x" data-ap-rmfile="' + i + '">×</b></span>';
+    });
+    if (!dbApps.length && !brain.files.length) html = '<span class="ap-hint">لسه مفيش مصادر. اربط قاعدة بيانات من تحت، أو ضيف ملفين من جهازك.</span>';
+    $srcs.innerHTML = html;
+    var run = document.getElementById('apRun');
+    if (run) {
+      var n = brainSourcesCount();
+      run.disabled = n < 2 || brain.busy;
+      run.textContent = n < 2 ? 'طلّع فرص (محتاج مصدرين)' : 'طلّع فرص من ' + n + ' مصادر';
+    }
+  }
+
+  function profileTable(name, rows) {
+    var head = (rows[0] || []).map(function (h, i) { return String(h == null || h === '' ? 'عمود' + (i + 1) : h).slice(0, 40); });
+    var body = rows.slice(1, 20001);
+    var tb = { name: String(name).slice(0, 40), rows: body.length, cols: [], num: {}, top: {} };
+    var cols = Math.min(head.length, 40);
+    for (var c = 0; c < cols; c++) {
+      var vals = [], nums = 0, dates = 0, nonEmpty = 0;
+      for (var r = 0; r < body.length; r++) {
+        var v = body[r][c];
+        if (v === null || v === undefined || v === '') continue;
+        nonEmpty++;
+        var x = typeof v === 'number' ? v : Number(String(v).replace(/[,\s%]/g, ''));
+        if (isFinite(x) && String(v).trim() !== '') { nums++; vals.push(x); }
+        else if (/^\d{4}-\d{2}-\d{2}/.test(String(v)) || /^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(String(v))) dates++;
+      }
+      var type = 'text';
+      if (nonEmpty && nums / nonEmpty > 0.8) type = 'number';
+      else if (nonEmpty && dates / nonEmpty > 0.8) type = 'date';
+      tb.cols.push({ n: head[c], t: type });
+      if (type === 'number' && vals.length) {
+        var sum = 0, mn = Infinity, mx = -Infinity;
+        for (var i = 0; i < vals.length; i++) { sum += vals[i]; if (vals[i] < mn) mn = vals[i]; if (vals[i] > mx) mx = vals[i]; }
+        tb.num[head[c]] = { sum: Math.round(sum * 100) / 100, avg: Math.round((sum / vals.length) * 100) / 100, min: mn, max: mx };
+      } else if (type === 'text') {
+        var counts = {}, order = [];
+        for (var j = 0; j < body.length && j < 5000; j++) {
+          var t = body[j][c];
+          if (t === null || t === undefined || t === '') continue;
+          t = String(t).slice(0, 40);
+          if (!counts[t]) { counts[t] = 0; order.push(t); }
+          counts[t]++;
+        }
+        order.sort(function (a, b) { return counts[b] - counts[a]; });
+        tb.top[head[c]] = order.slice(0, 5).map(function (v) { return { v: v, c: counts[v] }; });
+      }
+    }
+    return tb;
+  }
+
+  async function addFile(file) {
+    if (!file) return;
+    if (!window.XLSX) { toast('قارئ الملفات لسه بيحمّل، جرب تاني'); return; }
+    try {
+      var buf = await new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsArrayBuffer(file); });
+      var wb = window.XLSX.read(new Uint8Array(buf), { type: 'array' });
+      var sheet = wb.SheetNames[0];
+      var rows = window.XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, blankrows: false });
+      if (!rows || rows.length < 3) { toast('الملف فاضي أو مفيهوش صفوف كفاية'); return; }
+      var tb = profileTable(sheet || file.name, rows);
+      brain.files.push({ name: file.name, tables: [tb] });
+      if (brain.files.length > 3) brain.files = brain.files.slice(-3);
+      renderSrcs();
+      toast('تمت قراءة ' + file.name + ' (' + tb.rows + ' صف)');
+    } catch (e) { toast('مقدرتش أقرا الملف: ' + String((e && e.message) || e).slice(0, 60)); }
+  }
+
+  async function runBrain() {
+    if (brainSourcesCount() < 2 || brain.busy) return;
+    brain.busy = true; renderSrcs();
+    var providers = Object.keys(brain.db).filter(function (k) { return brain.db[k]; });
+    $opps.innerHTML = '';
+    $msg.innerHTML = '<div class="ap-note info"><span class="spin"></span> بقرا الأرقام وبطلّع فرص… ممكن ياخد نص دقيقة.</div>';
+    var d = await api('apps_brain', { files: brain.files, providers: providers });
+    brain.busy = false; renderSrcs();
+    if (!d.ok) { $msg.innerHTML = '<div class="ap-note err">' + esc(d.error || 'مقدرتش أطلّع فرص') + '</div>'; return; }
+    $msg.innerHTML = '<div class="ap-note ok">تم ✓ اشتغلت على ' + (d.sources || []).length + ' مصادر' + (d.db_errors && d.db_errors.length ? ' — ملاحظات: ' + esc(d.db_errors.join(' · ')) : '') + '</div>';
+    $opps.innerHTML = (d.opportunities || []).map(function (o, i) {
+      var cls = /عالية/.test(o.confidence) ? 'hi' : (/منخفضة/.test(o.confidence) ? 'lo' : 'mid');
+      return '<div class="ap-opp"><div class="ap-opp-top"><span class="ap-opp-n">' + (i + 1) + '</span><div class="ap-opp-t">' + esc(o.title) + '</div>' +
+        '<span class="ap-conf ' + cls + '">' + esc(o.confidence || '') + '</span></div>' +
+        (o.number ? '<div class="ap-opp-num">' + esc(o.number) + '</div>' : '') +
+        '<div class="ap-opp-why">' + esc(o.why) + '</div>' +
+        (o.action ? '<div class="ap-opp-act">الخطوة: ' + esc(o.action) + '</div>' : '') + '</div>';
+    }).join('');
+  }
+
   /* ---------- الفتح والقفل ---------- */
   var savedTitle = null;
   function openView() {
@@ -268,6 +373,16 @@
     }
   });
   if (q) q.addEventListener('input', render);
+  var addBtn = document.getElementById('apAddFile'), fileInput = document.getElementById('apFile'), runBtn = document.getElementById('apRun');
+  if (addBtn && fileInput) addBtn.addEventListener('click', function () { fileInput.click(); });
+  if (fileInput) fileInput.addEventListener('change', async function () { var fl = Array.prototype.slice.call(fileInput.files || []); fileInput.value = ''; for (var i = 0; i < fl.length; i++) await addFile(fl[i]); });
+  if (runBtn) runBtn.addEventListener('click', runBrain);
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-ap-db],[data-ap-rmfile]') : null;
+    if (!t) return;
+    if (t.dataset.apDb) { brain.db[t.dataset.apDb] = !brain.db[t.dataset.apDb]; renderSrcs(); return; }
+    if (t.dataset.apRmfile !== undefined) { brain.files.splice(Number(t.dataset.apRmfile), 1); renderSrcs(); }
+  });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (!modal.hidden) closeModal(); } });
   window.addEventListener('resize', closeMenu);
 

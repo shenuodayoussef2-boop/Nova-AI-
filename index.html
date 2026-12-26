@@ -740,6 +740,27 @@ body.apps-open .chat-scroll,body.apps-open .composer-wrap,body.apps-open .studen
 .ap-toast.out{opacity:0;transform:translateY(8px)}
 .spin{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;display:inline-block;animation:apsp .7s linear infinite;vertical-align:-2px}
 @keyframes apsp{to{transform:rotate(360deg)}}
+
+.ap-brain{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:14px;margin-top:16px}
+.ap-brain-head h3{font-size:15px;font-weight:700}
+.ap-brain-head p{font-size:12.5px;color:var(--text-dim);margin-top:3px;line-height:1.7}
+.ap-srcs{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ap-src{border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text-dim);border-radius:999px;padding:7px 12px;font-size:12.5px;cursor:pointer}
+.ap-src.on{background:rgba(224,178,90,.14);border-color:rgba(224,178,90,.45);color:var(--text)}
+.ap-src .x{margin-inline-start:6px;opacity:.7;font-weight:700}
+.ap-hint{font-size:12px;color:var(--text-mute)}
+.ap-brain-actions{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.ap-opp{background:var(--surface-2);border:1px solid var(--border);border-radius:14px;padding:13px;margin-top:10px}
+.ap-opp-top{display:flex;align-items:center;gap:8px}
+.ap-opp-n{width:22px;height:22px;border-radius:50%;background:rgba(224,178,90,.18);color:#c9a14a;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;flex:0 0 auto}
+.ap-opp-t{font-size:14px;font-weight:600;flex:1;min-width:0}
+.ap-conf{font-size:11px;padding:3px 8px;border-radius:999px;font-weight:600}
+.ap-conf.hi{background:rgba(62,207,142,.14);color:#3ecf8e}
+.ap-conf.mid{background:rgba(224,178,90,.16);color:#c9a14a}
+.ap-conf.lo{background:rgba(232,115,106,.14);color:#e8736a}
+.ap-opp-num{font-size:20px;font-weight:700;color:#c9a14a;margin-top:8px;direction:ltr;text-align:start}
+.ap-opp-why{font-size:12.5px;color:var(--text-dim);margin-top:6px;line-height:1.75}
+.ap-opp-act{font-size:12.5px;color:var(--text);margin-top:6px;line-height:1.7}
 </style>
 <style id="skin-v2">
 /* ================= تصميم ١: أبيض مينيمال (الافتراضي) + دارك بنفس المنطق ================= */
@@ -1267,6 +1288,20 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
         <div class="ap-head">
           <h2>التطبيقات</h2>
           <p>اربط يوفيا بأدواتك، وخليها تشتغل عليها بدالك.</p>
+        </div>
+        <div class="ap-brain" id="apBrain">
+          <div class="ap-brain-head">
+            <h3>عقل البيانات</h3>
+            <p>اربط مصدرين على الأقل — قاعدة بيانات مربوطة، أو ملفات من جهازك — ويوفيا تطلّع فرص من أرقامك انت.</p>
+          </div>
+          <div class="ap-srcs" id="apSrcs"></div>
+          <div class="ap-brain-actions">
+            <button class="ap-btn" id="apAddFile" type="button">أضف ملف (CSV / Excel)</button>
+            <input type="file" id="apFile" accept=".csv,.xlsx,.xls" multiple hidden>
+            <button class="ap-btn gold" id="apRun" type="button" disabled>طلّع فرص</button>
+          </div>
+          <div id="apBrainMsg"></div>
+          <div id="apOpps"></div>
         </div>
         <div class="ap-search">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
