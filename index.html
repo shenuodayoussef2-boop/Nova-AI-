@@ -7197,15 +7197,20 @@ document.addEventListener("DOMContentLoaded",function(){
   window.addEventListener('error', function () { setTimeout(hide, 120); }, true);
   window.addEventListener('unhandledrejection', function () { setTimeout(hide, 400); });
 
-  /* أيقونة iOS: نضمن إنها اللوجو المحلي مش صورة خارجية */
-  try {
-    var icons = document.querySelectorAll('link[rel="apple-touch-icon"]');
-    for (var i = 0; i < icons.length; i++) {
-      if (icons[i].getAttribute('href') !== '/icons/apple-touch-icon-180.png') {
-        icons[i].setAttribute('href', '/icons/apple-touch-icon-180.png');
+  /* أيقونة iOS: نضمن إنها اللوجو المحلي مش صورة خارجية
+     (سكريبت التثبيت بيضيف أيقونة خارجية بعد التحميل، فبنعيد الضبط كذا مرة) */
+  function fixAppleIcons() {
+    try {
+      var icons = document.querySelectorAll('link[rel="apple-touch-icon"]');
+      for (var i = 0; i < icons.length; i++) {
+        if (icons[i].getAttribute('href') !== '/icons/apple-touch-icon-180.png') {
+          icons[i].setAttribute('href', '/icons/apple-touch-icon-180.png');
+        }
       }
-    }
-  } catch (e) {}
+    } catch (e) {}
+  }
+  fixAppleIcons();
+  [400, 1200, 2600].forEach(function (ms) { setTimeout(fixAppleIcons, ms); });
 })();
 </script>
 </body>
