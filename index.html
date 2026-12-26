@@ -3958,7 +3958,7 @@ function pinExamNumbers(out,fmt){
   if(!s||!fmt)return s;
   const lines=s.split('\n');
   // سطور الهيدر = اللي بتبدأ بـ«المدة/الزمن/الدرجة الكلية» وبيجي بعدها رقم
-  const cleanHdr=ln=>String(ln).replace(/[\u200e\u200f\u061c\u202a-\u202e\ufeff]/g,'').trim();
+  const cleanHdr=ln=>String(ln).replace(/[\u200b-\u200f\u061c\u202a-\u202e\u2066-\u2069\ufeff]/g,'').replace(/^[^\u0600-\u06FFA-Za-z0-9]+/,'').trim();
   const isHdr=ln=>/^[•\-–—*]?\s*(?:المدة|الزمن|الدرجة\s*الكلية|المجموع\s*الكلي)\s*[:：]?\s*[0-9٠-٩]/.test(cleanHdr(ln));
   const single=[];
   if(fmt.duration)single.push('المدة: '+arDigits(fmt.duration)+' دقيقة');
@@ -3977,8 +3977,12 @@ function pinExamNumbers(out,fmt){
     });
     s=keep.join('\n');
   }else if(single.length){
-    lines.splice(lines[0]?1:0,0,single.join('    '));
-    s=lines.join('\n');
+    // مفيش سطر هيدر اتقري: نضيفه بس لو مفيش أي سطر فيه المدة/الدرجة أصلًا
+    const anyHdr=lines.slice(0,14).some(ln=>/(?:المدة|الزمن|الدرجة\s*الكلية)\s*[:：]?\s*[0-9٠-٩]/.test(ln));
+    if(!anyHdr){
+      lines.splice(lines[0]?1:0,0,single.join('    '));
+      s=lines.join('\n');
+    }
   }
   return s;
 }
