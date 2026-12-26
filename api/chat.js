@@ -539,7 +539,10 @@ module.exports = async function handler(req, res) {
     const kbContext = await kbLookup(lastUser ? lastUser.content : '');
     const webContext = await webLookup(lastUser ? lastUser.content : '', !!kbContext);
 
-    const highStakes = !!(lastUser && /(حادث|حوادث|حريق|وفاة|وفيات|ضحايا|انفجار|عاجل|اخبار|أخبار|خبر|مباراة|نتيجة)/.test(lastUser.content));
+    // الحارس ده للسؤال القصير عن خبر/نتيجة. المستندات الطويلة (كتاب، امتحان، ملف مرفوع)
+    // بتحتوي الكلمات دي بالصدفة، وكانت بتترفض كلها برد "مش قادر أتأكد من الخبر".
+    const lastUserLen = lastUser ? String(lastUser.content || '').length : 0;
+    const highStakes = !!(lastUser && lastUserLen <= 700 && /(حادث|حوادث|حريق|وفاة|وفيات|ضحايا|انفجار|عاجل|اخبار|أخبار|خبر|مباراة|نتيجة)/.test(lastUser.content));
     if (highStakes && !webContext && !(lastUser && /^\s*#بحث/.test(lastUser.content))) {
       res.statusCode = 200;
       res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
