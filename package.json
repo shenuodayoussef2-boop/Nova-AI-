@@ -1,1 +1,8 @@
-{"private":true,"name":"nova-ai-yovia"}
+{
+  "private": true,
+  "name": "nova-ai-yovia",
+  "dependencies": {
+    "mysql2": "^3.11.5",
+    "pg": "^8.13.1"
+  }
+}

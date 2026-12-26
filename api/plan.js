@@ -498,6 +498,20 @@ async function handleTelegram(req, res) {
   if (!cq && msg) {
     const chatId = msg.chat && msg.chat.id;
     const text = String(msg.text || '').trim();
+    // كود ربط التطبيقات (صفحة التطبيقات): YV-XXXXXX
+    const appCode = /^\/?yv[-\s]?([A-Za-z0-9]{6})$/.exec(text.replace(/\s+/g, ''));
+    if (appCode) {
+      const linked = await appTgLink(chatId, 'YV-' + appCode[1].toUpperCase(), msg.from);
+      const replies = {
+        ok: '✅ تم ربط تليجرام بحسابك في يوفيا.\nارجع لصفحة التطبيقات وهتلاقيه «متصل».',
+        used: 'الكود ده اتستخدم قبل كده. اعمل كود جديد من صفحة التطبيقات في يوفيا.',
+        expired: 'الكود ده خلص وقته (١٥ دقيقة). اعمل كود جديد من صفحة التطبيقات.',
+        unknown: 'الكود مش معروف. خده من صفحة التطبيقات في يوفيا وابعتّه زي ما هو.',
+        error: 'حصل خطأ وأنا بربط الحساب. جرب تاني من صفحة التطبيقات.'
+      };
+      await tgApi('sendMessage', { chat_id: chatId, text: replies[linked] || replies.error });
+      return res.status(200).json({ ok: true });
+    }
     if (/^\/start(\s|$)/i.test(text)) {
       await tgApi('sendMessage', {
         chat_id: chatId,
@@ -1670,7 +1684,7 @@ async function cnHandle(req, res, action) {
         return res.status(200).json({ ok: true });
       }
       const list = await cnSb('yovia_connections?user_id=eq.' + u.id + '&select=label,base_url,auth_type,created_at');
-      return res.status(200).json({ connections: list });
+      return res.status(200).json({ connections: list.filter(c => c.auth_type !== 'app') });
     }
     return res.status(400).json({ error: 'unknown action' });
   } catch (e) {
@@ -1697,7 +1711,7 @@ async function cnUserTool(req, res) {
     }
     if (op === 'list') {
       const list = await cnSb('yovia_connections?user_id=eq.' + u.id + '&select=label,base_url,auth_type,created_at');
-      return res.status(200).json({ ok: true, connections: list.filter(c => c.label !== 'yovia-admin') });
+      return res.status(200).json({ ok: true, connections: list.filter(c => c.label !== 'yovia-admin' && c.auth_type !== 'app') });
     }
     if (op === 'site_get') {   // قراءة فقط (GET) من الهوست المحفوظ
       const label = String(body.label || '').trim();
@@ -1782,6 +1796,230 @@ async function cnUserTool(req, res) {
   }
 }
 
+// ===== التطبيقات (Integrations) =====
+// كل تطبيق بيتخزن في نفس جدول yovia_connections المشفر (صف واحد لكل تطبيق لكل مستخدم):
+// label = معرف التطبيق، site = 'app:<id>'، auth_type = 'app'، والسر جوه secret_enc (AES-256-GCM).
+// مفيش جدول جديد ومفيش سر بيرجع للمتصفح ولا للموديل.
+const APPS_CATALOG = [
+  { id: 'telegram',    name: 'تليجرام',        desc: 'يوفيا تبعتلك رسايل وإشعارات على تليجرام، وتستقبل اللي تبعته.', state: 'ready', kind: 'telegram' },
+  { id: 'postgres',    name: 'PostgreSQL',     desc: 'تسأل قاعدة بياناتك بالعربي وتاخد الجواب من الجداول.',          state: 'ready', kind: 'db', defPort: 5432, ssl: true },
+  { id: 'mysql',       name: 'MySQL',          desc: 'تقرا جداول MySQL وبياناتها وتسألها بالعربي.',                   state: 'ready', kind: 'db', defPort: 3306, ssl: false },
+  { id: 'gsheets',     name: 'Google Sheets',  desc: 'تقرا الشيتات وتضيف صفوف وتحسب من غير ما تفتحها.',               state: 'soon', kind: 'oauth' },
+  { id: 'gmail',       name: 'Gmail',          desc: 'تلخص إيميلاتك وترد منها بعد موافقتك إنت.',                      state: 'soon', kind: 'oauth' },
+  { id: 'outlook',     name: 'Outlook',        desc: 'إيميلات Outlook وتقويمك في نفس المكان.',                        state: 'soon', kind: 'oauth' },
+  { id: 'stripe',      name: 'Stripe',         desc: 'المدفوعات والاشتراكات والعملاء.',                               state: 'soon' },
+  { id: 'shopify',     name: 'Shopify',        desc: 'أوردرات المتجر والمخزون.',                                      state: 'soon' },
+  { id: 'woocommerce', name: 'WooCommerce',    desc: 'أوردرات ومنتجات متجر ووردبريس.',                                state: 'soon' },
+  { id: 'wordpress',   name: 'WordPress',      desc: 'تنشر وتعدل مقالات المدونة.',                                    state: 'soon' },
+  { id: 'hostinger',   name: 'Hostinger',      desc: 'الدومينات والاستضافة.',                                         state: 'soon' },
+  { id: 'hubspot',     name: 'HubSpot',        desc: 'العملاء المحتملين والصفقات في الـCRM.',                         state: 'soon' },
+  { id: 'odoo',        name: 'Odoo',           desc: 'المخزون والفواتير والمحاسبة.',                                  state: 'soon' },
+  { id: 'mcp',         name: 'MCP مخصص',       desc: 'اربط أي سيرفر MCP بعيد بأدواته.',                               state: 'soon' }
+];
+function appById(id) { return APPS_CATALOG.filter(function (a) { return a.id === id; })[0] || null; }
+const APP_LABEL_RE = /^[a-z][a-z0-9_]{1,29}$/;
+
+// صفوف التطبيقات بتاعت المستخدم (من غير أي سر)
+async function appRows(userId) {
+  try {
+    return await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(userId) + '&auth_type=eq.app&select=label,site,base_url,username,saved_at');
+  } catch (e) { await cnLog('app_list', e); return []; }
+}
+async function appRow(userId, id) {
+  const rows = await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(userId) + '&label=eq.' + encodeURIComponent(id) + '&select=label,base_url,username,secret_enc');
+  return rows[0] || null;
+}
+// ملخص غير سري بيتعرض في الصفحة
+function appPublic(row) {
+  if (!row) return null;
+  let extra = null;
+  try { const o = JSON.parse(cnDecrypt(row.secret_enc)); if (o && o.chat_id) extra = { tg_username: o.tg_username || null }; } catch (e) {}
+  return { detail: row.base_url || null, user: row.username || null, saved_at: row.saved_at || null, extra: extra };
+}
+
+// فحص الهوست قبل أي اتصال (نفس حماية الربط الآمن: مفيش IPs ولا شبكات داخلية)
+async function appSafeHost(host) {
+  const h = String(host || '').trim().toLowerCase();
+  if (!h || h.length > 200) throw new Error('اسم السيرفر ناقص');
+  if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(h) || h.indexOf('.') === -1) throw new Error('اسم السيرفر لازم يكون دومين زي db.example.com');
+  await cnCheckHost(h);
+  return h;
+}
+
+// اختبار اتصال حقيقي بقاعدة البيانات: استعلام SELECT 1 وبيرجع نسخة السيرفر.
+// أي فشل بيرجع رسالة السيرفر الأصلية زي ما هي (كود + نص) عشان المستخدم يعرف بالظبط إيه اللي غلط.
+async function appDbConnect(cfg) {
+  const provider = cfg.provider === 'mysql' ? 'mysql' : 'postgres';
+  const host = await appSafeHost(cfg.host);
+  const port = Number(cfg.port) || (provider === 'mysql' ? 3306 : 5432);
+  if (!(port > 0 && port < 65536)) throw new Error('رقم البورت غير صحيح');
+  const database = String(cfg.database || '').trim() || (provider === 'mysql' ? '' : 'postgres');
+  const user = String(cfg.user || '').trim();
+  const password = String(cfg.password || '');
+  if (!user) throw new Error('اسم المستخدم ناقص');
+  if (!password) throw new Error('الباسورد ناقص');
+  if (password.length > 500) throw new Error('الباسورد طويل أوي');
+  const useSsl = cfg.ssl === undefined ? provider === 'postgres' : !!cfg.ssl;
+  if (provider === 'postgres') {
+    const pg = require('pg');
+    const client = new pg.Client({ host: host, port: port, database: database, user: user, password: password,
+      ssl: useSsl ? { rejectUnauthorized: false } : false,
+      connectionTimeoutMillis: 9000, query_timeout: 9000, statement_timeout: 9000 });
+    try {
+      await client.connect();
+      const r = await client.query('select version() as v');
+      return { provider: provider, version: String((r.rows[0] || {}).v || '').split(' ').slice(0, 2).join(' '), server: host + ':' + port + '/' + database };
+    } finally { try { await client.end(); } catch (e) {} }
+  }
+  const mysql = require('mysql2/promise');
+  const conn = await mysql.createConnection({ host: host, port: port, database: database || undefined, user: user, password: password,
+    connectTimeout: 9000, ssl: useSsl ? { rejectUnauthorized: false } : undefined });
+  try {
+    const out = await conn.query('select version() as v');
+    const row = (out[0] || [])[0] || {};
+    return { provider: provider, version: String(row.v || ''), server: host + ':' + port + '/' + (database || '') };
+  } finally { try { await conn.end(); } catch (e) {} }
+}
+function appDbError(e) {
+  const code = (e && (e.code || e.name)) || 'ERROR';
+  let msg = String((e && e.message) || e || 'فشل الاتصال');
+  msg = msg.replace(/\b(password|pwd)\s*=\s*\S+/gi, '$1=***').slice(0, 300);
+  return { code: code, message: msg };
+}
+async function appDbSave(userId, provider, cfg, testOut) {
+  const payload = JSON.stringify({ host: String(cfg.host).trim().toLowerCase(), port: Number(cfg.port) || (provider === 'mysql' ? 3306 : 5432),
+    database: String(cfg.database || '').trim(), user: String(cfg.user || '').trim(), password: String(cfg.password || ''),
+    ssl: cfg.ssl === undefined ? provider === 'postgres' : !!cfg.ssl, saved_at: new Date().toISOString() });
+  const body = { user_id: userId, site: 'app:' + provider, label: provider, base_url: testOut.server,
+    auth_type: 'app', header_name: null, username: String(cfg.user || '').slice(0, 200),
+    secret_enc: cnEncrypt(payload), saved_at: new Date().toISOString(), notified: true };
+  const up = await fetch(SB_URL + '/rest/v1/yovia_connections?on_conflict=user_id,label', {
+    method: 'POST', headers: Object.assign({}, CN_H(), { Prefer: 'resolution=merge-duplicates' }), body: JSON.stringify(body) });
+  if (!up.ok) { const t = await up.text(); await cnLog('app_db_save', t); throw new Error('مقدرتش أحفظ الاتصال: ' + String(t).slice(0, 160)); }
+}
+
+// تليجرام: كود قصير، المستخدم يبعته للبوت، البوت يربط الشات بالحساب
+async function appTgStart(user) {
+  if (!TG_TOKEN) throw new Error('بوت تليجرام مش متظبط على السيرفر (TELEGRAM_BOT_TOKEN)');
+  const me = await tgApi('getMe', {});
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += alphabet[crypto.randomInt(alphabet.length)];
+  const full = 'YV-' + code;
+  await cnSb('yovia_connect_tokens', { method: 'POST', body: JSON.stringify({
+    token_hash: cnSha(full), user_id: user.id, kind: 'tg-link', used: false, attempts: 0,
+    expires_at: new Date(Date.now() + 15 * 60000).toISOString() }) });
+  return { code: full, bot: (me && me.username) ? ('@' + me.username) : null, minutes: 15 };
+}
+async function appTgLink(chatId, code, from) {
+  const h = cnSha(code);
+  let rows;
+  try { rows = await cnSb('yovia_connect_tokens?token_hash=eq.' + h + '&kind=eq.tg-link&select=user_id,expires_at,used'); }
+  catch (e) { await cnLog('app_tg_select', e); return 'error'; }
+  if (!rows.length) return 'unknown';
+  const r = rows[0];
+  if (r.used === true) return 'used';
+  if (new Date(r.expires_at) < new Date()) return 'expired';
+  const burned = await cnSb('yovia_connect_tokens?token_hash=eq.' + h + '&used=eq.false', { method: 'PATCH', body: JSON.stringify({ used: true }) });
+  if (!burned.length) return 'used';
+  const payload = JSON.stringify({ chat_id: String(chatId), tg_username: (from && from.username) ? ('@' + from.username) : null, linked_at: new Date().toISOString() });
+  const up = await fetch(SB_URL + '/rest/v1/yovia_connections?on_conflict=user_id,label', {
+    method: 'POST', headers: Object.assign({}, CN_H(), { Prefer: 'resolution=merge-duplicates' }),
+    body: JSON.stringify({ user_id: r.user_id, site: 'app:telegram', label: 'telegram', base_url: null, auth_type: 'app',
+      header_name: null, username: (from && from.username) ? ('@' + from.username) : String(chatId),
+      secret_enc: cnEncrypt(payload), saved_at: new Date().toISOString(), notified: true }) });
+  if (!up.ok) { const t = await up.text(); await cnLog('app_tg_save', t); return 'error'; }
+  return 'ok';
+}
+
+async function appsHandle(req, res, action) {
+  try {
+    const body = cnBody(req);
+    const u = await cnGetUser(req);
+    if (!u) return res.status(401).json({ ok: false, error: 'سجّل دخولك الأول', error_en: 'Unauthorized', code: 'auth' });
+
+    if (action === 'apps_list') {
+      const rows = await appRows(u.id);
+      const byId = {};
+      for (const r of rows) byId[r.label] = r;
+      const out = APPS_CATALOG.map(function (a) {
+        const row = byId[a.id] || null;
+        let state = row ? 'connected' : a.state;
+        if (!row && a.kind === 'oauth' && a.state !== 'ready') state = 'soon';
+        return { id: a.id, name: a.name, desc: a.desc, kind: a.kind || null, state: state,
+          defPort: a.defPort || null, ssl: a.ssl === undefined ? null : a.ssl, info: appPublic(row) };
+      });
+      return res.status(200).json({ ok: true, apps: out, bot_ready: !!TG_TOKEN });
+    }
+
+    if (action === 'apps_connect_start') {
+      const id = String(body.provider || '');
+      const a = appById(id);
+      if (!a) return res.status(400).json({ ok: false, error: 'تطبيق غير معروف', code: 'bad_provider' });
+      if (a.state !== 'ready') return res.status(400).json({ ok: false, error: 'التطبيق ده لسه قريب', code: 'soon' });
+      if (a.kind === 'telegram') {
+        const t = await appTgStart(u);
+        return res.status(200).json(Object.assign({ ok: true, mode: 'telegram_code', provider: id }, t));
+      }
+      if (a.kind === 'db') return res.status(200).json({ ok: true, mode: 'db_form', provider: id, defPort: a.defPort, ssl: a.ssl });
+      return res.status(400).json({ ok: false, error: 'نوع غير مدعوم', code: 'bad_kind' });
+    }
+
+    if (action === 'apps_db_test') {
+      const id = String(body.provider || '');
+      const a = appById(id);
+      if (!a || a.kind !== 'db') return res.status(400).json({ ok: false, error: 'تطبيق غير معروف', code: 'bad_provider' });
+      let out;
+      try { out = await appDbConnect(body); }
+      catch (e) {
+        if (/هوست غير مسموح|اسم السيرفر|الباسورد|المستخدم|البورت/.test(String(e.message || '')) && !(e && e.code)) {
+          return res.status(200).json({ ok: false, error: e.message, code: 'invalid', provider: id });
+        }
+        const err = appDbError(e);
+        await cnLog('app_db_test', new Error(err.code + ': ' + err.message));
+        return res.status(200).json({ ok: false, error: 'فشل الاتصال بقاعدة البيانات', code: err.code, message: err.message, provider: id });
+      }
+      if (body.save !== false) await appDbSave(u.id, id, body, out);
+      return res.status(200).json({ ok: true, provider: id, version: out.version, server: out.server, saved: body.save !== false });
+    }
+
+    if (action === 'apps_test') {
+      const id = String(body.provider || '');
+      const a = appById(id);
+      if (!a) return res.status(400).json({ ok: false, error: 'تطبيق غير معروف', code: 'bad_provider' });
+      const row = await appRow(u.id, id);
+      if (!row) return res.status(404).json({ ok: false, error: 'التطبيق مش مربوط', code: 'not_connected' });
+      let cfg;
+      try { cfg = JSON.parse(cnDecrypt(row.secret_enc)); } catch (e) { return res.status(200).json({ ok: false, error: 'مقدرتش أفك البيانات المحفوظة، اربط من جديد', code: 'decrypt' }); }
+      if (a.kind === 'telegram') {
+        if (!TG_TOKEN) return res.status(200).json({ ok: false, error: 'بوت تليجرام مش متظبط على السيرفر', code: 'no_bot' });
+        const chat = await tgApi('getChat', { chat_id: cfg.chat_id });
+        if (!chat) return res.status(200).json({ ok: false, error: 'البوت مش قادر يوصل للشات المحفوظ', code: tgLastError || 'tg_error' });
+        return res.status(200).json({ ok: true, provider: id, chat: { title: chat.title || chat.first_name || null, username: chat.username ? ('@' + chat.username) : null } });
+      }
+      if (a.kind === 'db') {
+        let out;
+        try { out = await appDbConnect(Object.assign({ provider: id }, cfg)); }
+        catch (e) { const err = appDbError(e); return res.status(200).json({ ok: false, error: 'فشل الاتصال بقاعدة البيانات', code: err.code, message: err.message, provider: id }); }
+        return res.status(200).json({ ok: true, provider: id, version: out.version, server: out.server });
+      }
+      return res.status(400).json({ ok: false, error: 'نوع غير مدعوم', code: 'bad_kind' });
+    }
+
+    if (action === 'apps_delete') {
+      const id = String(body.provider || '');
+      if (!appById(id)) return res.status(400).json({ ok: false, error: 'تطبيق غير معروف', code: 'bad_provider' });
+      await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(u.id) + '&label=eq.' + encodeURIComponent(id) + '&auth_type=eq.app', { method: 'DELETE' });
+      return res.status(200).json({ ok: true });
+    }
+
+    return res.status(400).json({ ok: false, error: 'action غير معروف', code: 'bad_action' });
+  } catch (e) {
+    try { await cnLog('apps', e); } catch (_) {}
+    return res.status(500).json({ ok: false, error: 'حصل خطأ في السيرفر', code: 'server' });
+  }
+}
+
 const _rl = require('./_ratelimit');
 const _crypto = require('crypto');
 function safeEq(a, b) {
@@ -1859,6 +2097,8 @@ module.exports = async function handler(req, res) {
       return res.end(page.body);
     }
 
+    // التطبيقات (Integrations): apps_* — نفس مخزن yovia_connections المشفر
+    if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('apps_') === 0) return await appsHandle(req, res, req.query.action);
     // الربط الآمن: connect_* (لينك/حفظ/قائمة/حذف) وأدوات الشات user_tool
     if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('connect_') === 0) return await cnHandle(req, res, req.query.action);
     if (req.method === 'POST' && req.query && req.query.action === 'user_tool') return await cnUserTool(req, res);
