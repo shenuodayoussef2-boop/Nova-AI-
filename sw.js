@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "yovia-ai-pwa-v6";
+const CACHE_NAME = "yovia-ai-pwa-v7";
 
 const APP_SHELL = [
   "/manifest.webmanifest"
@@ -134,7 +134,7 @@ self.addEventListener("push", (event) => {
     tag: "yovia-reply",
     dir: "rtl",
     lang: "ar",
-    icon: "https://i.postimg.cc/1z4xZHLd/file-00000000088481f49e95910bcfdca5e0.png",
+    icon: "/icons/icon-192.png",
     data: { url: data.url || "/" }
   }));
 });
