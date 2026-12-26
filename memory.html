@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>يوفيا — الذاكرة</title>
+<meta name="theme-color" content="#0a0a0d">
+<link rel="stylesheet" href="tools.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tools-common.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top" id="top"></div>
+
+  <h1>الذاكرة</h1>
+  <p class="sub">كل حاجة يوفيا فاكرها عنك، منين جت، وتقدر تعدّلها أو تمسحها — أو تمسح كل حاجة.</p>
+
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <div style="font-weight:700;margin-bottom:4px">الذاكرة شغالة</div>
+        <div class="mini" id="switchDesc">يوفيا بيسجّل الحاجات المهمة عنك عشان يساعدك أحسن.</div>
+      </div>
+      <div class="switch" id="memSwitch" role="switch" aria-checked="true" tabindex="0"
+        style="width:52px;height:30px;border-radius:999px;border:1px solid var(--line);background:#1b1b23;position:relative;cursor:pointer;flex:0 0 auto">
+        <span id="swKnob" style="position:absolute;top:3px;right:3px;width:22px;height:22px;border-radius:50%;background:#6f6d68;transition:.2s"></span>
+      </div>
+    </div>
+    <div class="divider"></div>
+    <div style="display:flex;gap:9px;flex-wrap:wrap">
+      <button class="btn" id="addBtn" type="button">＋ أضف حاجة</button>
+      <button class="btn danger" id="wipeBtn" type="button">امسح كل الذاكرة</button>
+    </div>
+  </div>
+
+  <div id="msg"></div>
+  <div id="count" class="hint"></div>
+  <div id="list" class="list" style="margin-top:12px"></div>
+</div>
+
+<div class="modal" id="mEdit">
+  <div class="sheet">
+    <h3 id="mTitle">تعديل</h3>
+    <div class="field"><label class="lbl">الحاجة</label><input id="eVal" maxlength="1500"></div>
+    <div class="foot"><button class="btn primary" id="eSave" type="button">حفظ</button><button class="btn ghost" data-close type="button">إلغاء</button></div>
+  </div>
+</div>
+
+<div class="modal" id="mAdd">
+  <div class="sheet">
+    <h3>أضف حاجة يوفيا يفتكرها</h3>
+    <div class="field"><label class="lbl">المفتاح (بالإنجليزية، زي: company)</label><input id="aKey" maxlength="40" placeholder="company"></div>
+    <div class="field"><label class="lbl">القيمة</label><textarea id="aVal" maxlength="1500" placeholder="شركتي اسمها يوفيا وبتعمل تطبيقات"></textarea></div>
+    <div class="foot"><button class="btn primary" id="aSave" type="button">أضف</button><button class="btn ghost" data-close type="button">إلغاء</button></div>
+  </div>
+</div>
+
+<script src="memory.js"></script>
+</body>
+</html>

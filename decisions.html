@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>يوفيا — سجل القرارات</title>
+<meta name="theme-color" content="#0a0a0d">
+<link rel="stylesheet" href="tools.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tools-common.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top" id="top"></div>
+
+  <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap">
+    <div style="flex:1;min-width:200px">
+      <h1>سجل القرارات</h1>
+      <p class="sub" style="margin-bottom:0">كل قرار خدته: الخيارات اللي كانت قدامك، اللي اخترته، وبعدين إيه اللي حصل فعلًا.</p>
+    </div>
+    <button class="btn" id="csvBtn" type="button">⬇ تصدير CSV</button>
+    <button class="btn primary" id="newBtn" type="button">＋ قرار جديد</button>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row">
+      <div style="flex:1"><input id="q" type="search" placeholder="دوّر في القرارات…"></div>
+      <div style="flex:0 0 auto"><select id="filter">
+        <option value="">كل القرارات</option>
+        <option value="pending">من غير نتيجة</option>
+        <option value="success">نجح</option>
+        <option value="partial">نجح جزئيًا</option>
+        <option value="failed">فشل</option>
+      </select></div>
+    </div>
+    <div class="hint" id="count"></div>
+  </div>
+
+  <div id="msg"></div>
+  <div id="list" class="list" style="margin-top:14px"></div>
+</div>
+
+<div class="modal" id="mNew">
+  <div class="sheet">
+    <h3>قرار جديد</h3>
+    <div class="field"><label class="lbl">القرار</label><input id="dTitle" maxlength="200" placeholder="مثال: أطلق يوفيا في السوق المصري ولا الخليجي الأول؟"></div>
+    <div class="field"><label class="lbl">الخيارات (كل خيار في سطر)</label><textarea id="dOptions" placeholder="السوق المصري&#10;السوق الخليجي&#10;الاتنين مع بعض"></textarea></div>
+    <div class="field"><label class="lbl">اللي اخترته</label><input id="dChosen" maxlength="200" placeholder="السوق المصري"></div>
+    <div class="field"><label class="lbl">ليه؟ (اختياري)</label><textarea id="dReason" maxlength="1000"></textarea></div>
+    <div class="foot"><button class="btn primary" id="dSave" type="button">احفظ القرار</button><button class="btn ghost" data-close type="button">إلغاء</button></div>
+  </div>
+</div>
+
+<div class="modal" id="mOut">
+  <div class="sheet">
+    <h3>إيه اللي حصل بعد القرار؟</h3>
+    <div class="chips" id="outChips">
+      <button class="chip" data-out="success" type="button">نجح</button>
+      <button class="chip" data-out="partial" type="button">نجح جزئيًا</button>
+      <button class="chip" data-out="failed" type="button">فشل</button>
+      <button class="chip" data-out="pending" type="button">لسه</button>
+    </div>
+    <div class="field" style="margin-top:14px"><label class="lbl">ملاحظة (اختياري)</label><textarea id="outNote" maxlength="1000"></textarea></div>
+    <div class="foot"><button class="btn primary" id="outSave" type="button">سجّل النتيجة</button><button class="btn ghost" data-close type="button">إلغاء</button></div>
+  </div>
+</div>
+
+<script src="decisions.js"></script>
+</body>
+</html>

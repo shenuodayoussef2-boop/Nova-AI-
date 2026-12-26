@@ -24,9 +24,21 @@ function sbHeaders(extra) {
   const useUser = !!USER_JWT;
   return Object.assign({ apikey: useUser ? (PUB_KEY || SB_KEY) : SB_KEY, Authorization: useUser ? USER_JWT : ('Bearer ' + SB_KEY) }, extra || {});
 }
+async function sbService(path, opts) {
+  opts = opts || {};
+  const r = await fetch(SB_URL + '/rest/v1/' + path, {
+    method: opts.method || 'GET',
+    headers: storageHeaders(Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=representation' }, opts.headers || {})),
+    body: opts.body
+  });
+  const text = await r.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (e) { data = null; }
+  return { ok: r.ok, status: r.status, data: data };
+}
 async function sb(path, opts) {
   opts = opts || {};
-  const r = await fetch(SB_URL + '/rest/v1' + path, {
+  const r = await fetch(SB_URL + '/rest/v1/' + path, {
     method: opts.method || 'GET',
     headers: sbHeaders(Object.assign({ 'Content-Type': 'application/json', Prefer: 'return=representation' }, opts.headers || {})),
     body: opts.body
@@ -371,6 +383,61 @@ async function decDelete(userId, id) {
   return { ok: true };
 }
 
+
+/* ============================ الذاكرة ============================ */
+
+const MEM_OFF = 'sys_memory_off';
+
+async function memList(userId) {
+  const r = await sbService('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&select=key,value,source,updated_at&order=updated_at.desc&limit=200');
+  const rows = (Array.isArray(r.data) ? r.data : []).filter(function (x) {
+    const k = String(x.key || '');
+    return k.indexOf('sys_') !== 0 && k.indexOf('feedback_') !== 0 && k.indexOf('share_') !== 0;
+  });
+  let off = false;
+  const offRow = await sbService('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.' + MEM_OFF + '&select=value&limit=1');
+  if (Array.isArray(offRow.data) && offRow.data[0]) off = String(offRow.data[0].value) === '1';
+  return { fields: rows, off: off };
+}
+
+async function memSet(userId, body) {
+  const key = String(body.key || '').trim();
+  if (!/^[a-zA-Z0-9_\u0600-\u06FF-]{1,40}$/.test(key)) throw new Error('المفتاح مش صالح.');
+  const val = clip(body.value, 1500).trim();
+  if (!val) throw new Error('اكتب القيمة الأول.');
+  const r = await sbService('user_memory?on_conflict=user_id,key', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: userId, key: key, value: val, source: 'user', updated_at: new Date().toISOString() })
+  });
+  if (!r.ok) throw new Error('مقدرتش أحفظ التعديل.');
+  return { ok: true, key: key, value: val };
+}
+
+async function memDel(userId, key) {
+  const k = String(key || '');
+  if (!k || k.indexOf('sys_') === 0) throw new Error('العنصر ده مش قابل للمسح من هنا.');
+  const r = await sbService('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.' + encodeURIComponent(k), { method: 'DELETE' });
+  if (!r.ok) throw new Error('مقدرتش أمسح العنصر.');
+  return { ok: true };
+}
+
+async function memWipe(userId) {
+  const r = await sbService('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=not.like.sys_*&key=not.like.share_*&key=not.like.feedback_*', { method: 'DELETE' });
+  if (!r.ok) throw new Error('مقدرتش أمسح الذاكرة.');
+  return { ok: true };
+}
+
+async function memOff(userId, off) {
+  const r = await sbService('user_memory?on_conflict=user_id,key', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=merge-duplicates,return=minimal' },
+    body: JSON.stringify({ user_id: userId, key: MEM_OFF, value: off ? '1' : '0', source: 'sys', updated_at: new Date().toISOString() })
+  });
+  if (!r.ok) throw new Error('مقدرتش أغيّر إعداد الذاكرة.');
+  return { ok: true, off: !!off };
+}
+
 /* ============================ الراوتر ============================ */
 
 async function handle(req, res, action, userId, body) {
@@ -436,6 +503,13 @@ async function handle(req, res, action, userId, body) {
     if (action === 't5_jobs_run_now') return json(res, 200, Object.assign({ ok: true }, await jobRunNow(userId, String(body.id || ''))));
     if (action === 't5_jobs_runs') return json(res, 200, { ok: true, runs: await jobRuns(userId, body.id ? String(body.id) : '') });
     if (action === 't5_jobs_tick') return json(res, 200, Object.assign({ ok: true }, await jobTick(userId)));
+
+    /* --- الذاكرة --- */
+    if (action === 't5_mem_list') return json(res, 200, Object.assign({ ok: true }, await memList(userId)));
+    if (action === 't5_mem_set') return json(res, 200, await memSet(userId, body));
+    if (action === 't5_mem_del') return json(res, 200, await memDel(userId, body.key));
+    if (action === 't5_mem_wipe') return json(res, 200, await memWipe(userId));
+    if (action === 't5_mem_off') return json(res, 200, await memOff(userId, !!body.off));
 
     /* --- سجل القرارات --- */
     if (action === 't5_dec_list') return json(res, 200, { ok: true, decisions: await decList(userId) });

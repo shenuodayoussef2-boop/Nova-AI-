@@ -43,4 +43,23 @@
       });
     } catch (e) { }
   };
+
+  /* أول ما يفتح يوفيا: نشيّك على المهام المستحقة (مرة كل نص ساعة على الأكثر) */
+  function tickJobs() {
+    try {
+      var last = Number(localStorage.getItem('yv_jobs_tick') || 0);
+      if (Date.now() - last < 30 * 60 * 1000) return;
+      localStorage.setItem('yv_jobs_tick', String(Date.now()));
+      token().then(function (t) {
+        if (!t) return;
+        fetch('/api/agent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + t },
+          body: JSON.stringify({ mode: 'agent', action: 't5_jobs_tick' })
+        }).catch(function () { });
+      });
+    } catch (e) { }
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tickJobs);
+  else tickJobs();
 })();
