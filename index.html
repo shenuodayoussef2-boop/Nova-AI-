@@ -669,6 +669,77 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
 .login-nudge-btn{padding:9px 16px;border-radius:var(--r-md);background:var(--accent-grad);color:#fff;font-weight:600;font-size:.86em;white-space:nowrap}
 .login-nudge-close{color:var(--text-mute);padding:6px;border-radius:var(--r-sm);font-size:13px;line-height:1}
 .login-nudge-close:hover{color:var(--danger);background:var(--surface-2)}
+
+/* ---------- الموصّلات والتطبيقات (لوحة جوه التطبيق) ---------- */
+.side-group{margin:12px 2px 2px;padding:0 12px;font-size:10.5px;letter-spacing:1.1px;color:var(--text-mute);font-weight:600}
+.side-item.active{background:var(--surface-2);color:var(--text)}
+.side-item.active svg{opacity:1}
+#appsView{display:none;flex:1;overflow-y:auto;padding:22px 18px 44px}
+body.apps-open #appsView{display:block}
+body.apps-open .chat-scroll,body.apps-open .composer-wrap,body.apps-open .student-banner,body.apps-open .quota-lock{display:none!important}
+.ap-wrap{max-width:760px;margin:0 auto}
+.ap-head h2{font-size:19px;font-weight:700;letter-spacing:-.2px}
+.ap-head p{font-size:12.5px;color:var(--text-dim);margin-top:3px}
+.ap-search{position:relative;margin:16px 0 6px}
+.ap-search svg{position:absolute;inset-inline-start:13px;top:50%;transform:translateY(-50%);width:17px;height:17px;color:var(--text-mute)}
+.ap-search input{width:100%;padding:12px 42px 12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--border);color:var(--text);font-size:14px;outline:none}
+.ap-search input:focus{border-color:#e0b25a;box-shadow:0 0 0 3px rgba(224,178,90,.14)}
+.ap-sec{font-size:12px;font-weight:600;color:var(--text-mute);margin:18px 4px 8px}
+.ap-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden}
+.ap-row{display:flex;align-items:center;gap:12px;padding:13px 14px;border-bottom:1px solid var(--border)}
+.ap-row:last-child{border-bottom:0}
+.ap-row:hover{background:var(--surface-2)}
+.ap-ico{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;background:var(--surface-2);border:1px solid var(--border)}
+.ap-ico svg{width:22px;height:22px}
+.ap-meta{flex:1;min-width:0}
+.ap-name{font-size:14.5px;font-weight:600}
+.ap-desc{font-size:12.5px;color:var(--text-dim);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ap-act{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.ap-btn{border-radius:11px;padding:8px 14px;font-size:13px;font-weight:600;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);cursor:pointer}
+.ap-btn:hover{background:var(--surface-3)}
+.ap-btn.gold{background:#e0b25a;border-color:#e0b25a;color:#1a1408}
+[data-theme="light"] .ap-btn.gold{background:#a5761c;border-color:#a5761c;color:#fff}
+.ap-btn:disabled{opacity:.55;cursor:default}
+.ap-btn.sm{padding:6px 10px;font-size:12px}
+.ap-chip{font-size:11.5px;padding:5px 10px;border-radius:999px;font-weight:600}
+.ap-chip.on{background:rgba(62,207,142,.13);color:#3ecf8e}
+[data-theme="light"] .ap-chip.on{background:rgba(31,138,91,.10);color:#1f8a5b}
+.ap-chip.soon{background:var(--surface-2);color:var(--text-mute);border:1px solid var(--border)}
+.ap-dots{width:32px;height:32px;border-radius:10px;color:var(--text-dim);display:flex;align-items:center;justify-content:center;background:none;border:0;cursor:pointer}
+.ap-dots:hover{background:var(--surface-3);color:var(--text)}
+.ap-menu{position:fixed;z-index:120;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:12px;padding:5px;min-width:170px;box-shadow:var(--shadow-lg)}
+.ap-menu button{display:block;width:100%;text-align:start;padding:9px 11px;border-radius:9px;font-size:13px;color:var(--text-dim);background:none;border:0;cursor:pointer}
+.ap-menu button:hover{background:var(--surface-3);color:var(--text)}
+.ap-menu button.danger{color:var(--danger)}
+.ap-foot{color:var(--text-mute);font-size:11.5px;line-height:1.8;margin-top:20px;padding:0 4px}
+.ap-skel{height:68px;border-radius:var(--r-md);background:linear-gradient(90deg,var(--surface),var(--surface-2),var(--surface));background-size:200% 100%;animation:apsk 1.2s infinite}
+@keyframes apsk{0%{background-position:0 0}100%{background-position:-200% 0}}
+.ap-modal{position:fixed;inset:0;z-index:130;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+.ap-modal[hidden]{display:none}
+.ap-sheet{background:var(--bg-elev);border:1px solid var(--border-strong);border-radius:var(--r-lg);width:100%;max-width:440px;max-height:88vh;overflow:auto;padding:20px;box-shadow:var(--shadow-lg)}
+.ap-sheet h3{font-size:16.5px;font-weight:700;margin-bottom:4px}
+.ap-sheet p.lead{color:var(--text-dim);font-size:12.5px;margin-bottom:14px;line-height:1.75}
+.ap-sheet label.f{display:block;font-size:12px;color:var(--text-dim);margin:10px 0 5px}
+.ap-sheet input.f{width:100%;padding:11px 12px;border-radius:11px;background:var(--surface);border:1px solid var(--border);color:var(--text);font-size:13.5px;outline:none}
+.ap-sheet input.f:focus{border-color:#e0b25a;box-shadow:0 0 0 3px rgba(224,178,90,.14)}
+.ap-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ap-check{display:flex;align-items:center;gap:8px;margin-top:12px}
+.ap-check input{width:16px;height:16px}
+.ap-code{display:flex;align-items:center;justify-content:center;gap:10px;margin:14px 0;padding:14px;border-radius:14px;background:var(--surface);border:1px dashed var(--border-strong)}
+.ap-code b{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:23px;letter-spacing:1.5px;color:#e0b25a;direction:ltr}
+[data-theme="light"] .ap-code b{color:#a5761c}
+.ap-sheet ol.steps{font-size:12.5px;color:var(--text-dim);line-height:1.9;padding-inline-start:18px}
+.ap-note{font-size:12px;border-radius:11px;padding:10px 12px;margin-top:12px;line-height:1.7}
+.ap-note.err{background:rgba(232,115,106,.10);color:var(--danger);border:1px solid rgba(232,115,106,.25)}
+.ap-note.ok{background:rgba(62,207,142,.10);color:#3ecf8e;border:1px solid rgba(62,207,142,.25)}
+.ap-note.info{background:rgba(224,178,90,.12);color:#c9a14a;border:1px solid rgba(224,178,90,.28)}
+.ap-note code{font-family:ui-monospace,monospace;font-size:11.5px;direction:ltr;display:inline-block;word-break:break-all}
+.ap-foot-row{display:flex;gap:8px;margin-top:16px}
+.ap-foot-row .ap-btn{flex:1;padding:11px;text-align:center;text-decoration:none;line-height:1.6}
+.ap-toast{position:fixed;inset-inline:0;bottom:24px;margin:0 auto;width:max-content;max-width:86vw;background:var(--surface-3);border:1px solid var(--border-strong);color:var(--text);font-size:13px;padding:10px 16px;border-radius:999px;z-index:200;transition:.25s;box-shadow:var(--shadow-lg)}
+.ap-toast.out{opacity:0;transform:translateY(8px)}
+.spin{width:14px;height:14px;border:2px solid currentColor;border-top-color:transparent;border-radius:50%;display:inline-block;animation:apsp .7s linear infinite;vertical-align:-2px}
+@keyframes apsp{to{transform:rotate(360deg)}}
 </style>
 <style id="skin-v2">
 /* ================= تصميم ١: أبيض مينيمال (الافتراضي) + دارك بنفس المنطق ================= */
@@ -1106,10 +1177,11 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       <span>محادثة جديدة</span><kbd>⌘K</kbd>
     </button>
-    <a class="side-item" id="appsBtn" href="/apps.html" title="التطبيقات" style="text-decoration:none;color:var(--text-dim)">
+    <div class="side-group">الموصّلات</div>
+    <button class="side-item" id="appsBtn" type="button" title="التطبيقات">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
       <span>التطبيقات</span>
-    </a>
+    </button>
     <button class="side-item student-btn" id="studentBtn" type="button" title="وضع الطالب">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
       <span>وضع الطالب</span>
@@ -1189,6 +1261,22 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
     <div class="chat-scroll" id="chatScroll">
       <div class="chat-inner" id="chatInner"></div>
     </div>
+
+    <div id="appsView" hidden>
+      <div class="ap-wrap">
+        <div class="ap-head">
+          <h2>التطبيقات</h2>
+          <p>اربط يوفيا بأدواتك، وخليها تشتغل عليها بدالك.</p>
+        </div>
+        <div class="ap-search">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input id="apSearch" type="search" placeholder="ابحث عن تطبيق…" autocomplete="off">
+        </div>
+        <div id="apSections"><div class="ap-skel"></div><div class="ap-skel" style="margin-top:10px"></div></div>
+        <p class="ap-foot">الباسوردات والتوكنات بتتشفّر على السيرفر ومحدش بيشوفها — لا يوفيا ولا أي حد تاني. يوفيا تقرا بس، وأي تعديل في حسابك بيتم بعد موافقتك إنت.</p>
+      </div>
+    </div>
+    <div class="ap-modal" id="apModal" hidden><div class="ap-sheet" id="apSheet"></div></div>
 
     <div class="composer-wrap">
       <div class="composer" id="composer">
@@ -7820,5 +7908,6 @@ document.addEventListener("DOMContentLoaded",function(){
   [400, 1200, 2600].forEach(function (ms) { setTimeout(fixAppleIcons, ms); });
 })();
 </script>
+<script src="/apps-panel.js"></script>
 </body>
 </html>
