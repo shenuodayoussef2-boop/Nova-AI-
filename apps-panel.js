@@ -441,7 +441,7 @@
   window.addEventListener('resize', closeMenu);
 
   function wire() {
-    var btn = document.getElementById('appsTopBtn') || document.getElementById('appsBtn');
+    var btn = document.getElementById('appsBtn');
     if (btn) btn.addEventListener('click', function () { openView(); try { window.closeMobileSidebar && window.closeMobileSidebar(); } catch (e) {} });
     var nc = document.getElementById('newChatBtn');
     if (nc) nc.addEventListener('click', closeView);

@@ -1,0 +1,93 @@
+/* لانشر يوفيا: أيقونة المربعات في التوب بار بتفتح كل الأدوات */
+(function () {
+  'use strict';
+  var ov = document.getElementById('launcher');
+  if (!ov) return;
+  var grid = document.getElementById('lcGrid');
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+
+  var G = 'stroke="#e0b25a" stroke-width="1.7" fill="none" stroke-linecap="round" stroke-linejoin="round"';
+  function ic(paths) { return '<svg viewBox="0 0 24 24" ' + G + '>' + paths + '</svg>'; }
+
+  var TILES = [
+    { id: 'studio', name: 'استوديو', soon: true, icon: ic('<rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M8 20h8M12 18v2"/><path d="m9 12 2.2-2.2 2 2L16 9"/>') },
+    { id: 'files', name: 'ملفي', soon: true, icon: ic('<path d="M4 7a2 2 0 0 1 2-2h3.5l2 2H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>') },
+    { id: 'connectors', name: 'الموصّلات وعقل البيانات', open: 'apps', icon: ic('<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>') },
+    { id: 'factory', name: 'إدارة المصنع', soon: true, icon: ic('<path d="M3 20V9l5 3V9l5 3V6l8 4v10z"/><path d="M7 20v-3h3v3M14 20v-3h3v3"/>') },
+    { id: 'security', name: 'فحص الأمان', soon: true, icon: ic('<path d="M12 3l7 3v6c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z"/><path d="m9 12 2 2 4-4"/>') },
+    { id: 'spaces', name: 'المساحات', soon: true, icon: ic('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17M9 9v10.5"/>') },
+    { id: 'bot', name: 'Bot', soon: true, icon: ic('<rect x="4" y="7" width="16" height="11" rx="3.5"/><path d="M12 4v3M8.5 12h.01M15.5 12h.01M9.5 15.5h5"/>') },
+    { id: 'api', name: 'واجهة API', open: 'api', icon: ic('<path d="M8 8 4 12l4 4M16 8l4 4-4 4M13.5 6l-3 12"/>') },
+    { id: 'decisions', name: 'سجل القرارات', soon: true, icon: ic('<path d="M6 3.5h9l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M14.5 3.5V8H19M8.5 12h7M8.5 15.5h5"/>') },
+    { id: 'board', name: 'اللوحة', soon: true, icon: ic('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 15V11M12 15V8M16.5 15v-5"/>') },
+    { id: 'projects', name: 'المشاريع', open: 'projects', icon: ic('<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l1.8 2H18a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 13h8"/>') },
+    { id: 'jobs', name: 'المهام المجدولة', open: 'jobs', icon: ic('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>') },
+    { id: 'memory', name: 'الذاكرة', open: 'memory', icon: ic('<path d="M9 4.5h6v3H9zM7 7.5h10v12H7z"/><path d="M10 11.5h4M10 15h4"/>') },
+    { id: 'network', name: 'الشبكة', soon: true, icon: ic('<circle cx="12" cy="6" r="2.4"/><circle cx="6" cy="17" r="2.4"/><circle cx="18" cy="17" r="2.4"/><path d="M12 8.4v3.2M10.4 13.6 7.6 15.4M13.6 13.6l2.8 1.8"/>') },
+    { id: 'plans', name: 'الخطط', open: 'plans', icon: ic('<path d="M4 18V7l4 2.5V7l4 2.5V6l4 2.5V5l4 2.5V18z"/>') }
+  ];
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+
+  function render() {
+    grid.innerHTML = TILES.map(function (t) {
+      return '<button class="lc-tile' + (t.soon ? ' soon' : '') + '" data-lc="' + t.id + '" type="button">' +
+        '<span class="lc-ic">' + t.icon + '</span>' +
+        '<span class="lc-name">' + esc(t.name) + '</span>' +
+        (t.soon ? '<span class="lc-soon">قريب</span>' : '') + '</button>';
+    }).join('');
+  }
+
+  function openLauncher() {
+    ov.hidden = false;
+    document.body.classList.add('lc-open');
+    var b = document.getElementById('appsTopBtn'); if (b) b.classList.add('active');
+    if (!grid.innerHTML) render();
+  }
+  function closeLauncher() {
+    ov.hidden = true;
+    document.body.classList.remove('lc-open');
+    var b = document.getElementById('appsTopBtn'); if (b) b.classList.remove('active');
+  }
+  window.openLauncher = openLauncher;
+  window.closeLauncher = closeLauncher;
+
+  function openSettingsTab(tab) {
+    var sb = document.getElementById('settingsBtn');
+    if (sb) sb.click();
+    setTimeout(function () {
+      var t = document.querySelector('.settings-tabs .st-tab[data-tab="' + tab + '"]');
+      if (t) t.click();
+    }, 120);
+  }
+
+  function run(id) {
+    var t = TILES.filter(function (x) { return x.id === id; })[0];
+    if (!t || t.soon) return;
+    closeLauncher();
+    setTimeout(function () {
+      if (t.open === 'apps') { if (window.openAppsView) window.openAppsView(); return; }
+      if (t.open === 'plans') { var pb = document.getElementById('subscriptionsBtn'); if (pb) pb.click(); return; }
+      if (t.open === 'api') { location.href = '/api-docs.html'; return; }
+      if (t.open === 'projects') { location.href = '/projects.html'; return; }
+      if (t.open === 'jobs' || t.open === 'memory') { openSettingsTab('data'); return; }
+    }, 60);
+  }
+
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest ? e.target.closest('[data-lc]') : null;
+    if (t) { run(t.dataset.lc); return; }
+    if (e.target === ov) closeLauncher();
+    var x = e.target.closest ? e.target.closest('#lcClose') : null;
+    if (x) closeLauncher();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !ov.hidden) closeLauncher(); });
+
+  // أيقونة المربعات في التوب بار تفتح اللانشر
+  function wire() {
+    var b = document.getElementById('appsTopBtn');
+    if (b) b.addEventListener('click', function (ev) { ev.preventDefault(); if (ov.hidden) openLauncher(); else closeLauncher(); });
+    render();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire); else wire();
+})();
