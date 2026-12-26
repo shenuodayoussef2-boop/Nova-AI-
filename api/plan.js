@@ -993,11 +993,29 @@ async function handleAdminSetPlan(req, res) {
   let up = await sbRest('/yovia_subscriptions', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(row) });
   if (!up.ok) { delete row.period; up = await sbRest('/yovia_subscriptions', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(row) }); }
   if (!up.ok) return res.status(500).json({ ok: false, error: 'مش قادر أغيّر الباقة دلوقتي' });
-  await logPlan('admin_set_plan', JSON.stringify({ user: target.id, email: email, plan: plan, period: period }));
+  // ممنوع logPlan هنا: بيكتب في yovia_server_logs اللي لوحة الأدمن بتعدّه أخطاء،
+  // فكانت عملية ناجحة بتظهر كأنها خطأ سيرفر. بنسجل في لوج الدالة بس.
+  console.log('[admin_set_plan]', JSON.stringify({ user: target.id, email: email, plan: plan, period: period }));
   // 4) اللي السيرفر بيحسبه فعلاً بعد التغيير
   let quota = null;
   try { quota = await require('./_quota').peekQuota(target.id); } catch (e) { quota = { error: String(e && e.message || e) }; }
   return res.status(200).json({ ok: true, email: email, user_id: target.id, before: beforeRow, after: (up.data && up.data[0]) || row, quota: quota });
+}
+
+// تنظيف سطور اتكتبت غلط في جدول الأخطاء (زي سطور admin_set_plan قبل الإصلاح)
+// POST /api/plan?action=admin_log_delete {match:"admin_set_plan"} — بيمسح السطور اللي رسالتها بتبدأ بالنص ده بس
+async function handleAdminLogDelete(req, res) {
+  if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const match = String((req.body && req.body.match) || '').trim();
+  if (match !== 'admin_set_plan') return res.status(400).json({ ok: false, error: 'match لازم يكون admin_set_plan' });
+  const r = await sbRest('/yovia_server_logs?message=like.' + encodeURIComponent(match + '%'), {
+    method: 'DELETE',
+    headers: { Prefer: 'return=representation' }
+  });
+  if (!r.ok) return res.status(500).json({ ok: false, error: 'مش قادر أمسح السطور' });
+  const rows = Array.isArray(r.data) ? r.data : [];
+  return res.status(200).json({ ok: true, deleted: rows.length, rows: rows.map(function (x) { return { id: x.id, created_at: x.created_at, message: String(x.message || '').slice(0, 80) }; }) });
 }
 
 // ================= بوابة باسورد الموقع =================
@@ -1789,6 +1807,7 @@ module.exports = async function handler(req, res) {
     }
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_set_plan') return await handleAdminSetPlan(req, res);
+    if (req.method === 'POST' && req.query && req.query.action === 'admin_log_delete') return await handleAdminLogDelete(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'tg_probe') return await handleTgProbe(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'tg_resend') return await handleTgResend(req, res);
