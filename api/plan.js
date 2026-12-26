@@ -2216,6 +2216,27 @@ function brainRules(profile) {
       }
     });
   });
+  // أكبر بند فلوس جوه نفس الجدول (من catSum مش من عدد السجلات)
+  (profile.sources || []).forEach(function (src) {
+    (src.tables || []).forEach(function (tb) {
+      const cs = tb.catSum || {};
+      Object.keys(cs).forEach(function (k) {
+        const info = cs[k];
+        if (!info || !Array.isArray(info.rows) || info.rows.length < 2) return;
+        const total = info.rows.reduce(function (a, r) { return a + (Number(r.s) || 0); }, 0);
+        const first = info.rows[0];
+        if (!total || !first || !first.s) return;
+        const share = Math.round((Number(first.s) / total) * 100);
+        if (share >= 45) {
+          ops.push({ title: '«' + first.v + '» لوحده ' + share + '% من ' + info.by, number: share + '%',
+            why: 'مجموع «' + info.by + '» في فئة «' + first.v + '» = ' + first.s + ' من إجمالي ' + Math.round(total * 100) / 100 + ' في ' + tb.name + '.',
+            action: 'راجع بند «' + first.v + '» ده الأول، لأنه أكبر بند فلوس لوحده.',
+            confidence: 'عالية' });
+        }
+      });
+    });
+  });
+
   // مقارنة بين مصدرين: أكبر مجموع = إيراد، والباقي = مصاريف
   const totals = [];
   (profile.sources || []).forEach(function (src) {
@@ -2266,6 +2287,8 @@ async function appsBrain(req, res, user, body) {
   const system = 'أنت محلل بيانات لمشروع صغير. هتاخد ملخص أرقام مجمّع من مصادر المستخدم (مش صفوف خام). '
     + 'طلّع من 3 لـ 5 فرص عملية مبنية على الأرقام دي بس. قواعد صارمة: ممنوع تخترع أي رقم مش موجود في الملخص؛ '
     + 'كل فرصة لازم تشاور على الرقم اللي اتبنت عليه؛ لو البيانات مش كفاية قولها بصراحة واقترح إيه الناقص. '
+    + 'فرّق بين عدد السجلات (c) وبين الفلوس (s أو sum): متقولش «نص المصاريف» لأن الفئة ظهرت في نص السجلات. '
+    + 'لو بتتكلم عن فلوس استخدم s/sum بس، ولو بتتكلم عن تكرار استخدم c. '
     + 'اكتب عربي مصري بسيط. رجّع JSON بس بالشكل: {"opportunities":[{"title":"...","number":"...","why":"...","action":"...","confidence":"عالية|متوسطة|منخفضة"}]}';
   const ai = await brainAskGroq(system, 'ملخص البيانات:\n' + raw);
   let ops = null, by = 'rules';

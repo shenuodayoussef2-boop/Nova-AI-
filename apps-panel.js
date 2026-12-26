@@ -272,6 +272,29 @@
         tb.top[head[c]] = order.slice(0, 5).map(function (v) { return { v: v, c: counts[v] }; });
       }
     }
+    // مجموع الفلوس لكل فئة (مش عدد السجلات): أول عمود رقمي × أول عمودين نصيين
+    var numCol = (tb.cols.filter(function (x) { return x.t === 'number'; })[0] || {}).n;
+    var txtCols = tb.cols.filter(function (x) { return x.t === 'text'; }).slice(0, 2).map(function (x) { return x.n; });
+    if (numCol && txtCols.length) {
+      tb.catSum = {};
+      txtCols.forEach(function (tc) {
+        var idxT = head.indexOf(tc), idxN = head.indexOf(numCol);
+        if (idxT < 0 || idxN < 0) return;
+        var agg = {};
+        for (var r2 = 0; r2 < body.length && r2 < 20000; r2++) {
+          var key = body[r2][idxT];
+          if (key === null || key === undefined || key === '') continue;
+          key = String(key).slice(0, 40);
+          var nv = Number(String(body[r2][idxN] == null ? '' : body[r2][idxN]).replace(/[,\s%]/g, ''));
+          if (!isFinite(nv)) continue;
+          if (!agg[key]) agg[key] = { v: key, c: 0, s: 0 };
+          agg[key].c++; agg[key].s += nv;
+        }
+        var arr = Object.keys(agg).map(function (k) { return agg[k]; });
+        arr.sort(function (a, b) { return b.s - a.s; });
+        tb.catSum[tc] = { by: numCol, rows: arr.slice(0, 5).map(function (x) { return { v: x.v, c: x.c, s: Math.round(x.s * 100) / 100 }; }) };
+      });
+    }
     return tb;
   }
 
