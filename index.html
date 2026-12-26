@@ -3958,7 +3958,8 @@ function pinExamNumbers(out,fmt){
   if(!s||!fmt)return s;
   const lines=s.split('\n');
   // سطور الهيدر = اللي بتبدأ بـ«المدة/الزمن/الدرجة الكلية» وبيجي بعدها رقم
-  const isHdr=ln=>/^\s*[•\-–—*]?\s*(?:المدة|الزمن|الدرجة\s*الكلية|المجموع\s*الكلي)\s*[:：]?\s*[0-9٠-٩]/.test(ln);
+  const cleanHdr=ln=>String(ln).replace(/[\u200e\u200f\u061c\u202a-\u202e\ufeff]/g,'').trim();
+  const isHdr=ln=>/^[•\-–—*]?\s*(?:المدة|الزمن|الدرجة\s*الكلية|المجموع\s*الكلي)\s*[:：]?\s*[0-9٠-٩]/.test(cleanHdr(ln));
   const single=[];
   if(fmt.duration)single.push('المدة: '+arDigits(fmt.duration)+' دقيقة');
   if(fmt.total_marks)single.push('الدرجة الكلية: '+arDigits(fmt.total_marks)+' درجة');
