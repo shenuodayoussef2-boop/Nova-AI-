@@ -15,6 +15,9 @@ const MAX_FILE_BYTES = 3500000; // حد Vercel للجسم ٤.٥ ميجا، فب�
 
 function json(res, code, obj) { res.status(code).json(obj); }
 let USER_JWT = '';
+function storageHeaders(extra) {
+  return Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, extra || {});
+}
 function sbHeaders(extra) {
   return Object.assign({ apikey: SB_KEY, Authorization: USER_JWT || ('Bearer ' + SB_KEY) }, extra || {});
 }
@@ -76,7 +79,7 @@ async function filesSave(userId, body) {
   const path = userId + '/' + id + '-' + name.replace(/\s+/g, '_');
   const up = await fetch(SB_URL + '/storage/v1/object/' + BUCKET + '/' + encodeURIComponent(path).replace(/%2F/g, '/'), {
     method: 'POST',
-    headers: sbHeaders({ 'Content-Type': mime, 'x-upsert': 'true', 'cache-control': '3600' }),
+    headers: storageHeaders({ 'Content-Type': mime, 'x-upsert': 'true', 'cache-control': '3600' }),
     body: bytes
   });
   if (!up.ok) {
@@ -104,7 +107,7 @@ async function fileUrl(userId, id) {
   const row = await fileOwned(userId, id);
   if (!row.storage_path) throw new Error('الملف ده ملوش نسخة متخزنة.');
   const r = await fetch(SB_URL + '/storage/v1/object/sign/' + BUCKET + '/' + encodeURIComponent(row.storage_path).replace(/%2F/g, '/'), {
-    method: 'POST', headers: sbHeaders({ 'Content-Type': 'application/json' }),
+    method: 'POST', headers: storageHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ expiresIn: 600 })
   });
   const j = await r.json().catch(() => null);
@@ -116,7 +119,7 @@ async function fileDelete(userId, id) {
   const row = await fileOwned(userId, id);
   if (row.storage_path) {
     await fetch(SB_URL + '/storage/v1/object/' + BUCKET + '/' + encodeURIComponent(row.storage_path).replace(/%2F/g, '/'), {
-      method: 'DELETE', headers: sbHeaders()
+      method: 'DELETE', headers: storageHeaders()
     }).catch(() => null);
   }
   const r = await sb('yovia_files?id=eq.' + encodeURIComponent(id) + '&user_id=eq.' + encodeURIComponent(userId), { method: 'DELETE' });
