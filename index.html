@@ -5333,6 +5333,8 @@ function syncSettingsUI(){
 /* ---------- Init ---------- */
 function init(){
   load();
+  /* فتح محادثة من لينك (?chat=id) — بتستخدمها صفحة المشاريع */
+  try{var _ycid=new URLSearchParams(location.search).get('chat');if(_ycid&&state.chats.some(function(c){return c.id===_ycid;}))state.currentId=_ycid;}catch(e){}
   const sw=$('#swatches');
   sw.innerHTML=Object.entries(ACCENTS).map(([k,v])=>`<button class="swatch" data-accent="${k}" style="background:linear-gradient(135deg, ${v.a}, ${v.b})" title="${k}"></button>`).join('');
   sw.querySelectorAll('.swatch').forEach(b=>{

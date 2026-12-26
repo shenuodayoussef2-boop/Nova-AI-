@@ -1,278 +1,55 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
-
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-  <title>Nova AI — Projects</title>
-
-  <link rel="stylesheet" href="projects.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>يوفيا — المشاريع</title>
+<meta name="theme-color" content="#0a0a0d">
+<link rel="stylesheet" href="tools.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tools-common.js"></script>
 </head>
-
 <body>
+<div class="wrap">
+  <div class="top" id="top"></div>
 
-  <div class="app">
-
-    <!-- Header -->
-    <header class="topbar">
-
-      <div class="brand">
-
-        <div class="brand-icon">
-          ✦
-        </div>
-
-        <div>
-          <h1>Nova Projects</h1>
-          <span>مشاريعك البرمجية</span>
-        </div>
-
+  <div id="viewList">
+    <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <h1>المشاريع</h1>
+        <p class="sub" style="margin-bottom:0">لمّ شغلك في مشروع واحد: المحادثات، الملفات، والمهام بتاعته.</p>
       </div>
-
-
-      <button
-        id="newProjectBtn"
-        class="new-project-btn"
-      >
-        ＋ مشروع جديد
-      </button>
-
-    </header>
-
-
-    <!-- Content -->
-    <main class="content">
-
-      <section class="hero">
-
-        <div>
-          <h2>مشاريعك</h2>
-
-          <p>
-            أنشئ مشاريعك البرمجية واحفظ كل مشروع
-            بكوده بشكل مستقل.
-          </p>
-        </div>
-
-
-        <div class="project-count">
-
-          <strong id="projectCount">
-            0
-          </strong>
-
-          <span>
-            مشروع
-          </span>
-
-        </div>
-
-      </section>
-
-
-      <!-- Search -->
-      <div class="search-box">
-
-        <span>
-          🔎
-        </span>
-
-        <input
-          id="searchInput"
-          type="text"
-          placeholder="ابحث عن مشروع..."
-          autocomplete="off"
-        >
-
-      </div>
-
-
-      <!-- Projects -->
-      <section
-        id="projectsGrid"
-        class="projects-grid"
-      ></section>
-
-
-      <!-- Empty -->
-      <section
-        id="emptyState"
-        class="empty-state"
-        hidden
-      >
-
-        <div class="empty-icon">
-          📁
-        </div>
-
-        <h3>
-          لسه مفيش مشاريع
-        </h3>
-
-        <p>
-          أنشئ أول مشروع وابدأ البرمجة.
-        </p>
-
-        <button
-          id="emptyCreateBtn"
-        >
-          ＋ إنشاء أول مشروع
-        </button>
-
-      </section>
-
-    </main>
-
-  </div>
-
-
-  <!-- New Project Modal -->
-  <div
-    id="projectModal"
-    class="modal"
-    hidden
-  >
-
-    <div class="modal-card">
-
-      <div class="modal-header">
-
-        <div>
-          <h3>
-            مشروع جديد
-          </h3>
-
-          <p>
-            اكتب اسم المشروع وابدأ.
-          </p>
-        </div>
-
-        <button
-          id="closeModalBtn"
-          class="close-btn"
-        >
-          ×
-        </button>
-
-      </div>
-
-
-      <label>
-        اسم المشروع
-      </label>
-
-      <input
-        id="projectNameInput"
-        type="text"
-        placeholder="مثال: متجر إلكتروني"
-        maxlength="60"
-      >
-
-
-      <label>
-        وصف المشروع
-      </label>
-
-      <textarea
-        id="projectDescriptionInput"
-        placeholder="اختياري..."
-        maxlength="180"
-      ></textarea>
-
-
-      <div class="modal-actions">
-
-        <button
-          id="cancelProjectBtn"
-          class="cancel-btn"
-        >
-          إلغاء
-        </button>
-
-        <button
-          id="createProjectBtn"
-          class="create-btn"
-        >
-          إنشاء المشروع
-        </button>
-
-      </div>
-
+      <button class="btn primary" id="newBtn" type="button">＋ مشروع جديد</button>
     </div>
-
+    <div id="msg"></div>
+    <div id="list" class="grid2" style="margin-top:16px"></div>
   </div>
 
-
-  <!-- Rename Modal -->
-  <div
-    id="renameModal"
-    class="modal"
-    hidden
-  >
-
-    <div class="modal-card">
-
-      <div class="modal-header">
-
-        <div>
-          <h3>
-            إعادة تسمية المشروع
-          </h3>
-        </div>
-
-        <button
-          id="closeRenameBtn"
-          class="close-btn"
-        >
-          ×
-        </button>
-
-      </div>
-
-
-      <label>
-        الاسم الجديد
-      </label>
-
-      <input
-        id="renameInput"
-        type="text"
-        maxlength="60"
-      >
-
-
-      <div class="modal-actions">
-
-        <button
-          id="cancelRenameBtn"
-          class="cancel-btn"
-        >
-          إلغاء
-        </button>
-
-        <button
-          id="saveRenameBtn"
-          class="create-btn"
-        >
-          حفظ
-        </button>
-
-      </div>
-
-    </div>
-
+  <div id="viewOne" hidden>
+    <a class="back" href="/projects.html" style="margin-bottom:14px;display:inline-flex">→ كل المشاريع</a>
+    <div id="oneHead"></div>
+    <div id="oneBody" style="margin-top:16px"></div>
   </div>
+</div>
 
+<div class="modal" id="mNew">
+  <div class="sheet">
+    <h3>مشروع جديد</h3>
+    <div class="field"><label class="lbl">اسم المشروع</label><input id="pName" maxlength="120" placeholder="مثال: حملة رمضان"></div>
+    <div class="field"><label class="lbl">وصف قصير (اختياري)</label><textarea id="pDesc" maxlength="600" placeholder="المشروع بيعمل إيه؟"></textarea></div>
+    <div class="foot"><button class="btn primary" id="pSave" type="button">اعمل المشروع</button><button class="btn ghost" data-close type="button">إلغاء</button></div>
+  </div>
+</div>
 
-  <div
-    id="toast"
-    class="toast"
-  ></div>
+<div class="modal" id="mEdit">
+  <div class="sheet">
+    <h3>تعديل المشروع</h3>
+    <div class="field"><label class="lbl">الاسم</label><input id="eName" maxlength="120"></div>
+    <div class="field"><label class="lbl">الوصف</label><textarea id="eDesc" maxlength="600"></textarea></div>
+    <div class="foot"><button class="btn primary" id="eSave" type="button">حفظ</button><button class="btn ghost" data-close type="button">إلغاء</button></div>
+  </div>
+</div>
 
-
-  <script src="projects.js"></script>
-
+<script src="projects.js"></script>
 </body>
-
 </html>

@@ -88,7 +88,7 @@ async function filesSave(userId, body) {
     storage_path: path, project_id: body.project_id || null
   };
   const ins = await sb('yovia_files', { method: 'POST', body: JSON.stringify(row) });
-  if (!ins.ok) throw new Error('اترفع الملف بس سجله ما اتحفظش.');
+  if (!ins.ok) throw new Error('اترفع الملف بس سجله ما اتحفظش. [' + ins.status + '] ' + clip(JSON.stringify(ins.data), 200));
   return (Array.isArray(ins.data) && ins.data[0]) || row;
 }
 
