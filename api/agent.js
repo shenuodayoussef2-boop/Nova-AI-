@@ -3731,7 +3731,8 @@ module.exports = async function handler(req, res) {
       // القراءة بس (شاشة الاستخدام وقائمة المهام) ممنوعة تخصم رسالة وممنوعة تتقفل عند الحد:
       // check_message_limit بيخصم رسالة كل نداء، فبنعدّي القراءة من غير خصم ولا حجب.
       const readOnly = body && body.mode === 'agent' &&
-        ['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'build', 'feedback', 'share_list', 'share_revoke', 'share_create', 'prefs_get', 'prefs_save', 'jobs', 'account_delete'].indexOf(String(body.action || 'list')) !== -1;
+        (['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'build', 'feedback', 'share_list', 'share_revoke', 'share_create', 'prefs_get', 'prefs_save', 'jobs', 'account_delete'].indexOf(String(body.action || 'list')) !== -1
+          || String(body.action || '').indexOf('t5_') === 0);
       if (!readOnly) {
         const lim = await planLimitCheck(userId, auth);
         if (lim && lim.ok === false) {
