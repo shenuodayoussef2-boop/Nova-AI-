@@ -3857,7 +3857,7 @@ function analyzeMidtermLocal(text){
   sections.forEach(x=>{ if(x.marks_each)mk.push(names[x.type]+': '+x.marks_each+' درجة للسؤال'); });
   if(mk.length)hint.push('درجات الأسئلة: '+mk.join('، '));
   if(!hint.length)hint.push('شكل الميد مش واضح من النص، فاستنتجه من نص الميد نفسه والتزم بيه.');
-  return {sections:sections,total_marks:totalMatch?arToNum(totalMatch[2]):null,duration:durMatch?arToNum(durMatch[2]):null,hint:hint.join('\n')};
+  return {sections:sections,count:qs.length,total_marks:totalMatch?arToNum(totalMatch[2]):null,duration:durMatch?arToNum(durMatch[2]):null,hint:hint.join('\n')};
 }
 async function examCallOnce(messages){
   let text='';let err=null;
@@ -3927,6 +3927,9 @@ async function examFlow(text,files,ui){
     book ? ('٣) مقتطفات من الكتاب المقرر ('+pick.pages+' صفحة):\n'+pick.text) : '',
     '',
     'قواعد:',
+    (fmt.duration?('- اكتب في أول سطر بعد العنوان بالحرف: «المدة: '+fmt.duration+' دقيقة» ومتغيّرهاش.'):''),
+    (fmt.total_marks?('- الدرجة الكلية لازم تكون '+fmt.total_marks+' بالحرف، ومجموع درجات الأسئلة يساوي '+fmt.total_marks+' بالظبط. متكتبش أي رقم تاني.'):''),
+    (fmt.count?('- عدد الأسئلة الكلي في الميد '+fmt.count+' سؤال. امتحانك لازم يكون '+fmt.count+' سؤال بنفس التوزيع.'):''),
     '- نفس عدد الأسئلة وأنواعها وتوزيع الدرجات اللي في الميد، ونفس الدرجة الكلية والمدة.',
     '- المحتوى كله من الكتاب المرفق. متخترعش معلومة مش موجودة فيه.',
     '- اكتب بالعربي وبأسلوب مدرس، ومن غير أي كلام عن نفسك.',
