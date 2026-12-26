@@ -84,6 +84,13 @@ async function logPlan(tag, msg) {
   } catch (e) {}
 }
 
+// نفس فكرة logPlan بس للعمليات الناجحة: مش بتكتب في yovia_server_logs خالص،
+// لأن لوحة الأدمن بتعدّ كل سطر في الجدول ده "خطأ سيرفر" — وكانت عمليات ناجحة
+// (إرسال طلب تفعيل، إعادة إرسال، تغيير باقة VIP) بتظهر كأخطاء وتخفي أي خطأ حقيقي.
+function logInfo(tag, msg) {
+  try { console.log('[yovia] ' + tag + ' ' + String(msg).slice(0, 400)); } catch (e) {}
+}
+
 // نسخة أصلية من صورة التحويل كملف (document): تيليجرام بيحفظها بحجمها الكامل
 // من غير الضغط اللي بيحصل في الصور، فصاحب الموقع يقدر يكبّرها أو ينزّلها.
 async function tgDocument(chatId, buffer, mime, caption, extra) {
@@ -390,7 +397,7 @@ async function handleRequest(req, res, user) {
 
   if (sent) {
     await sbRest('/yovia_activation_requests?id=eq.' + reqRow.id, { method: 'PATCH', body: JSON.stringify(proof) });
-    await logPlan('request_sent', JSON.stringify({ id: reqRow.id, via: via, message_id: proof.tg_message_id, chat_id: proof.tg_chat_id, date: proof.tg_sent_at, receipt_bytes: receiptBuf ? receiptBuf.length : 0, doc_message_id: docId }));
+    await logInfo('request_sent', JSON.stringify({ id: reqRow.id, via: via, message_id: proof.tg_message_id, chat_id: proof.tg_chat_id, date: proof.tg_sent_at, receipt_bytes: receiptBuf ? receiptBuf.length : 0, doc_message_id: docId }));
   } else {
     await logPlan('request_send_failed', JSON.stringify({ id: reqRow.id, via: via, error: tgLastError || 'TG_UNKNOWN', raw: String(tgLastError || '') }));
     await sbRest('/yovia_activation_requests?id=eq.' + reqRow.id, { method: 'DELETE' });
@@ -466,7 +473,7 @@ async function handleVipPlan(req, res, user) {
     });
   }
   if (!up.ok) return res.status(500).json({ error: 'مش قادر أغيّر الباقة دلوقتي، جرب تاني' });
-  await logPlan('vip_plan', JSON.stringify({ user: user.id, plan: plan, period: period }));
+  await logInfo('vip_plan', JSON.stringify({ user: user.id, plan: plan, period: period }));
   return res.status(200).json({ ok: true, plan: plan, period: period, expires_at: null, vip: true });
 }
 
@@ -673,7 +680,7 @@ async function handleTgResend(req, res) {
       reply_markup: kb
     });
     const tgRes = (sent && typeof sent === 'object') ? sent : null;
-    if (sent) await logPlan('resend_sent', JSON.stringify({ id: row.id, message_id: tgRes && tgRes.message_id, chat_id: tgRes && tgRes.chat && tgRes.chat.id }));
+    if (sent) await logInfo('resend_sent', JSON.stringify({ id: row.id, message_id: tgRes && tgRes.message_id, chat_id: tgRes && tgRes.chat && tgRes.chat.id }));
     else await logPlan('resend_failed', JSON.stringify({ id: row.id, error: tgLastError || 'TG_UNKNOWN' }));
     out.push({ id: row.id, sent: !!sent, error: sent ? null : (tgLastError || 'TG_UNKNOWN'), chat_id: TG_CHAT, message_id: tgRes && tgRes.message_id || null, email: email || null });
   }
@@ -1007,15 +1014,33 @@ async function handleAdminSetPlan(req, res) {
 async function handleAdminLogDelete(req, res) {
   if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  // الأسماء المسموح مسحها: عمليات ناجحة اتسجلت غلط في جدول الأخطاء. أي حاجة تانية مرفوضة.
+  const ALLOWED = ['admin_set_plan', 'request_sent', 'resend_sent', 'vip_plan'];
   const match = String((req.body && req.body.match) || '').trim();
-  if (match !== 'admin_set_plan') return res.status(400).json({ ok: false, error: 'match لازم يكون admin_set_plan' });
-  const r = await sbRest('/yovia_server_logs?message=like.' + encodeURIComponent(match + '%'), {
+  if (ALLOWED.indexOf(match) === -1) return res.status(400).json({ ok: false, error: 'match لازم يكون واحد من: ' + ALLOWED.join(', ') });
+  // المسافة بعد الاسم مقصودة: عشان مايمسحش سطر اسمه أطول بنفس البداية (زي request_send_failed)
+  const pat = encodeURIComponent(match + ' ');
+  const r = await sbRest('/yovia_server_logs?message=like.' + pat + '%', {
     method: 'DELETE',
     headers: { Prefer: 'return=representation' }
   });
   if (!r.ok) return res.status(500).json({ ok: false, error: 'مش قادر أمسح السطور' });
   const rows = Array.isArray(r.data) ? r.data : [];
-  return res.status(200).json({ ok: true, deleted: rows.length, rows: rows.map(function (x) { return { id: x.id, created_at: x.created_at, message: String(x.message || '').slice(0, 80) }; }) });
+  return res.status(200).json({ ok: true, match: match, deleted: rows.length, rows: rows.map(function (x) { return { id: x.id, created_at: x.created_at, message: String(x.message || '').slice(0, 80) }; }) });
+}
+
+// فحص: بينادي logInfo (نفس اللي العمليات الناجحة بتستخدمه) ويتأكد إن عدد سطور الأخطاء ما اتغيرش
+async function handleAdminLogCheck(req, res) {
+  if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const tag = String((req.body && req.body.tag) || 'request_sent').trim().slice(0, 40);
+  const before = await sbRest('/yovia_server_logs?select=id&order=id.desc&limit=1');
+  const beforeId = (before.data && before.data[0] && before.data[0].id) || 0;
+  logInfo(tag, 'self-test (logInfo writes nothing to the errors table)');
+  await new Promise(function (r) { setTimeout(r, 700); });
+  const after = await sbRest('/yovia_server_logs?select=id&order=id.desc&limit=1');
+  const afterId = (after.data && after.data[0] && after.data[0].id) || 0;
+  return res.status(200).json({ ok: true, tag: tag, before_id: beforeId, after_id: afterId, wrote: afterId !== beforeId });
 }
 
 // ================= بوابة باسورد الموقع =================
@@ -1808,6 +1833,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_set_plan') return await handleAdminSetPlan(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_log_delete') return await handleAdminLogDelete(req, res);
+    if (req.method === 'POST' && req.query && req.query.action === 'admin_log_check') return await handleAdminLogCheck(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'tg_probe') return await handleTgProbe(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'tg_resend') return await handleTgResend(req, res);
