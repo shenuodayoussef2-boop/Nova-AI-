@@ -37,6 +37,10 @@
     {
       "path": "/api/agent",
       "schedule": "0 2 * * *"
+    },
+    {
+      "path": "/api/agent",
+      "schedule": "0 14 * * *"
     }
   ],
   "headers": [
