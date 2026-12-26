@@ -3813,6 +3813,9 @@ async function examCallOnce(messages){
 async function examFlow(text,files,ui){
   if(!files||!files.length)return false;
   if(!isExamRequest(text))return false;
+  // streamChat بيحتاج abortController؛ بنعمله لو مش موجود (النداء العادي بيجيبه من sendMessage)
+  const hadAbort=!!abortController;
+  if(!hadAbort)abortController=new AbortController();
 
   ui.progress('بقرا الملفات…');
   const docs=[];
@@ -3861,7 +3864,9 @@ async function examFlow(text,files,ui){
     {role:'user',content:midterm.image ? ('[[img:'+midterm.image+']]\n'+specPrompt) : specPrompt}
   ];
   let spec=null;
-  try{ spec=parseJsonLoose(await examCallOnce(analyzeMsgs)); }catch(e){ spec=null; }
+  let analyzeRaw='';
+  try{ analyzeRaw=await examCallOnce(analyzeMsgs); spec=parseJsonLoose(analyzeRaw); }catch(e){ spec=null; analyzeRaw='ERR '+String(e); }
+  try{ window.__yvExamDebug.analyzeRaw=String(analyzeRaw).slice(0,1200); }catch(e){}
   if(!spec||!spec.sections||!spec.sections.length){
     spec={language:'ar',total_marks:null,duration_minutes:null,sections:[{type:'mcq',count:10,marks_each:1,notes:'شكل الميد مش واضح'}],topics:[],difficulty:'متوسط',instructions:''};
   }
@@ -3911,6 +3916,7 @@ async function examFlow(text,files,ui){
   meta.push('الأسئلة: '+(spec.sections||[]).map(s=>s.count+'×'+s.type).join(' + '));
   if(unreadable.length)meta.push('ملفات مقدرتش أقراها: '+unreadable.map(d=>d.name).join('، '));
   ui.tail('\n\n'+meta.join('\n'));
+  if(!hadAbort)abortController=null;
   return true;
 }
 
