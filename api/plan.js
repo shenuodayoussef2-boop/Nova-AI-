@@ -1805,17 +1805,17 @@ const APPS_CATALOG = [
   { id: 'telegram',    name: 'تليجرام',        desc: 'يوفيا تبعتلك رسايل وإشعارات على تليجرام، وتستقبل اللي تبعته.', state: 'ready', kind: 'telegram' },
   { id: 'postgres',    name: 'PostgreSQL',     desc: 'تسأل قاعدة بياناتك بالعربي وتاخد الجواب من الجداول.',          state: 'ready', kind: 'db', defPort: 5432, ssl: true },
   { id: 'mysql',       name: 'MySQL',          desc: 'تقرا جداول MySQL وبياناتها وتسألها بالعربي.',                   state: 'ready', kind: 'db', defPort: 3306, ssl: false },
-  { id: 'gsheets',     name: 'Google Sheets',  desc: 'تقرا الشيتات وتضيف صفوف وتحسب من غير ما تفتحها.',               state: 'soon', kind: 'oauth' },
-  { id: 'gmail',       name: 'Gmail',          desc: 'تلخص إيميلاتك وترد منها بعد موافقتك إنت.',                      state: 'soon', kind: 'oauth' },
-  { id: 'outlook',     name: 'Outlook',        desc: 'إيميلات Outlook وتقويمك في نفس المكان.',                        state: 'soon', kind: 'oauth' },
-  { id: 'stripe',      name: 'Stripe',         desc: 'المدفوعات والاشتراكات والعملاء.',                               state: 'soon' },
-  { id: 'shopify',     name: 'Shopify',        desc: 'أوردرات المتجر والمخزون.',                                      state: 'soon' },
-  { id: 'woocommerce', name: 'WooCommerce',    desc: 'أوردرات ومنتجات متجر ووردبريس.',                                state: 'soon' },
-  { id: 'wordpress',   name: 'WordPress',      desc: 'تنشر وتعدل مقالات المدونة.',                                    state: 'soon' },
-  { id: 'hostinger',   name: 'Hostinger',      desc: 'الدومينات والاستضافة.',                                         state: 'soon' },
-  { id: 'hubspot',     name: 'HubSpot',        desc: 'العملاء المحتملين والصفقات في الـCRM.',                         state: 'soon' },
-  { id: 'odoo',        name: 'Odoo',           desc: 'المخزون والفواتير والمحاسبة.',                                  state: 'soon' },
-  { id: 'mcp',         name: 'MCP مخصص',       desc: 'اربط أي سيرفر MCP بعيد بأدواته.',                               state: 'soon' }
+  { id: 'wordpress',   name: 'WordPress',      desc: 'تنشر وتعدل مقالات المدونة بكلمة سر التطبيقات.',                 state: 'ready', kind: 'conn' },
+  { id: 'woocommerce', name: 'WooCommerce',    desc: 'أوردرات ومنتجات متجر ووردبريس.',                                state: 'ready', kind: 'conn' },
+  { id: 'shopify',     name: 'Shopify',        desc: 'أوردرات المتجر والمخزون بتوكن تطبيق خاص.',                       state: 'ready', kind: 'conn' },
+  { id: 'hostinger',   name: 'Hostinger',      desc: 'الدومينات والاستضافة بتوكن API.',                               state: 'ready', kind: 'conn' },
+  { id: 'hubspot',     name: 'HubSpot',        desc: 'العملاء المحتملين والصفقات في الـCRM.',                         state: 'ready', kind: 'conn' },
+  { id: 'odoo',        name: 'Odoo',           desc: 'المخزون والفواتير والمحاسبة (JSON-RPC).',                       state: 'ready', kind: 'conn' },
+  { id: 'mcp',         name: 'MCP مخصص',       desc: 'اربط سيرفر MCP بعيد باسمه ورابطه وهيدرزه.',                     state: 'ready', kind: 'conn' },
+  { id: 'gsheets',     name: 'Google Sheets',  desc: 'تقرا الشيتات وتضيف صفوف وتحسب من غير ما تفتحها.',               state: 'soon', kind: 'oauth', note: 'يحتاج موافقة جوجل' },
+  { id: 'gmail',       name: 'Gmail',          desc: 'تلخص إيميلاتك وترد منها بعد موافقتك إنت.',                      state: 'soon', kind: 'oauth', note: 'يحتاج موافقة جوجل' },
+  { id: 'outlook',     name: 'Outlook',        desc: 'إيميلات Outlook وتقويمك في نفس المكان.',                        state: 'soon', kind: 'oauth', note: 'يحتاج موافقة مايكروسوفت' },
+  { id: 'stripe',      name: 'Stripe',         desc: 'المدفوعات والاشتراكات والعملاء.',                               state: 'soon' }
 ];
 function appById(id) { return APPS_CATALOG.filter(function (a) { return a.id === id; })[0] || null; }
 const APP_LABEL_RE = /^[a-z][a-z0-9_]{1,29}$/;
@@ -1982,7 +1982,7 @@ async function appsHandle(req, res, action) {
         const row = byId[a.id] || null;
         let state = row ? 'connected' : a.state;
         if (!row && a.kind === 'oauth' && a.state !== 'ready') state = 'soon';
-        return { id: a.id, name: a.name, desc: a.desc, kind: a.kind || null, state: state,
+        return { id: a.id, name: a.name, desc: a.desc, kind: a.kind || null, state: state, note: a.note || null,
           defPort: a.defPort || null, ssl: a.ssl === undefined ? null : a.ssl, info: appPublic(row) };
       });
       return res.status(200).json({ ok: true, apps: out, bot_ready: !!(TG_TOKEN || TGA_TOKEN), bot_via: TGA_TOKEN ? 'assistant' : 'plans' });
@@ -1998,6 +1998,7 @@ async function appsHandle(req, res, action) {
         return res.status(200).json(Object.assign({ ok: true, mode: 'telegram_code', provider: id }, t));
       }
       if (a.kind === 'db') return res.status(200).json({ ok: true, mode: 'db_form', provider: id, defPort: a.defPort, ssl: a.ssl });
+      if (a.kind === 'conn') return res.status(200).json({ ok: true, mode: 'conn_form', provider: id });
       return res.status(400).json({ ok: false, error: 'نوع غير مدعوم', code: 'bad_kind' });
     }
 
@@ -2039,9 +2040,16 @@ async function appsHandle(req, res, action) {
         catch (e) { const err = appDbError(e); return res.status(200).json({ ok: false, error: 'فشل الاتصال بقاعدة البيانات', code: err.code, message: err.message, provider: id }); }
         return res.status(200).json({ ok: true, provider: id, version: out.version, server: out.server });
       }
+      if (a.kind === 'conn') {
+        let out;
+        try { out = await connProbe(id, cfg); }
+        catch (e) { return res.status(200).json({ ok: false, error: 'فشل الاتصال', code: (e && e.code) || 'ERROR', message: String((e && e.message) || e).slice(0, 240), provider: id }); }
+        return res.status(200).json({ ok: true, provider: id, detail: out.detail || '', server: out.server || null });
+      }
       return res.status(400).json({ ok: false, error: 'نوع غير مدعوم', code: 'bad_kind' });
     }
 
+    if (action === 'apps_conn_test') return await appsConnTest(req, res, u, body);
     if (action === 'apps_brain') return await appsBrain(req, res, u, body);
 
     if (action === 'apps_delete') {
@@ -2056,6 +2064,142 @@ async function appsHandle(req, res, action) {
     try { await cnLog('apps', e); } catch (_) {}
     return res.status(500).json({ ok: false, error: 'حصل خطأ في السيرفر', code: 'server' });
   }
+}
+
+// ===== موصّلات بمفتاح/توكن (مفيش موافقة من طرف تالت) =====
+// كل واحد بيجرب اتصال حقيقي على السيرفر قبل الحفظ، وأي فشل بيرجع كود ورسالة المزوّد نفسه.
+const APP_CONN_FIELDS = {
+  wordpress: ['site', 'user', 'app_password'],
+  woocommerce: ['site', 'ck', 'cs'],
+  shopify: ['domain', 'token'],
+  hostinger: ['token'],
+  hubspot: ['token'],
+  odoo: ['url', 'db', 'login', 'password'],
+  mcp: ['name', 'url', 'headers', 'token', 'mode']
+};
+function connBase(raw) {
+  let u;
+  try { u = new URL(String(raw || '').trim()); } catch (e) { throw new Error('الرابط غير صحيح'); }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) throw new Error('لازم رابط https عادي');
+  return u.origin + u.pathname.replace(/\/+$/, '');
+}
+async function connFetch(url, opts, ms) {
+  const ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), ms || 12000);
+  try {
+    const r = await fetch(url, Object.assign({ redirect: 'manual', signal: ac.signal }, opts || {}));
+    const txt = (await r.text()).slice(0, 1200);
+    let json = null; try { json = txt ? JSON.parse(txt) : null; } catch (e) {}
+    return { status: r.status, ok: r.ok, text: txt, json: json };
+  } finally { clearTimeout(timer); }
+}
+function connErr(res) {
+  const j = res.json || {};
+  const msg = (j.message || j.error_description || j.error || (j.errors && JSON.stringify(j.errors)) || res.text || '').toString().slice(0, 220);
+  const e = new Error(msg || ('HTTP ' + res.status));
+  e.code = (j.code || j.error || ('HTTP_' + res.status)).toString().slice(0, 40);
+  return e;
+}
+
+async function connProbe(provider, f) {
+  if (provider === 'wordpress') {
+    const base = connBase(f.site);
+    await appSafeHost(new URL(base).hostname);
+    const auth = 'Basic ' + Buffer.from(String(f.user || '') + ':' + String(f.app_password || '')).toString('base64');
+    const res = await connFetch(base + '/wp-json/wp/v2/users/me?context=edit', { headers: { Authorization: auth, Accept: 'application/json', 'User-Agent': 'Yovia/1.0' } });
+    if (!res.ok) throw connErr(res);
+    const d = res.json || {};
+    return { detail: (d.name || d.slug || 'WordPress') + (d.roles && d.roles[0] ? ' · ' + d.roles[0] : ''), server: new URL(base).hostname, user: String(f.user || '') };
+  }
+  if (provider === 'woocommerce') {
+    const base = connBase(f.site);
+    await appSafeHost(new URL(base).hostname);
+    const auth = 'Basic ' + Buffer.from(String(f.ck || '') + ':' + String(f.cs || '')).toString('base64');
+    const res = await connFetch(base + '/wp-json/wc/v3/system_status', { headers: { Authorization: auth, Accept: 'application/json', 'User-Agent': 'Yovia/1.0' } });
+    if (!res.ok) throw connErr(res);
+    const d = res.json || {};
+    const title = (d.settings && d.settings.title) || (d.environment && d.environment.site_url) || 'WooCommerce';
+    return { detail: String(title).slice(0, 60), server: new URL(base).hostname, user: String(f.ck || '').slice(0, 12) + '…' };
+  }
+  if (provider === 'shopify') {
+    let host = String(f.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (!/^[a-z0-9][a-z0-9-]*\.myshopify\.com$/.test(host)) throw new Error('اكتب الدومين بالشكل mystore.myshopify.com');
+    await appSafeHost(host);
+    const res = await connFetch('https://' + host + '/admin/api/2024-10/shop.json', { headers: { 'X-Shopify-Access-Token': String(f.token || ''), Accept: 'application/json' } });
+    if (!res.ok) throw connErr(res);
+    const s = (res.json && res.json.shop) || {};
+    return { detail: (s.name || host) + (s.currency ? ' · ' + s.currency : ''), server: host, user: null };
+  }
+  if (provider === 'hostinger') {
+    const res = await connFetch('https://developers.hostinger.com/api/vps/v1/virtual-machines', { headers: { Authorization: 'Bearer ' + String(f.token || ''), Accept: 'application/json' } });
+    if (!res.ok) throw connErr(res);
+    const n = Array.isArray(res.json) ? res.json.length : 0;
+    return { detail: 'الحساب شغال · ' + n + ' سيرفر', server: 'hostinger', user: null };
+  }
+  if (provider === 'hubspot') {
+    const res = await connFetch('https://api.hubapi.com/crm/v3/objects/contacts?limit=1', { headers: { Authorization: 'Bearer ' + String(f.token || ''), Accept: 'application/json' } });
+    if (!res.ok) throw connErr(res);
+    const total = res.json && res.json.total;
+    return { detail: 'الـCRM شغال' + (typeof total === 'number' ? ' · ' + total + ' جهة اتصال' : ''), server: 'hubspot', user: null };
+  }
+  if (provider === 'odoo') {
+    const base = connBase(f.url);
+    await appSafeHost(new URL(base).hostname);
+    const res = await connFetch(base + '/web/session/authenticate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', method: 'call', params: { db: String(f.db || ''), login: String(f.login || ''), password: String(f.password || '') } })
+    });
+    const j = res.json || {};
+    if (!res.ok) throw connErr(res);
+    if (j.error) { const e = new Error((j.error.data && j.error.data.message) || j.error.message || 'رفض تسجيل الدخول'); e.code = 'ODOO_AUTH'; throw e; }
+    const r = j.result || {};
+    if (!r.uid) { const e = new Error('اسم القاعدة أو المستخدم أو الباسورد غلط'); e.code = 'ODOO_AUTH'; throw e; }
+    return { detail: (r.name || 'Odoo') + ' · ' + String(f.db || ''), server: new URL(base).hostname, user: String(f.login || '') };
+  }
+  if (provider === 'mcp') {
+    const url = String(f.url || '').trim();
+    let u; try { u = new URL(url); } catch (e) { throw new Error('رابط سيرفر MCP غير صحيح'); }
+    if (u.protocol !== 'https:') throw new Error('لازم رابط https');
+    await appSafeHost(u.hostname);
+    const headers = { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' };
+    let extra = {};
+    if (f.headers) {
+      if (typeof f.headers === 'string') { try { extra = JSON.parse(f.headers); } catch (e) { throw new Error('الهيدرز لازم تكون JSON زي {"Authorization":"Bearer ..."}'); } }
+      else if (typeof f.headers === 'object') extra = f.headers;
+    }
+    Object.keys(extra || {}).forEach(function (k) { if (/^[A-Za-z0-9-]{1,40}$/.test(k)) headers[k] = String(extra[k]); });
+    if (f.token) headers.Authorization = 'Bearer ' + String(f.token);
+    const res = await connFetch(url, { method: 'POST', headers: headers,
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'Yovia', version: '1.0' } } }) });
+    if (!res.ok) throw connErr(res);
+    const info = (res.json && res.json.result && res.json.result.serverInfo) || null;
+    if (!info && !(res.json && res.json.result)) { const e = new Error('السيرفر مردش بتهيئة MCP صحيحة'); e.code = 'MCP_BAD'; throw e; }
+    return { detail: (info && info.name ? info.name : 'MCP') + (info && info.version ? ' · ' + info.version : ''), server: u.hostname, user: null };
+  }
+  throw new Error('موصّل غير معروف');
+}
+
+async function appsConnTest(req, res, user, body) {
+  const provider = String(body.provider || '');
+  if (!APP_CONN_FIELDS[provider]) return res.status(400).json({ ok: false, error: 'موصّل غير معروف', code: 'bad_provider' });
+  const f = body.fields && typeof body.fields === 'object' ? body.fields : {};
+  const need = APP_CONN_FIELDS[provider];
+  const missing = need.filter(function (k) { return k !== 'headers' && k !== 'mode' && k !== 'name' && !String(f[k] || '').trim(); });
+  if (missing.length) return res.status(200).json({ ok: false, error: 'ناقص: ' + missing.join(', '), code: 'missing' });
+  let out;
+  try { out = await connProbe(provider, f); }
+  catch (e) {
+    const err = { code: (e && e.code) || 'ERROR', message: String((e && e.message) || e).slice(0, 240) };
+    await cnLog('conn_test:' + provider, new Error(err.code + ': ' + err.message));
+    return res.status(200).json({ ok: false, error: 'فشل الاتصال', code: err.code, message: err.message, provider: provider });
+  }
+  const payload = JSON.stringify(Object.assign({}, f, { saved_at: new Date().toISOString() }));
+  const okSave = await appUpsert({ user_id: user.id, site: 'app:' + provider, label: provider,
+    base_url: (out.server || '').slice(0, 200) || null, header_name: null,
+    username: (out.user || f.user || f.login || '').slice(0, 200) || null,
+    secret_enc: cnEncrypt(payload), saved_at: new Date().toISOString(), notified: true });
+  if (!okSave) return res.status(200).json({ ok: false, error: 'الاتصال نجح بس مقدرتش أحفظه', code: 'save_failed' });
+  return res.status(200).json({ ok: true, provider: provider, detail: out.detail || '', saved: true });
 }
 
 // ===== عقل البيانات: بياخد ملخص أرقام من مصدرين+ ويطلع فرص عملية =====

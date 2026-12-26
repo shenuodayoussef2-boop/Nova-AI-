@@ -48,7 +48,7 @@
     } else if (a.state === 'ready') {
       right = '<button class="btn gold" data-connect="' + a.id + '">وصل</button>';
     } else {
-      right = '<span class="chip soon">قريب</span>';
+      right = '<span class="chip soon">' + esc(a.note || 'قريب') + '</span>';
     }
     var sub = a.desc;
     if (a.state === 'connected' && a.info && (a.info.detail || a.info.user)) {
@@ -201,6 +201,7 @@
       if (!d.ok) { toast(d.error || 'حصل خطأ'); return; }
       if (d.mode === 'telegram_code') openTelegram(d);
       else if (d.mode === 'db_form') openDb(a);
+      else if (d.mode === 'conn_form') toast('الربط ده من جوه التطبيق — أيقونة المربعات في التوب بار');
       return;
     }
     if (t.dataset.menu) {

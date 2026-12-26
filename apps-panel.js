@@ -80,7 +80,7 @@
     } else if (a.state === 'ready') {
       right = '<button class="ap-btn gold" data-ap-connect="' + a.id + '">وصل</button>';
     } else {
-      right = '<span class="ap-chip soon">قريب</span>';
+      right = '<span class="ap-chip soon">' + esc(a.note || 'قريب') + '</span>';
     }
     var sub = a.desc;
     if (a.state === 'connected' && a.info && (a.info.detail || a.info.user)) sub = [a.info.detail, a.info.user].filter(Boolean).join(' · ');
@@ -196,6 +196,57 @@
         msg.innerHTML = '<div class="ap-note ok">تم الاتصال ✓ نسخة السيرفر: <code>' + esc(d.version || '') + '</code></div>';
         toast('تم ربط ' + a.name + ' ✓');
         setTimeout(function () { closeModal(); load(true); }, 1200);
+      } else {
+        msg.innerHTML = '<div class="ap-note err"><b>' + esc(d.error || 'فشل الاتصال') + '</b>' +
+          (d.code ? ' <code>' + esc(d.code) + '</code>' : '') + (d.message ? '<br><code>' + esc(d.message) + '</code>' : '') + '</div>';
+      }
+    };
+  }
+
+
+  /* ---------- موصّلات بمفتاح/توكن ---------- */
+  var CONN = {
+    wordpress: { hint: 'من المستخدمين ← تعديل ← «كلمات سر التطبيقات»، واعمل واحدة جديدة.',
+      fields: [ { k: 'site', label: 'رابط الموقع', ph: 'https://mysite.com', ltr: 1 }, { k: 'user', label: 'اسم المستخدم', ltr: 1 }, { k: 'app_password', label: 'كلمة سر التطبيقات', type: 'password', ltr: 1 } ] },
+    woocommerce: { hint: 'WooCommerce ← الإعدادات ← متقدم ← REST API، واعمل مفتاح بصلاحية قراءة.',
+      fields: [ { k: 'site', label: 'رابط الموقع', ph: 'https://myshop.com', ltr: 1 }, { k: 'ck', label: 'Consumer key', ltr: 1 }, { k: 'cs', label: 'Consumer secret', type: 'password', ltr: 1 } ] },
+    shopify: { hint: 'من إعدادات المتجر ← Apps ← Develop apps ← Admin API access token.',
+      fields: [ { k: 'domain', label: 'دومين المتجر', ph: 'mystore.myshopify.com', ltr: 1 }, { k: 'token', label: 'Admin API token', type: 'password', ltr: 1 } ] },
+    hostinger: { hint: 'من hPanel ← API، واعمل توكن جديد.',
+      fields: [ { k: 'token', label: 'API token', type: 'password', ltr: 1 } ] },
+    hubspot: { hint: 'Settings ← Integrations ← Private apps، واعمل تطبيق بصلاحية CRM.',
+      fields: [ { k: 'token', label: 'Private app token', type: 'password', ltr: 1 } ] },
+    odoo: { hint: 'رابط النسخة + اسم القاعدة + يوزر وباسورد (بيتأكد من تسجيل الدخول فعليًا).',
+      fields: [ { k: 'url', label: 'رابط أودو', ph: 'https://mycompany.odoo.com', ltr: 1 }, { k: 'db', label: 'اسم قاعدة البيانات', ltr: 1 }, { k: 'login', label: 'المستخدم', ltr: 1 }, { k: 'password', label: 'الباسورد', type: 'password', ltr: 1 } ] },
+    mcp: { hint: 'رابط سيرفر MCP (https) + أي هيدرز مطلوبة. هنجرب تهيئة MCP حقيقية.',
+      fields: [ { k: 'name', label: 'اسم للسيرفر' }, { k: 'url', label: 'رابط السيرفر', ph: 'https://mcp.example.com/mcp', ltr: 1 }, { k: 'headers', label: 'هيدرز إضافية (JSON) — اختياري', ph: '{"X-API-Key":"..."}', ltr: 1 }, { k: 'token', label: 'توكن Bearer — اختياري', type: 'password', ltr: 1 } ] }
+  };
+
+  function openConn(a) {
+    var def = CONN[a.id];
+    if (!def) { toast('الموصّل ده لسه مش جاهز'); return; }
+    var inputs = def.fields.map(function (f) {
+      return '<label class="f">' + esc(f.label) + '</label><input class="f" id="cn_' + f.k + '" ' +
+        (f.type === 'password' ? 'type="password" ' : '') + (f.ltr ? 'dir="ltr" ' : '') +
+        'placeholder="' + esc(f.ph || '') + '" autocomplete="off">';
+    }).join('');
+    sheet.innerHTML = '<h3>ربط ' + esc(a.name) + '</h3>' +
+      '<p class="lead">' + esc(def.hint) + '</p>' + inputs +
+      '<div id="cnMsg"></div>' +
+      '<div class="ap-foot-row"><button class="ap-btn gold" id="cnGo">جرّب الاتصال واحفظ</button><button class="ap-btn" id="cnClose">إلغاء</button></div>';
+    modal.hidden = false;
+    $('#cnClose').onclick = closeModal;
+    $('#cnGo').onclick = async function () {
+      var btn = $('#cnGo'), msg = $('#cnMsg');
+      var fields = {};
+      def.fields.forEach(function (f) { fields[f.k] = ($('#cn_' + f.k) || {}).value || ''; });
+      btn.disabled = true; btn.innerHTML = '<span class="spin"></span> بجرب…'; msg.innerHTML = '';
+      var d = await api('apps_conn_test', { provider: a.id, fields: fields });
+      btn.disabled = false; btn.textContent = 'جرّب الاتصال واحفظ';
+      if (d.ok) {
+        msg.innerHTML = '<div class="ap-note ok">تم الاتصال ✓ ' + esc(d.detail || '') + '</div>';
+        toast('تم ربط ' + a.name + ' ✓');
+        setTimeout(function () { closeModal(); load(true); }, 1100);
       } else {
         msg.innerHTML = '<div class="ap-note err"><b>' + esc(d.error || 'فشل الاتصال') + '</b>' +
           (d.code ? ' <code>' + esc(d.code) + '</code>' : '') + (d.message ? '<br><code>' + esc(d.message) + '</code>' : '') + '</div>';
@@ -404,6 +455,7 @@
       if (!d.ok) { toast(d.error || 'حصل خطأ'); return; }
       if (d.mode === 'telegram_code') openTelegram(d);
       else if (d.mode === 'db_form') openDb(a);
+      else if (d.mode === 'conn_form') openConn(a);
       return;
     }
     if (t.dataset.apMenu) {
