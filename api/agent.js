@@ -553,6 +553,9 @@ const REPORT_TOOLS = [
   { type: 'function', function: { name: 'weekly_report', description: "Build the signed-in user's weekly report file from their own work inside the app: tasks they asked for this week, what finished, what is waiting, plus their work profile. Use it when they ask for a weekly report, ملخص الأسبوع, or a summary of their week.", parameters: { type: 'object', properties: { days: { type: 'number', description: 'how many days back, default 7' } } } } }
 ];
 
+const DECISION_TOOLS = [
+  { type: 'function', function: { name: 'save_decision', description: 'Save a decision the user made, into their decision log (سجل القرارات). Call it when the user says سجل القرار, احفظ القرار, or clearly settles on one option after you listed options. Fill options with every option that was on the table and chosen with the one they picked. Never invent an option or a choice they did not say.', parameters: { type: 'object', properties: { title: { type: 'string', description: 'the decision in one short line, in the user language' }, options: { type: 'array', items: { type: 'string' }, description: 'the options that were on the table' }, chosen: { type: 'string', description: 'the option the user chose' }, reason: { type: 'string', description: 'why, only if the user said why' } }, required: ['title', 'chosen'] } } }
+];
 const FEEDBACK_TOOLS = [
   { type: 'function', function: { name: 'file_feedback', description: "Send a feedback note to the Yovia team for the signed-in user. Call it ONLY after the user agreed in this conversation to you sending it (they said yes, تمام, ابعت). Never call it without their yes. text: a clean short summary of the problem or suggestion in the user's own words, 1 to 3 lines, not a chat transcript.", parameters: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } } }
 ];
@@ -561,7 +564,7 @@ const FEEDBACK_TOOLS = [
 // (Groq بيرفض النداء كله بـ 400 "not in request.tools") بنعرضها له ونعيد بدل ما
 // الطلب يفشل للمستخدم. الأدوات اللي الباقة بتمنعها بتترفض جوه runTool نفسها.
 const ALL_TOOL_DEFS = {};
-[TOOLS, MEMORY_TOOLS, WORK_TOOLS, LEADS_TOOLS, REPORT_TOOLS, FEEDBACK_TOOLS, SITE_PUB_TOOLS, SCHEDULE_TOOLS, SITE_TOOLS, OWNER_TOOLS, DRAFT_TOOLS].forEach(list => {
+[TOOLS, MEMORY_TOOLS, WORK_TOOLS, LEADS_TOOLS, REPORT_TOOLS, FEEDBACK_TOOLS, SITE_PUB_TOOLS, SCHEDULE_TOOLS, SITE_TOOLS, OWNER_TOOLS, DRAFT_TOOLS, DECISION_TOOLS].forEach(list => {
   (list || []).forEach(t => { if (t && t.function && t.function.name) ALL_TOOL_DEFS[t.function.name] = t; });
 });
 
@@ -1441,6 +1444,19 @@ async function runTool(name, args, artifacts, userId, ctx) {
       const saved = await memSave(userId, key, payload, 4000);
       if (saved !== 'saved') return 'مقدرتش أبعت الملاحظة دلوقتي. قول للمستخدم إنها مابعتتش ويجرب تاني بعد شوية.';
       return 'feedback sent to the Yovia team and saved. قول للمستخدم في سطر واحد إن الملاحظة وصلت لفريق يوفيا. متقولش أي تفاصيل تانية ومتعيدش نص الملاحظة.';
+    }
+    if (name === 'save_decision') {
+      const title = String(args.title || '').trim().slice(0, 200);
+      const chosen = String(args.chosen || '').trim().slice(0, 200);
+      if (!title || !chosen) return 'محتاج عنوان القرار واللي اتختار عشان أسجله.';
+      const opts = Array.isArray(args.options) ? args.options.map(function (x) { return String(x || '').trim().slice(0, 200); }).filter(Boolean).slice(0, 12) : [];
+      const r = await fetch(SUPABASE_URL + '/rest/v1/yovia_decisions', {
+        method: 'POST',
+        headers: agH({ 'Content-Type': 'application/json', Prefer: 'return=minimal' }),
+        body: JSON.stringify({ user_id: userId, title: title, options: JSON.stringify(opts), chosen: chosen, reason: String(args.reason || '').slice(0, 1000) })
+      });
+      if (!r.ok) return 'مقدرتش أسجل القرار دلوقتي، جرّب تاني.';
+      return 'اتسجل في سجل القرارات. قول للمستخدم إنه يقدر يرجع بعدين يسجل إيه اللي حصل من صفحة سجل القرارات.';
     }
     if (name === 'draft_message') {
       if (!userId) return 'draft needs login';
@@ -3865,7 +3881,7 @@ module.exports = async function handler(req, res) {
     const siteIntent = !!userId && /اربط|ربط|وصّل|وصل موقع|داشبورد|لوحة|dashboard|توكن|token|api|اتصال|الموقع بتاعي|موقعي|connect/i.test(lq);
     const ownerIntent = !!userId && /مشتركين|عدد المشتركين|ايرورات|أخطاء يوفيا|اخطاء يوفيا|الادمن|الأدمن|admin|لوحة يوفيا|داشبورد يوفيا|لوحة الأدمن/i.test(lq);
     // أدوات الذاكرة وملف الشغل متاحة في كل رسالة للمستخدم المسجل، عشان أي معلومة عن شغله تتسجل فورًا
-    const alwaysTools = userId ? memToolsOn.concat(memoryOn ? WORK_TOOLS : []).concat(DRAFT_TOOLS).concat(FEEDBACK_TOOLS).concat(SITE_PUB_TOOLS).concat(SCHEDULE_TOOLS) : [];
+    const alwaysTools = userId ? memToolsOn.concat(memoryOn ? WORK_TOOLS : []).concat(DRAFT_TOOLS).concat(FEEDBACK_TOOLS).concat(SITE_PUB_TOOLS).concat(SCHEDULE_TOOLS).concat(DECISION_TOOLS) : [];
     const coreTools = toolIntent ? allTools : (web ? [] : allTools.filter(t => t.function.name === 'web_search' || t.function.name === 'calculate'));
     // طلب صورة: أداة الصور بتتعرض مهما كانت صياغة الطلب، عربي أو إنجليزي.
     // toolIntent لوحده بياخد كل الأدوات، فبنضيف أداة الصور بس لما يكون مقفول (أرخص في التوكنز).

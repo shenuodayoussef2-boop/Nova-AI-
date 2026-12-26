@@ -715,7 +715,7 @@ function nextRunFor(cadence, from) {
   const hour = Math.max(0, Math.min(23, Number(c.hour == null ? 8 : c.hour)));
   const minute = Math.max(0, Math.min(59, Number(c.minute == null ? 0 : c.minute)));
   const nowP = cairoNowParts(now);
-  for (let add = 0; add < 8; add++) {
+  for (let add = 0; add < 40; add++) {
     const base = new Date(Date.UTC(nowP.y, nowP.m - 1, nowP.d + add));
     const y = base.getUTCFullYear(), m = base.getUTCMonth() + 1, d = base.getUTCDate();
     const cand = cairoAt(y, m, d, hour, minute);
@@ -723,6 +723,10 @@ function nextRunFor(cadence, from) {
     if (c.type === 'weekly') {
       const wd = cairoNowParts(cand).dow;
       if (wd !== Number(c.weekday == null ? 6 : c.weekday)) continue;
+    }
+    if (c.type === 'monthly') {
+      const md = Number(c.monthday == null ? 1 : c.monthday);
+      if (cairoNowParts(cand).d !== md) continue;
     }
     return cand.toISOString();
   }
