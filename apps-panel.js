@@ -35,12 +35,36 @@
     setTimeout(function () { el.remove(); }, 2700);
   }
 
+
+  // التوكن بتاع الجلسة: من دالة التطبيق، وإلا من التخزين مباشرة (الصفحة بتخزن الجلسة في localStorage أو sessionStorage)
+  async function authToken() {
+    try { if (window.getYoviaAccessToken) { var t = await window.getYoviaAccessToken(); if (t) return t; } } catch (e) {}
+    try {
+      if (window.novaGetAuthHeaders) { var a = await window.novaGetAuthHeaders(); if (a && a.Authorization) return String(a.Authorization).replace(/^Bearer\s+/i, ''); }
+    } catch (e) {}
+    try {
+      var keys = [], i;
+      for (i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+      for (i = 0; i < sessionStorage.length; i++) keys.push(sessionStorage.key(i));
+      for (i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (!k || k.indexOf('sb-') !== 0 || k.indexOf('-auth-token') === -1) continue;
+        var raw = null;
+        try { raw = localStorage.getItem(k) || sessionStorage.getItem(k); } catch (e) {}
+        if (!raw) continue;
+        var o = JSON.parse(raw);
+        var s = o && (o.currentSession || o.session || o);
+        var tk = s && (s.access_token || (s.session && s.session.access_token));
+        if (tk) return tk;
+      }
+    } catch (e) {}
+    return null;
+  }
+
   async function api(action, body) {
     var h = { 'Content-Type': 'application/json' };
-    try {
-      if (window.getYoviaAccessToken) { var tk = await window.getYoviaAccessToken(); if (tk) h.Authorization = 'Bearer ' + tk; }
-      else if (window.novaGetAuthHeaders) { var a = await window.novaGetAuthHeaders(); if (a && a.Authorization) h.Authorization = a.Authorization; }
-    } catch (e) {}
+    var tk = await authToken();
+    if (tk) h.Authorization = 'Bearer ' + tk;
     var r = await fetch('/api/plan?action=' + action, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
     var d = null; try { d = await r.json(); } catch (e) {}
     if (!d) d = { ok: false, error: 'مفيش رد من السيرفر (' + r.status + ')', code: 'http_' + r.status };
