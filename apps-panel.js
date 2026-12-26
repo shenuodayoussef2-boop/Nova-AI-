@@ -275,14 +275,45 @@
     return tb;
   }
 
+  function parseCsv(text) {
+    var rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (q) {
+        if (ch === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+        else cur += ch;
+      } else if (ch === '"') q = true;
+      else if (ch === ',') { row.push(cur); cur = ''; }
+      else if (ch === '\n') { row.push(cur); rows.push(row); row = []; cur = ''; }
+      else if (ch !== '\r') cur += ch;
+    }
+    if (cur !== '' || row.length) { row.push(cur); rows.push(row); }
+    return rows.filter(function (r) { return r.length > 1 || (r.length === 1 && String(r[0]).trim() !== ''); });
+  }
+  function loadXlsx() {
+    return new Promise(function (res, rej) {
+      if (window.XLSX) return res();
+      var sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+      sc.onload = function () { res(); };
+      sc.onerror = function () { rej(new Error('مكتبة الإكسل مش اتحملت')); };
+      document.head.appendChild(sc);
+    });
+  }
   async function addFile(file) {
     if (!file) return;
-    if (!window.XLSX) { toast('قارئ الملفات لسه بيحمّل، جرب تاني'); return; }
     try {
-      var buf = await new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsArrayBuffer(file); });
-      var wb = window.XLSX.read(new Uint8Array(buf), { type: 'array' });
-      var sheet = wb.SheetNames[0];
-      var rows = window.XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, blankrows: false });
+      var rows, sheet;
+      if (/\.csv$/i.test(file.name)) {
+        var text = await file.text();
+        rows = parseCsv(text); sheet = file.name;
+      } else {
+        await loadXlsx();
+        var buf = await new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsArrayBuffer(file); });
+        var wb = window.XLSX.read(new Uint8Array(buf), { type: 'array' });
+        sheet = wb.SheetNames[0];
+        rows = window.XLSX.utils.sheet_to_json(wb.Sheets[sheet], { header: 1, blankrows: false });
+      }
       if (!rows || rows.length < 3) { toast('الملف فاضي أو مفيهوش صفوف كفاية'); return; }
       var tb = profileTable(sheet || file.name, rows);
       brain.files.push({ name: file.name, tables: [tb] });
