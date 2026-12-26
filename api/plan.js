@@ -2049,6 +2049,7 @@ async function appsHandle(req, res, action) {
       return res.status(400).json({ ok: false, error: 'نوع غير مدعوم', code: 'bad_kind' });
     }
 
+    if (action === 'apps_security_scan') return await appsSecurityScan(req, res, u, body);
     if (action === 'apps_conn_test') return await appsConnTest(req, res, u, body);
     if (action === 'apps_brain') return await appsBrain(req, res, u, body);
 
@@ -2064,6 +2065,30 @@ async function appsHandle(req, res, action) {
     try { await cnLog('apps', e); } catch (_) {}
     return res.status(500).json({ ok: false, error: 'حصل خطأ في السيرفر', code: 'server' });
   }
+}
+
+// ===== فحص الأمان (أداة في اللانشر): نفس سكانر البوت، قراءة بس على مسارات معروفة =====
+async function appsSecurityScan(req, res, user, body) {
+  let host = String(body.host || '').trim().toLowerCase();
+  host = host.replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');
+  if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/.test(host)) {
+    return res.status(200).json({ ok: false, error: 'اكتب دومين صح، مثال: example.com', code: 'bad_host' });
+  }
+  try { await appSafeHost(host); }
+  catch (e) { return res.status(200).json({ ok: false, error: String((e && e.message) || e), code: 'host' }); }
+  let report;
+  try { report = await hbScan(host); }
+  catch (e) {
+    await cnLog('security_scan', e);
+    return res.status(200).json({ ok: false, error: 'الموقع مردش للفحص', code: 'scan_failed' });
+  }
+  const plain = String(report || '').replace(/<[^>]+>/g, '');
+  const scoreMatch = plain.match(/(\d{1,3})\s*\/\s*100/);
+  const gradeMatch = plain.match(/\((قوي|مقبول|محتاج شغل|ضعيف)\)/);
+  const lines = plain.split('\n').map(function (l) { return l.trim(); })
+    .filter(function (l) { return /^(🟢|🟠|🔴|ℹ️)/.test(l); });
+  return res.status(200).json({ ok: true, host: host, score: scoreMatch ? Number(scoreMatch[1]) : null,
+    grade: gradeMatch ? gradeMatch[1] : null, lines: lines, at: new Date().toISOString() });
 }
 
 // ===== موصّلات بمفتاح/توكن (مفيش موافقة من طرف تالت) =====

@@ -787,6 +787,28 @@ body.apps-open .chat-scroll,body.apps-open .composer-wrap,body.apps-open .studen
 .lc-foot{margin-top:12px;font-size:11px;color:var(--text-mute);text-align:center}
 .lc-tile.on{border-color:rgba(224,178,90,.55);background:rgba(224,178,90,.10)}
 .lc-soon.on{background:rgba(62,207,142,.16);color:#3ecf8e;border-color:rgba(62,207,142,.35)}
+#secView{display:none;flex:1;overflow-y:auto;padding:22px 18px 44px}
+body.sec-open #secView{display:block}
+body.sec-open .chat-scroll,body.sec-open .composer-wrap,body.sec-open .student-banner,body.sec-open .quota-lock{display:none!important}
+.sec-wrap{max-width:760px;margin:0 auto}
+.sec-wrap h2{font-size:19px;font-weight:700}
+.sec-sub{font-size:12.5px;color:var(--text-dim);margin:4px 0 16px;line-height:1.7}
+.sec-form{display:flex;gap:8px;margin-bottom:14px}
+.sec-form input{flex:1;padding:12px 14px;border-radius:14px;background:var(--surface);border:1px solid var(--border);color:var(--text);font-size:14px;outline:none}
+.sec-form input:focus{border-color:#e0b25a;box-shadow:0 0 0 3px rgba(224,178,90,.14)}
+.sec-score{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:14px;margin-bottom:12px}
+.sec-num{width:64px;height:64px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:22px;font-weight:800}
+.sec-num.hi{background:rgba(62,207,142,.14);color:#3ecf8e}
+.sec-num.mid{background:rgba(224,178,90,.16);color:#c9a14a}
+.sec-num.lo{background:rgba(232,115,106,.14);color:#e8736a}
+.sec-host{font-size:14px;font-weight:600;direction:ltr;text-align:start}
+.sec-grade{font-size:12px;color:var(--text-dim);margin-top:2px}
+.sec-line{padding:11px 14px;border-bottom:1px solid var(--border);font-size:13px;line-height:1.7}
+.sec-line:last-child{border-bottom:0}
+.sec-line.ok{color:var(--text)}
+.sec-line.warn{background:rgba(224,178,90,.07)}
+.sec-line.bad{background:rgba(232,115,106,.09);color:var(--danger)}
+.sec-line.info{color:var(--text-dim)}
 </style>
 <style id="skin-v2">
 /* ================= تصميم ١: أبيض مينيمال (الافتراضي) + دارك بنفس المنطق ================= */
@@ -7970,6 +7992,17 @@ document.addEventListener("DOMContentLoaded",function(){
 })();
 </script>
 </div>
+<div id="secView" hidden>
+  <div class="sec-wrap">
+    <h2>فحص الأمان</h2>
+    <p class="sec-sub">افحص موقعك أو موقع عميلك: تحويل HTTPS، الهيدرز الأمنية، ملفات مكشوفة، وروبوتس — قراءة بس.</p>
+    <div class="sec-form">
+      <input id="secHost" dir="ltr" placeholder="example.com" autocomplete="off">
+      <button class="ap-btn gold" id="secGo" type="button">افحص</button>
+    </div>
+    <div id="secOut"></div>
+  </div>
+</div>
 <div class="launcher" id="launcher" hidden>
   <div class="lc-panel">
     <div class="lc-head">
@@ -7984,6 +8017,7 @@ document.addEventListener("DOMContentLoaded",function(){
 </div>
 <script src="/apps-panel.js"></script>
 <script src="/launcher.js"></script>
+<script src="/security.js"></script>
 <script src="tools-hooks.js"></script>
 </body>
 </html>
