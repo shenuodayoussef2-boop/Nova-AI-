@@ -14,8 +14,9 @@ const BUCKET = 'yovia-files';
 const MAX_FILE_BYTES = 3500000; // حد Vercel للجسم ٤.٥ ميجا، فبنقف عند ٣.٥
 
 function json(res, code, obj) { res.status(code).json(obj); }
+let USER_JWT = '';
 function sbHeaders(extra) {
-  return Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, extra || {});
+  return Object.assign({ apikey: SB_KEY, Authorization: USER_JWT || ('Bearer ' + SB_KEY) }, extra || {});
 }
 async function sb(path, opts) {
   opts = opts || {};
@@ -368,22 +369,12 @@ async function decDelete(userId, id) {
 
 async function handle(req, res, action, userId, body) {
   try {
+    USER_JWT = String(req.headers.authorization || '');
     if (!userId) return json(res, 401, { error: 'سجّل الدخول الأول.', need_login: true });
     if (!SB_URL || !SB_KEY) return json(res, 500, { error: 'إعدادات السيرفر ناقصة.' });
     body = body || {};
 
 
-    if (action === 't5_diag') {
-      const probe = await sb('user_memory?select=user_id&limit=1');
-      return json(res, 200, {
-        ok: true,
-        sb_url: /^https:\/\//.test(SB_URL), sb_url_len: SB_URL.length,
-        key_len: SB_KEY.length,
-        key_head: SB_KEY.slice(0, 4),
-        key_has_space: /\s/.test(SB_KEY),
-        probe_status: probe.status, probe_ok: probe.ok
-      });
-    }
     /* --- ملفي --- */
     if (action === 't5_files_list') return json(res, 200, { ok: true, files: await filesList(userId, body) });
     if (action === 't5_files_save') return json(res, 200, { ok: true, file: await filesSave(userId, body) });
