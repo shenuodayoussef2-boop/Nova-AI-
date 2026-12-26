@@ -5,6 +5,7 @@ const SB_KEY = process.env.SUPABASE_SERVICE_KEY;
 const TG_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
 const TG_CHAT = process.env.TELEGRAM_CHAT_ID;
 const TG_SECRET = process.env.TELEGRAM_WEBHOOK_SECRET;
+const TGA_TOKEN = process.env.TELEGRAM_ASSISTANT_BOT_TOKEN || ''; // بوت المساعد (يوفيا اللي بيرد بالصوت) — لو موجود بيبقى هو بوت الربط
 const GROQ_KEY = process.env.GROQ_API_KEY;
 const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 // سلسلة موديلات للمفتاح العام: لو موديل وقع أو وصل لحده بنجرب اللي بعده (زي /api/agent بالظبط)
@@ -1913,9 +1914,23 @@ async function appUpsert(row) {
 }
 
 // تليجرام: كود قصير، المستخدم يبعته للبوت، البوت يربط الشات بالحساب
+// نداء تليجرام بتوكن بوت محدد (البوت المساعد ليه توكنه لوحده)
+async function tgApiAs(token, method, payload) {
+  if (!token) { tgLastError = 'NO_TOKEN'; return null; }
+  try {
+    const r = await fetch('https://api.telegram.org/bot' + token + '/' + method, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const d = await r.json().catch(() => null);
+    if (d && d.ok) return d.result || true;
+    tgLastError = 'TG_' + (d && d.error_code || 'UNKNOWN');
+    return null;
+  } catch (e) { tgLastError = 'TG_NETWORK'; return null; }
+}
+
 async function appTgStart(user) {
-  if (!TG_TOKEN) throw new Error('بوت تليجرام مش متظبط على السيرفر (TELEGRAM_BOT_TOKEN)');
-  const me = await tgApi('getMe', {});
+  const useAssistant = !!TGA_TOKEN;
+  if (!useAssistant && !TG_TOKEN) throw new Error('بوت تليجرام مش متظبط على السيرفر (TELEGRAM_BOT_TOKEN)');
+  const me = await tgApiAs(useAssistant ? TGA_TOKEN : TG_TOKEN, 'getMe', {});
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let code = '';
   for (let i = 0; i < 6; i++) code += alphabet[crypto.randomInt(alphabet.length)];
@@ -1923,7 +1938,7 @@ async function appTgStart(user) {
   await cnSb('yovia_connect_tokens', { method: 'POST', body: JSON.stringify({
     token_hash: cnSha(full), user_id: user.id, kind: 'tg-link', used: false, attempts: 0,
     expires_at: new Date(Date.now() + 15 * 60000).toISOString() }) });
-  return { code: full, bot: (me && me.username) ? ('@' + me.username) : null, minutes: 15 };
+  return { code: full, bot: (me && me.username) ? ('@' + me.username) : null, minutes: 15, via: useAssistant ? 'assistant' : 'plans' };
 }
 async function appTgLink(chatId, code, from) {
   const h = cnSha(code);
@@ -1960,7 +1975,7 @@ async function appsHandle(req, res, action) {
         return { id: a.id, name: a.name, desc: a.desc, kind: a.kind || null, state: state,
           defPort: a.defPort || null, ssl: a.ssl === undefined ? null : a.ssl, info: appPublic(row) };
       });
-      return res.status(200).json({ ok: true, apps: out, bot_ready: !!TG_TOKEN });
+      return res.status(200).json({ ok: true, apps: out, bot_ready: !!(TG_TOKEN || TGA_TOKEN), bot_via: TGA_TOKEN ? 'assistant' : 'plans' });
     }
 
     if (action === 'apps_connect_start') {
@@ -2015,6 +2030,16 @@ async function appsHandle(req, res, action) {
         return res.status(200).json({ ok: true, provider: id, version: out.version, server: out.server });
       }
       return res.status(400).json({ ok: false, error: 'نوع غير مدعوم', code: 'bad_kind' });
+    }
+
+    if (action === 'apps_tg_link') {   // من دالة البوت المساعد (Supabase) — الكود نفسه هو التصريح
+      const code = String(body.code || '').trim().toUpperCase();
+      const chatId = String(body.chat_id || '').trim();
+      if (!/^YV-[A-Z0-9]{6}$/.test(code) || !/^-?[0-9]{5,20}$/.test(chatId)) {
+        return res.status(200).json({ ok: false, result: 'unknown' });
+      }
+      const result = await appTgLink(chatId, code, { username: String(body.username || '').replace(/^@/, '') || null });
+      return res.status(200).json({ ok: result === 'ok', result: result });
     }
 
     if (action === 'apps_delete') {
