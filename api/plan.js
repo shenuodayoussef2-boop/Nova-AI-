@@ -2065,11 +2065,11 @@ function brainRound(n) { const x = brainNum(n); return x === null ? null : Math.
 
 async function brainAskGroq(system, user) {
   if (!GROQ_KEY) return null;
-  const chain = V1_MODEL_CHAIN.slice(0, 3);
+  const chain = V1_MODEL_CHAIN.slice(0, 2);
   for (const model of chain) {
     try {
       const ac = new AbortController();
-      const timer = setTimeout(() => ac.abort(), 22000);
+      const timer = setTimeout(() => ac.abort(), 15000);
       const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
@@ -2196,10 +2196,17 @@ function brainRules(profile) {
         }
       });
       const tops = tb.top || {};
-      const tk = Object.keys(tops)[0];
-      if (tk && Array.isArray(tops[tk]) && tops[tk].length && tb.rows) {
-        const first = tops[tk][0];
-        const share = first && first.c && tb.rows ? Math.round((Number(first.c) / Number(tb.rows)) * 100) : null;
+      // أكتر عمود نصي بيفرق: أعلى فئة، بس بشرط ما يكونش كل صف لوحده
+      let tk = null, best = null;
+      Object.keys(tops).forEach(function (k) {
+        const arr = tops[k];
+        if (!Array.isArray(arr) || !arr.length || !tb.rows) return;
+        const share = Math.round((Number(arr[0].c) / Number(tb.rows)) * 100);
+        if (share >= 45 && share <= 92 && (!best || share > best.share)) { best = { share: share, first: arr[0] }; tk = k; }
+      });
+      if (tk && best) {
+        const first = best.first;
+        const share = best.share;
         if (share && share >= 45) {
           ops.push({ title: 'الاعتماد على ' + first.v + ' كبير', number: share + '%', why: '«' + first.v + '» لوحده ' + share + '% من صفوف ' + tb.name + ' (' + first.c + ' من ' + tb.rows + ').', action: 'لو ده مصدر دخل أو عميل واحد، اشتغل على تنويع المصادر.', confidence: 'عالية' });
         }
@@ -2209,6 +2216,29 @@ function brainRules(profile) {
       }
     });
   });
+  // مقارنة بين مصدرين: أكبر مجموع = إيراد، والباقي = مصاريف
+  const totals = [];
+  (profile.sources || []).forEach(function (src) {
+    (src.tables || []).forEach(function (tb) {
+      Object.keys(tb.num || {}).forEach(function (k) {
+        const sm = brainNum((tb.num[k] || {}).sum);
+        if (sm && sm > 0) totals.push({ src: src.name, tb: tb.name, col: k, sum: sm });
+      });
+    });
+  });
+  totals.sort(function (a, b) { return b.sum - a.sum; });
+  if (totals.length >= 2) {
+    const top = totals[0], second = totals[1];
+    if (top.sum > 0 && second.sum > 0) {
+      const ratio = Math.round((second.sum / top.sum) * 100);
+      if (ratio >= 25 && ratio <= 120) {
+        ops.unshift({ title: 'نسبة «' + second.col + '» من «' + top.col + '»', number: ratio + '%',
+          why: 'مجموع «' + second.col + '» في ' + second.tb + ' (' + second.sum + ') يساوي ' + ratio + '% من مجموع «' + top.col + '» في ' + top.tb + ' (' + top.sum + ').',
+          action: ratio > 70 ? 'راجع أكبر بند في «' + second.col + '» وحدد اللي ممكن يتشال.' : 'حافظ على النسبة دي، وحدد أكتر بند قابل للتقليل.',
+          confidence: 'عالية' });
+      }
+    }
+  }
   return ops.slice(0, 5);
 }
 
