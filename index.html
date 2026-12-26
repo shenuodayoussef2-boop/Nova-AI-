@@ -3815,46 +3815,36 @@ function examTypeFromHeader(h){
   if(/احسب|أوجد|اوجد|مسأل|solve/i.test(h))return 'problem';
   return null;
 }
-function examTypeFromBlock(b){
-  if(/(^|[\s.:])(أ|ب|ج|د|هـ|ه)\)/.test(b))return 'mcq';
-  if(/صح|خطأ|خطا/.test(b))return 'true_false';
-  if(/اشرح|فسر|علل|اذكر|وضّح|وضح|قارن|عدّد|عدد|بم تفسر|explain|describe/i.test(b))return 'short_answer';
-  if(/اكتب في|اكتب عن|مقال|موضوع|essay/i.test(b))return 'essay';
-  if(/احسب|أوجد|اوجد|حل|calculate/i.test(b))return 'problem';
-  return null;
-}
 // بيقرا شكل الميد من نصه بالكود (مش بالموديل): عدد الأسئلة، أنواعها، الدرجة، المدة
 function analyzeMidtermLocal(text){
   const t=examClean(text);
-  const starts=[];
+  const starts=[];let m;
   const re=/(?:السؤال|سؤال|question)\s*[:.\-–—]?\s*([0-9٠-٩]{1,3})|(?:^|[\s.؛;])([0-9٠-٩]{1,3})\s*[)\-.]\s/g;
-  let m;
-  while((m=re.exec(t))!==null){
-    const n=arToNum(m[1]||m[2]);
-    if(n!==null)starts.push({idx:m.index,n:n});
-  }
-  const qs=[];
-  starts.forEach(x=>{ if(!qs.length||x.idx-qs[qs.length-1].idx>12)qs.push(x); });
+  while((m=re.exec(t))!==null){const n=arToNum(m[1]||m[2]);if(n!==null)starts.push({idx:m.index,n:n});}
+  const qs=[];starts.forEach(x=>{if(!qs.length||x.idx-qs[qs.length-1].idx>12)qs.push(x);});
   const names={mcq:'اختيار من متعدد',true_false:'صح/خطأ',short_answer:'إجابة قصيرة',essay:'مقالي',fill_blank:'إكمال',problem:'مسألة'};
   const counts={},markList={};
-  const wordNum={واحدة:1,واحده:1,درجتان:2,درجتين:2,اثنتان:2,ثلاث:3,ثلاثة:3,أربع:4,اربعة:4,خمس:5,ست:6,سبع:7,ثماني:8,ثمانية:8,عشر:10};
+  const wordNum={واحدة:1,واحده:1,درجتان:2,درجتين:2,ثلاث:3,ثلاثة:3,أربع:4,اربعة:4,خمس:5,ست:6,سبع:7,ثماني:8,ثمانية:8,عشر:10};
+  let curHeader=qs.length?examTypeFromHeader(t.slice(0,qs[0].idx)):null;
   qs.forEach((q,i)=>{
     const blockEnd=(i+1<qs.length)?qs[i+1].idx:Math.min(t.length,q.idx+700);
     const block=t.slice(q.idx,blockEnd);
-    const preamble=i>0?t.slice(Math.max(0,qs[i-1].idx+40),q.idx):t.slice(0,q.idx);
-    let type=examTypeFromBlock(block);
-    if(!type)type=examTypeFromHeader(preamble)||'short_answer';
+    let type=null;
+    if(/(^|[\s.:])(أ|ب|ج|د|هـ|ه)\)/.test(block))type='mcq';
+    else if(/اشرح|فسر|علل|اذكر|وضّح|وضح|قارن|عدّد|بم تفسر|explain|describe/i.test(block))type='short_answer';
+    else if(/اكتب في|اكتب عن|مقال|موضوع|essay/i.test(block))type='essay';
+    else if(/احسب|أوجد|اوجد|حل|calculate/i.test(block))type='problem';
+    else type=curHeader||'short_answer';
     counts[type]=(counts[type]||0)+1;
     const mm=block.match(/(درجة واحدة|درجتان|درجتين|([0-9٠-٩]{1,2})\s*درج|(ثلاث|ثلاثة|أربع|اربعة|خمس|ست|سبع|ثماني|ثمانية|عشر)\s*درج)/);
     if(mm){
       let v=arToNum(mm[2]);
-      if(v===null){
-        if(/درجت/.test(mm[1]))v=2;
-        else if(mm[3]&&wordNum[mm[3]])v=wordNum[mm[3]];
-        else v=arToNum(mm[1]);
-      }
-      if(v){(markList[type]=markList[type]||[]).push(v);}
+      if(v===null){ if(/درجت/.test(mm[1]))v=2; else if(mm[3]&&wordNum[mm[3]])v=wordNum[mm[3]]; else v=arToNum(mm[1]); }
+      if(v)(markList[type]=markList[type]||[]).push(v);
     }
+    const tail=block.slice(Math.max(0,block.length-260));
+    const h=examTypeFromHeader(tail);
+    if(h)curHeader=h;
   });
   const totalMatch=t.match(/(الدرجة الكلية|المجموع الكلي|المجموع|total)[^0-9٠-٩]{0,14}([0-9٠-٩]+)/i);
   const durMatch=t.match(/(الزمن|المدة|duration|time)[^0-9٠-٩]{0,14}([0-9٠-٩]+)/i);
