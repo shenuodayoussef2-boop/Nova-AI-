@@ -346,6 +346,23 @@
         tb.catSum[tc] = { by: numCol, rows: arr.slice(0, 5).map(function (x) { return { v: x.v, c: x.c, s: Math.round(x.s * 100) / 100 }; }) };
       });
     }
+    // تجميع شهري: أول عمود تاريخ/نص شكله تاريخ × أول عمود رقمي (ده اللي بيطلع «الشهر الفلاني أقل من اللي قبله»)
+    var mCol = (tb.cols.filter(function (x) { return x.t === 'date'; })[0] || {}).n || (tb.cols.filter(function (x) { return /month|شهر|date|تاريخ/i.test(x.n); })[0] || {}).n;
+    if (mCol && numCol) {
+      var mi = head.indexOf(mCol), ni = head.indexOf(numCol), agg2 = {};
+      for (var r3 = 0; r3 < body.length && r3 < 20000; r3++) {
+        var raw = String(body[r3][mi] == null ? '' : body[r3][mi]).trim();
+        var mm = raw.match(/^(\d{4})-(\d{2})/) || raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        var key = null;
+        if (mm) key = mm[1].length === 4 ? (mm[1] + '-' + mm[2]) : (mm[3] + '-' + ('0' + mm[2]).slice(-2));
+        if (!key) continue;
+        var nv2 = Number(String(body[r3][ni] == null ? '' : body[r3][ni]).replace(/[,\s%]/g, ''));
+        if (!isFinite(nv2)) continue;
+        agg2[key] = (agg2[key] || 0) + nv2;
+      }
+      var months = Object.keys(agg2).sort().map(function (k) { return { m: k, s: Math.round(agg2[k] * 100) / 100 }; });
+      if (months.length >= 2) tb.months = { col: numCol, by: mCol, rows: months.slice(-12) };
+    }
     return tb;
   }
 

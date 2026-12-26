@@ -2401,6 +2401,25 @@ function brainRules(profile) {
     });
   });
 
+  // اتجاه شهري: آخر شهرين في نفس الجدول
+  (profile.sources || []).forEach(function (src) {
+    (src.tables || []).forEach(function (tb) {
+      const mo = tb.months;
+      if (!mo || !Array.isArray(mo.rows) || mo.rows.length < 2) return;
+      const a = mo.rows[mo.rows.length - 2], b = mo.rows[mo.rows.length - 1];
+      const prev = brainNum(a && a.s), last = brainNum(b && b.s);
+      if (prev === null || last === null || !prev) return;
+      const ch = Math.round(((last - prev) / prev) * 100);
+      if (Math.abs(ch) >= 15) {
+        ops.push({ title: (ch < 0 ? 'نزول' : 'طلوع') + ' ' + Math.abs(ch) + '% في ' + mo.col + ' شهر ' + b.m,
+          number: Math.abs(ch) + '%',
+          why: mo.col + ' في ' + tb.name + ': ' + prev + ' شهر ' + a.m + ' ← ' + last + ' شهر ' + b.m + '.',
+          action: ch < 0 ? 'شوف إيه اللي اتغير في ' + b.m + ' (عرض، سعر، أو مصروف) قبل ما يكرر.' : 'اعرف إيه اللي نجح في ' + b.m + ' وكرره.',
+          confidence: 'عالية' });
+      }
+    });
+  });
+
   // مقارنة بين مصدرين: أكبر مجموع = إيراد، والباقي = مصاريف
   const totals = [];
   (profile.sources || []).forEach(function (src) {
@@ -2453,9 +2472,11 @@ async function appsBrain(req, res, user, body) {
     + 'كل فرصة لازم تشاور على الرقم اللي اتبنت عليه؛ لو البيانات مش كفاية قولها بصراحة واقترح إيه الناقص. '
     + 'فرّق بين عدد السجلات (c) وبين الفلوس (s أو sum): متقولش «نص المصاريف» لأن الفئة ظهرت في نص السجلات. '
     + 'لو بتتكلم عن فلوس استخدم s/sum بس، ولو بتتكلم عن تكرار استخدم c. '
+    + 'لو فيه months (مجاميع شهرية) استخدمها في المقارنة بين الشهور. '
     + 'خانة "number" اكتبها جملة قصيرة بالمصري فيها الرقم ووحدته ومعناه (مثال: "136,500 جنيه = 57% من الإيرادات")، ومتحطش أسماء حقول زي s أو c أو sum. '
     + 'اكتب عربي مصري بسيط. رجّع JSON بس بالشكل: {"opportunities":[{"title":"...","number":"...","why":"...","action":"...","confidence":"عالية|متوسطة|منخفضة"}]}';
-  const ai = await brainAskGroq(system, 'ملخص البيانات:\n' + raw);
+  let ai = await brainAskGroq(system, 'ملخص البيانات:\n' + raw);
+  if (!ai) { await new Promise(function (r) { setTimeout(r, 1500); }); ai = await brainAskGroq(system, 'ملخص البيانات:\n' + raw); }
   let ops = null, by = 'rules';
   if (ai && ai.text) {
     try {
