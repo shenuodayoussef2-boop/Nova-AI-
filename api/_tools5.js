@@ -91,7 +91,9 @@ async function filesSave(userId, body) {
   if (bytes.length > MAX_FILE_BYTES) throw new Error('الملف أكبر من ٣.٥ ميجا، مش هينفع يتحفظ في ملفي.');
   const id = crypto.randomUUID();
   const mime = clip(body.mime, 120) || 'application/octet-stream';
-  const path = userId + '/' + id + '-' + name.replace(/\s+/g, '_');
+  // مسار التخزين لازم يكون ASCII (التخزين بيرفض الحروف العربية في المفتاح)
+  const ext = (String(name).match(/\.([A-Za-z0-9]{1,8})$/) || [])[1] || '';
+  const path = userId + '/' + id + (ext ? '.' + ext.toLowerCase() : '');
   const up = await fetch(SB_URL + '/storage/v1/object/' + BUCKET + '/' + encodeURIComponent(path).replace(/%2F/g, '/'), {
     method: 'POST',
     headers: storageHeaders({ 'Content-Type': mime, 'x-upsert': 'true', 'cache-control': '3600' }),
