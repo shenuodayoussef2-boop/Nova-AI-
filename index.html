@@ -3797,6 +3797,8 @@ function parseJsonLoose(txt){
   if(a===-1||b<=a)return null;
   try{ return JSON.parse(t.slice(a,b+1)); }catch(e){ return null; }
 }
+window.__yvExamFlow=function(text,files,ui){return examFlow(text,files,ui);};
+window.__yvExtract=function(file,cb){return extractDocFull(file,cb);};
 async function examCallOnce(messages){
   let text='';let err=null;
   await streamChat(messages,{
@@ -3824,6 +3826,7 @@ async function examFlow(text,files,ui){
   }
   if(!docs.length)return false;
 
+  window.__yvExamDebug={docs:docs.map(d=>({name:d.name,kind:d.kind,chars:(d.text||'').length,pages:d.pages.length,empty:d.empty,totalPages:d.totalPages})),spec:null,used:null};
   const unreadable=docs.filter(d=>d.empty);
   const readable=docs.filter(d=>!d.empty);
 
@@ -3864,6 +3867,7 @@ async function examFlow(text,files,ui){
   }
 
   const pick=book?pickExcerpts(book,spec.topics,45000):{text:'',pages:0};
+  try{ window.__yvExamDebug.spec=spec; window.__yvExamDebug.used=pick.pages; window.__yvExamDebug.midterm=midterm.name; window.__yvExamDebug.book=book?book.name:null; }catch(e){}
 
   ui.progress('بكتب امتحان الفاينل…');
   const buildPrompt=[
