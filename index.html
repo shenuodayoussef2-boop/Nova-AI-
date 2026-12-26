@@ -4023,6 +4023,16 @@ async function examFlow(text,files,ui){
   const unreadable=docs.filter(d=>d.empty);
   const readable=docs.filter(d=>!d.empty);
 
+  // امتحان الميد نفسه لو صور ممسوحة: نقول الحقيقة ونقف، بدل ما نخترع شكله
+  const unreadMid=unreadable.filter(d=>/(ميد|mid|امتحان|exam|كويز|quiz)/i.test(d.name));
+  if(unreadMid.length){
+    ui.say('مقدرتش أقرا امتحان الميد: '+unreadMid.map(d=>d.name).join('، ')+'.\n\n'
+      +'الملف ده صفحاته صور ممسوحة (سكانر أو تصوير موبايل)، ومفيش نص جواه أقدر أقراه، ومش هخترع شكل امتحان أو أسئلة من غيره.\n\n'
+      +'الحل: ابعته PDF فيه نص (لو عندك الأصل الإلكتروني)، أو ابعت صفحاته صور واضحة وأنا أقراها، أو الصق نص الميد في الشات.');
+    if(!hadAbort)abortController=null;
+    return true;
+  }
+
   // مفيش أي حاجة مقروءة: بنقول الحقيقة بدل ما نخترع
   if(!readable.length){
     const names=unreadable.map(d=>d.name).join('، ');
