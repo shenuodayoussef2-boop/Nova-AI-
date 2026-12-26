@@ -1961,6 +1961,16 @@ async function appTgLink(chatId, code, from) {
 async function appsHandle(req, res, action) {
   try {
     const body = cnBody(req);
+    // ربط كود تليجرام جوه أي بوت (بيتنادى من دالة البوت المساعد في Supabase): الكود نفسه هو التصريح، مش محتاج تسجيل دخول
+    if (action === 'apps_tg_link') {
+      const code = String(body.code || '').trim().toUpperCase();
+      const chatId = String(body.chat_id || '').trim();
+      if (!/^YV-[A-Z0-9]{6}$/.test(code) || !/^-?[0-9]{5,20}$/.test(chatId)) {
+        return res.status(200).json({ ok: false, result: 'unknown' });
+      }
+      const result = await appTgLink(chatId, code, { username: String(body.username || '').replace(/^@/, '') || null });
+      return res.status(200).json({ ok: result === 'ok', result: result });
+    }
     const u = await cnGetUser(req);
     if (!u) return res.status(401).json({ ok: false, error: 'سجّل دخولك الأول', error_en: 'Unauthorized', code: 'auth' });
 
@@ -2030,16 +2040,6 @@ async function appsHandle(req, res, action) {
         return res.status(200).json({ ok: true, provider: id, version: out.version, server: out.server });
       }
       return res.status(400).json({ ok: false, error: 'نوع غير مدعوم', code: 'bad_kind' });
-    }
-
-    if (action === 'apps_tg_link') {   // من دالة البوت المساعد (Supabase) — الكود نفسه هو التصريح
-      const code = String(body.code || '').trim().toUpperCase();
-      const chatId = String(body.chat_id || '').trim();
-      if (!/^YV-[A-Z0-9]{6}$/.test(code) || !/^-?[0-9]{5,20}$/.test(chatId)) {
-        return res.status(200).json({ ok: false, result: 'unknown' });
-      }
-      const result = await appTgLink(chatId, code, { username: String(body.username || '').replace(/^@/, '') || null });
-      return res.status(200).json({ ok: result === 'ok', result: result });
     }
 
     if (action === 'apps_delete') {
