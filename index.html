@@ -1346,6 +1346,17 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       </div>
     </div>
     <div class="ap-modal" id="apModal" hidden><div class="ap-sheet" id="apSheet"></div></div>
+<div id="secView" hidden>
+  <div class="sec-wrap">
+    <h2>فحص الأمان</h2>
+    <p class="sec-sub">افحص موقعك أو موقع عميلك: تحويل HTTPS، الهيدرز الأمنية، ملفات مكشوفة، وروبوتس — قراءة بس.</p>
+    <div class="sec-form">
+      <input id="secHost" dir="ltr" placeholder="example.com" autocomplete="off">
+      <button class="ap-btn gold" id="secGo" type="button">افحص</button>
+    </div>
+    <div id="secOut"></div>
+  </div>
+</div>
 
     <div class="composer-wrap">
       <div class="composer" id="composer">
@@ -7991,17 +8002,6 @@ document.addEventListener("DOMContentLoaded",function(){
   [400, 1200, 2600].forEach(function (ms) { setTimeout(fixAppleIcons, ms); });
 })();
 </script>
-</div>
-<div id="secView" hidden>
-  <div class="sec-wrap">
-    <h2>فحص الأمان</h2>
-    <p class="sec-sub">افحص موقعك أو موقع عميلك: تحويل HTTPS، الهيدرز الأمنية، ملفات مكشوفة، وروبوتس — قراءة بس.</p>
-    <div class="sec-form">
-      <input id="secHost" dir="ltr" placeholder="example.com" autocomplete="off">
-      <button class="ap-btn gold" id="secGo" type="button">افحص</button>
-    </div>
-    <div id="secOut"></div>
-  </div>
 </div>
 <div class="launcher" id="launcher" hidden>
   <div class="lc-panel">
