@@ -2088,10 +2088,18 @@ async function connFetch(url, opts, ms) {
   const timer = setTimeout(() => ac.abort(), ms || 12000);
   try {
     const r = await fetch(url, Object.assign({ redirect: 'manual', signal: ac.signal }, opts || {}));
-    const txt = (await r.text()).slice(0, 4000);
+    const txt = (await r.text()).slice(0, 20000);
     let json = null; try { json = txt ? JSON.parse(txt) : null; } catch (e) {}
     // بعض سيرفرات MCP بترد SSE (event-stream): بناخد أول data: JSON
-    if (!json) { const m = txt.match(/data:\s*(\{[\s\S]*\})/); if (m) { try { json = JSON.parse(m[1]); } catch (e2) {} } }
+    if (!json) {
+      const m = txt.match(/data:\s*(\{[\s\S]*)/);
+      if (m) {
+        let raw = m[1];
+        const last = raw.lastIndexOf('}');
+        if (last > 0) raw = raw.slice(0, last + 1);
+        try { json = JSON.parse(raw); } catch (e2) {}
+      }
+    }
     return { status: r.status, ok: r.ok, text: txt, json: json };
   } finally { clearTimeout(timer); }
 }
@@ -2174,8 +2182,14 @@ async function connProbe(provider, f) {
     const res = await connFetch(url, { method: 'POST', headers: headers,
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2024-11-05', capabilities: {}, clientInfo: { name: 'Yovia', version: '1.0' } } }) });
     if (!res.ok) throw connErr(res);
-    const info = (res.json && res.json.result && res.json.result.serverInfo) || null;
-    if (!info && !(res.json && res.json.result)) {
+    let info = (res.json && res.json.result && res.json.result.serverInfo) || null;
+    if (!info) {
+      // الرد ممكن يكون SSE متقطع: بنلقط serverInfo من النص زي ما هو
+      const sn = String(res.text || '').match(/"serverInfo"\s*:\s*\{[^}]*\}/);
+      if (sn) { try { const o = JSON.parse(sn[0].replace(/^"serverInfo"\s*:\s*/, '')); info = { name: o.name, version: o.version }; } catch (e2) {} }
+    }
+    const looksMcp = !!(info || (res.json && res.json.result) || /"result"\s*:/.test(String(res.text || '')));
+    if (!looksMcp) {
       const e = new Error('السيرفر مردش بتهيئة MCP صحيحة: ' + String(res.text || '').replace(/\s+/g, ' ').slice(0, 120));
       e.code = 'MCP_BAD'; throw e;
     }
