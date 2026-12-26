@@ -1106,6 +1106,11 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       <span>محادثة جديدة</span><kbd>⌘K</kbd>
     </button>
+    <button class="side-item student-btn" id="studentBtn" type="button" title="وضع الطالب">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
+      <span>وضع الطالب</span>
+      <span class="st-tag" id="studentTag">شغال</span>
+    </button>
     <div class="search-wrap">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
       <input type="text" id="searchInput" placeholder="بحث في المحادثات…" />
@@ -1172,6 +1177,11 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       </div>
     </div>
 
+    <div class="student-banner" id="studentBanner" hidden>
+      <span>🎓</span>
+      <span class="sb-txt">وضع الطالب شغال — ارفع الكتاب وامتحان الميد، واطلب شرح درس أو امتحان على مستوى الميد أو تصحيح إجاباتك.</span>
+      <button class="sb-x" id="studentExit" type="button">إنهاء</button>
+    </div>
     <div class="chat-scroll" id="chatScroll">
       <div class="chat-inner" id="chatInner"></div>
     </div>
@@ -1236,6 +1246,17 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 .pay-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 18px 10px}
 .pay-foot{flex:0 0 auto;padding:10px 18px 16px;border-top:1px solid var(--border);background:var(--surface)}
 .pay-foot .btn{width:100%}
+/* وضع الطالب — مدخل ظاهر بسيط، نفس الشات ونفس المسار */
+.student-btn{margin:8px 12px 2px;border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
+.student-btn.on{border-color:var(--brand-a);background:rgba(108,140,255,.14)}
+.student-btn .st-tag{display:none;margin-inline-start:auto;font-size:10.5px;padding:2px 8px;border-radius:9px;background:rgba(77,158,122,.2);color:#7fd3ab}
+.student-btn.on .st-tag{display:inline-block}
+.student-banner{display:flex;align-items:center;gap:10px;margin:8px 16px 0;padding:9px 12px;border:1px solid rgba(108,140,255,.35);background:rgba(108,140,255,.1);border-radius:12px;font-size:13px;color:var(--text);line-height:1.6}
+.student-banner[hidden]{display:none}
+.student-banner .sb-txt{flex:1}
+.student-banner .sb-x{border:1px solid var(--border-strong);background:transparent;color:var(--text-dim);border-radius:9px;padding:4px 10px;font-size:12px;cursor:pointer;font-family:inherit}
+.student-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:620px;width:100%;margin-top:14px}
+@media(max-width:640px){.student-chips{grid-template-columns:1fr}}
 </style>
 
 <!-- Subscriptions Modal -->
@@ -2837,6 +2858,8 @@ function renderChat(){
     $('#chatSubtitle').textContent=isApiMode()?(enUI?'Ready to help':'جاهز للمساعدة'):(enUI?'Add an API key to start chatting':'أضف مفتاح API لبدء المحادثة');
   }
   updateModeUI();
+  try{ renderStudentChrome(); }catch(e){}
+  if(chat&&chat.student&&$('#chatSubtitle'))$('#chatSubtitle').textContent='وضع الطالب';
   if(!chat||chat.messages.length===0){inner.appendChild(welcomeNode());return;}
   chat.messages.forEach(m=>inner.appendChild(messageNode(m)));
   try{ applyI18n(inner); }catch(e){}
@@ -2850,6 +2873,13 @@ function welcomeNode(){
   const hour=new Date().getHours();
   // 25 ديسمبر: شاشة الترحيب بتتبع لغة الواجهة
   const greet = enUI ? (hour<12?'Good morning':'Good evening') : (hour<12?'صباح الخير':'مساء الخير');
+  const stuOn=studentOn();
+  const stuChips=[
+    {ico:'📘',t:'اشرح لي درس من الكتاب',s:'من الكتاب اللي هرفعه، خطوة بخطوة',p:'اشرح لي درس ... من الكتاب اللي هرفعه'},
+    {ico:'📝',t:'امتحان على مستوى الميد',s:'من الكتاب + امتحان الميد',p:'اعمل لي امتحان على مستوى الميد من الكتاب وامتحان الميد اللي هرفعهم'},
+    {ico:'✅',t:'صحح إجاباتي',s:'الصق إجاباتك أو ارفع صورة ورقة الحل',p:'صحح إجاباتي: '},
+    {ico:'📄',t:'لخّص الفصل',s:'النقاط المهمة اللي بتيجي في الامتحان',p:'لخّص لي الفصل ده من الكتاب اللي هرفعه'}
+  ];
   const suggestions = enUI ? [
     {ico:ICON.pen,t:'Write a professional email',s:'An email asking a client for a meeting'},
     {ico:ICON.chart,t:'Analyse a file and summarise it',s:'Upload a CSV or PDF and I will pull out the key points'},
@@ -2864,11 +2894,13 @@ function welcomeNode(){
   wrap.innerHTML=`
     <div class="welcome-logo">${ICON.bot}</div>
     <h2>${greet} 👋</h2>
-    <p>${enUI ? 'I am <strong>Yovia</strong> — your smart assistant. Ask me anything.' : 'أنا <strong>Yovia</strong> — مساعدك الذكي. اسألني أي شيء وسأساعدك.'}</p>
+    <p>${stuOn ? 'وضع الطالب: ارفع <strong>الكتاب</strong> و<strong>امتحان الميد</strong>، وأنا أشرح أي درس، وأعملك امتحان على نفس المستوى، وأصحح إجاباتك وأقول الغلط فين.' : (enUI ? 'I am <strong>Yovia</strong> — your smart assistant. Ask me anything.' : 'أنا <strong>Yovia</strong> — مساعدك الذكي. اسألني أي شيء وسأساعدك.')}</p>
     <div class="mode-pill">${ICON.plug}<span>${enUI ? 'Connected via Yovia server' : 'متصل عبر خادم Yovia'}</span></div>
-    <div class="suggestions">
+    ${stuOn ? `<div class="student-chips">
+      ${stuChips.map(c=>`<button class="sugg" data-prompt="${esc(c.p)}"><span class="s-ico">${c.ico}</span><span><span class="s-title">${esc(c.t)}</span><span class="s-sub">${esc(c.s)}</span></span></button>`).join('')}
+    </div>` : `<div class="suggestions">
       ${suggestions.map(s=>`<button class="sugg" data-prompt="${esc(s.s)}"><span class="s-ico">${s.ico}</span><span><span class="s-title">${esc(s.t)}</span><span class="s-sub">${esc(s.s)}</span></span></button>`).join('')}
-    </div>`;
+    </div>`}`;
   wrap.querySelectorAll('[data-prompt]').forEach(b=>{
     b.addEventListener('click',()=>{
       $('#input').value=b.dataset.prompt;
@@ -3033,6 +3065,11 @@ async function readFileAsText(file){
         chunks.push('--- صفحة '+i+' ---\n'+tc.items.map(it=>it.str).join(' '));
       }
       const text=chunks.join('\n\n');
+      // ملف صور ممسوحة: نقول الحقيقة بدل ما نخترع محتوى
+      const cleanLen=text.replace(/\s/g,'').replace(/[—-]+صفحة\s*[0-9٠-٩]+[—-]+/g,'').length;
+      if(cleanLen<Math.max(200,pdf.numPages*25)){
+        return `[مقدرتش أقرا ${file.name}: الملف ${pdf.numPages} صفحة بس مفيش نص كفاية جواه (${cleanLen} حرف)، يعني صفحاته صور ممسوحة. مش هخترع محتوى منه. لو عندك نسخة PDF فيها نص ابعتها، أو ابعت صفحاته صور واضحة وأنا أقراها.]`;
+      }
       const cap=text.slice(0,24000);
       return `--- محتوى ${file.name} (PDF، ${pdf.numPages} صفحة) ---\n${cap}\n--- نهاية الملف ---`+(text.length>cap.length?'\n[الملف أطول: ده أول '+cap.length+' حرف من '+pages+' صفحة.]':'');
     }catch(e){ return `[مقدرتش أقرا PDF: ${file.name}. لو الملف صور ممسوحة، ابعته صورة واضحة وأنا أقراها.]`; }
@@ -3103,7 +3140,8 @@ async function readFileAsText(file){
 }
 async function buildMessages(userText,files){
   const chat=currentChat();
-  const sys=state.settings.api.systemPrompt||'أنت مساعد ذكي.';
+  let sys=state.settings.api.systemPrompt||'أنت مساعد ذكي.';
+  if(studentOn())sys+='\n\nوضع الطالب شغال: اللي بيكلمك طالب. اعتمد على الكتاب وامتحانات الميد اللي رفعها في المحادثة دي، واسأله لو مش واضح. ردّك بالعربي وبأسلوب مدرس مبسّط. لو طلب شرح درس، اشرحه من الكتاب بأمثلة. لو طلب امتحان، التزم بشكل الميد ودرجاته. لو طلب تصحيح، قول الغلط فين بالظبط ودرجته.';
   const msgs=[{role:'system',content:sys}];
   const allHistory=chat.messages||[];
   const last=allHistory[allHistory.length-1];
@@ -3815,7 +3853,27 @@ function examTypeFromHeader(h){
   if(/احسب|أوجد|اوجد|مسأل|solve/i.test(h))return 'problem';
   return null;
 }
-// بيقرا شكل الميد من نصه بالكود (مش بالموديل): عدد الأسئلة، أنواعها، الدرجة، المدة
+// عناوين الأقسام في ورقة الميد — القسم بيتحدد من العنوان، مش من نص السؤال
+const EXAM_HEADER_RULES=[
+  {type:'true_false',re:/(?:صح\s*(?:أو|او|أم|ام|و)?\s*خطأ|صح\s*ام\s*خطا|علامة\s*صح|صح\s*أمام|صح\s*امام|true\s*(?:or|\/)\s*false)/gi},
+  {type:'mcq',re:/(?:اختر|اختيار\s*من\s*متعدد|multiple\s*choice|\bmcq\b)/gi},
+  {type:'short_answer',re:/(?:أكمل|اكمل|املأ|املا|الفراغ|أجب\s*بإيجاز|اجب\s*بايجاز|إجابة\s*قصيرة|اجابة\s*قصيرة|أسئلة\s*قصيرة|اسئلة\s*قصيرة)/gi},
+  {type:'essay',re:/(?:اكتب\s*في|اكتب\s*عن|مقال|essay|موضوع)/gi},
+  {type:'problem',re:/(?:احسب|أوجد|اوجد|مسأل|solve)/gi}
+];
+function examHeaderList(t){
+  const out=[];
+  EXAM_HEADER_RULES.forEach(rule=>{
+    rule.re.lastIndex=0;let m;
+    while((m=rule.re.exec(t))!==null){
+      out.push({idx:m.index,len:m[0].length,type:rule.type});
+      if(m.index===rule.re.lastIndex)rule.re.lastIndex++;
+    }
+  });
+  out.sort((a,b)=>a.idx-b.idx);
+  return out;
+}
+// بيقرا شكل الميد من نصه بالكود (مش بالموديل): القسم من عنوانه، والعدد والدرجة والمدة من النص
 function analyzeMidtermLocal(text){
   const t=examClean(text);
   const starts=[];let m;
@@ -3823,28 +3881,36 @@ function analyzeMidtermLocal(text){
   while((m=re.exec(t))!==null){const n=arToNum(m[1]||m[2]);if(n!==null)starts.push({idx:m.index,n:n});}
   const qs=[];starts.forEach(x=>{if(!qs.length||x.idx-qs[qs.length-1].idx>12)qs.push(x);});
   const names={mcq:'اختيار من متعدد',true_false:'صح/خطأ',short_answer:'إجابة قصيرة',essay:'مقالي',fill_blank:'إكمال',problem:'مسألة'};
+  const headers=examHeaderList(t);
+  const headerAt=function(idx){
+    let ty=null;
+    for(let i=0;i<headers.length;i++){ if(headers[i].idx<idx)ty=headers[i].type; else break; }
+    return ty;
+  };
   const counts={},markList={};
-  const wordNum={واحدة:1,واحده:1,درجتان:2,درجتين:2,ثلاث:3,ثلاثة:3,أربع:4,اربعة:4,خمس:5,ست:6,سبع:7,ثماني:8,ثمانية:8,عشر:10};
-  let curHeader=qs.length?examTypeFromHeader(t.slice(0,qs[0].idx)):null;
+  const wordNum={ثلاث:3,ثلاثة:3,أربع:4,اربعة:4,خمس:5,ست:6,سبع:7,ثماني:8,ثمانية:8,عشر:10};
   qs.forEach((q,i)=>{
     const blockEnd=(i+1<qs.length)?qs[i+1].idx:Math.min(t.length,q.idx+700);
     const block=t.slice(q.idx,blockEnd);
-    let type=null;
-    if(/(^|[\s.:])(أ|ب|ج|د|هـ|ه)\)/.test(block))type='mcq';
-    else if(/اشرح|فسر|علل|اذكر|وضّح|وضح|قارن|عدّد|بم تفسر|explain|describe/i.test(block))type='short_answer';
-    else if(/اكتب في|اكتب عن|مقال|موضوع|essay/i.test(block))type='essay';
-    else if(/احسب|أوجد|اوجد|حل|calculate/i.test(block))type='problem';
-    else type=curHeader||'short_answer';
+    // نص السؤال من غير عناوين الأقسام اللي جواه (عشان عنوان القسم اللي بعده ما يغيّرش نوع السؤال)
+    let stem='',pos=q.idx;
+    headers.forEach(h=>{ if(h.idx>=q.idx&&h.idx<blockEnd){ stem+=t.slice(pos,h.idx)+' '; pos=h.idx+h.len; } });
+    stem+=t.slice(pos,blockEnd);
+    // القسم من عنوان القسم اللي قبل السؤال
+    let type=headerAt(q.idx);
+    if(/(^|[\s.:])(أ|ب|ج|د|هـ|ه)\)/.test(stem))type='mcq';
+    else if(/اكتب في|اكتب عن|مقال|موضوع|essay/i.test(stem))type='essay';
+    else if(!type)type='short_answer';
     counts[type]=(counts[type]||0)+1;
-    const mm=block.match(/(درجة واحدة|درجتان|درجتين|([0-9٠-٩]{1,2})\s*درج|(ثلاث|ثلاثة|أربع|اربعة|خمس|ست|سبع|ثماني|ثمانية|عشر)\s*درج)/);
+    const mm=block.match(/(درجة\s*واحدة|درجة\s*واحده|درجتان|درجتين|([0-9٠-٩]{1,2})\s*درج|(ثلاث|ثلاثة|أربع|اربعة|خمس|ست|سبع|ثماني|ثمانية|عشر)\s*درج)/);
     if(mm){
-      let v=arToNum(mm[2]);
-      if(v===null){ if(/درجت/.test(mm[1]))v=2; else if(mm[3]&&wordNum[mm[3]])v=wordNum[mm[3]]; else v=arToNum(mm[1]); }
+      let v=null;
+      if(/درجة\s*واحده?/.test(mm[1]))v=1;
+      else if(/درجتان|درجتين/.test(mm[1]))v=2;
+      else if(mm[2])v=arToNum(mm[2]);
+      else if(mm[3]&&wordNum[mm[3]])v=wordNum[mm[3]];
       if(v)(markList[type]=markList[type]||[]).push(v);
     }
-    const tail=block.slice(Math.max(0,block.length-260));
-    const h=examTypeFromHeader(tail);
-    if(h)curHeader=h;
   });
   const totalMatch=t.match(/(الدرجة الكلية|المجموع الكلي|المجموع|total)[^0-9٠-٩]{0,14}([0-9٠-٩]+)/i);
   const durMatch=t.match(/(الزمن|المدة|duration|time)[^0-9٠-٩]{0,14}([0-9٠-٩]+)/i);
@@ -3858,6 +3924,45 @@ function analyzeMidtermLocal(text){
   if(mk.length)hint.push('درجات الأسئلة: '+mk.join('، '));
   if(!hint.length)hint.push('شكل الميد مش واضح من النص، فاستنتجه من نص الميد نفسه والتزم بيه.');
   return {sections:sections,count:qs.length,total_marks:totalMatch?arToNum(totalMatch[2]):null,duration:durMatch?arToNum(durMatch[2]):null,hint:hint.join('\n')};
+}
+// توزيع الدرجات محسوب بالكود من أقسام الميد
+function examBlueprint(fmt){
+  const names={mcq:'اختيار من متعدد',true_false:'صح/خطأ',short_answer:'إجابة قصيرة',essay:'مقالي',fill_blank:'إكمال',problem:'مسألة'};
+  const parts=[];let sum=0,known=true;
+  (fmt&&fmt.sections||[]).forEach(function(x){
+    if(x.marks_each){parts.push(x.count+' سؤال '+names[x.type]+' — '+x.marks_each+' درجة لكل سؤال');sum+=x.count*x.marks_each;}
+    else{parts.push(x.count+' سؤال '+names[x.type]);known=false;}
+  });
+  return {text:parts.join(' + '),sum:known?sum:null};
+}
+function arDigits(n){return String(n).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'[+d]);}
+// تثبيت أرقام الميد في أول الورقة (مدة + درجة كلية) بالكود، مش بالثقة في الموديل
+function pinExamNumbers(out,fmt){
+  let s=String(out||'');
+  if(!s||!fmt)return s;
+  const headLen=Math.min(s.length,900);
+  let h=s.slice(0,headLen);
+  const rest=s.slice(headLen);
+  const missing=[];
+  if(fmt.duration){
+    const re=/((?:المدة|الزمن|Duration)\s*[:：]?\s*)([0-9٠-٩]{1,3})(\s*(?:دقيقة|دقيقه|دقائق|minutes?|min))/i;
+    if(re.test(h))h=h.replace(re,(m,a,b,c)=>a+arDigits(fmt.duration)+c);
+    else missing.push('المدة: '+arDigits(fmt.duration)+' دقيقة');
+  }
+  if(fmt.total_marks){
+    const re=/((?:الدرجة\s*الكلية|المجموع\s*الكلي|المجموع|Total(?:\s*marks?)?)\s*[:：]?\s*)([0-9٠-٩]{1,4})(\s*(?:درجة|درجه|درجات|نقطة|نقطه|نقاط|marks?)?)/i;
+    if(re.test(h))h=h.replace(re,(m,a,b,c)=>a+arDigits(fmt.total_marks)+c);
+    else missing.push('الدرجة الكلية: '+arDigits(fmt.total_marks)+' درجة');
+  }
+  let full=h+rest;
+  if(missing.length){
+    const lines=full.split('\n');
+    let at=1;
+    while(at<lines.length&&!lines[at].trim())at++;
+    lines.splice(at,0,missing.join('    '));
+    full=lines.join('\n');
+  }
+  return full;
 }
 async function examCallOnce(messages){
   let text='';let err=null;
@@ -3916,6 +4021,7 @@ async function examFlow(text,files,ui){
   try{ window.__yvExamDebug.spec=spec; window.__yvExamDebug.used=pick.pages; window.__yvExamDebug.midterm=midterm.name; window.__yvExamDebug.book=book?book.name:null; }catch(e){}
 
   ui.progress('بكتب امتحان الفاينل…');
+  const bp=examBlueprint(fmt);
   const buildPrompt=[
     'المطلوب: امتحان فاينل كامل، بنفس شكل ومستوى امتحان الميد بالظبط.',
     '',
@@ -3930,6 +4036,7 @@ async function examFlow(text,files,ui){
     (fmt.duration?('- اكتب في أول سطر بعد العنوان بالحرف: «المدة: '+fmt.duration+' دقيقة» ومتغيّرهاش.'):''),
     (fmt.total_marks?('- الدرجة الكلية لازم تكون '+fmt.total_marks+' بالحرف، ومجموع درجات الأسئلة يساوي '+fmt.total_marks+' بالظبط. متكتبش أي رقم تاني.'):''),
     (fmt.count?('- عدد الأسئلة الكلي في الميد '+fmt.count+' سؤال. امتحانك لازم يكون '+fmt.count+' سؤال بنفس التوزيع.'):''),
+    (bp.text?('- التوزيع المطلوب بالحرف: '+bp.text+(bp.sum?(' — ومجموع درجات الأسئلة '+bp.sum+' بالظبط'):'')+'. متغيّرش الأعداد دي.'):''),
     '- نفس عدد الأسئلة وأنواعها وتوزيع الدرجات اللي في الميد، ونفس الدرجة الكلية والمدة.',
     '- المحتوى كله من الكتاب المرفق. متخترعش معلومة مش موجودة فيه.',
     '- اكتب بالعربي وبأسلوب مدرس، ومن غير أي كلام عن نفسك.',
@@ -3948,6 +4055,7 @@ async function examFlow(text,files,ui){
     onDone:()=>{},
     onError:e=>{err=e;}
   },{maxTokens:3000});
+  if(out){ out=pinExamNumbers(out,fmt); if(ui.set)ui.set(out); }
   if(!out){
     ui.say('مقدرتش أكمّل الامتحان دلوقتي'+(err?': '+String(err).slice(0,120):'')+'. جرّب تاني.');
     return true;
@@ -3964,6 +4072,126 @@ async function examFlow(text,files,ui){
   ui.tail('\n\n'+meta.join('\n'));
   if(!hadAbort)abortController=null;
   return true;
+}
+
+/* ---------- تصحيح إجابات الطالب (نفس الشات، نفس المسار) ---------- */
+const GRADE_RE=/(صحح|صحّح|تصحيح|صححلي|صحح لي|درجاتي|درجتي|قيّم إجابات|قيم اجابات|correct my answers|grade my)/i;
+function isGradeRequest(text){
+  const t=String(text||'');
+  if(!GRADE_RE.test(t))return false;
+  // "صحح لي النص/الإيميل" مش تصحيح امتحان
+  if(/(النص|الكلام|الرسالة|الإيميل|الايميل|المقال|paragraph|spelling|الإملاء|الاملاء)/i.test(t)&&!/(امتحان|إجاب|اجاب|answers)/i.test(t))return false;
+  return true;
+}
+function findExamInChat(){
+  const chat=currentChat();
+  const msgs=(chat&&chat.messages)||[];
+  for(let i=msgs.length-1;i>=0;i--){
+    const m=msgs[i];
+    if(m&&m.role==='assistant'){
+      const tx=String(m.text||'');
+      if(tx.length>400&&/(نموذج الإجابة|امتحان|اختر|صح أو خطأ|صح\/خطأ)/.test(tx))return tx;
+    }
+  }
+  return '';
+}
+async function gradeFlow(text,files,ui){
+  if(!isGradeRequest(text))return false;
+  const hasFiles=!!(files&&files.length);
+  const answers=String(text||'').trim();
+  if(!hasFiles&&answers.replace(/\s/g,'').length<60)return false;
+  const hadAbort=!!abortController;
+  if(!hadAbort)abortController=new AbortController();
+  ui.progress('بقرا إجاباتك…');
+  const docs=[];
+  const unreadable=[];
+  if(hasFiles){
+    for(const f of files){
+      let d;
+      try{ d=await extractDocFull(f,(i,max)=>ui.progress('بقرا '+f.name+'… صفحة '+i+' من '+max)); }
+      catch(e){ d={name:f.name,kind:'error',text:'',empty:true,pages:[],totalPages:0,image:null}; }
+      if(d.empty){unreadable.push(f.name);continue;}
+      docs.push(d);
+    }
+  }
+  let exam=findExamInChat();
+  let usedAsExam=null;
+  if(!exam&&docs.length){
+    const cand=docs.filter(d=>/(امتحان|exam|ميد|mid|كويز|quiz)/i.test(d.name)).sort((a,b)=>String(b.text||'').length-String(a.text||'').length)[0];
+    if(cand){exam=String(cand.text||'');usedAsExam=cand;}
+  }
+  if(!exam){
+    ui.say('مفيش امتحان في المحادثة دي أصححه.\n\nابعت ورقة الامتحان (PDF أو صورة) مع إجاباتك، أو خلّيني أعملك امتحان الأول وانت تحلّه وأبعتهولي أصححه.'
+      +(unreadable.length?('\n\nومقدرتش أقرا: '+unreadable.join('، ')+' — الملف ده صور ممسوحة، ومش هخترع إجابات من غيره.'):''));
+    if(!hadAbort)abortController=null;
+    return true;
+  }
+  let answerText=answers;
+  const imgParts=[];
+  docs.forEach(d=>{
+    if(d===usedAsExam)return;
+    if(d.image){imgParts.push(d.image);return;}
+    answerText+='\n\n--- إجابات من '+d.name+' ---\n'+String(d.text||'').slice(0,12000);
+  });
+  if(!answerText.replace(/\s/g,'').length&&!imgParts.length){
+    ui.say('مفيش إجابات ألصقها أو أرفعها أصححها. الصق إجاباتك أو ارفع صورة ورقة الحل.');
+    if(!hadAbort)abortController=null;
+    return true;
+  }
+  ui.progress('بصحح الإجابات…');
+  const prompt=[
+    'صحح إجابات الطالب في الامتحان ده.',
+    '',
+    '١) الامتحان (فيه الأسئلة ونموذج الإجابة):',
+    String(exam).slice(0,16000),
+    '',
+    '٢) إجابات الطالب:',
+    (imgParts.length?'[إجابات الطالب مرفقة كصورة تحت]\n':'')+answerText.slice(0,9000),
+    '',
+    'قواعد:',
+    '- صحح كل سؤال لوحده: رقم السؤال، إجابة الطالب، الإجابة الصحيحة، صح ولا غلط، والدرجة.',
+    '- قول الغلط فين بالظبط وليه، مش بس «غلط».',
+    '- لو إجابة الطالب ناقصة أو مش واضحة قول كده، ومتخترعش إجابة عنه.',
+    '- آخر سطر: «الدرجة: X من Y».',
+    '- متجاملش ومتزوّدش درجات مش مستحقة، ومتخصمش درجات مش مستحقة.',
+    '- بالعربي وبأسلوب مدرس واضح.'
+  ].join('\n');
+  const userMsg=imgParts.length?('[[img:'+imgParts[0]+']]\n'+prompt):prompt;
+  let out='';let err=null;
+  await streamChat([
+    {role:'system',content:'أنت مدرس بيصحح ورقة امتحان بدقة، بيقول للطالب الغلط فين بالظبط ودرجته.'},
+    {role:'user',content:userMsg}
+  ],{
+    onToken:d=>{out+=d;ui.token(d);},
+    onDone:()=>{},
+    onError:e=>{err=e;}
+  },{maxTokens:2500});
+  if(!out){
+    ui.say('مقدرتش أصحح دلوقتي'+(err?(': '+String(err).slice(0,120)):'')+'. جرّب تاني.');
+  }else if(unreadable.length){
+    ui.tail('\n\n---\nملفات مقدرتش أقراها: '+unreadable.join('، ')+' (صور ممسوحة).');
+  }
+  if(!hadAbort)abortController=null;
+  return true;
+}
+window.__yvGradeFlow=function(text,files,ui){return gradeFlow(text,files,ui);};
+
+/* ---------- وضع الطالب: نفس الشات، نفس المسار، مدخل ظاهر واحد ---------- */
+function studentOn(){ const c=currentChat(); return !!(c&&c.student); }
+function renderStudentChrome(){
+  const on=studentOn();
+  const b=$('#studentBtn'); if(b)b.classList.toggle('on',on);
+  const bn=$('#studentBanner'); if(bn)bn.hidden=!on;
+}
+function setStudentMode(on){
+  let c=currentChat();
+  if(!c)c=createChat();
+  c.student=!!on; save();
+  renderStudentChrome();
+  const inner=$('#chatInner');
+  if(inner&&(!c.messages||!c.messages.length)){ inner.innerHTML=''; inner.appendChild(welcomeNode()); }
+  const sub=$('#chatSubtitle');
+  if(sub)sub.textContent=on?'وضع الطالب':((c.messages?c.messages.length:0)+' رسالة · '+modeLabel());
 }
 
 async function sendMessage(){
@@ -4050,6 +4278,21 @@ async function sendMessage(){
   }
 
   try{
+    // تصحيح إجابات الطالب الأول (لو الطلب تصحيح) قبل أي مسار تاني
+    {
+      let graded=false;
+      try{
+        abortController=new AbortController();
+        graded=await gradeFlow(text,files,{
+          progress:m=>{ contentEl.innerHTML='<div class="msg-error" style="border-color:var(--line);color:var(--muted)">'+esc(m)+'</div>'; scrollBottom(false); },
+          say:m=>{ fullText=m; contentEl.innerHTML=renderMarkdown(m); },
+          token:d=>{ fullText+=d; scheduleRender(); },
+          set:m=>{ fullText=m; contentEl.innerHTML=renderMarkdown(fullText); },
+          tail:t=>{ fullText+=t; contentEl.innerHTML=renderMarkdown(fullText); }
+        });
+      }catch(e){ graded=false; }
+      if(graded){ finishSuccess(fullText); return; }
+    }
     // امتحان الفاينل من الكتاب + الميد: بيتعرف على الطلب من الكلام والملفات، من غير زرار ولا وضع منفصل
     if(files.length){
       let handled=false;
@@ -4059,6 +4302,7 @@ async function sendMessage(){
           progress:m=>{ contentEl.innerHTML='<div class="msg-error" style="border-color:var(--line);color:var(--muted)">'+esc(m)+'</div>'; scrollBottom(false); },
           say:m=>{ fullText=m; contentEl.innerHTML=renderMarkdown(m); },
           token:d=>{ fullText+=d; scheduleRender(); },
+          set:m=>{ fullText=m; contentEl.innerHTML=renderMarkdown(fullText); },
           tail:t=>{ fullText+=t; contentEl.innerHTML=renderMarkdown(fullText); }
         });
       }catch(e){ handled=false; }
@@ -4928,6 +5172,14 @@ function init(){
   $('#collapseBtn').addEventListener('click',()=>{if(window.innerWidth<=900)closeMobileSidebar();else $('#sidebar').classList.add('collapsed');});
   $('#overlay').addEventListener('click',closeMobileSidebar);
   $('#newChatBtn').addEventListener('click',()=>{createChat();closeMobileSidebar();$('#input').focus();});
+  /* ---------- وضع الطالب ---------- */
+  $('#studentBtn').addEventListener('click',function(){
+    const on=!studentOn();
+    setStudentMode(on);
+    try{ if(window.innerWidth<=900)closeMobileSidebar(); }catch(e){}
+    if(on){ try{ toast('وضع الطالب شغال — ارفع الكتاب وامتحان الميد'); }catch(e){} $('#input').focus(); }
+  });
+  $('#studentExit').addEventListener('click',function(){ setStudentMode(false); });
   $('#searchInput').addEventListener('input',e=>renderHistory(e.target.value));
 
   /* Input */
