@@ -965,6 +965,41 @@ async function handleAdmin(req, res) {
   });
 }
 
+// ================= تغيير باقة مستخدم من لوحة الأدمن =================
+// POST /api/plan?action=admin_set_plan  {email, plan, period, until?}
+// محمي بنفس حماية لوحة الأدمن (باسورد الأدمن أو كوكي البوابة). بيرجع حالة الحساب قبل وبعد،
+// وبيرجع كمان العدّاد اللي السيرفر بيحسب بيه فعلاً (peekQuota) عشان يبان لو الباقة بتتحسب غير المطلوب.
+async function handleAdminSetPlan(req, res) {
+  if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const body = req.body || {};
+  const email = String(body.email || '').trim().toLowerCase();
+  const plan = String(body.plan || '').toUpperCase();
+  const period = (String(body.period || 'monthly') === 'yearly') ? 'yearly' : 'monthly';
+  const until = body.until ? String(body.until) : null;
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return res.status(400).json({ ok: false, error: 'email غلط' });
+  if (['FREE', 'GO', 'PRO', 'ULTRA'].indexOf(plan) === -1) return res.status(400).json({ ok: false, error: 'باقة غلط' });
+  // 1) المستخدم من Supabase Auth
+  const ur = await fetch(SB_URL + '/auth/v1/admin/users?per_page=1000', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
+  if (!ur.ok) return res.status(500).json({ ok: false, error: 'مش قادر أقرأ الحسابات من Supabase Auth' });
+  const uj = await ur.json().catch(function () { return {}; });
+  const target = (uj.users || []).filter(function (u) { return String(u.email || '').toLowerCase() === email; })[0];
+  if (!target) return res.status(404).json({ ok: false, error: 'الحساب مش موجود' });
+  // 2) الحالة قبل التغيير
+  const before = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(target.id) + '&select=plan,period,expires_at,activated_at');
+  const beforeRow = (before.data && before.data[0]) || null;
+  // 3) الكتابة (نفس نمط handleVipPlan)
+  const row = { user_id: target.id, plan: plan, period: period, activated_at: new Date().toISOString(), expires_at: until || VIP_EXPIRES };
+  let up = await sbRest('/yovia_subscriptions', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(row) });
+  if (!up.ok) { delete row.period; up = await sbRest('/yovia_subscriptions', { method: 'POST', headers: { Prefer: 'resolution=merge-duplicates,return=representation' }, body: JSON.stringify(row) }); }
+  if (!up.ok) return res.status(500).json({ ok: false, error: 'مش قادر أغيّر الباقة دلوقتي' });
+  await logPlan('admin_set_plan', JSON.stringify({ user: target.id, email: email, plan: plan, period: period }));
+  // 4) اللي السيرفر بيحسبه فعلاً بعد التغيير
+  let quota = null;
+  try { quota = await require('./_quota').peekQuota(target.id); } catch (e) { quota = { error: String(e && e.message || e) }; }
+  return res.status(200).json({ ok: true, email: email, user_id: target.id, before: beforeRow, after: (up.data && up.data[0]) || row, quota: quota });
+}
+
 // ================= بوابة باسورد الموقع =================
 // الصفحات بتتحول هنا من vercel.json (كل مسار صفحة، من غير أي استثناء).
 // التحقق: كوكي موقّع HMAC (نفس الدالة اللي الشات والوكيل بيستخدموها) + باسورد بمقارنة ثابتة الزمن.
@@ -1753,6 +1788,7 @@ module.exports = async function handler(req, res) {
       return res.status(200).json({ limits: q.limitsMap(), features: q.PLAN_FEATURES, prices: prices, pay: { wallet: wallet, instant: true } });
     }
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
+    if (req.method === 'POST' && req.query && req.query.action === 'admin_set_plan') return await handleAdminSetPlan(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'tg_probe') return await handleTgProbe(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'tg_resend') return await handleTgResend(req, res);
