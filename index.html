@@ -4265,6 +4265,7 @@ function applyLang(){
   try{ renderHistory($('#searchInput')?$('#searchInput').value:''); }catch(e){}
   try{ if(window.__yvCallRelabel) window.__yvCallRelabel(); }catch(e){}
   try{ if(window.__yvAuthRelabel) window.__yvAuthRelabel(); }catch(e){}
+  try{ if(window.YvNY) window.YvNY.relabel(); }catch(e){}
   const si=$('#searchInput');
   if(si){ if(!si.dataset.arph) si.dataset.arph=si.placeholder||'بحث'; si.placeholder = en?'Search':si.dataset.arph; }
   const inp=$('#input');
@@ -6675,5 +6676,389 @@ document.addEventListener("DOMContentLoaded",function(){
     <div id="yvHint" data-i18n="callHint">اضغط على الكرة عشان تقاطعه وتتكلم</div>
   </div>
 </div>
+<script>
+/* ================= Yovia New Year celebration =================
+   بين 20 ديسمبر 2026 و 1 يناير 2027 23:59 بتوقيت القاهرة.
+   بعد كده الموديول ده بيقفل نفسه لوحده: بيشيل البانر وشاشة الترحيب
+   والقصاصات ولون اللوجو — من غير أي تعديل في الكود.
+   ============================================================== */
+(function () {
+  'use strict';
+  if (window.YvNY) return;
+
+  var CAIRO   = 'Africa/Cairo';
+  var START   = 20261220000000;   // أول يوم يشتغل فيه
+  var END     = 20270101235959;   // آخر ثانية: 1 يناير 2027 23:59:59 القاهرة
+  var TARGET  = Date.UTC(2027, 0, 1, 0, 0, 0); // نص الليل القاهرة، بنقارن ساعة الحيطة بساعة الحيطة
+  var BAR_KEY = 'yovia_ny_bar_closed';
+  var WL_KEY  = 'yovia_ny_welcome';
+
+  var barEl = null, wlEl = null, cdEls = null, confEl = null, tick = null, alive = false, wlObserver = null;
+
+  function pad(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function cairoParts(ms) {
+    var d = new Date(ms == null ? Date.now() : ms);
+    try {
+      var f = new Intl.DateTimeFormat('en-GB', {
+        timeZone: CAIRO, year: 'numeric', month: '2-digit', day: '2-digit',
+        hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false
+      });
+      var o = {};
+      f.formatToParts(d).forEach(function (p) { if (p.type !== 'literal') o[p.type] = p.value; });
+      if (o.hour === '24') o.hour = '00';
+      return o;
+    } catch (e) {
+      return { year: '' + d.getFullYear(), month: pad(d.getMonth() + 1), day: pad(d.getDate()),
+               hour: pad(d.getHours()), minute: pad(d.getMinutes()), second: pad(d.getSeconds()) };
+    }
+  }
+
+  function stamp() {
+    var p = cairoParts();
+    return Number(p.year + p.month + p.day + p.hour + p.minute + p.second);
+  }
+
+  function isActive() {
+    var s = stamp();
+    return s >= START && s <= END;
+  }
+
+  function dayKey() {
+    var p = cairoParts();
+    return p.year + '-' + p.month + '-' + p.day;
+  }
+
+  function remainingMs() {
+    var p = cairoParts();
+    var wall = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
+    return TARGET - wall;
+  }
+
+  function isEN() {
+    try { if (window.__yvUiLang) return window.__yvUiLang() === 'en'; } catch (e) {}
+    return document.documentElement.getAttribute('lang') === 'en';
+  }
+  function T(ar, en) { return isEN() ? en : ar; }
+
+  /* ---------- ستايل الموديول ---------- */
+  function injectStyle() {
+    if (document.getElementById('yvnyStyle')) return;
+    var s = document.createElement('style');
+    s.id = 'yvnyStyle';
+    s.textContent = [
+      '#yvnyBar{display:flex;align-items:center;gap:10px;margin:10px 14px 0;padding:9px 12px 9px 14px;border-radius:14px;',
+      'background:linear-gradient(135deg,#fdf5dd,#f7e6bb 60%,#f2dba4);border:1px solid #ecd9a0;color:#6a4d10;',
+      'font-size:13.5px;font-weight:600;flex:0 0 auto;position:relative;z-index:18;box-shadow:0 8px 22px -16px rgba(170,130,40,.55)}',
+      '[dir="rtl"] #yvnyBar{padding:9px 14px 9px 12px}',
+      '[data-theme="dark"] #yvnyBar{background:linear-gradient(135deg,rgba(224,178,90,.26),rgba(201,151,63,.13));border-color:rgba(224,178,90,.42);color:#f6e2b4;box-shadow:none}',
+      '#yvnyBar .yvny-ic{font-size:15px;line-height:1;flex:0 0 auto}',
+      '#yvnyBar .yvny-txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '#yvnyBar .yvny-x{width:28px;height:28px;flex:0 0 auto;border-radius:9px;display:grid;place-items:center;color:inherit;opacity:.68;font-size:12.5px;line-height:1;transition:opacity .16s,background .16s}',
+      '#yvnyBar .yvny-x:hover{opacity:1;background:rgba(120,90,20,.12)}',
+      '@media (min-width:900px){#yvnyBar{max-width:820px;width:calc(100% - 28px);margin-inline:auto}}',
+      '#yvnyConf{position:fixed;inset:0;width:100%;height:100%;z-index:150;pointer-events:none}',
+
+      '#yvnyWl{position:fixed;inset:0;z-index:280;display:none;align-items:center;justify-content:center;padding:22px;',
+      'background:rgba(8,9,12,.52);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}',
+      '#yvnyWl.show{display:flex}',
+      '#yvnyWlCard{position:relative;width:100%;max-width:392px;border-radius:26px;padding:30px 22px 22px;text-align:center;',
+      'background:var(--bg-elev,#fff);border:1px solid var(--border-strong,#e2e2e6);box-shadow:0 34px 80px -34px rgba(0,0,0,.55);',
+      'animation:yvnyIn .45s cubic-bezier(.22,1,.36,1) both}',
+      '#yvnyWlCard::before{content:"";position:absolute;inset-inline:26px;top:0;height:2px;border-radius:2px;',
+      'background:linear-gradient(90deg,transparent,#e0b25a,transparent)}',
+      '@keyframes yvnyIn{from{opacity:0;transform:translateY(14px) scale(.97)}to{opacity:1;transform:none}}',
+      '#yvnyWlSpark{font-size:26px;line-height:1;margin-bottom:10px}',
+      '#yvnyWlTitle{font-size:21px;font-weight:700;letter-spacing:-.2px;color:var(--text,#111214)}',
+      '#yvnyWlSub{font-size:12.5px;color:var(--text-dim,#5f646c);margin-top:6px}',
+      '#yvnyCd{display:flex;gap:7px;justify-content:center;margin:16px 0 4px}',
+      '#yvnyCd .yvny-cell{flex:1;min-width:0;padding:9px 4px;border-radius:14px;background:var(--surface-2,#f4f4f5);border:1px solid var(--border,#ececef)}',
+      '#yvnyCd b{display:block;font-size:19px;font-weight:700;line-height:1.2;color:var(--text,#111214);font-variant-numeric:tabular-nums}',
+      '#yvnyCd span{display:block;font-size:10.5px;color:var(--text-mute,#9aa0a6);margin-top:2px}',
+      '#yvnyWlBtn{margin-top:16px;width:100%;padding:12px 16px;border-radius:14px;font-size:14px;font-weight:700;',
+      'background:linear-gradient(135deg,#f0cf80,#d8a848);color:#2a1e05;transition:transform .16s,opacity .16s}',
+      '#yvnyWlBtn:hover{opacity:.92}',
+      '#yvnyWlBtn:active{transform:scale(.99)}',
+      '#yvnyWl .yvny-close{position:absolute;inset-inline-end:10px;top:10px;width:32px;height:32px;border-radius:10px;',
+      'display:grid;place-items:center;color:var(--text-dim,#5f646c);font-size:13px}',
+      '#yvnyWl .yvny-close:hover{background:var(--surface-2,#f4f4f5);color:var(--text,#111214)}',
+
+      '.yvny-gold .brand-mark{background:linear-gradient(135deg,#f3d27a,#c9973f)!important;box-shadow:0 0 0 3px rgba(224,178,90,.18)!important}',
+      '.yvny-gold .brand-mark svg path,.yvny-gold .brand-mark svg circle{fill:#2a1e05!important}',
+
+      '@media (prefers-reduced-motion: reduce){#yvnyWlCard{animation:none}}'
+    ].join('');
+    document.head.appendChild(s);
+  }
+
+  /* ---------- ١) البانر ---------- */
+  function renderBar() {
+    if (barEl) return;
+    var closed = false;
+    try { closed = sessionStorage.getItem(BAR_KEY) === '1'; } catch (e) {}
+    if (closed) return;
+    var main = document.querySelector('.main');
+    if (!main) return;
+
+    barEl = document.createElement('div');
+    barEl.id = 'yvnyBar';
+    barEl.setAttribute('role', 'status');
+    barEl.innerHTML =
+      '<span class="yvny-ic" aria-hidden="true">🎉</span>' +
+      '<span class="yvny-txt" id="yvnyBarTxt"></span>' +
+      '<button class="yvny-x" id="yvnyBarX" type="button" aria-label="إغلاق">✕</button>';
+
+    var ql = main.querySelector('#quotaLock');
+    if (ql) main.insertBefore(barEl, ql); else main.appendChild(barEl);
+
+    barEl.querySelector('#yvnyBarX').addEventListener('click', function () {
+      try { sessionStorage.setItem(BAR_KEY, '1'); } catch (e) {}
+      if (barEl && barEl.parentNode) barEl.parentNode.removeChild(barEl);
+      barEl = null;
+    });
+    labelBar();
+  }
+
+  function labelBar() {
+    if (!barEl) return;
+    var txt = barEl.querySelector('#yvnyBarTxt');
+    if (txt) txt.textContent = T('كل سنة وأنت طيب 🎉', 'Happy New Year 🎉');
+    var x = barEl.querySelector('#yvnyBarX');
+    if (x) x.setAttribute('aria-label', T('إغلاق', 'Close'));
+  }
+
+  /* ---------- ٢) القصاصات + لون اللوجو ---------- */
+  function goldLogo(on) {
+    document.body.classList.toggle('yvny-gold', !!on);
+  }
+
+  function confetti() {
+    var reduce = false;
+    try { reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+    if (reduce) return;
+    if (confEl) return;
+
+    var c = document.createElement('canvas');
+    c.id = 'yvnyConf';
+    c.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(c);
+    confEl = c;
+
+    var ctx = c.getContext('2d');
+    if (!ctx) { c.remove(); confEl = null; return; }
+
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = window.innerWidth, h = window.innerHeight;
+    c.width = Math.floor(w * dpr);
+    c.height = Math.floor(h * dpr);
+    ctx.scale(dpr, dpr);
+
+    var COLORS = ['#e8c46a', '#d8a848', '#f3e3b6', '#c9973f', '#fff6dd', '#b8862b'];
+    var N = w < 520 ? 70 : 110;
+    var parts = [];
+    for (var i = 0; i < N; i++) {
+      parts.push({
+        x: Math.random() * w,
+        y: -20 - Math.random() * h * 0.75,
+        w: 5 + Math.random() * 7,
+        h: 8 + Math.random() * 10,
+        vy: 1.6 + Math.random() * 2.8,
+        vx: -0.7 + Math.random() * 1.4,
+        rot: Math.random() * Math.PI * 2,
+        vr: -0.12 + Math.random() * 0.24,
+        col: COLORS[(Math.random() * COLORS.length) | 0],
+        sway: Math.random() * Math.PI * 2
+      });
+    }
+
+    var DUR = 5000, t0 = null;
+    function frame(t) {
+      if (t0 === null) t0 = t;
+      var el = t - t0;
+      ctx.clearRect(0, 0, w, h);
+      ctx.globalAlpha = el > DUR - 700 ? Math.max(0, (DUR - el) / 700) : 1;
+      for (var j = 0; j < parts.length; j++) {
+        var p = parts[j];
+        p.y += p.vy;
+        p.x += p.vx + Math.sin((el / 520) + p.sway) * 0.9;
+        p.rot += p.vr;
+        if (p.y > h + 30) { p.y = -30; p.x = Math.random() * w; }
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.col;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      ctx.globalAlpha = 1;
+      if (el < DUR) window.requestAnimationFrame(frame);
+      else if (c.parentNode) { c.parentNode.removeChild(c); if (confEl === c) confEl = null; }
+    }
+    window.requestAnimationFrame(frame);
+  }
+
+  /* ---------- ٣) شاشة الترحيب اليومية + العدّاد ---------- */
+  function buildWelcome() {
+    if (wlEl) return;
+    wlEl = document.createElement('div');
+    wlEl.id = 'yvnyWl';
+    wlEl.setAttribute('role', 'dialog');
+    wlEl.setAttribute('aria-modal', 'true');
+    wlEl.setAttribute('aria-labelledby', 'yvnyWlTitle');
+    wlEl.innerHTML =
+      '<div id="yvnyWlCard">' +
+        '<button class="yvny-close" id="yvnyWlX" type="button" aria-label="إغلاق">✕</button>' +
+        '<div id="yvnyWlSpark" aria-hidden="true">🎊</div>' +
+        '<div id="yvnyWlTitle">كل سنة وأنت طيب 🎉</div>' +
+        '<div id="yvnyWlSub"></div>' +
+        '<div id="yvnyCd">' +
+          '<div class="yvny-cell"><b id="yvnyD">0</b><span data-u="d">أيام</span></div>' +
+          '<div class="yvny-cell"><b id="yvnyH">0</b><span data-u="h">ساعات</span></div>' +
+          '<div class="yvny-cell"><b id="yvnyM">0</b><span data-u="m">دقائق</span></div>' +
+          '<div class="yvny-cell"><b id="yvnyS">0</b><span data-u="s">ثواني</span></div>' +
+        '</div>' +
+        '<button id="yvnyWlBtn" type="button">يلا نبدأ</button>' +
+      '</div>';
+    document.body.appendChild(wlEl);
+
+    wlEl.querySelector('#yvnyWlX').addEventListener('click', closeWelcome);
+    wlEl.querySelector('#yvnyWlBtn').addEventListener('click', closeWelcome);
+    wlEl.addEventListener('click', function (e) { if (e.target === wlEl) closeWelcome(); });
+    document.addEventListener('keydown', function (e) {
+      if (wlEl && wlEl.classList.contains('show') && e.key === 'Escape') closeWelcome();
+    });
+
+    labelWelcome();
+    tickCountdown();
+  }
+
+  function labelWelcome() {
+    if (!wlEl) return;
+    var sub = wlEl.querySelector('#yvnyWlSub');
+    var btn = wlEl.querySelector('#yvnyWlBtn');
+    var x = wlEl.querySelector('#yvnyWlX');
+    var ttl = wlEl.querySelector('#yvnyWlTitle');
+    var left = remainingMs();
+    if (ttl) ttl.textContent = T('كل سنة وأنت طيب 🎉', 'Happy New Year 🎉');
+    if (sub) sub.textContent = left > 0
+      ? T('فاضل على السنة الجديدة', 'The new year starts in')
+      : T('السنة الجديدة بدأت — يلا نبدأها مع بعض', 'The new year has started — let us begin');
+    if (btn) btn.textContent = T('يلا نبدأ', "Let's start");
+    if (x) x.setAttribute('aria-label', T('إغلاق', 'Close'));
+    var units = { d: T('أيام', 'Days'), h: T('ساعات', 'Hours'), m: T('دقائق', 'Mins'), s: T('ثواني', 'Secs') };
+    var spans = wlEl.querySelectorAll('#yvnyCd span');
+    Array.prototype.forEach.call(spans, function (sp) {
+      var u = sp.getAttribute('data-u');
+      if (units[u]) sp.textContent = units[u];
+    });
+  }
+
+  function tickCountdown() {
+    if (!wlEl) return;
+    var left = remainingMs();
+    var cd = wlEl.querySelector('#yvnyCd');
+    if (left <= 0) { if (cd) cd.style.display = 'none'; return; }
+    if (cd) cd.style.display = '';
+    var sec = Math.floor(left / 1000);
+    var d = Math.floor(sec / 86400);
+    var hh = Math.floor((sec % 86400) / 3600);
+    var mm = Math.floor((sec % 3600) / 60);
+    var ss = sec % 60;
+    var set = function (id, v) { var el = wlEl.querySelector('#' + id); if (el) el.textContent = v; };
+    set('yvnyD', d); set('yvnyH', pad(hh)); set('yvnyM', pad(mm)); set('yvnyS', pad(ss));
+  }
+
+  function closeWelcome() {
+    if (!wlEl) return;
+    wlEl.classList.remove('show');
+    try { wlEl.setAttribute('aria-hidden', 'true'); } catch (e) {}
+    if (wlObserver) { try { wlObserver.disconnect(); } catch (e) {} wlObserver = null; }
+  }
+
+  function openWelcome() {
+    if (!isActive() || !wlEl) return;
+    wlEl.classList.add('show');
+    wlEl.setAttribute('aria-hidden', 'false');
+    tickCountdown();
+    var btn = wlEl.querySelector('#yvnyWlBtn');
+    if (btn) { try { btn.focus({ preventScroll: true }); } catch (e) {} }
+  }
+
+  function maybeWelcome() {
+    if (!isActive()) return;
+    try { if (localStorage.getItem(WL_KEY) === dayKey()) return; } catch (e) {}
+    buildWelcome();
+
+    // لو شاشة الدخول مفتوحة: نستنى لما تقفل، عشان الترحيب ميجيش فوقها
+    var auth = document.getElementById('authOverlay');
+    if (auth && auth.classList.contains('show')) {
+      var done = false;
+      var go = function () {
+        if (done) return; done = true;
+        try { wlObserver.disconnect(); } catch (e) {}
+        wlObserver = null;
+        if (auth.classList.contains('show')) return;
+        markSeen(); openWelcome();
+      };
+      wlObserver = new MutationObserver(function () {
+        if (!auth.classList.contains('show')) go();
+      });
+      wlObserver.observe(auth, { attributes: true, attributeFilter: ['class'] });
+      setTimeout(function () { if (!done) { try { wlObserver.disconnect(); } catch (e) {} wlObserver = null; } }, 15 * 60 * 1000);
+      return;
+    }
+    markSeen();
+    openWelcome();
+  }
+
+  function markSeen() {
+    try { localStorage.setItem(WL_KEY, dayKey()); } catch (e) {}
+  }
+
+  function relabel() {
+    labelBar();
+    if (wlEl) labelWelcome();
+  }
+
+  /* ---------- تشغيل / إطفاء ---------- */
+  function shutdown() {
+    if (!alive) return;
+    alive = false;
+    if (tick) { clearInterval(tick); tick = null; }
+    if (barEl && barEl.parentNode) barEl.parentNode.removeChild(barEl);
+    barEl = null;
+    if (wlEl && wlEl.parentNode) wlEl.parentNode.removeChild(wlEl);
+    wlEl = null;
+    if (confEl && confEl.parentNode) confEl.parentNode.removeChild(confEl);
+    confEl = null;
+    if (wlObserver) { try { wlObserver.disconnect(); } catch (e) {} wlObserver = null; }
+    goldLogo(false);
+  }
+
+  function start() {
+    if (!isActive()) { return; }
+    if (/[?&]s=[a-f0-9]{32}/i.test(location.search)) return; // صفحة محادثة مشتركة: مفيش احتفال
+    alive = true;
+    injectStyle();
+    goldLogo(true);
+    renderBar();
+    confetti();
+    maybeWelcome();
+    tick = setInterval(function () {
+      if (!isActive()) { shutdown(); return; }
+      if (wlEl && wlEl.classList.contains('show')) tickCountdown();
+    }, 1000);
+  }
+
+  window.YvNY = { relabel: relabel, start: start, stop: shutdown, active: isActive };
+
+  function boot() {
+    setTimeout(function () { try { start(); } catch (e) {} }, 80);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+
 </body>
 </html>
