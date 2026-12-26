@@ -3804,36 +3804,70 @@ function arToNum(v){
   const n=Number(String(s).replace(/[^\d.]/g,''));
   return isFinite(n)&&s!==''?n:null;
 }
+function examClean(t){
+  return String(t||'').replace(/[\u202a-\u202e\u200e\u200f\u061c]/g,' ').replace(/\s+/g,' ');
+}
+function examTypeFromHeader(h){
+  if(/(صح\s*(أو|او|أم|ام)?\s*خطأ)|(صح أو خطا)|(صح ام خطا)|(true\s*(or|\/)\s*false)/i.test(h))return 'true_false';
+  if(/اختر|اختيار من متعدد|multiple choice|\bmcq\b/i.test(h))return 'mcq';
+  if(/أكمل|اكمل|املأ|املا|الفراغ|short answer|أجب بإيجاز|اجب بايجاز/i.test(h))return 'short_answer';
+  if(/اكتب في|اكتب عن|مقال|essay|موضوع/i.test(h))return 'essay';
+  if(/احسب|أوجد|اوجد|مسأل|solve/i.test(h))return 'problem';
+  return null;
+}
+function examTypeFromBlock(b){
+  if(/(^|[\s.:])(أ|ب|ج|د|هـ|ه)\)/.test(b))return 'mcq';
+  if(/صح|خطأ|خطا/.test(b))return 'true_false';
+  if(/اشرح|فسر|علل|اذكر|وضّح|وضح|قارن|عدّد|عدد|بم تفسر|explain|describe/i.test(b))return 'short_answer';
+  if(/اكتب في|اكتب عن|مقال|موضوع|essay/i.test(b))return 'essay';
+  if(/احسب|أوجد|اوجد|حل|calculate/i.test(b))return 'problem';
+  return null;
+}
 // بيقرا شكل الميد من نصه بالكود (مش بالموديل): عدد الأسئلة، أنواعها، الدرجة، المدة
 function analyzeMidtermLocal(text){
-  const t=String(text||'');
-  const lines=t.split(/\n+/).map(x=>x.trim()).filter(Boolean);
-  const counts={mcq:0,true_false:0,short_answer:0,essay:0,fill_blank:0,problem:0};
-  const marks=[];
-  lines.forEach(l=>{
-    const isQ=/^(السؤال|سؤال|question|\d+\s*[)\-.]|[٠-٩]+\s*[)\-.]|[-•])/i.test(l) || /[؟?]\s*$/.test(l);
-    if(!isQ)return;
-    let type='mcq';
-    if(/(صح|خطأ|خطا|true|false)/i.test(l))type='true_false';
-    else if(/(اشرح|فسر|علل|اذكر|وضّح|وضح|قارن|عدّد|عدد|بم تفسر|why|explain|describe)/i.test(l))type='short_answer';
-    else if(/(اكتب في|موضوع|مقال|essay|discuss)/i.test(l))type='essay';
-    else if(/(املأ|الفراغ|blank)/i.test(l))type='fill_blank';
-    else if(/(احسب|أوجد|اوجد|حل|solve|calculate)/i.test(l))type='problem';
+  const t=examClean(text);
+  const starts=[];
+  const re=/(?:السؤال|سؤال|question)\s*[:.\-–—]?\s*([0-9٠-٩]{1,3})|(?:^|[\s.؛;])([0-9٠-٩]{1,3})\s*[)\-.]\s/g;
+  let m;
+  while((m=re.exec(t))!==null){
+    const n=arToNum(m[1]||m[2]);
+    if(n!==null)starts.push({idx:m.index,n:n});
+  }
+  const qs=[];
+  starts.forEach(x=>{ if(!qs.length||x.idx-qs[qs.length-1].idx>12)qs.push(x); });
+  const names={mcq:'اختيار من متعدد',true_false:'صح/خطأ',short_answer:'إجابة قصيرة',essay:'مقالي',fill_blank:'إكمال',problem:'مسألة'};
+  const counts={},markList={};
+  const wordNum={واحدة:1,واحده:1,درجتان:2,درجتين:2,اثنتان:2,ثلاث:3,ثلاثة:3,أربع:4,اربعة:4,خمس:5,ست:6,سبع:7,ثماني:8,ثمانية:8,عشر:10};
+  qs.forEach((q,i)=>{
+    const blockEnd=(i+1<qs.length)?qs[i+1].idx:Math.min(t.length,q.idx+700);
+    const block=t.slice(q.idx,blockEnd);
+    const preamble=i>0?t.slice(Math.max(0,qs[i-1].idx+40),q.idx):t.slice(0,q.idx);
+    let type=examTypeFromBlock(block);
+    if(!type)type=examTypeFromHeader(preamble)||'short_answer';
     counts[type]=(counts[type]||0)+1;
-    const m=l.match(/(درجة واحدة|درجتان|درجتين|([0-9٠-٩]+)\s*درج)/);
-    if(m)marks.push(m[1]);
+    const mm=block.match(/(درجة واحدة|درجتان|درجتين|([0-9٠-٩]{1,2})\s*درج|(ثلاث|ثلاثة|أربع|اربعة|خمس|ست|سبع|ثماني|ثمانية|عشر)\s*درج)/);
+    if(mm){
+      let v=arToNum(mm[2]);
+      if(v===null){
+        if(/درجت/.test(mm[1]))v=2;
+        else if(mm[3]&&wordNum[mm[3]])v=wordNum[mm[3]];
+        else v=arToNum(mm[1]);
+      }
+      if(v){(markList[type]=markList[type]||[]).push(v);}
+    }
   });
   const totalMatch=t.match(/(الدرجة الكلية|المجموع الكلي|المجموع|total)[^0-9٠-٩]{0,14}([0-9٠-٩]+)/i);
   const durMatch=t.match(/(الزمن|المدة|duration|time)[^0-9٠-٩]{0,14}([0-9٠-٩]+)/i);
-  const names={mcq:'اختيار من متعدد',true_false:'صح/خطأ',short_answer:'إجابة قصيرة',essay:'مقالي',fill_blank:'إكمال',problem:'مسألة'};
-  const sections=Object.keys(counts).filter(k=>counts[k]>0).map(k=>({type:k,count:counts[k],marks_each:null}));
+  const sections=Object.keys(counts).filter(k=>counts[k]>0).map(k=>({type:k,count:counts[k],marks_each:(markList[k]&&markList[k].length)?Math.round(markList[k].reduce((a,b)=>a+b,0)/markList[k].length):null}));
   const hint=[];
   if(sections.length)hint.push('عدد الأسئلة وأنواعها: '+sections.map(x=>x.count+' سؤال '+names[x.type]).join(' + '));
   if(totalMatch)hint.push('الدرجة الكلية: '+arToNum(totalMatch[2]));
   if(durMatch)hint.push('المدة: '+arToNum(durMatch[2])+' دقيقة');
-  if(marks.length)hint.push('الدرجات المكتوبة في الميد: '+marks.slice(0,14).join('، '));
+  const mk=[];
+  sections.forEach(x=>{ if(x.marks_each)mk.push(names[x.type]+': '+x.marks_each+' درجة للسؤال'); });
+  if(mk.length)hint.push('درجات الأسئلة: '+mk.join('، '));
   if(!hint.length)hint.push('شكل الميد مش واضح من النص، فاستنتجه من نص الميد نفسه والتزم بيه.');
-  return {sections:sections,total_marks:totalMatch?arToNum(totalMatch[2]):null,duration:durMatch?arToNum(durMatch[2]):null,topics:[],hint:hint.join('\n')};
+  return {sections:sections,total_marks:totalMatch?arToNum(totalMatch[2]):null,duration:durMatch?arToNum(durMatch[2]):null,hint:hint.join('\n')};
 }
 async function examCallOnce(messages){
   let text='';let err=null;
