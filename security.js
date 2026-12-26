@@ -65,7 +65,12 @@
   window.closeSecurity = function () {
     v.hidden = true;
     document.body.classList.remove('sec-open');
+    var t = document.getElementById('chatTitle'), s = document.getElementById('chatSubtitle');
+    if (t) t.textContent = 'محادثة جديدة';
+    if (s) s.textContent = 'جاهز للمساعدة';
   };
+  var xb = document.getElementById('secClose');
+  if (xb) xb.addEventListener('click', function () { window.closeSecurity(); });
   if (btn) btn.addEventListener('click', run);
   if (host) host.addEventListener('keydown', function (e) { if (e.key === 'Enter') run(); });
 })();

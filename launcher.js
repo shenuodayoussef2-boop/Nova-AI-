@@ -10,7 +10,7 @@
   function ic(paths) { return '<svg viewBox="0 0 24 24" ' + G + '>' + paths + '</svg>'; }
 
   var TILES = [
-    { id: 'studio', name: 'استوديو', soon: true, icon: ic('<rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M8 20h8M12 18v2"/><path d="m9 12 2.2-2.2 2 2L16 9"/>') },
+    { id: 'studio', name: 'استوديو', open: 'studio', icon: ic('<rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M8 20h8M12 18v2"/><path d="m9 12 2.2-2.2 2 2L16 9"/>') },
     { id: 'files', name: 'ملفي', open: 'files', icon: ic('<path d="M4 7a2 2 0 0 1 2-2h3.5l2 2H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>') },
     { id: 'connectors', name: 'الموصّلات وعقل البيانات', open: 'apps', icon: ic('<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>') },
     { id: 'factory', name: 'إدارة المصنع', soon: true, icon: ic('<path d="M3 20V9l5 3V9l5 3V6l8 4v10z"/><path d="M7 20v-3h3v3M14 20v-3h3v3"/>') },
@@ -82,6 +82,7 @@
       if (t.open === 'jobs') { location.href = '/jobs.html'; return; }
       if (t.open === 'memory') { location.href = '/memory.html'; return; }
       if (t.open === 'security') { if (window.openSecurity) window.openSecurity(); return; }
+      if (t.open === 'studio') { if (window.openStudio) window.openStudio(); return; }
       if (t.open === 'student') {
         var on = false;
         try { on = window.yvToggleStudent ? window.yvToggleStudent() : false; } catch (e) {}
