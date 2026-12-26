@@ -2183,8 +2183,9 @@ async function appsConnTest(req, res, user, body) {
   const provider = String(body.provider || '');
   if (!APP_CONN_FIELDS[provider]) return res.status(400).json({ ok: false, error: 'موصّل غير معروف', code: 'bad_provider' });
   const f = body.fields && typeof body.fields === 'object' ? body.fields : {};
-  const need = APP_CONN_FIELDS[provider];
-  const missing = need.filter(function (k) { return k !== 'headers' && k !== 'mode' && k !== 'name' && !String(f[k] || '').trim(); });
+  const OPTIONAL = { mcp: ['name', 'headers', 'token', 'mode'] };
+  const need = APP_CONN_FIELDS[provider].filter(function (k) { return (OPTIONAL[provider] || []).indexOf(k) === -1; });
+  const missing = need.filter(function (k) { return !String(f[k] || '').trim(); });
   if (missing.length) return res.status(200).json({ ok: false, error: 'ناقص: ' + missing.join(', '), code: 'missing' });
   let out;
   try { out = await connProbe(provider, f); }
