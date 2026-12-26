@@ -1,0 +1,88 @@
+/* أدوات يوفيا — الهوية الداكنة والذهبي */
+:root{
+  --bg:#0a0a0d; --bg2:#101015; --panel:#14141b; --panel2:#191922;
+  --line:rgba(255,255,255,.08); --line2:rgba(224,178,90,.28);
+  --gold:#e0b25a; --gold2:#f2cd85; --txt:#f2f0ea; --dim:#9a978f; --dim2:#6f6d68;
+  --ok:#4fbf7a; --warn:#e0b25a; --bad:#e06a5a;
+  --r:16px; --r-sm:11px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(1200px 600px at 80% -10%,rgba(224,178,90,.07),transparent 60%),var(--bg);
+  color:var(--txt);font-family:"Segoe UI",Tahoma,"Noto Kufi Arabic",system-ui,sans-serif;
+  direction:rtl;min-height:100vh;-webkit-font-smoothing:antialiased;
+}
+a{color:var(--gold);text-decoration:none}
+.wrap{max-width:1060px;margin:0 auto;padding:18px 16px 80px}
+.top{display:flex;align-items:center;gap:12px;padding:10px 0 18px;flex-wrap:wrap}
+.back{display:inline-flex;align-items:center;gap:7px;color:var(--dim);font-size:14px;border:1px solid var(--line);padding:8px 12px;border-radius:999px;background:rgba(255,255,255,.03)}
+.back:hover{color:var(--gold);border-color:var(--line2)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px}
+.brand .dot{width:9px;height:9px;border-radius:50%;background:var(--gold);box-shadow:0 0 14px rgba(224,178,90,.7)}
+.spacer{flex:1}
+h1{font-size:23px;margin:0 0 4px;font-weight:700}
+.sub{color:var(--dim);font-size:14px;margin:0 0 18px;line-height:1.7}
+.card{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:var(--r);padding:16px}
+.btn{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--txt);
+  padding:10px 15px;border-radius:12px;font-size:14px;cursor:pointer;font-family:inherit;transition:.15s}
+.btn:hover{border-color:var(--line2);color:var(--gold2)}
+.btn.primary{background:linear-gradient(180deg,#e8bd68,#c9974a);color:#1a1408;border-color:transparent;font-weight:700}
+.btn.primary:hover{filter:brightness(1.06);color:#1a1408}
+.btn.ghost{background:transparent}
+.btn.sm{padding:7px 11px;font-size:13px;border-radius:10px}
+.btn:disabled{opacity:.55;cursor:not-allowed}
+.btn.danger:hover{border-color:rgba(224,106,90,.5);color:#ff9d8f}
+input,textarea,select{
+  width:100%;background:#0d0d12;border:1px solid var(--line);color:var(--txt);border-radius:12px;
+  padding:11px 13px;font-size:14px;font-family:inherit;outline:none;transition:.15s
+}
+input:focus,textarea:focus,select:focus{border-color:var(--line2);box-shadow:0 0 0 3px rgba(224,178,90,.08)}
+textarea{resize:vertical;min-height:80px;line-height:1.7}
+label.lbl{display:block;font-size:13px;color:var(--dim);margin:0 0 6px}
+.field{margin-bottom:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+.row>*{flex:1;min-width:120px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:rgba(255,255,255,.03);color:var(--dim);padding:8px 13px;border-radius:999px;font-size:13px;cursor:pointer;font-family:inherit}
+.chip.on{border-color:var(--line2);color:var(--gold);background:rgba(224,178,90,.1)}
+.list{display:flex;flex-direction:column;gap:10px}
+.item{background:linear-gradient(180deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:14px;padding:13px 15px;display:flex;gap:12px;align-items:flex-start}
+.item:hover{border-color:rgba(255,255,255,.14)}
+.item .ic{width:38px;height:38px;border-radius:11px;background:rgba(224,178,90,.1);display:flex;align-items:center;justify-content:center;font-size:17px;flex:0 0 auto}
+.item .main{flex:1;min-width:0}
+.item .nm{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .meta{font-size:12.5px;color:var(--dim2);margin-top:4px;display:flex;gap:9px;flex-wrap:wrap}
+.item .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tag{font-size:11.5px;border:1px solid var(--line);border-radius:999px;padding:3px 9px;color:var(--dim)}
+.tag.gold{color:var(--gold);border-color:var(--line2);background:rgba(224,178,90,.08)}
+.tag.ok{color:var(--ok);border-color:rgba(79,191,122,.3)}
+.tag.bad{color:var(--bad);border-color:rgba(224,106,90,.3)}
+.empty{text-align:center;color:var(--dim);padding:38px 18px;border:1px dashed var(--line);border-radius:var(--r);font-size:14px;line-height:1.9}
+.empty b{color:var(--txt);display:block;margin-bottom:6px;font-size:15px}
+.hint{font-size:12.5px;color:var(--dim2);line-height:1.8;margin-top:10px}
+.err{background:rgba(224,106,90,.1);border:1px solid rgba(224,106,90,.3);color:#ffb3a8;padding:11px 14px;border-radius:12px;font-size:13.5px;margin:12px 0}
+.okmsg{background:rgba(79,191,122,.1);border:1px solid rgba(79,191,122,.3);color:#9ee7b8;padding:11px 14px;border-radius:12px;font-size:13.5px;margin:12px 0}
+.skel{height:62px;border-radius:14px;background:linear-gradient(90deg,#15151c,#1d1d26,#15151c);background-size:200% 100%;animation:sk 1.3s infinite}
+@keyframes sk{0%{background-position:0 0}100%{background-position:-200% 0}}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.66);display:none;align-items:center;justify-content:center;padding:18px;z-index:60;backdrop-filter:blur(3px)}
+.modal.show{display:flex}
+.sheet{background:linear-gradient(180deg,#171720,#12121a);border:1px solid var(--line);border-radius:20px;padding:20px;width:100%;max-width:520px;max-height:88vh;overflow:auto}
+.sheet h3{margin:0 0 14px;font-size:17px}
+.sheet .foot{display:flex;gap:9px;justify-content:flex-start;margin-top:16px}
+.toast{position:fixed;bottom:22px;right:50%;transform:translateX(50%);background:#1c1c25;border:1px solid var(--line2);color:var(--txt);
+  padding:12px 18px;border-radius:12px;font-size:13.5px;z-index:90;opacity:0;pointer-events:none;transition:.25s;max-width:88vw}
+.toast.show{opacity:1;transform:translateX(50%) translateY(-6px)}
+.toast.bad{border-color:rgba(224,106,90,.5)}
+.gate{text-align:center;padding:60px 20px}
+.gate h2{font-size:20px;margin:0 0 10px}
+.gate p{color:var(--dim);font-size:14px;line-height:1.9;margin:0 0 18px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.mini{font-size:12px;color:var(--dim2)}
+.divider{height:1px;background:var(--line);margin:16px 0}
+@media(max-width:560px){
+  .wrap{padding:14px 12px 70px}
+  h1{font-size:20px}
+  .item{flex-wrap:wrap}
+  .item .acts{width:100%;justify-content:flex-start}
+}

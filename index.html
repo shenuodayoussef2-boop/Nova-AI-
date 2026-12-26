@@ -3087,6 +3087,7 @@ function addFiles(list){
     if(pendingFiles.length>=10)return;
     if(pendingFiles.some(x=>x.name===f.name&&x.size===f.size))return;
     pendingFiles.push(f);
+    try{window.yvFileSave&&window.yvFileSave(f,f.name,'upload');}catch(e){}
   });
   renderAttachments();updateSendState();
 }
@@ -5490,7 +5491,7 @@ function init(){
   }
   const YF_CSS='body{font-family:Tahoma,Arial,sans-serif;direction:rtl;text-align:right;line-height:1.8;color:#111}h1{font-size:24px;color:#1f3a8a;border-bottom:2px solid #1f3a8a;padding-bottom:6px}h2{font-size:19px;color:#1f3a8a}h3,h4{font-size:16px}table{border-collapse:collapse;width:100%;margin:10px 0}th,td{border:1px solid #999;padding:6px 8px}th{background:#e8edf8}p,li{font-size:14px}';
   function yfSafeName(t){return String(t||'file').replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,60)||'file';}
-  function yfSave(blob,name){const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}
+  function yfSave(blob,name){try{window.yvFileSave&&window.yvFileSave(blob,name,'generated');}catch(e){}const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}
   async function yfBuild(f){
     const name=yfSafeName(f.title);
     if(f.kind==='xlsx'){
@@ -7981,5 +7982,6 @@ document.addEventListener("DOMContentLoaded",function(){
 </div>
 <script src="/apps-panel.js"></script>
 <script src="/launcher.js"></script>
+<script src="tools-hooks.js"></script>
 </body>
 </html>

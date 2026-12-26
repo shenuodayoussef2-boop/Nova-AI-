@@ -11,7 +11,7 @@
 
   var TILES = [
     { id: 'studio', name: 'استوديو', soon: true, icon: ic('<rect x="3" y="4" width="18" height="14" rx="2.5"/><path d="M8 20h8M12 18v2"/><path d="m9 12 2.2-2.2 2 2L16 9"/>') },
-    { id: 'files', name: 'ملفي', soon: true, icon: ic('<path d="M4 7a2 2 0 0 1 2-2h3.5l2 2H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>') },
+    { id: 'files', name: 'ملفي', open: 'files', icon: ic('<path d="M4 7a2 2 0 0 1 2-2h3.5l2 2H18a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/>') },
     { id: 'connectors', name: 'الموصّلات وعقل البيانات', open: 'apps', icon: ic('<rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/>') },
     { id: 'factory', name: 'إدارة المصنع', soon: true, icon: ic('<path d="M3 20V9l5 3V9l5 3V6l8 4v10z"/><path d="M7 20v-3h3v3M14 20v-3h3v3"/>') },
     { id: 'security', name: 'فحص الأمان', soon: true, icon: ic('<path d="M12 3l7 3v6c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z"/><path d="m9 12 2 2 4-4"/>') },
@@ -75,7 +75,12 @@
       if (t.open === 'plans') { var pb = document.getElementById('subscriptionsBtn'); if (pb) pb.click(); return; }
       if (t.open === 'api') { location.href = '/api-docs.html'; return; }
       if (t.open === 'projects') { location.href = '/projects.html'; return; }
-      if (t.open === 'jobs' || t.open === 'memory') { openSettingsTab('data'); return; }
+      if (t.open === 'files') { location.href = '/files.html'; return; }
+      if (t.open === 'decisions') { location.href = '/decisions.html'; return; }
+      if (t.open === 'jobs') { location.href = '/jobs.html'; return; }
+      if (t.open === 'memory') { location.href = '/memory.html'; return; }
+      if (t.open === 'jobs') { location.href = '/jobs.html'; return; }
+      if (t.open === 'memory') { location.href = '/memory.html'; return; }
       if (t.open === 'student') {
         var on = false;
         try { on = window.yvToggleStudent ? window.yvToggleStudent() : false; } catch (e) {}

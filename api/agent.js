@@ -2400,7 +2400,7 @@ async function agOneStep(userId, loaded, ctx) {
   }
   return true;
 }
-async function agNightRun(res) {
+async function agNightRun(res, extra) {
   const started = Date.now();
   let rows = await agSelect('yovia_agent_tasks?status=eq.scheduled&select=id,user_id,goal,expert&order=created_at.asc&limit=20');
   if (!rows) rows = await agSelect('yovia_agent_tasks?status=eq.scheduled&select=id,user_id,goal&limit=20');
@@ -2440,7 +2440,7 @@ async function agNightRun(res) {
       }
     }
   }
-  return res.status(200).json({ ok: true, night: report, seconds: Math.round((Date.now() - started) / 1000) });
+  return res.status(200).json({ ok: true, night: report, jobs: extra || null, seconds: Math.round((Date.now() - started) / 1000) });
 }
 async function runAgentMode(req, res, body, userId, auth, userEmail) {
   const action = String(body.action || 'list');
@@ -2470,6 +2470,10 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
   }
 
   if (!userId) return res.status(401).json({ error: 'سجّل الدخول أولًا لتستخدم الوكلاء.', need_login: true });
+  // أدوات يوفيا الخمسة (ملفي / المشاريع / المهام / الذاكرة / القرارات) — في ملف مساعد عشان حد الدوال
+  if (action && String(action).indexOf('t5_') === 0) {
+    return await require('./_tools5').handle(req, res, action, userId, body);
+  }
   if (!KB_KEY || !SUPABASE_URL) return res.status(500).json({ error: 'إعدادات قاعدة البيانات ناقصة على الخادم.' });
   AG_ME = { userId: userId, email: userEmail || '' };
   const ctx = { links: [], auth: auth || '', host: req.headers['x-forwarded-host'] || req.headers.host, goal: '', prev: '' };
@@ -3678,7 +3682,11 @@ module.exports = async function handler(req, res) {
     }
     const cron = String(req.headers['x-vercel-cron'] || '') || String((req.query && req.query.cron) || '');
     if (!cron) return res.status(405).json({ error: 'POST only' });
-    try { return await agNightRun(res); } catch (e) { return res.status(500).json({ error: 'night run failed' }); }
+    try {
+      let tick = null;
+      try { tick = await require('./_tools5').tickAll(); } catch (e) { tick = { error: String((e && e.message) || 'tick failed') }; }
+      return await agNightRun(res, tick);
+    } catch (e) { return res.status(500).json({ error: 'night run failed' }); }
   }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   // وقت بداية الطلب الحقيقي: ميزانية الـ٥٢ ثانية لازم تتحسب لكل طلب لوحده.

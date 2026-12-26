@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>يوفيا — ملفي</title>
+<meta name="theme-color" content="#0a0a0d">
+<link rel="stylesheet" href="tools.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tools-common.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="top" id="top"></div>
+
+  <h1>ملفي</h1>
+  <p class="sub">كل ملف رفعته ليوفيا أو يوفيا عمله لك — في مكان واحد. تفتحه، تنزّله، أو تمسحه.</p>
+
+  <div class="card">
+    <div class="row">
+      <div style="flex:2">
+        <input id="q" type="search" placeholder="دوّر باسم الملف…" autocomplete="off">
+      </div>
+      <div style="flex:1;min-width:150px">
+        <select id="projFilter"><option value="">كل المشاريع</option></select>
+      </div>
+      <div style="flex:0 0 auto;min-width:0">
+        <button class="btn primary" id="upBtn" type="button">＋ ارفع ملف</button>
+        <input id="upInput" type="file" multiple hidden>
+      </div>
+    </div>
+    <div class="hint" id="count">…</div>
+  </div>
+
+  <div id="msg"></div>
+  <div id="list" class="list" style="margin-top:14px"></div>
+</div>
+
+<script src="files.js"></script>
+</body>
+</html>
