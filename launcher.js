@@ -19,7 +19,7 @@
     { id: 'bot', name: 'Bot', soon: true, icon: ic('<rect x="4" y="7" width="16" height="11" rx="3.5"/><path d="M12 4v3M8.5 12h.01M15.5 12h.01M9.5 15.5h5"/>') },
     { id: 'api', name: 'واجهة API', open: 'api', icon: ic('<path d="M8 8 4 12l4 4M16 8l4 4-4 4M13.5 6l-3 12"/>') },
     { id: 'decisions', name: 'سجل القرارات', open: 'decisions', icon: ic('<path d="M6 3.5h9l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M14.5 3.5V8H19M8.5 12h7M8.5 15.5h5"/>') },
-    { id: 'board', name: 'اللوحة', soon: true, icon: ic('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 15V11M12 15V8M16.5 15v-5"/>') },
+    { id: 'board', name: 'اللوحة', open: 'board', icon: ic('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 15V11M12 15V8M16.5 15v-5"/>') },
     { id: 'projects', name: 'المشاريع', open: 'projects', icon: ic('<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l1.8 2H18a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 13h8"/>') },
     { id: 'jobs', name: 'المهام المجدولة', open: 'jobs', icon: ic('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>') },
     { id: 'memory', name: 'الذاكرة', open: 'memory', icon: ic('<path d="M9 4.5h6v3H9zM7 7.5h10v12H7z"/><path d="M10 11.5h4M10 15h4"/>') },
@@ -83,6 +83,7 @@
       if (t.open === 'memory') { location.href = '/memory.html'; return; }
       if (t.open === 'security') { if (window.openSecurity) window.openSecurity(); return; }
       if (t.open === 'studio') { if (window.openStudio) window.openStudio(); return; }
+      if (t.open === 'board') { if (window.openBoard) window.openBoard(); return; }
       if (t.open === 'student') {
         var on = false;
         try { on = window.yvToggleStudent ? window.yvToggleStudent() : false; } catch (e) {}
