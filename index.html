@@ -3665,6 +3665,251 @@ function notifyReply(text){
   }catch(e){ return false; }
 }
 
+/* ============================================================
+   امتحان الفاينل من الكتاب + الميد — جوه الشات العادي، من غير وضع منفصل
+   ============================================================ */
+const EXAM_RE=/(امتحان|إمتحان|فاينل|فينال|final|exam|ميد|ميدتيرم|midterm)/i;
+function isExamRequest(text){
+  const t=String(text||'');
+  if(!EXAM_RE.test(t))return false;
+  if(/(اعمل|إعمل|اعملي|حط|حطلي|جهز|طلّع|طلع|اقترح|اكتب|سوي|حضّر|حضر|عايز|عاوز|ممكن|يقدر|تقدر|نفس المستوى|نفس مستوي|زي الميد|زى الميد|علي مستوي|على مستوى)/i.test(t))return true;
+  return t.length<=90;
+}
+function normAr(s){
+  return String(s||'').toLowerCase()
+    .replace(/[\u064B-\u0652\u0640]/g,'')
+    .replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه')
+    .replace(/[^0-9a-z\u0621-\u064A\s]/g,' ');
+}
+function examWords(s){
+  return normAr(s).split(/\s+/).filter(w=>w.length>=4);
+}
+function questionDensity(t){
+  const q=(String(t||'').match(/[؟?]/g)||[]).length;
+  return q/Math.max(1,String(t||'').length/1000);
+}
+async function loadPdfJs(){
+  if(window.pdfjsLib)return window.pdfjsLib;
+  await new Promise((res,rej)=>{
+    const sc=document.createElement('script');
+    sc.src='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+    sc.onload=()=>res(); sc.onerror=()=>rej(new Error('pdfjs'));
+    document.head.appendChild(sc);
+  });
+  try{ window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js'; }catch(e){}
+  return window.pdfjsLib;
+}
+// بيقرا الملف كله (مش أول ٢٥ صفحة زي مسار الشات العادي) ويرجّع صفحات منفصلة
+async function extractDocFull(file,onProgress){
+  const out={name:file.name,kind:'other',pages:[],text:'',empty:true,totalPages:0,image:null};
+  const fileName=String(file.name||'');
+  if(/\.pdf$/i.test(fileName)){
+    out.kind='pdf';
+    const lib=await loadPdfJs();
+    const buf=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsArrayBuffer(file);});
+    const pdf=await lib.getDocument({data:new Uint8Array(buf)}).promise;
+    out.totalPages=pdf.numPages;
+    const max=Math.min(pdf.numPages,400);
+    for(let i=1;i<=max;i++){
+      const page=await pdf.getPage(i);
+      const tc=await page.getTextContent();
+      const txt=tc.items.map(it=>it.str).join(' ').replace(/\s+/g,' ').trim();
+      out.pages.push({n:i,text:txt});
+      if(onProgress&&i%10===0)onProgress(i,max);
+    }
+    out.text=out.pages.map(p=>p.text).join('\n');
+    // ممسوح؟ نص قليل جدًا مقارنة بعدد الصفحات
+    out.empty=(out.text.replace(/\s/g,'').length < Math.max(300,max*30));
+    return out;
+  }
+  if(/\.docx$/i.test(fileName)){
+    out.kind='docx';
+    if(!window.mammoth){
+      await new Promise((res,rej)=>{
+        const sc=document.createElement('script');
+        sc.src='https://cdn.jsdelivr.net/npm/mammoth@1.6.0/mammoth.browser.min.js';
+        sc.onload=()=>res(); sc.onerror=()=>rej(new Error('mammoth'));
+        document.head.appendChild(sc);
+      });
+    }
+    const buf=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsArrayBuffer(file);});
+    const outTxt=await window.mammoth.extractRawText({arrayBuffer:buf});
+    out.text=String((outTxt&&outTxt.value)||'');
+    out.pages=[{n:1,text:out.text}];
+    out.totalPages=1;
+    out.empty=out.text.replace(/\s/g,'').length<100;
+    return out;
+  }
+  if(/^image\//i.test(file.type||'')){
+    out.kind='image';
+    out.image=await new Promise(resolve=>{
+      const r=new FileReader();
+      r.onload=()=>resolve(String(r.result));
+      r.onerror=()=>resolve(null);
+      r.readAsDataURL(file);
+    });
+    out.empty=!out.image;
+    return out;
+  }
+  out.kind='text';
+  out.text=await new Promise(resolve=>{
+    const r=new FileReader();
+    r.onload=()=>resolve(String(r.result||''));
+    r.onerror=()=>resolve('');
+    r.readAsText(file);
+  });
+  out.pages=[{n:1,text:out.text}];
+  out.totalPages=1;
+  out.empty=out.text.replace(/\s/g,'').length<60;
+  return out;
+}
+function pickMidtermDoc(docs){
+  const named=docs.filter(d=>/(ميد|mid|امتحان|exam|كويز|quiz)/i.test(d.name)&&!/فاينل|final/i.test(d.name));
+  if(named.length===1)return named[0];
+  const scored=docs.slice().sort((a,b)=>questionDensity(b.text)-questionDensity(a.text));
+  return scored[0];
+}
+function pickExcerpts(book,topics,budget){
+  if(!book||!book.pages||!book.pages.length)return {text:'',pages:0};
+  if(book.text.length<=budget)return {text:book.text,pages:book.pages.length};
+  const tw=[];
+  (topics||[]).forEach(t=>examWords(t).forEach(w=>{if(w.length>3)tw.push(w);}));
+  const uniq=Array.from(new Set(tw)).slice(0,70);
+  const scored=book.pages.map(p=>{
+    const np=normAr(p.text);
+    let sc=0;
+    uniq.forEach(w=>{ if(np.indexOf(w)!==-1)sc++; });
+    return {p:p,sc:sc};
+  });
+  scored.sort((a,b)=>b.sc-a.sc);
+  const chosen=[];let size=0;
+  for(let i=0;i<scored.length;i++){
+    if(size>=budget)break;
+    chosen.push(scored[i].p);
+    size+=scored[i].p.text.length;
+  }
+  chosen.sort((a,b)=>a.n-b.n);
+  return {text:chosen.map(p=>'[صفحة '+p.n+'] '+p.text).join('\n\n'),pages:chosen.length};
+}
+function parseJsonLoose(txt){
+  const t=String(txt||'');
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a===-1||b<=a)return null;
+  try{ return JSON.parse(t.slice(a,b+1)); }catch(e){ return null; }
+}
+async function examCallOnce(messages){
+  let text='';let err=null;
+  await streamChat(messages,{
+    onToken:d=>{text+=d;},
+    onDone:()=>{},
+    onError:e=>{err=e;}
+  });
+  if(!text&&err)throw new Error(String(err));
+  return text;
+}
+// بيرجّع true لو عمل امتحان (أو وقف بسبب ملف مش مقروء)، وfalse لو مش طلب امتحان
+async function examFlow(text,files,ui){
+  if(!files||!files.length)return false;
+  if(!isExamRequest(text))return false;
+
+  ui.progress('بقرا الملفات…');
+  const docs=[];
+  for(const f of files){
+    try{
+      const d=await extractDocFull(f,(i,max)=>ui.progress('بقرا '+f.name+'… صفحة '+i+' من '+max));
+      docs.push(d);
+    }catch(e){
+      docs.push({name:f.name,kind:'error',pages:[],text:'',empty:true,totalPages:0,image:null});
+    }
+  }
+  if(!docs.length)return false;
+
+  const unreadable=docs.filter(d=>d.empty);
+  const readable=docs.filter(d=>!d.empty);
+
+  // مفيش أي حاجة مقروءة: بنقول الحقيقة بدل ما نخترع
+  if(!readable.length){
+    const names=unreadable.map(d=>d.name).join('، ');
+    const msg='مقدرتش أقرا المحتوى في: '+names+'.\n\n'
+      +'الملف ده غالبًا صور ممسوحة (سكانر أو تصوير موبايل)، ومفيش نص جواه أقدر أقراه، ومش هخترع أسئلة من غير المحتوى.\n\n'
+      +'الحل: ابعته PDF فيه نص (لو عندك الأصل الإلكتروني)، أو ابعت صفحاته صور واضحة وأنا أقراها، أو الصق نص الميد في الشات.';
+    ui.say(msg);
+    return true;
+  }
+
+  const midterm=pickMidtermDoc(readable);
+  const books=readable.filter(d=>d!==midterm);
+  const book=books.length?books.sort((a,b)=>b.text.length-a.text.length)[0]:null;
+
+  ui.progress('بحلّل شكل امتحان الميد…');
+  const midtermSource = midterm.image ? '[[img:'+midterm.image+']]' : String(midterm.text||'').slice(0,20000);
+  const specPrompt=[
+    'اقرا امتحان الميد اللي تحت وطلّع وصف شكله بدقة، ورد بـ JSON بس (بدون أي كلام قبله أو بعده).',
+    '',
+    'الشكل المطلوب بالحرف:',
+    '{"language":"ar","total_marks":0,"duration_minutes":null,"sections":[{"type":"mcq","count":0,"marks_each":0,"notes":""}],"topics":[""],"difficulty":"متوسط","instructions":""}',
+    'type لازم يكون واحد من: mcq, true_false, short_answer, essay, fill_blank, matching, problem.',
+    'لو رقم مش واضح في الميد سيبه null. متخترعش أرقام مش موجودة.',
+    '',
+    midterm.image ? 'الميد مرفق كصورة.' : ('نص الميد:\n'+midtermSource)
+  ].join('\n');
+  const analyzeMsgs=[
+    {role:'system',content:'أنت مصمم امتحانات. مهمتك تحليل شكل امتحان وترجّعه كـ JSON فقط.'},
+    {role:'user',content:midterm.image ? ('[[img:'+midterm.image+']]\n'+specPrompt) : specPrompt}
+  ];
+  let spec=null;
+  try{ spec=parseJsonLoose(await examCallOnce(analyzeMsgs)); }catch(e){ spec=null; }
+  if(!spec||!spec.sections||!spec.sections.length){
+    spec={language:'ar',total_marks:null,duration_minutes:null,sections:[{type:'mcq',count:10,marks_each:1,notes:'شكل الميد مش واضح'}],topics:[],difficulty:'متوسط',instructions:''};
+  }
+
+  const pick=book?pickExcerpts(book,spec.topics,45000):{text:'',pages:0};
+
+  ui.progress('بكتب امتحان الفاينل…');
+  const buildPrompt=[
+    'المطلوب: امتحان فاينل كامل لطالب، بنفس شكل ومستوى امتحان الميد بالظبط.',
+    '',
+    '١) شكل الميد اللي لازم تلتزم بيه (عدد الأسئلة، أنواعها، درجة كل سؤال، الدرجة الكلية، المدة):',
+    JSON.stringify(spec),
+    '',
+    midterm.text ? ('٢) نص امتحان الميد (عشان تحاكي أسلوبه في صياغة السؤال):\n'+String(midterm.text).slice(0,12000)) : '',
+    '',
+    book ? ('٣) مقتطفات من الكتاب المقرر ('+pick.pages+' صفحة):\n'+pick.text) : '',
+    '',
+    'قواعد:',
+    '- نفس عدد الأسئلة وأنواعها وتوزيع الدرجات اللي في شكل الميد، ونفس الدرجة الكلية.',
+    '- المحتوى كله من الكتاب المرفق. متخترعش معلومة مش موجودة فيه.',
+    '- اكتب بالعربي، وبأسلوب مدرس، ومن غير أي كلام عن نفسك.',
+    '- الشكل: عنوان الامتحان، المدة والدرجة الكلية، تعليمات قصيرة، الأسئلة مرقّمة وكل سؤال جنبه درجته، ثم «نموذج الإجابة» مختصر في الآخر.',
+    '- لو حاجة في الكتاب مش كفاية لسؤال، اسأل عن حاجة موجودة فعلًا بدل ما تخترع.'
+  ].filter(Boolean).join('\n');
+
+  const buildMsgs=[
+    {role:'system',content:'أنت مدرس خبير بيحضّر امتحان فاينل بنفس مستوى وشكل امتحان الميد. بترد بالامتحان نفسه جاهز للطباعة، بالعربي.'},
+    {role:'user',content:buildPrompt}
+  ];
+
+  let out='';let err=null;
+  await streamChat(buildMsgs,{
+    onToken:d=>{out+=d;ui.token(d);},
+    onDone:()=>{},
+    onError:e=>{err=e;}
+  });
+  if(!out){
+    ui.say('مقدرتش أكمّل الامتحان دلوقتي'+(err?': '+String(err).slice(0,120):'')+'. جرّب تاني.');
+    return true;
+  }
+
+  const meta=[];
+  meta.push('---');
+  meta.push('الميد: '+midterm.name+(midterm.totalPages?' ('+midterm.totalPages+' صفحة)':''));
+  if(book)meta.push('الكتاب: '+book.name+' — استخدمت '+pick.pages+' صفحة من '+book.pages.length+(book.totalPages>book.pages.length?(' (الملف '+book.totalPages+' صفحة، قريت أول '+book.pages.length+')'):''));
+  meta.push('الأسئلة: '+(spec.sections||[]).map(s=>s.count+'×'+s.type).join(' + '));
+  if(unreadable.length)meta.push('ملفات مقدرتش أقراها: '+unreadable.map(d=>d.name).join('، '));
+  ui.tail('\n\n'+meta.join('\n'));
+  return true;
+}
+
 async function sendMessage(){
   if(isGenerating){stopGeneration();return;}
   const input=$('#input');
@@ -3749,6 +3994,20 @@ async function sendMessage(){
   }
 
   try{
+    // امتحان الفاينل من الكتاب + الميد: بيتعرف على الطلب من الكلام والملفات، من غير زرار ولا وضع منفصل
+    if(files.length){
+      let handled=false;
+      try{
+        abortController=new AbortController();
+        handled=await examFlow(text,files,{
+          progress:m=>{ contentEl.innerHTML='<div class="msg-error" style="border-color:var(--line);color:var(--muted)">'+esc(m)+'</div>'; scrollBottom(false); },
+          say:m=>{ fullText=m; contentEl.innerHTML=renderMarkdown(m); },
+          token:d=>{ fullText+=d; scheduleRender(); },
+          tail:t=>{ fullText+=t; contentEl.innerHTML=renderMarkdown(fullText); }
+        });
+      }catch(e){ handled=false; }
+      if(handled){ finishSuccess(fullText); return; }
+    }
     const messages=await buildMessages(text,files);
     abortController=new AbortController();
     await agentChat(messages,{
