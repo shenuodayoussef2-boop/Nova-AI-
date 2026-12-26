@@ -1683,8 +1683,8 @@ async function cnHandle(req, res, action) {
         await cnSb('yovia_connections?user_id=eq.' + u.id + '&label=eq.' + encodeURIComponent(label), { method: 'DELETE' });
         return res.status(200).json({ ok: true });
       }
-      const list = await cnSb('yovia_connections?user_id=eq.' + u.id + '&select=label,base_url,auth_type,created_at');
-      return res.status(200).json({ connections: list.filter(c => c.auth_type !== 'app') });
+      const list = await cnSb('yovia_connections?user_id=eq.' + u.id + '&select=label,site,base_url,auth_type,created_at');
+      return res.status(200).json({ connections: list.filter(c => String(c.site || '').indexOf('app:') !== 0) });
     }
     return res.status(400).json({ error: 'unknown action' });
   } catch (e) {
@@ -1710,8 +1710,8 @@ async function cnUserTool(req, res) {
       return res.status(200).json({ ok: true, saved: rows.map(r => ({ label: r.label, kind: r.label === 'yovia-admin' ? 'yovia-admin' : 'site', saved_at: r.saved_at })) });
     }
     if (op === 'list') {
-      const list = await cnSb('yovia_connections?user_id=eq.' + u.id + '&select=label,base_url,auth_type,created_at');
-      return res.status(200).json({ ok: true, connections: list.filter(c => c.label !== 'yovia-admin' && c.auth_type !== 'app') });
+      const list = await cnSb('yovia_connections?user_id=eq.' + u.id + '&select=label,site,base_url,auth_type,created_at');
+      return res.status(200).json({ ok: true, connections: list.filter(c => c.label !== 'yovia-admin' && String(c.site || '').indexOf('app:') !== 0) });
     }
     if (op === 'site_get') {   // قراءة فقط (GET) من الهوست المحفوظ
       const label = String(body.label || '').trim();
@@ -1822,7 +1822,7 @@ const APP_LABEL_RE = /^[a-z][a-z0-9_]{1,29}$/;
 // صفوف التطبيقات بتاعت المستخدم (من غير أي سر)
 async function appRows(userId) {
   try {
-    return await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(userId) + '&auth_type=eq.app&select=label,site,base_url,username,saved_at');
+    return await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(userId) + '&site=like.app:*&select=label,site,base_url,username,saved_at');
   } catch (e) { await cnLog('app_list', e); return []; }
 }
 async function appRow(userId, id) {
@@ -1891,11 +1891,25 @@ async function appDbSave(userId, provider, cfg, testOut) {
     database: String(cfg.database || '').trim(), user: String(cfg.user || '').trim(), password: String(cfg.password || ''),
     ssl: cfg.ssl === undefined ? provider === 'postgres' : !!cfg.ssl, saved_at: new Date().toISOString() });
   const body = { user_id: userId, site: 'app:' + provider, label: provider, base_url: testOut.server,
-    auth_type: 'app', header_name: null, username: String(cfg.user || '').slice(0, 200),
+    header_name: null, username: String(cfg.user || '').slice(0, 200),
     secret_enc: cnEncrypt(payload), saved_at: new Date().toISOString(), notified: true };
-  const up = await fetch(SB_URL + '/rest/v1/yovia_connections?on_conflict=user_id,label', {
-    method: 'POST', headers: Object.assign({}, CN_H(), { Prefer: 'resolution=merge-duplicates' }), body: JSON.stringify(body) });
-  if (!up.ok) { const t = await up.text(); await cnLog('app_db_save', t); throw new Error('مقدرتش أحفظ الاتصال: ' + String(t).slice(0, 160)); }
+  if (!(await appUpsert(body))) throw new Error('مقدرتش أحفظ الاتصال في قاعدة البيانات');
+}
+
+// حفظ صف تطبيق: بنجرب auth_type='app'، ولو العمود عليه قيد يمنعه بنحفظ بـ'bearer'
+// (site بيفضل 'app:<id>' فكل قراءات التطبيقات بتلاقيه برضه)
+async function appUpsert(row) {
+  const post = (authType) => fetch(SB_URL + '/rest/v1/yovia_connections?on_conflict=user_id,label', {
+    method: 'POST', headers: Object.assign({}, CN_H(), { Prefer: 'resolution=merge-duplicates' }),
+    body: JSON.stringify(Object.assign({}, row, { auth_type: authType })) });
+  let up = await post('app');
+  if (up.ok) return true;
+  const first = await up.text();
+  up = await post('bearer');
+  if (up.ok) return true;
+  const second = await up.text();
+  await cnLog('app_upsert', new Error(String(first).slice(0, 160) + ' | ' + String(second).slice(0, 160)));
+  return false;
 }
 
 // تليجرام: كود قصير، المستخدم يبعته للبوت، البوت يربط الشات بالحساب
@@ -1923,13 +1937,10 @@ async function appTgLink(chatId, code, from) {
   const burned = await cnSb('yovia_connect_tokens?token_hash=eq.' + h + '&used=eq.false', { method: 'PATCH', body: JSON.stringify({ used: true }) });
   if (!burned.length) return 'used';
   const payload = JSON.stringify({ chat_id: String(chatId), tg_username: (from && from.username) ? ('@' + from.username) : null, linked_at: new Date().toISOString() });
-  const up = await fetch(SB_URL + '/rest/v1/yovia_connections?on_conflict=user_id,label', {
-    method: 'POST', headers: Object.assign({}, CN_H(), { Prefer: 'resolution=merge-duplicates' }),
-    body: JSON.stringify({ user_id: r.user_id, site: 'app:telegram', label: 'telegram', base_url: null, auth_type: 'app',
-      header_name: null, username: (from && from.username) ? ('@' + from.username) : String(chatId),
-      secret_enc: cnEncrypt(payload), saved_at: new Date().toISOString(), notified: true }) });
-  if (!up.ok) { const t = await up.text(); await cnLog('app_tg_save', t); return 'error'; }
-  return 'ok';
+  const ok = await appUpsert({ user_id: r.user_id, site: 'app:telegram', label: 'telegram', base_url: null,
+    header_name: null, username: (from && from.username) ? ('@' + from.username) : String(chatId),
+    secret_enc: cnEncrypt(payload), saved_at: new Date().toISOString(), notified: true });
+  return ok ? 'ok' : 'error';
 }
 
 async function appsHandle(req, res, action) {
@@ -2009,7 +2020,7 @@ async function appsHandle(req, res, action) {
     if (action === 'apps_delete') {
       const id = String(body.provider || '');
       if (!appById(id)) return res.status(400).json({ ok: false, error: 'تطبيق غير معروف', code: 'bad_provider' });
-      await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(u.id) + '&label=eq.' + encodeURIComponent(id) + '&auth_type=eq.app', { method: 'DELETE' });
+      await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(u.id) + '&label=eq.' + encodeURIComponent(id) + '&site=like.app:*', { method: 'DELETE' });
       return res.status(200).json({ ok: true });
     }
 
