@@ -3956,44 +3956,30 @@ function arDigits(n){return String(n).replace(/[0-9]/g,d=>'٠١٢٣٤٥٦٧٨٩'
 function pinExamNumbers(out,fmt){
   let s=String(out||'');
   if(!s||!fmt)return s;
-  const headLen=Math.min(s.length,900);
-  let h=s.slice(0,headLen);
-  const rest=s.slice(headLen);
-  const missing=[];
-  if(fmt.duration){
-    const re=/((?:المدة|الزمن|Duration)\s*[:：]?\s*)([0-9٠-٩]{1,3})(\s*(?:دقيقة|دقيقه|دقائق|minutes?|min))/i;
-    if(re.test(h))h=h.replace(re,(m,a,b,c)=>a+arDigits(fmt.duration)+c);
-    else missing.push('المدة: '+arDigits(fmt.duration)+' دقيقة');
+  const lines=s.split('\n');
+  // سطور الهيدر = اللي بتبدأ بـ«المدة/الزمن/الدرجة الكلية» وبيجي بعدها رقم
+  const isHdr=ln=>/^\s*[•\-–—*]?\s*(?:المدة|الزمن|الدرجة\s*الكلية|المجموع\s*الكلي)\s*[:：]?\s*[0-9٠-٩]/.test(ln);
+  const single=[];
+  if(fmt.duration)single.push('المدة: '+arDigits(fmt.duration)+' دقيقة');
+  if(fmt.total_marks)single.push('الدرجة الكلية: '+arDigits(fmt.total_marks)+' درجة');
+  let firstIdx=-1,found=0;
+  const lim=Math.min(lines.length,14);
+  for(let i=0;i<lim;i++){ if(isHdr(lines[i])){ if(firstIdx<0)firstIdx=i; found++; } }
+  if(found>0){
+    const keep=[];
+    lines.forEach((ln,i)=>{
+      if(i<lim&&isHdr(ln)){
+        if(i===firstIdx)keep.push(single.join('    '));
+        return;
+      }
+      keep.push(ln);
+    });
+    s=keep.join('\n');
+  }else if(single.length){
+    lines.splice(lines[0]?1:0,0,single.join('    '));
+    s=lines.join('\n');
   }
-  if(fmt.total_marks){
-    const re=/((?:الدرجة\s*الكلية|المجموع\s*الكلي|المجموع|Total(?:\s*marks?)?)\s*[:：]?\s*)([0-9٠-٩]{1,4})(\s*(?:درجة|درجه|درجات|نقطة|نقطه|نقاط|marks?)?)/i;
-    if(re.test(h))h=h.replace(re,(m,a,b,c)=>a+arDigits(fmt.total_marks)+c);
-    else missing.push('الدرجة الكلية: '+arDigits(fmt.total_marks)+' درجة');
-  }
-  let full=h+rest;
-  if(missing.length){
-    const lines=full.split('\n');
-    let at=1;
-    while(at<lines.length&&!lines[at].trim())at++;
-    lines.splice(at,0,missing.join('    '));
-    full=lines.join('\n');
-  }
-  // لو الموديل كتب المدة/الدرجة أكتر من مرة، نخلي أول نسخة بس
-  const ls=full.split('\n');
-  let firstDur=-1,firstTot=-1;
-  ls.forEach((ln,i)=>{
-    if(i>18)return;
-    if(firstDur<0&&/(?:المدة|الزمن)\s*[:：]?\s*[0-9٠-٩]/.test(ln))firstDur=i;
-    if(firstTot<0&&/(?:الدرجة\s*الكلية|المجموع\s*الكلي)\s*[:：]?\s*[0-9٠-٩]/.test(ln))firstTot=i;
-  });
-  const drop={};
-  ls.forEach((ln,i)=>{
-    if(i>18)return;
-    if(i===firstDur||i===firstTot)return;
-    if(/(?:المدة|الزمن|الدرجة\s*الكلية|المجموع\s*الكلي)\s*[:：]?\s*[0-9٠-٩]/.test(ln))drop[i]=1;
-  });
-  if(Object.keys(drop).length)full=ls.filter((ln,i)=>!drop[i]).join('\n');
-  return full;
+  return s;
 }
 async function examCallOnce(messages){
   let text='';let err=null;
