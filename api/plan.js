@@ -2042,6 +2042,8 @@ async function appsHandle(req, res, action) {
       return res.status(400).json({ ok: false, error: 'نوع غير مدعوم', code: 'bad_kind' });
     }
 
+    if (action === 'apps_brain') return await appsBrain(req, res, u, body);
+
     if (action === 'apps_delete') {
       const id = String(body.provider || '');
       if (!appById(id)) return res.status(400).json({ ok: false, error: 'تطبيق غير معروف', code: 'bad_provider' });
@@ -2054,6 +2056,205 @@ async function appsHandle(req, res, action) {
     try { await cnLog('apps', e); } catch (_) {}
     return res.status(500).json({ ok: false, error: 'حصل خطأ في السيرفر', code: 'server' });
   }
+}
+
+// ===== عقل البيانات: بياخد ملخص أرقام من مصدرين+ ويطلع فرص عملية =====
+// مفيش صفوف خام بتتبعت للموديل: إحنا بنبعت أرقام مجمعة بس (مجاميع/متوسطات/أعلى فئات).
+function brainNum(n) { const x = Number(n); return isFinite(x) ? x : null; }
+function brainRound(n) { const x = brainNum(n); return x === null ? null : Math.round(x * 100) / 100; }
+
+async function brainAskGroq(system, user) {
+  if (!GROQ_KEY) return null;
+  const chain = V1_MODEL_CHAIN.slice(0, 3);
+  for (const model of chain) {
+    try {
+      const ac = new AbortController();
+      const timer = setTimeout(() => ac.abort(), 22000);
+      const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_KEY },
+        body: JSON.stringify({ model: model, temperature: 0.2, max_tokens: 1100,
+          messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
+        signal: ac.signal
+      });
+      clearTimeout(timer);
+      if (!r.ok) continue;
+      const d = await r.json();
+      const txt = d && d.choices && d.choices[0] && d.choices[0].message && d.choices[0].message.content;
+      if (txt && String(txt).trim()) return { text: String(txt), model: model };
+    } catch (e) { continue; }
+  }
+  return null;
+}
+
+// تحليل قاعدة بيانات مربوطة: الجداول + عدد الصفوف + إحصاء رقمي بسيط (بحد أقصى صغير عشان السرعة)
+function brainIdent(n) { return /^[A-Za-z0-9_]{1,63}$/.test(String(n || '')); }
+async function brainDbProfile(provider, cfg) {
+  const isPg = provider !== 'mysql';
+  const host = String(cfg.host || '').trim().toLowerCase();
+  const port = Number(cfg.port) || (isPg ? 5432 : 3306);
+  const database = String(cfg.database || '').trim() || (isPg ? 'postgres' : '');
+  const user = String(cfg.user || '').trim();
+  const password = String(cfg.password || '');
+  const useSsl = cfg.ssl === undefined ? isPg : !!cfg.ssl;
+  await appSafeHost(host);
+  const out = { name: provider, kind: 'db', tables: [] };
+  const started = Date.now();
+  const timeLeft = () => Date.now() - started < 26000;
+  const numTypes = /int|numeric|double|real|decimal|money|float/i;
+  const txtTypes = /char|text/i;
+  const q = (v) => '"' + v + '"';
+
+  if (isPg) {
+    const { Client } = require('pg');
+    const c = new Client({ host: host, port: port, database: database, user: user, password: password,
+      ssl: useSsl ? { rejectUnauthorized: false } : false, connectionTimeoutMillis: 9000, query_timeout: 9000, statement_timeout: 9000 });
+    await c.connect();
+    try {
+      const t = await c.query("select table_schema, table_name from information_schema.tables where table_type='BASE TABLE' and table_schema not in ('pg_catalog','information_schema') order by table_name limit 4");
+      for (const row of t.rows) {
+        if (!timeLeft()) break;
+        if (!brainIdent(row.table_schema) || !brainIdent(row.table_name)) continue;
+        const fq = q(row.table_schema) + '.' + q(row.table_name);
+        const tb = { name: row.table_name, rows: null, cols: [], num: {}, top: {} };
+        try { const cnt = await c.query('select count(*)::bigint as c from ' + fq); tb.rows = Number(cnt.rows[0].c); } catch (e) { continue; }
+        try {
+          const cols = await c.query('select column_name, data_type from information_schema.columns where table_schema=$1 and table_name=$2 order by ordinal_position limit 40', [row.table_schema, row.table_name]);
+          tb.cols = cols.rows.map(function (x) { return { n: x.column_name, t: x.data_type }; });
+          const nums = tb.cols.filter(function (x) { return numTypes.test(x.t) && brainIdent(x.n); }).slice(0, 2);
+          const txts = tb.cols.filter(function (x) { return txtTypes.test(x.t) && brainIdent(x.n); }).slice(0, 1);
+          for (const nc of nums) {
+            if (!timeLeft()) break;
+            try {
+              const st = await c.query('select sum(' + q(nc.n) + ')::double precision as s, avg(' + q(nc.n) + ')::double precision as a, min(' + q(nc.n) + ')::double precision as mn, max(' + q(nc.n) + ')::double precision as mx from ' + fq);
+              tb.num[nc.n] = { sum: brainRound(st.rows[0].s), avg: brainRound(st.rows[0].a), min: brainRound(st.rows[0].mn), max: brainRound(st.rows[0].mx) };
+            } catch (e) {}
+          }
+          for (const tc of txts) {
+            if (!timeLeft()) break;
+            try {
+              const tp = await c.query('select ' + q(tc.n) + ' as v, count(*)::int as c from ' + fq + ' group by 1 order by 2 desc limit 5');
+              tb.top[tc.n] = tp.rows.map(function (r) { return { v: String(r.v).slice(0, 40), c: Number(r.c) }; });
+            } catch (e) {}
+          }
+        } catch (e) {}
+        out.tables.push(tb);
+      }
+    } finally { try { await c.end(); } catch (e) {} }
+    return out;
+  }
+
+  const mysql = require('mysql2/promise');
+  const conn = await mysql.createConnection({ host: host, port: port, database: database || undefined, user: user, password: password,
+    connectTimeout: 9000, ssl: useSsl ? { rejectUnauthorized: false } : undefined });
+  try {
+    const res = await conn.query("select table_schema, table_name from information_schema.tables where table_type='BASE TABLE' and table_schema not in ('mysql','information_schema','performance_schema','sys') order by table_name limit 4");
+    const rows = res[0] || [];
+    for (const row of rows) {
+      if (!timeLeft()) break;
+      if (!brainIdent(row.TABLE_SCHEMA) || !brainIdent(row.TABLE_NAME)) continue;
+      const fq = '`' + row.TABLE_SCHEMA + '`.`' + row.TABLE_NAME + '`';
+      const tb = { name: row.TABLE_NAME, rows: null, cols: [], num: {}, top: {} };
+      try { const cnt = await conn.query('select count(*) as c from ' + fq); tb.rows = Number((cnt[0] || [])[0].c); } catch (e) { continue; }
+      try {
+        const cols = await conn.query('select column_name as n, data_type as t from information_schema.columns where table_schema=? and table_name=? order by ordinal_position limit 40', [row.TABLE_SCHEMA, row.TABLE_NAME]);
+        tb.cols = (cols[0] || []).map(function (x) { return { n: x.n, t: x.t }; });
+        const nums = tb.cols.filter(function (x) { return numTypes.test(x.t) && brainIdent(x.n); }).slice(0, 2);
+        const txts = tb.cols.filter(function (x) { return txtTypes.test(x.t) && brainIdent(x.n); }).slice(0, 1);
+        for (const nc of nums) {
+          if (!timeLeft()) break;
+          try {
+            const st = await conn.query('select sum(`' + nc.n + '`) as s, avg(`' + nc.n + '`) as a, min(`' + nc.n + '`) as mn, max(`' + nc.n + '`) as mx from ' + fq);
+            const r0 = (st[0] || [])[0] || {};
+            tb.num[nc.n] = { sum: brainRound(r0.s), avg: brainRound(r0.a), min: brainRound(r0.mn), max: brainRound(r0.mx) };
+          } catch (e) {}
+        }
+        for (const tc of txts) {
+          if (!timeLeft()) break;
+          try {
+            const tp = await conn.query('select `' + tc.n + '` as v, count(*) as c from ' + fq + ' group by 1 order by 2 desc limit 5');
+            tb.top[tc.n] = (tp[0] || []).map(function (r) { return { v: String(r.v).slice(0, 40), c: Number(r.c) }; });
+          } catch (e) {}
+        }
+      } catch (e) {}
+      out.tables.push(tb);
+    }
+  } finally { try { await conn.end(); } catch (e) {} }
+  return out;
+}
+
+function brainRules(profile) {
+  const ops = [];
+  (profile.sources || []).forEach(function (src) {
+    (src.tables || []).forEach(function (tb) {
+      const nums = tb.num || {};
+      const keys = Object.keys(nums).slice(0, 4);
+      keys.forEach(function (k) {
+        const st = nums[k] || {};
+        if (brainNum(st.min) !== null && Number(st.min) < 0) {
+          ops.push({ title: 'في قيم سالبة في ' + k, number: String(st.min), why: 'عمود «' + k + '» في ' + tb.name + ' فيه قيم تحت الصفر، وده غالبًا مرتجعات أو تسويات أو خطأ إدخال.', action: 'راجع الصفوف اللي فيها ' + k + ' سالب وحدد سببها.', confidence: 'متوسطة' });
+        }
+      });
+      const tops = tb.top || {};
+      const tk = Object.keys(tops)[0];
+      if (tk && Array.isArray(tops[tk]) && tops[tk].length && tb.rows) {
+        const first = tops[tk][0];
+        const share = first && first.c && tb.rows ? Math.round((Number(first.c) / Number(tb.rows)) * 100) : null;
+        if (share && share >= 45) {
+          ops.push({ title: 'الاعتماد على ' + first.v + ' كبير', number: share + '%', why: '«' + first.v + '» لوحده ' + share + '% من صفوف ' + tb.name + ' (' + first.c + ' من ' + tb.rows + ').', action: 'لو ده مصدر دخل أو عميل واحد، اشتغل على تنويع المصادر.', confidence: 'عالية' });
+        }
+      }
+      if (keys.length && nums[keys[0]] && tb.rows && Number(tb.rows) < 10) {
+        ops.push({ title: 'بيانات قليلة في ' + tb.name, number: String(tb.rows) + ' صف', why: 'الجدول فيه ' + tb.rows + ' صف بس، فأي استنتاج منه ضعيف.', action: 'زوّد فترة البيانات قبل ما تعتمد على الأرقام دي.', confidence: 'عالية' });
+      }
+    });
+  });
+  return ops.slice(0, 5);
+}
+
+async function appsBrain(req, res, user, body) {
+  const files = Array.isArray(body.files) ? body.files.slice(0, 4) : [];
+  const providers = Array.isArray(body.providers) ? body.providers.filter(function (p) { return p === 'postgres' || p === 'mysql'; }).slice(0, 4) : [];
+  const sources = [];
+  files.forEach(function (f) {
+    if (!f || typeof f !== 'object') return;
+    sources.push({ name: String(f.name || 'ملف').slice(0, 60), kind: 'file', tables: (Array.isArray(f.tables) ? f.tables.slice(0, 3) : []) });
+  });
+  const dbErrors = [];
+  for (const p of providers) {
+    const row = await appRow(user.id, p);
+    if (!row) { dbErrors.push(p + ': مش مربوط'); continue; }
+    try {
+      const cfg = JSON.parse(cnDecrypt(row.secret_enc));
+      const prof = await brainDbProfile(p, cfg);
+      if (prof && prof.tables && prof.tables.length) sources.push(prof);
+      else dbErrors.push(p + ': مفيش جداول ظاهرة');
+    } catch (e) { dbErrors.push(p + ': ' + String((e && e.message) || e).slice(0, 120)); }
+  }
+  if (!sources.length) return res.status(200).json({ ok: false, error: 'محتاج مصدر واحد على الأقل فيه بيانات', code: 'no_sources', db_errors: dbErrors });
+  const raw = JSON.stringify({ sources: sources }).slice(0, 24000);
+  const system = 'أنت محلل بيانات لمشروع صغير. هتاخد ملخص أرقام مجمّع من مصادر المستخدم (مش صفوف خام). '
+    + 'طلّع من 3 لـ 5 فرص عملية مبنية على الأرقام دي بس. قواعد صارمة: ممنوع تخترع أي رقم مش موجود في الملخص؛ '
+    + 'كل فرصة لازم تشاور على الرقم اللي اتبنت عليه؛ لو البيانات مش كفاية قولها بصراحة واقترح إيه الناقص. '
+    + 'اكتب عربي مصري بسيط. رجّع JSON بس بالشكل: {"opportunities":[{"title":"...","number":"...","why":"...","action":"...","confidence":"عالية|متوسطة|منخفضة"}]}';
+  const ai = await brainAskGroq(system, 'ملخص البيانات:\n' + raw);
+  let ops = null, by = 'rules';
+  if (ai && ai.text) {
+    try {
+      const m = ai.text.match(/\{[\s\S]*\}/);
+      const parsed = m ? JSON.parse(m[0]) : null;
+      if (parsed && Array.isArray(parsed.opportunities) && parsed.opportunities.length) {
+        ops = parsed.opportunities.slice(0, 5).map(function (o) {
+          return { title: String(o.title || '').slice(0, 90), number: String(o.number || '').slice(0, 60),
+            why: String(o.why || '').slice(0, 260), action: String(o.action || '').slice(0, 200),
+            confidence: String(o.confidence || 'متوسطة').slice(0, 12) };
+        });
+        by = 'ai:' + ai.model;
+      }
+    } catch (e) {}
+  }
+  if (!ops || !ops.length) ops = brainRules({ sources: sources });
+  return res.status(200).json({ ok: true, opportunities: ops, generated_by: by, sources: sources.map(function (s) { return { name: s.name, kind: s.kind, tables: (s.tables || []).length }; }), db_errors: dbErrors });
 }
 
 const _rl = require('./_ratelimit');
