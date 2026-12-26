@@ -4,9 +4,35 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
 <meta name="theme-color" content="#0d0e12" />
+<script>
+/* الوضع واللغة من أول لحظة: قبل ما أي حاجة ترسم، عشان شاشة التحميل تطلع
+   بنفس لون واتجاه التطبيق من غير وميض. */
+(function(){
+  try{
+    var s={};
+    try{
+      var raw=localStorage.getItem('Yovia.v3');
+      if(raw){ var p=JSON.parse(raw); if(p&&p.settings)s=p.settings; }
+    }catch(e){}
+    var t=s.theme||'light';
+    if(t==='system')t=(window.matchMedia&&window.matchMedia('(prefers-color-scheme: light)').matches)?'light':'dark';
+    if(t!=='dark')t='light';
+    document.documentElement.setAttribute('data-theme',t);
+    document.documentElement.setAttribute('data-yv-lang',(s.lang==='en'?'en':'ar'));
+    try{
+      var pwa=(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+      if(pwa)document.documentElement.setAttribute('data-yv-pwa','1');
+    }catch(e){}
+    var m=document.querySelector('meta[name="theme-color"]');
+    if(m)m.setAttribute('content',t==='dark'?'#0d0e12':'#f5f6f9');
+  }catch(e){}
+})();
+</script>
 <meta name="apple-mobile-web-app-capable" content="yes" />
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 <meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="Yovia" />
+<link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png" />
 <title>Yovia — مساعدك الذكي</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -917,8 +943,79 @@ body{background:var(--bg);color:var(--text);letter-spacing:0}
 #memSwitch.on{background:#1f8a5b}
 
 </style>
+<style id="yvSplashCss">
+/* ===== شاشة التحميل (Splash) — يوفيا ===== */
+#yvSplash{
+  position:fixed; inset:0; z-index:999999;
+  display:grid; place-items:center;
+  background:#f5f6f9;
+  opacity:1; visibility:visible;
+  transition:opacity .38s ease, visibility .38s ease;
+  -webkit-tap-highlight-color:transparent;
+  overscroll-behavior:contain;
+  animation:yvSpAuto .45s ease 1.85s forwards;
+}
+html[data-theme="dark"] #yvSplash{background:#0d0e12}
+#yvSplash.out{opacity:0;visibility:hidden;pointer-events:none}
+@keyframes yvSpAuto{to{opacity:0;visibility:hidden}}
+.yv-sp-in{display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px}
+.yv-sp-mark{
+  width:76px;height:76px;border-radius:22px;display:grid;place-items:center;
+  background:linear-gradient(135deg,#f3d27a,#c9973f);
+  box-shadow:0 18px 42px -18px rgba(201,151,63,.62), inset 0 0 0 1px rgba(255,255,255,.28);
+  animation:yvSpIn .55s cubic-bezier(.2,.7,.3,1) both;
+}
+.yv-sp-mark svg{width:44px;height:44px;display:block}
+@keyframes yvSpIn{from{opacity:0;transform:translateY(8px) scale(.96)}to{opacity:1;transform:none}}
+.yv-sp-word{
+  margin-top:16px;font-size:26px;font-weight:700;letter-spacing:-.5px;line-height:1.1;
+  color:#16181f;font-family:'IBM Plex Sans Arabic',system-ui,-apple-system,sans-serif;
+}
+html[data-theme="dark"] .yv-sp-word{color:#e8e9ee}
+.yv-sp-tag{
+  margin-top:6px;font-size:12.5px;letter-spacing:.1px;color:#8b8f9c;
+  font-family:'IBM Plex Sans Arabic',system-ui,-apple-system,sans-serif;
+}
+.yv-sp-tag.en{display:none}
+html[data-yv-lang="en"] .yv-sp-tag.ar{display:none}
+html[data-yv-lang="en"] .yv-sp-tag.en{display:block}
+.yv-sp-line{
+  position:relative;overflow:hidden;width:132px;height:3px;border-radius:99px;
+  margin-top:18px;background:rgba(16,20,32,.08);
+}
+html[data-theme="dark"] .yv-sp-line{background:rgba(255,255,255,.09)}
+.yv-sp-line i{
+  position:absolute;top:0;bottom:0;left:0;width:46%;border-radius:99px;
+  background:linear-gradient(90deg,rgba(201,151,63,0),#c9973f,#f3d27a,#c9973f,rgba(201,151,63,0));
+  animation:yvSpShim 1.35s ease-in-out infinite;
+}
+@keyframes yvSpShim{0%{transform:translateX(-110%)}100%{transform:translateX(240%)}}
+/* التطبيق المثبّت: نفس لون شاشة التشغيل بتاعة النظام (#0d0e12) عشان الانتقال يبقى سلس */
+html[data-yv-pwa="1"] #yvSplash{background:#0d0e12}
+html[data-yv-pwa="1"] .yv-sp-word{color:#e8e9ee}
+html[data-yv-pwa="1"] .yv-sp-line{background:rgba(255,255,255,.09)}
+@media (prefers-reduced-motion: reduce){
+  #yvSplash{transition:none;animation-duration:.01s}
+  .yv-sp-mark{animation:none}
+  .yv-sp-line i{animation:none;width:100%;transform:none;opacity:.55}
+}
+</style>
 </head>
 <body>
+<div id="yvSplash" role="presentation" aria-hidden="true">
+  <div class="yv-sp-in">
+    <div class="yv-sp-mark">
+      <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <path d='M8.5 8.2L12 13.5L15.5 8.2M12 13.5V20.2' fill='none' stroke='#2a1e05' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/>
+        <circle cx='19.5' cy='8.2' r='1.8' fill='#2a1e05'/>
+      </svg>
+    </div>
+    <div class="yv-sp-word">Yovia</div>
+    <div class="yv-sp-tag ar">مساعدك الذكي</div>
+    <div class="yv-sp-tag en">Your smart assistant</div>
+    <div class="yv-sp-line"><i></i></div>
+  </div>
+</div>
 <script>
 /* جامع أخطاء التشغيل: بيسجّل أي خطأ من أول لحظة، وبيتعرض بس لو ?debug=1 */
 window.__bootErrs=[];
@@ -5192,21 +5289,7 @@ function init(){
   setTimeout(()=>$('#input').focus(),300);
   updateSendState();
 
-  /* PWA manifest */
-  try{
-    const manifest={
-      name:'Yovia — مساعد ذكي',short_name:'Yovia',
-      description:'مساعد ذكي للمحادثة والإنتاجية',
-      start_url:location.pathname,scope:location.pathname,
-      display:'standalone',orientation:'portrait',
-      background_color:'#0d0e12',theme_color:'#0d0e12',
-      lang:'ar',dir:'rtl',
-      icons:[{src:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%235d7186'/%3E%3Cpath d='M8.5 8.2L12 13.5L15.5 8.2M12 13.5V20.2' stroke='%23fff' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Ccircle cx='21.5' cy='10' r='2.4' fill='%23fff'/%3E%3C/svg%3E",sizes:'512x512',type:'image/svg+xml',purpose:'any maskable'}]
-    };
-    const blob=new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'});
-    const link=document.createElement('link');link.rel='manifest';link.href=URL.createObjectURL(blob);
-    document.head.appendChild(link);
-  }catch(e){}
+  /* المانيفست بقى ملف ثابت: /manifest.webmanifest (شوف manifest.webmanifest) */
 }
 
 document.addEventListener('DOMContentLoaded',init);
@@ -7060,5 +7143,70 @@ document.addEventListener("DOMContentLoaded",function(){
 })();
 </script>
 
+<script>
+/* ================= شاشة التحميل =================
+   بتظهر مرة واحدة في الجلسة، وبتقفل أول ما التطبيق يبقى جاهز.
+   فيه سقف ٢ ثانية (وبديل CSS لو الجافاسكريبت وقع) فمستحيل تعلّق المستخدم.
+   ================================================ */
+(function () {
+  'use strict';
+  var KEY = 'yovia_splash_seen';
+  var MIN_MS = 340;    // أقصر مدة معروضة عشان ما يحصلش وميض
+  var CAP_MS = 2000;   // أقصى مدة مهما حصل
+  var el = document.getElementById('yvSplash');
+  if (!el) return;
+
+  function remove() {
+    try { if (el && el.parentNode) el.parentNode.removeChild(el); } catch (e) {}
+    el = null;
+  }
+
+  // صفحات المحادثة المشتركة (/?s=...) من غير شاشة تحميل
+  if (/[?&]s=[a-f0-9]{32}/i.test(location.search)) { remove(); return; }
+
+  var seen = false;
+  try { seen = sessionStorage.getItem(KEY) === '1'; } catch (e) {}
+  if (seen) { remove(); return; }
+  try { sessionStorage.setItem(KEY, '1'); } catch (e) {}
+
+  var t0 = Date.now(), done = false;
+
+  function hide() {
+    if (done || !el) return;
+    done = true;
+    try { el.style.animation = 'none'; } catch (e) {}
+    el.classList.add('out');
+    el.setAttribute('aria-hidden', 'true');
+    setTimeout(remove, 460);
+    try {
+      window.__yvSplashHiddenAt = Date.now() - t0;
+    } catch (e) {}
+  }
+
+  function ready() {
+    setTimeout(hide, Math.max(0, MIN_MS - (Date.now() - t0)));
+  }
+
+  if (document.readyState === 'complete') ready();
+  else window.addEventListener('load', ready);
+
+  // سقف زمني ثابت: مش بنستنى أي طلب شبكة
+  setTimeout(hide, CAP_MS);
+
+  // لو حصل خطأ حقيقي، الشاشة تتشال على طول عشان ما تغطيش رسالة الخطأ
+  window.addEventListener('error', function () { setTimeout(hide, 120); }, true);
+  window.addEventListener('unhandledrejection', function () { setTimeout(hide, 400); });
+
+  /* أيقونة iOS: نضمن إنها اللوجو المحلي مش صورة خارجية */
+  try {
+    var icons = document.querySelectorAll('link[rel="apple-touch-icon"]');
+    for (var i = 0; i < icons.length; i++) {
+      if (icons[i].getAttribute('href') !== '/icons/apple-touch-icon-180.png') {
+        icons[i].setAttribute('href', '/icons/apple-touch-icon-180.png');
+      }
+    }
+  } catch (e) {}
+})();
+</script>
 </body>
 </html>
