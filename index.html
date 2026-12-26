@@ -3121,7 +3121,7 @@ async function buildMessages(userText,files){
 
 
 
-async function streamChat(messages, handlers) {
+async function streamChat(messages, handlers, opts) {
   const token = await getYoviaAccessToken();
 
   let res;
@@ -3136,7 +3136,7 @@ async function streamChat(messages, handlers) {
       body: JSON.stringify({
         messages,
         temperature: Number(state.settings.temperature),
-        max_tokens: Number(state.settings.maxTokens),
+        max_tokens: Number((opts&&opts.maxTokens)||state.settings.maxTokens),
         prefs: { persona: state.settings.persona, length: state.settings.length, thinking: state.settings.thinking },
         // 25 ديسمبر: وضع المكالمة — السيرفر بيقول للموديل إن الرد بيتقرأ بصوت
         voice_call: !!window.__yvInCall,
@@ -3799,6 +3799,42 @@ function parseJsonLoose(txt){
 }
 window.__yvExamFlow=function(text,files,ui){return examFlow(text,files,ui);};
 window.__yvExtract=function(file,cb){return extractDocFull(file,cb);};
+function arToNum(v){
+  const s=String(v==null?'':v).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  const n=Number(String(s).replace(/[^\d.]/g,''));
+  return isFinite(n)&&s!==''?n:null;
+}
+// بيقرا شكل الميد من نصه بالكود (مش بالموديل): عدد الأسئلة، أنواعها، الدرجة، المدة
+function analyzeMidtermLocal(text){
+  const t=String(text||'');
+  const lines=t.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  const counts={mcq:0,true_false:0,short_answer:0,essay:0,fill_blank:0,problem:0};
+  const marks=[];
+  lines.forEach(l=>{
+    const isQ=/^(السؤال|سؤال|question|\d+\s*[)\-.]|[٠-٩]+\s*[)\-.]|[-•])/i.test(l) || /[؟?]\s*$/.test(l);
+    if(!isQ)return;
+    let type='mcq';
+    if(/(صح|خطأ|خطا|true|false)/i.test(l))type='true_false';
+    else if(/(اشرح|فسر|علل|اذكر|وضّح|وضح|قارن|عدّد|عدد|بم تفسر|why|explain|describe)/i.test(l))type='short_answer';
+    else if(/(اكتب في|موضوع|مقال|essay|discuss)/i.test(l))type='essay';
+    else if(/(املأ|الفراغ|blank)/i.test(l))type='fill_blank';
+    else if(/(احسب|أوجد|اوجد|حل|solve|calculate)/i.test(l))type='problem';
+    counts[type]=(counts[type]||0)+1;
+    const m=l.match(/(درجة واحدة|درجتان|درجتين|([0-9٠-٩]+)\s*درج)/);
+    if(m)marks.push(m[1]);
+  });
+  const totalMatch=t.match(/(الدرجة الكلية|المجموع الكلي|المجموع|total)[^0-9٠-٩]{0,14}([0-9٠-٩]+)/i);
+  const durMatch=t.match(/(الزمن|المدة|duration|time)[^0-9٠-٩]{0,14}([0-9٠-٩]+)/i);
+  const names={mcq:'اختيار من متعدد',true_false:'صح/خطأ',short_answer:'إجابة قصيرة',essay:'مقالي',fill_blank:'إكمال',problem:'مسألة'};
+  const sections=Object.keys(counts).filter(k=>counts[k]>0).map(k=>({type:k,count:counts[k],marks_each:null}));
+  const hint=[];
+  if(sections.length)hint.push('عدد الأسئلة وأنواعها: '+sections.map(x=>x.count+' سؤال '+names[x.type]).join(' + '));
+  if(totalMatch)hint.push('الدرجة الكلية: '+arToNum(totalMatch[2]));
+  if(durMatch)hint.push('المدة: '+arToNum(durMatch[2])+' دقيقة');
+  if(marks.length)hint.push('الدرجات المكتوبة في الميد: '+marks.slice(0,14).join('، '));
+  if(!hint.length)hint.push('شكل الميد مش واضح من النص، فاستنتجه من نص الميد نفسه والتزم بيه.');
+  return {sections:sections,total_marks:totalMatch?arToNum(totalMatch[2]):null,duration:durMatch?arToNum(durMatch[2]):null,topics:[],hint:hint.join('\n')};
+}
 async function examCallOnce(messages){
   let text='';let err=null;
   await streamChat(messages,{
@@ -3848,54 +3884,35 @@ async function examFlow(text,files,ui){
   const book=books.length?books.sort((a,b)=>b.text.length-a.text.length)[0]:null;
 
   ui.progress('بحلّل شكل امتحان الميد…');
-  const midtermSource = midterm.image ? '[[img:'+midterm.image+']]' : String(midterm.text||'').slice(0,20000);
-  const specPrompt=[
-    'اقرا امتحان الميد اللي تحت وطلّع وصف شكله بدقة، ورد بـ JSON بس (بدون أي كلام قبله أو بعده).',
-    '',
-    'الشكل المطلوب بالحرف:',
-    '{"language":"ar","total_marks":0,"duration_minutes":null,"sections":[{"type":"mcq","count":0,"marks_each":0,"notes":""}],"topics":[""],"difficulty":"متوسط","instructions":""}',
-    'type لازم يكون واحد من: mcq, true_false, short_answer, essay, fill_blank, matching, problem.',
-    'لو رقم مش واضح في الميد سيبه null. متخترعش أرقام مش موجودة.',
-    '',
-    midterm.image ? 'الميد مرفق كصورة.' : ('نص الميد:\n'+midtermSource)
-  ].join('\n');
-  const analyzeMsgs=[
-    {role:'system',content:'أنت مصمم امتحانات. مهمتك تحليل شكل امتحان وترجّعه كـ JSON فقط.'},
-    {role:'user',content:midterm.image ? ('[[img:'+midterm.image+']]\n'+specPrompt) : specPrompt}
-  ];
-  let spec=null;
-  let analyzeRaw='';
-  try{ analyzeRaw=await examCallOnce(analyzeMsgs); spec=parseJsonLoose(analyzeRaw); }catch(e){ spec=null; analyzeRaw='ERR '+String(e); }
-  try{ window.__yvExamDebug.analyzeRaw=String(analyzeRaw).slice(0,1200); }catch(e){}
-  if(!spec||!spec.sections||!spec.sections.length){
-    spec={language:'ar',total_marks:null,duration_minutes:null,sections:[{type:'mcq',count:10,marks_each:1,notes:'شكل الميد مش واضح'}],topics:[],difficulty:'متوسط',instructions:''};
-  }
+  const fmt=analyzeMidtermLocal(midterm.text||'');
+  const spec={sections:fmt.sections,total_marks:fmt.total_marks,duration_minutes:fmt.duration,topics:[],difficulty:'متوسط'};
+  try{ window.__yvExamDebug.spec=spec; window.__yvExamDebug.fmt=fmt; }catch(e){}
 
   const pick=book?pickExcerpts(book,spec.topics,45000):{text:'',pages:0};
   try{ window.__yvExamDebug.spec=spec; window.__yvExamDebug.used=pick.pages; window.__yvExamDebug.midterm=midterm.name; window.__yvExamDebug.book=book?book.name:null; }catch(e){}
 
   ui.progress('بكتب امتحان الفاينل…');
   const buildPrompt=[
-    'المطلوب: امتحان فاينل كامل لطالب، بنفس شكل ومستوى امتحان الميد بالظبط.',
+    'المطلوب: امتحان فاينل كامل، بنفس شكل ومستوى امتحان الميد بالظبط.',
     '',
-    '١) شكل الميد اللي لازم تلتزم بيه (عدد الأسئلة، أنواعها، درجة كل سؤال، الدرجة الكلية، المدة):',
-    JSON.stringify(spec),
+    '١) شكل الميد (محسوب من نص الميد):',
+    fmt.hint,
     '',
-    midterm.text ? ('٢) نص امتحان الميد (عشان تحاكي أسلوبه في صياغة السؤال):\n'+String(midterm.text).slice(0,12000)) : '',
+    midterm.image ? '٢) الميد مرفق كصورة فوق — اقرا منه الشكل والأسلوب.' : (midterm.text ? ('٢) نص امتحان الميد (حاكي أسلوبه في صياغة السؤال):\n'+String(midterm.text).slice(0,12000)) : ''),
     '',
     book ? ('٣) مقتطفات من الكتاب المقرر ('+pick.pages+' صفحة):\n'+pick.text) : '',
     '',
     'قواعد:',
-    '- نفس عدد الأسئلة وأنواعها وتوزيع الدرجات اللي في شكل الميد، ونفس الدرجة الكلية.',
+    '- نفس عدد الأسئلة وأنواعها وتوزيع الدرجات اللي في الميد، ونفس الدرجة الكلية والمدة.',
     '- المحتوى كله من الكتاب المرفق. متخترعش معلومة مش موجودة فيه.',
-    '- اكتب بالعربي، وبأسلوب مدرس، ومن غير أي كلام عن نفسك.',
+    '- اكتب بالعربي وبأسلوب مدرس، ومن غير أي كلام عن نفسك.',
     '- الشكل: عنوان الامتحان، المدة والدرجة الكلية، تعليمات قصيرة، الأسئلة مرقّمة وكل سؤال جنبه درجته، ثم «نموذج الإجابة» مختصر في الآخر.',
-    '- لو حاجة في الكتاب مش كفاية لسؤال، اسأل عن حاجة موجودة فعلًا بدل ما تخترع.'
+    '- لو الكتاب مش كفاية لسؤال، اسأل عن حاجة موجودة فعلًا بدل ما تخترع.'
   ].filter(Boolean).join('\n');
 
   const buildMsgs=[
     {role:'system',content:'أنت مدرس خبير بيحضّر امتحان فاينل بنفس مستوى وشكل امتحان الميد. بترد بالامتحان نفسه جاهز للطباعة، بالعربي.'},
-    {role:'user',content:buildPrompt}
+    {role:'user',content:midterm.image ? ('[[img:'+midterm.image+']]\n'+buildPrompt) : buildPrompt}
   ];
 
   let out='';let err=null;
@@ -3903,7 +3920,7 @@ async function examFlow(text,files,ui){
     onToken:d=>{out+=d;ui.token(d);},
     onDone:()=>{},
     onError:e=>{err=e;}
-  });
+  },{maxTokens:3000});
   if(!out){
     ui.say('مقدرتش أكمّل الامتحان دلوقتي'+(err?': '+String(err).slice(0,120):'')+'. جرّب تاني.');
     return true;
@@ -3913,7 +3930,9 @@ async function examFlow(text,files,ui){
   meta.push('---');
   meta.push('الميد: '+midterm.name+(midterm.totalPages?' ('+midterm.totalPages+' صفحة)':''));
   if(book)meta.push('الكتاب: '+book.name+' — استخدمت '+pick.pages+' صفحة من '+book.pages.length+(book.totalPages>book.pages.length?(' (الملف '+book.totalPages+' صفحة، قريت أول '+book.pages.length+')'):''));
-  meta.push('الأسئلة: '+(spec.sections||[]).map(s=>s.count+'×'+s.type).join(' + '));
+  const namesM={mcq:'اختيار من متعدد',true_false:'صح/خطأ',short_answer:'إجابة قصيرة',essay:'مقالي',fill_blank:'إكمال',problem:'مسألة'};
+  if((fmt.sections||[]).length)meta.push('شكل الميد: '+fmt.sections.map(x=>x.count+' '+namesM[x.type]).join(' + ')+(fmt.total_marks?(' — الدرجة '+fmt.total_marks):''));
+  if(fmt.duration)meta.push('المدة: '+fmt.duration+' دقيقة');
   if(unreadable.length)meta.push('ملفات مقدرتش أقراها: '+unreadable.map(d=>d.name).join('، '));
   ui.tail('\n\n'+meta.join('\n'));
   if(!hadAbort)abortController=null;
