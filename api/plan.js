@@ -2088,8 +2088,10 @@ async function connFetch(url, opts, ms) {
   const timer = setTimeout(() => ac.abort(), ms || 12000);
   try {
     const r = await fetch(url, Object.assign({ redirect: 'manual', signal: ac.signal }, opts || {}));
-    const txt = (await r.text()).slice(0, 1200);
+    const txt = (await r.text()).slice(0, 4000);
     let json = null; try { json = txt ? JSON.parse(txt) : null; } catch (e) {}
+    // بعض سيرفرات MCP بترد SSE (event-stream): بناخد أول data: JSON
+    if (!json) { const m = txt.match(/data:\s*(\{[\s\S]*\})/); if (m) { try { json = JSON.parse(m[1]); } catch (e2) {} } }
     return { status: r.status, ok: r.ok, text: txt, json: json };
   } finally { clearTimeout(timer); }
 }
