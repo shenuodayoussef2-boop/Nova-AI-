@@ -99,6 +99,13 @@
     goBtn.disabled = false; goBtn.textContent = 'اعمل الملف';
     if (!f) {
       var txt = String(d.reply || '').trim();
+      if (/مش متاحة في باقة|بتبدأ من باقة|اشترك في باقة|باقة GO/i.test(txt)) {
+        out.innerHTML = '<div class="st-gate"><span class="st-gate-ic">🔒</span><div class="st-gate-tx"><b>توليد الملفات في باقة GO أو أعلى</b><p>' + esc(txt) + '</p></div><button class="ap-btn gold" id="stPlans" type="button">شوف الباقات</button></div>' +
+          '<p class="ap-foot">الشاشة نفسها شغالة والملفات بتتبني فعلًا — اللي واقف هو باقة الحساب. لو رقّيت الباقة، نفس الزرار هينزّل الملف على طول.</p>';
+        var pb = document.getElementById('stPlans');
+        if (pb) pb.addEventListener('click', function () { var b = document.getElementById('subscriptionsBtn'); if (b) b.click(); });
+        return;
+      }
       note('err', 'الملف ماجاش من السيرفر. ' + (txt ? 'ده اللي رجع بداله:<br><div class="st-txt">' + esc(txt).replace(/\n/g, '<br>') + '</div>' : 'مفيش رد.') + '<br>جرّب تقلل التفاصيل أو تضغط تاني.');
       return;
     }
