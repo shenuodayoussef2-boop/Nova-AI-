@@ -372,6 +372,18 @@ async function handle(req, res, action, userId, body) {
     if (!SB_URL || !SB_KEY) return json(res, 500, { error: 'إعدادات السيرفر ناقصة.' });
     body = body || {};
 
+
+    if (action === 't5_diag') {
+      const probe = await sb('user_memory?select=user_id&limit=1');
+      return json(res, 200, {
+        ok: true,
+        sb_url: /^https:\/\//.test(SB_URL), sb_url_len: SB_URL.length,
+        key_len: SB_KEY.length,
+        key_head: SB_KEY.slice(0, 4),
+        key_has_space: /\s/.test(SB_KEY),
+        probe_status: probe.status, probe_ok: probe.ok
+      });
+    }
     /* --- ملفي --- */
     if (action === 't5_files_list') return json(res, 200, { ok: true, files: await filesList(userId, body) });
     if (action === 't5_files_save') return json(res, 200, { ok: true, file: await filesSave(userId, body) });
