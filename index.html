@@ -785,6 +785,8 @@ body.apps-open .chat-scroll,body.apps-open .composer-wrap,body.apps-open .studen
 .lc-tile.soon .lc-ic{background:var(--surface-2);border-color:var(--border)}
 .lc-soon{position:absolute;top:6px;inset-inline-end:6px;font-size:9.5px;padding:2px 6px;border-radius:999px;background:var(--surface-3);color:var(--text-mute);border:1px solid var(--border)}
 .lc-foot{margin-top:12px;font-size:11px;color:var(--text-mute);text-align:center}
+.lc-tile.on{border-color:rgba(224,178,90,.55);background:rgba(224,178,90,.10)}
+.lc-soon.on{background:rgba(62,207,142,.16);color:#3ecf8e;border-color:rgba(62,207,142,.35)}
 </style>
 <style id="skin-v2">
 /* ================= تصميم ١: أبيض مينيمال (الافتراضي) + دارك بنفس المنطق ================= */
@@ -1221,11 +1223,6 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
     <button class="new-chat" id="newChatBtn">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       <span>محادثة جديدة</span><kbd>⌘K</kbd>
-    </button>
-    <button class="side-item student-btn" id="studentBtn" type="button" title="وضع الطالب">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
-      <span>وضع الطالب</span>
-      <span class="st-tag" id="studentTag">شغال</span>
     </button>
     <div class="search-wrap">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -5350,12 +5347,23 @@ function init(){
   $('#overlay').addEventListener('click',closeMobileSidebar);
   $('#newChatBtn').addEventListener('click',()=>{createChat();closeMobileSidebar();$('#input').focus();});
   /* ---------- وضع الطالب ---------- */
-  $('#studentBtn').addEventListener('click',function(){
+  const _sbtn=$('#studentBtn');
+  if(_sbtn)_sbtn.addEventListener('click',function(){
     const on=!studentOn();
     setStudentMode(on);
     try{ if(window.innerWidth<=900)closeMobileSidebar(); }catch(e){}
     if(on){ try{ toast('وضع الطالب شغال — ارفع الكتاب وامتحان الميد'); }catch(e){} $('#input').focus(); }
   });
+  // من اللانشر: نفس الوظيفة، بس بتغذية راجعة واضحة
+  window.yvToggleStudent=function(){
+    const on=!studentOn();
+    setStudentMode(on);
+    try{ const sc=$('#chatScroll'); if(sc)sc.scrollTop=0; }catch(e){}
+    try{ toast(on?'وضع الطالب شغال — ارفع الكتاب وامتحان الميد':'وضع الطالب اتقفل'); }catch(e){}
+    if(on){ try{ $('#input').focus(); }catch(e){} }
+    return on;
+  };
+  window.yvStudentOn=function(){ try{ return studentOn(); }catch(e){ return false; } };
   $('#studentExit').addEventListener('click',function(){ setStudentMode(false); });
   $('#searchInput').addEventListener('input',e=>renderHistory(e.target.value));
 
