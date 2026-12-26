@@ -10,6 +10,7 @@ const SITES = require('./_quota');
 
 const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+const PUB_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const BUCKET = 'yovia-files';
 const MAX_FILE_BYTES = 3500000; // حد Vercel للجسم ٤.٥ ميجا، فبنقف عند ٣.٥
 
@@ -19,7 +20,9 @@ function storageHeaders(extra) {
   return Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, extra || {});
 }
 function sbHeaders(extra) {
-  return Object.assign({ apikey: SB_KEY, Authorization: USER_JWT || ('Bearer ' + SB_KEY) }, extra || {});
+  // مع جلسة المستخدم بنبعت المفتاح العام في apikey (زي _quota.js) — مفتاح السر مع JWT بيرجّع 404
+  const useUser = !!USER_JWT;
+  return Object.assign({ apikey: useUser ? (PUB_KEY || SB_KEY) : SB_KEY, Authorization: useUser ? USER_JWT : ('Bearer ' + SB_KEY) }, extra || {});
 }
 async function sb(path, opts) {
   opts = opts || {};
