@@ -761,6 +761,8 @@ body.apps-open .chat-scroll,body.apps-open .composer-wrap,body.apps-open .studen
 .ap-opp-num{font-size:20px;font-weight:700;color:#c9a14a;margin-top:8px;direction:ltr;text-align:start}
 .ap-opp-why{font-size:12.5px;color:var(--text-dim);margin-top:6px;line-height:1.75}
 .ap-opp-act{font-size:12.5px;color:var(--text);margin-top:6px;line-height:1.7}
+.apps-top.active{background:var(--surface-2);color:var(--text);border-color:var(--border-strong)}
+.apps-top svg{width:17px;height:17px}
 </style>
 <style id="skin-v2">
 /* ================= تصميم ١: أبيض مينيمال (الافتراضي) + دارك بنفس المنطق ================= */
@@ -1198,11 +1200,6 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
       <span>محادثة جديدة</span><kbd>⌘K</kbd>
     </button>
-    <div class="side-group">الموصّلات</div>
-    <button class="side-item" id="appsBtn" type="button" title="التطبيقات">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
-      <span>التطبيقات</span>
-    </button>
     <button class="side-item student-btn" id="studentBtn" type="button" title="وضع الطالب">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>
       <span>وضع الطالب</span>
@@ -1244,6 +1241,9 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
     <header class="topbar">
       <button class="icon-btn" id="menuBtn" aria-label="القائمة">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+      </button>
+      <button class="icon-btn apps-top" id="appsTopBtn" title="التطبيقات" aria-label="التطبيقات">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2.2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2.2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2.2"/></svg>
       </button>
       <div class="topbar-title">
         <h1 id="chatTitle">محادثة جديدة</h1>

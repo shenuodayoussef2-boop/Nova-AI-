@@ -348,7 +348,7 @@
   function openView() {
     view.hidden = false;
     document.body.classList.add('apps-open');
-    var btn = document.getElementById('appsBtn');
+    var btn = document.getElementById('appsTopBtn') || document.getElementById('appsBtn');
     if (btn) btn.classList.add('active');
     var t = document.getElementById('chatTitle'), s = document.getElementById('chatSubtitle');
     if (t && savedTitle === null) { savedTitle = { t: t.textContent, s: s ? s.textContent : '' }; }
@@ -360,7 +360,7 @@
     if (view.hidden) return;
     view.hidden = true; closeModal(); closeMenu();
     document.body.classList.remove('apps-open');
-    var btn = document.getElementById('appsBtn');
+    var btn = document.getElementById('appsTopBtn') || document.getElementById('appsBtn');
     if (btn) btn.classList.remove('active');
     var t = document.getElementById('chatTitle'), s = document.getElementById('chatSubtitle');
     if (savedTitle && t) { t.textContent = savedTitle.t; if (s) s.textContent = savedTitle.s; savedTitle = null; }
@@ -418,7 +418,7 @@
   window.addEventListener('resize', closeMenu);
 
   function wire() {
-    var btn = document.getElementById('appsBtn');
+    var btn = document.getElementById('appsTopBtn') || document.getElementById('appsBtn');
     if (btn) btn.addEventListener('click', function () { openView(); try { window.closeMobileSidebar && window.closeMobileSidebar(); } catch (e) {} });
     var nc = document.getElementById('newChatBtn');
     if (nc) nc.addEventListener('click', closeView);
