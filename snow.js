@@ -26,11 +26,20 @@
     var w = 0, h = 0, flakes = [], sprites = {};
 
     // صورة ناعمة لكل حجم ندلة: أبيض في النص + هالة رمادية خفيفة تبان على الخلفية البيضا
+    function isLight() {
+      try {
+        return document.documentElement.getAttribute('data-theme') === 'light' ||
+               document.body.classList.contains('light');
+      } catch (e) { return false; }
+    }
+
     function sprite(r) {
-      var key = Math.round(r * 4) / 4;
+      var light = isLight();
+      var key = (Math.round(r * 4) / 4) + (light ? 'L' : 'D');
       if (sprites[key]) return sprites[key];
-      var pad = Math.max(3.2, key * 1.9);
-      var s = Math.ceil((key + pad) * 2);
+      var rr = Math.round(r * 4) / 4;
+      var pad = Math.max(3.2, rr * 1.9);
+      var s = Math.ceil((rr + pad) * 2);
       var cv = document.createElement('canvas');
       cv.width = cv.height = Math.ceil(s * dpr);
       var g = cv.getContext('2d');
@@ -38,18 +47,18 @@
       var cx = s / 2, cy = s / 2;
       // ظل رمادي خفيف (بلور) — هو اللي بيخلي الندلة تبان على الأبيض
       g.beginPath();
-      g.arc(cx, cy, key, 0, Math.PI * 2);
-      g.shadowColor = 'rgba(104,126,158,0.6)';
-      g.shadowBlur = Math.max(1.8, key * 1.5);
+      g.arc(cx, cy, rr, 0, Math.PI * 2);
+      g.shadowColor = light ? 'rgba(96,118,150,0.85)' : 'rgba(104,126,158,0.6)';
+      g.shadowBlur = Math.max(1.8, (Math.round(r * 4) / 4) * 1.5);
       g.fillStyle = '#ffffff';
       g.fill();
       g.fill();
       g.shadowBlur = 0;
       // حد رمادي باهت جداً
       g.beginPath();
-      g.arc(cx, cy, key, 0, Math.PI * 2);
-      g.strokeStyle = 'rgba(112,134,164,0.28)';
-      g.lineWidth = Math.max(0.5, key * 0.14);
+      g.arc(cx, cy, rr, 0, Math.PI * 2);
+      g.strokeStyle = light ? 'rgba(108,130,162,0.5)' : 'rgba(112,134,164,0.28)';
+      g.lineWidth = Math.max(0.5, (Math.round(r * 4) / 4) * 0.14);
       g.stroke();
       sprites[key] = { cv: cv, s: s };
       return sprites[key];
@@ -141,6 +150,13 @@
     size();
     run();
     window.addEventListener('resize', size);
+    // لو المستخدم غيّر الثيم، نعيد رسم الندف بحواف أوضح على الأبيض
+    try {
+      new MutationObserver(function () {
+        sprites = {};
+        for (var j = 0; j < flakes.length; j++) flakes[j].sp = sprite(flakes[j].r);
+      }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    } catch (e) {}
     document.addEventListener('visibilitychange', function () {
       if (document.hidden) pause(); else if (Date.now() < END) run();
     });
