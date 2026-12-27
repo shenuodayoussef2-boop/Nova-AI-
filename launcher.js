@@ -20,6 +20,7 @@
     { id: 'decisions', name: 'سجل القرارات', open: 'decisions', icon: ic('<path d="M6 3.5h9l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M14.5 3.5V8H19M8.5 12h7M8.5 15.5h5"/>') },
     { id: 'board', name: 'اللوحة', open: 'board', icon: ic('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 15V11M12 15V8M16.5 15v-5"/>') },
     { id: 'projects', name: 'المشاريع', open: 'projects', icon: ic('<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l1.8 2H18a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 13h8"/>') },
+    { id: 'tgbot', name: 'يوفيا في تليجرام', href: 'https://t.me/YoviaAssistantBot', icon: ic('<path d="M21 4.5 3.2 11.2c-.8.3-.8 1.4 0 1.7l4.3 1.5 1.6 4.6c.2.7 1.1.8 1.6.3l2.3-2.2 4 2.9c.6.4 1.4.1 1.6-.6L22 5.4c.2-.7-.4-1.2-1-.9z"/><path d="M8.6 14.4 18 8"/>') },
     { id: 'calendar', name: 'التقويم', open: 'calendar', icon: ic('<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M8 3v4M16 3v4M3.5 10h17"/>') },
     { id: 'jobs', name: 'المهام المجدولة', open: 'jobs', icon: ic('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>') },
     { id: 'memory', name: 'الذاكرة', open: 'memory', icon: ic('<path d="M9 4.5h6v3H9zM7 7.5h10v12H7z"/><path d="M10 11.5h4M10 15h4"/>') },
@@ -77,6 +78,7 @@
       if (t.open === 'projects') { location.href = '/projects.html'; return; }
       if (t.open === 'files') { location.href = '/files.html'; return; }
       if (t.open === 'decisions') { location.href = '/decisions.html'; return; }
+      if (t.href) { window.open(t.href, '_blank', 'noopener'); return; }
       if (t.open === 'calendar') { location.href = '/calendar.html'; return; }
       if (t.open === 'jobs') { location.href = '/jobs.html'; return; }
       if (t.open === 'memory') { location.href = '/memory.html'; return; }

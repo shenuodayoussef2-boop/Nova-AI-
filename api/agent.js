@@ -3683,7 +3683,219 @@ async function codeFixAnswer(opts) {
   return { ok: st.done, reply: (head + body).trim(), provider: provider, files: parsed.files.length, debug: dbg };
 }
 
+// ================= بوت المحادثة في تليجرام (منفصل تمامًا عن بوت الباقات) =================
+// مسار مستقل: POST /api/agent?tgbot=1 — بوت الباقات على /api/plan ومالوش أي علاقة بينا.
+// الحماية: تليجرام بيبعت هيدر x-telegram-bot-api-secret-token، ولازم يطابق السر.
+const CHATBOT_TOKEN = process.env.TELEGRAM_ASSISTANT_BOT_TOKEN || '';
+const CHATBOT_SECRET = String(process.env.CHAT_BOT_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET || '');
+const TG_FILE = 'https://api.telegram.org/file/bot';
+
+function tgEq(a, b) {
+  try {
+    const A = Buffer.from(String(a || '')), B = Buffer.from(String(b || ''));
+    if (!A.length || A.length !== B.length) return false;
+    return require('crypto').timingSafeEqual(A, B);
+  } catch (e) { return false; }
+}
+async function tgCall(method, payload) {
+  if (!CHATBOT_TOKEN) return null;
+  try {
+    const r = await fetch('https://api.telegram.org/bot' + CHATBOT_TOKEN + '/' + method, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload || {})
+    });
+    return await r.json().catch(() => null);
+  } catch (e) { return null; }
+}
+async function tgSendText(chatId, text) {
+  const t = String(text || '').trim() || 'مفيش رد دلوقتي.';
+  const chunks = [];
+  let rest = t;
+  while (rest.length > 3800) { chunks.push(rest.slice(0, 3800)); rest = rest.slice(3800); }
+  chunks.push(rest);
+  for (const c of chunks) await tgCall('sendMessage', { chat_id: chatId, text: c, disable_web_page_preview: true });
+}
+// مفتاح تشفير الاتصالات — نفس اللي plan.js بيستخدمه، عشان نقرا ربط الشات بالحساب
+function botEncKey() {
+  const k = Buffer.from(process.env.CONNECT_KEY || '', 'hex');
+  if (k.length !== 32) throw new Error('CONNECT_KEY missing');
+  return k;
+}
+function botDecrypt(b64) {
+  const b = Buffer.from(String(b64 || ''), 'base64');
+  const d = require('crypto').createDecipheriv('aes-256-gcm', botEncKey(), b.subarray(0, 12));
+  d.setAuthTag(b.subarray(12, 28));
+  return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
+}
+// الشات ده مربوط بأنهي حساب يوفيا؟
+async function botUserForChat(chatId) {
+  let rows = [];
+  try {
+    const r = await agSelect('yovia_connections?site=eq.' + encodeURIComponent('app:telegram') + '&select=user_id,secret_enc&limit=300');
+    rows = Array.isArray(r && r.data) ? r.data : [];
+  } catch (e) { return null; }
+  for (const row of rows) {
+    try {
+      const p = JSON.parse(botDecrypt(row.secret_enc));
+      if (String(p.chat_id) === String(chatId)) return { userId: row.user_id, username: p.tg_username || null };
+    } catch (e) { }
+  }
+  return null;
+}
+async function botDownload(fileId) {
+  const g = await tgCall('getFile', { file_id: fileId });
+  const path = g && g.ok && g.result && g.result.file_path;
+  if (!path) return null;
+  try {
+    const r = await fetch(TG_FILE + CHATBOT_TOKEN + '/' + path);
+    if (!r.ok) return null;
+    return { buf: Buffer.from(await r.arrayBuffer()), path: path };
+  } catch (e) { return null; }
+}
+// صوت -> نص (Groq Whisper، نفس مفتاح Groq الموجود)
+async function botTranscribe(buf, name) {
+  if (!GROQ_API_KEY) return null;
+  try {
+    const fd = new FormData();
+    fd.append('file', new Blob([buf]), name || 'voice.oga');
+    fd.append('model', process.env.GROQ_STT_MODEL || 'whisper-large-v3');
+    fd.append('language', 'ar');
+    fd.append('response_format', 'json');
+    const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: 'Bearer ' + GROQ_API_KEY }, body: fd });
+    const j = await r.json().catch(() => null);
+    if (!r.ok) return null;
+    return j && j.text ? String(j.text).trim() : null;
+  } catch (e) { return null; }
+}
+// نص -> صوت (edge-tts الموجود في /api/tts، مجاني)
+async function botSpeak(host, text) {
+  try {
+    const r = await fetch('https://' + host + '/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text: String(text).slice(0, 600), voice: 'shakir' }) });
+    if (!r.ok) return null;
+    const b = Buffer.from(await r.arrayBuffer());
+    return b.length > 500 ? b : null;
+  } catch (e) { return null; }
+}
+async function botSendVoice(chatId, mp3) {
+  try {
+    const fd = new FormData();
+    fd.append('chat_id', String(chatId));
+    fd.append('audio', new Blob([mp3], { type: 'audio/mpeg' }), 'yovia.mp3');
+    fd.append('title', 'يوفيا');
+    fd.append('performer', 'Yovia');
+    await fetch('https://api.telegram.org/bot' + CHATBOT_TOKEN + '/sendAudio', { method: 'POST', body: fd });
+  } catch (e) { }
+}
+// ذاكرة المستخدم في سطرين (نفس مصدر ذاكرة التطبيق)
+async function botMemory(userId) {
+  try {
+    const r = await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&select=key,value&order=updated_at.desc&limit=40');
+    const rows = Array.isArray(r && r.data) ? r.data : [];
+    const keep = rows.filter(x => { const k = String(x.key || ''); return k.indexOf('sys_') !== 0 && k.indexOf('feedback_') !== 0 && k.indexOf('share_') !== 0; }).slice(0, 10);
+    if (!keep.length) return '';
+    return keep.map(x => '- ' + String(x.value || '').slice(0, 160)).join('\n');
+  } catch (e) { return ''; }
+}
+async function botModel(sys, text) {
+  const msgs = [{ role: 'system', content: sys }, { role: 'user', content: String(text).slice(0, 6000) }];
+  for (const m of MODEL_CHAIN) {
+    try {
+      const r = await fetch(GROQ_URL, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_API_KEY },
+        body: JSON.stringify({ model: m, messages: msgs, temperature: 0.6, max_tokens: 800 })
+      });
+      if (!r.ok) continue;
+      const j = await r.json().catch(() => null);
+      const out = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+      if (out && String(out).trim()) return String(out).trim();
+    } catch (e) { }
+  }
+  return null;
+}
+async function chatBotWebhook(req, res) {
+  // الحماية أول حاجة: أي نداء من غير السر بيترفض قبل أي شغل
+  const given = String(req.headers['x-telegram-bot-api-secret-token'] || '');
+  if (!CHATBOT_SECRET || !tgEq(given, CHATBOT_SECRET)) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  if (!CHATBOT_TOKEN) return res.status(503).json({ ok: false, error: 'bot token missing' });
+  let update = {};
+  try { update = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {}); } catch (e) { update = {}; }
+  const msg = update.message || update.edited_message || null;
+  if (!msg || !msg.chat) return res.status(200).json({ ok: true });
+  const chatId = msg.chat.id;
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'yovia-ai-one-cyan.vercel.app');
+  const from = msg.from || {};
+  let text = String(msg.text || msg.caption || '').trim();
+  const isVoice = !!(msg.voice || (msg.audio && /voice|ogg|opus/i.test(String(msg.audio.mime_type || ''))));
+  // بنجهّز الرد الأول وبعدين نرد 200: لو ردينا بدري فيرشل ممكن يجمّد الدالة قبل ما نخلص
+  try {
+    // كود الربط من صفحة التطبيقات
+    const codeM = /^\/?yv[-\s]?([A-Za-z0-9]{6})$/i.exec(text.replace(/\s+/g, ''));
+    if (codeM) {
+      const code = 'YV-' + codeM[1].toUpperCase();
+      const r = await fetch('https://' + host + '/api/plan?action=apps_tg_link', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: code, chat_id: String(chatId), username: String(from.username || '') }) });
+      const j = await r.json().catch(() => null);
+      const result = j && j.result;
+      const map = {
+        ok: '✅ ات ربط الشات ده بحسابك في يوفيا. ابعتلي أي حاجة وأنا أرد.',
+        used: 'الكود ده اتستخدم قبل كده. اعمل كود جديد من صفحة التطبيقات في يوفيا.',
+        expired: 'الكود خلص وقته (١٥ دقيقة). اعمل كود جديد من صفحة التطبيقات.',
+        unknown: 'الكود مش معروف. خده من صفحة التطبيقات في يوفيا وابعتّه زي ما هو.',
+        error: 'حصل خطأ وأنا بربط الحساب. جرّب تاني.'
+      };
+      await tgSendText(chatId, map[result] || map.error);
+      return;
+    }
+    if (/^\/start(\s|$)/i.test(text) || (!text && !isVoice)) {
+      await tgSendText(chatId, 'أهلاً بيك في يوفيا 👋\n\nأنا بوت الكلام — اسألني أي حاجة، وابعتلي فويس وأنا أرد عليك صوت.\n\nعشان أرد من حسابك (بنفس ذاكرتك وباقتك) اربط الشات مرة واحدة: افتح يوفيا ← صفحة التطبيقات ← تليجرام ← «وصل»، وابعتلي الكود اللي هيظهرلك هنا.');
+      return;
+    }
+    const link = await botUserForChat(chatId);
+    if (!link) {
+      await tgSendText(chatId, 'الشات ده مش مربوط بحساب يوفيا لسه.\nافتح يوفيا ← صفحة التطبيقات ← تليجرام ← «وصل»، وابعتلي الكود اللي هيظهر (شكله YV-XXXXXX).');
+      return;
+    }
+    // صوت -> نص
+    let voiceBuf = null;
+    if (isVoice) {
+      const v = msg.voice || msg.audio;
+      const dl = await botDownload(v.file_id);
+      if (!dl) { await tgSendText(chatId, 'مقدرتش أنزّل الرسالة الصوتية. جرّب تبعتها تاني.'); return; }
+      voiceBuf = dl.buf;
+      const tr = await botTranscribe(dl.buf, dl.path.split('/').pop());
+      if (!tr) { await tgSendText(chatId, 'مقدرتش أفهم الصوت. ابعت تاني أو اكتبها كتابة.'); return; }
+      text = tr;
+    }
+    if (!text) return;
+    // نفس حد الرسايل ونفس الباقة
+    const q = require('./_quota');
+    let quota = null;
+    try { quota = await q.checkQuota(link.userId); } catch (e) { quota = null; }
+    if (quota && !quota.ok) { await tgSendText(chatId, q.limitMessage(quota)); return; }
+    const mem = await botMemory(link.userId);
+    const now = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    const sys = [
+      'أنت يوفيا، مساعد ذكي مصري. بترد بالعربي المصري المبسّط، بإيجاز وبلا حشو.',
+      'ده تليجرام: الردود قصيرة ومباشرة (٥ أسطر كتير)، من غير Markdown معقّد.',
+      'متخترعش أرقام أو أسعار أو أخبار. لو مش متأكد قول إنك مش متأكد.',
+      'تاريخ النهارده (القاهرة): ' + now,
+      mem ? ('اللي فاكره عن المستخدم:\n' + mem) : ''
+    ].filter(Boolean).join('\n');
+    const answer = await botModel(sys, text);
+    if (!answer) { await tgSendText(chatId, 'مش قادر أرد دلوقتي، جرّب تاني بعد شوية.'); return; }
+    await tgSendText(chatId, answer);
+    // الرد الصوتي: لو جاله فويس، أو طلب رد صوتي صريح
+    if (isVoice || /(رد صوتي|بصوتك|قولها صوت|voice)/i.test(text)) {
+      const mp3 = await botSpeak(host, answer);
+      if (mp3) await botSendVoice(chatId, mp3);
+    }
+  } catch (e) {
+    try { await tgSendText(chatId, 'حصل خطأ وأنا برد. جرّب تاني.'); } catch (e2) { }
+  }
+  return res.status(200).json({ ok: true });
+}
+
 module.exports = async function handler(req, res) {
+  // بوت المحادثة في تليجرام: مسار مستقل تمامًا عن بوت الباقات
+  if (req.query && String(req.query.tgbot || '')) return await chatBotWebhook(req, res);
   if (req.method === 'GET') {
     // مشاركة محادثة: التوكن وحده يكفي، ومفيش أي بيانات عن صاحب المحادثة
     const shareToken = String((req.query && req.query.share) || '').trim();
