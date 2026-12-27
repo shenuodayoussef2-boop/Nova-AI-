@@ -313,19 +313,47 @@ function promoAccentFromQuery(q) {
 }
 function promoBrandFromQuery(q) {
   const t = String(q || '');
-  const m = t.match(/(?:اسمه|اسمها|اسم\s*(?:البراند|المشروع|المطعم|الشركة|الكافيه|الكوفي|المتجر)|براند|مشروع|مطعم|شركة|كافيه|كوفي|متجر|محل)\s*[:\-]?\s*([^\n،,.!؟]{2,26})/);
-  if (m) {
-    const b = m[1].replace(/\s+/g, ' ').replace(/^(بتاع|بتاعة|اسمه|اسمها)\s+/, '').trim();
+  // «اسمه كذا» أوضح من نوع النشاط، فبيتقدم عليها
+  const named = t.match(/(?:اسمه|اسمها|اسم\s*(?:البراند|المشروع|المطعم|الشركة|الكافيه|الكوفي|المتجر))\s*[:\-]?\s*([^\n،,.!؟]{2,26})/);
+  if (named) {
+    const b = named[1].replace(/\s+/g, ' ').replace(/^(بتاع|بتاعة|اسمه|اسمها)\s+/, '').replace(/\s+(نفسه|نفسها|بتاعنا)$/, '').trim();
     if (b.length >= 2) return yvCut(b, 24);
+  }
+  const typed = t.match(/(?:براند|مشروع|مطعم|شركة|كافيه|كوفي|متجر|محل|موقع)\s+([^\n،,.!؟]{2,26})/);
+  if (typed) {
+    const b = typed[1].split(/\s+(?:اسمه|اسمها)\s+/)[0].replace(/\s+/g, ' ').replace(/\s+(نفسه|نفسها|بتاعنا)$/, '').trim();
+    if (b.length >= 2 && !/^(دعائي|إعلاني|اعلاني|فيديو|قصير|جديد)/.test(b)) return yvCut(b, 24);
   }
   if (/يوفيا|\byovia\b/i.test(t)) return 'YOVIA';
   return '';
+}
+// كروت الفيديو من كلام المستخدم نفسه: بنشيل أفعال الطلب وإعدادات الشكل، والباقي عناوين
+function promoQueryCards(q) {
+  const segs = String(q || '').split(/[\n،,.!؟؛;]+/).map(x => x.trim()).filter(Boolean);
+  const out = [];
+  for (let seg of segs) {
+    seg = seg.replace(/^(يا\s+)?(من فضلك\s+)?(لو سمحت\s+)?/,'')
+      .replace(/^(اعمل|اعملي|اعملّي|اعملولي|صمم|صممي|سوّي|سوي|ابني|ابنلي|عايز|عاوز|محتاج|ممكن|هات|جهز|حضّر|حضر|ضيف)\s+/i,'')
+      .replace(/^(لي|لى|لنا)\s+/,'')
+      .replace(/^(فيديو|فيديوهات|برومو|ريلز|ريل|إعلان|اعلان)\s*(دعائي|إعلاني|اعلاني|تسويقي|قصير)?\s*/gi,'')
+      .replace(/^(ل|لـ)\s*(مطعم|مشروع|شركة|كافيه|كوفي|متجر|محل|موقع|براند)\s*/gi,'')
+      .replace(/^(اسمه|اسمها|اسم)\s+[^\s]+\s*(و|$)/gi,'')
+      .replace(/\s+/g,' ').trim();
+    seg = seg.split(/\s+(?:اسمه|اسمها)\s+/)[0].trim();
+    if (seg.length < 3) continue;
+    if (/^(اسمه|اسمها|اسم)\s/.test(seg)) continue;
+    if (/(ألوان|الوان|لون\s|مزاج|ثواني|ثانية|ثوان|ثانيه|دقيقة|مقاس|دقة|صوت|موسيقى|موسيقي|سريع|هادئ|غامق|فاتح)/i.test(seg)) continue;
+    out.push(yvCut(seg, 26));
+    if (out.length >= 4) break;
+  }
+  return out;
 }
 function promoVideoCard(reply, query) {
   const q = String(query || '');
   const brand = promoBrandFromQuery(q) || 'YOVIA';
   const look = promoLook(brand + q);
   const accent = promoAccentFromQuery(q) || look.accent;
+  const fromQuery = promoQueryCards(q);
   const raw = String(reply || '').split(/\r?\n/);
   const lines = [];
   for (const l0 of raw) {
@@ -336,8 +364,9 @@ function promoVideoCard(reply, query) {
     if (/(لينك|اتنشر|منشور|https?:|زرار|الفيديو جاهز|تحت الأمر)/i.test(l)) continue;
     lines.push(l);
   }
-  const cards = [];
+  const cards = fromQuery.filter(t => t && t !== brand).map(t => ({ t: t, s: '' }));
   for (const l of lines) {
+    if (cards.length >= 4) break;
     const parts = l.split(/\s*[:：]\s*/);
     let t = parts[0];
     let sub = parts.slice(1).join(' ').trim();
@@ -530,6 +559,7 @@ size: square (1080×1080) أو portrait (1080×1350) أو link (1200×630). ال
 - duration من 6 لـ 15 ثانية، وsize: portrait (1080×1920) أو square (1080×1080) أو landscape (1920×1080).
 - الفيديو من غير صوت (مفيش موسيقى) لأن كل الأدوات مجانية. متوعدش بصوت أو موسيقى، ولو سأل عن الصوت قول إن الفيديو صامت.
 - لو الطلب فيديو دعائي: ممنوع تبني موقع أو صفحة أو تستخدم build_website، وممنوع تكتب كود HTML. الكارت بس هو التنفيذ.
+- ممنوع تقول «مش قادر أعمل فيديو» أو «ده مش بيتم من هنا» أو أي اعتذار: المتصفح بيرسم الفيديو من الكارت، فاكتب الكارت وبس.
 4) الرد على تعليق أو رسالة: اكتب الرد بصيغة المستخدم وبأسلوبه هو، قصير وطبيعي وجاهز للنسخ وبدون مبالغات. لو المستخدم وصف أسلوبه (مثال: "خلي أسلوبك ودود ومصري") احفظه فورًا في كتلة واحدة كده:
 \`\`\`yovia-tone
 {"tone":"وصف الأسلوب بكلماته"}
@@ -4592,43 +4622,42 @@ module.exports = async function handler(req, res) {
     // فيديو دعائي: الكارت لازم يظهر عشان المستخدم يشوف المعاينة وينزّل الفيديو،
     // والكارت بيتصلح هنا (نصوص مقصوصة وألوان ومقاس مظبوطين) قبل ما يوصل للمتصفح
     if (reply && videoIntent) {
-      if (reply.indexOf('yovia-promo-video') === -1) {
-        const vc = promoVideoCard(reply, lq);
-        if (vc) reply += '\n\n```yovia-promo-video\n' + JSON.stringify(vc) + '\n```\n';
-      }
       const clean = (v, n) => yvCut(String(v == null ? '' : v).replace(/\s+/g, ' ').trim(), n);
       const hx = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowerCase() : d);
-      reply = reply.replace(/```yovia-promo-video\s*([\s\S]*?)```/g, (m, body) => {
-        let o = null;
-        try { o = JSON.parse(String(body || '').trim()); } catch (e) { o = null; }
-        if (!o || typeof o !== 'object') {
-          const fb = promoVideoCard(reply, lq);
-          return fb ? '```yovia-promo-video\n' + JSON.stringify(fb) + '\n```' : '';
-        }
-        const look = promoLook(String(o.brand || '') + lq);
-        const nDur = Number(o.duration);
+      let card = null;
+      const mb = String(reply).match(/```yovia-promo-video\s*([\s\S]*?)```/);
+      if (mb) { try { card = JSON.parse(String(mb[1] || '').trim()); } catch (e) { card = null; } }
+      if (!card || typeof card !== 'object') card = promoVideoCard(reply, lq);
+      const refused = /(مش بيتم من هنا|مش ممكن|مش قادر|مقدرش|مش بدعم|مش بعمل فيديو|مقدر أعمل فيديو|مش متاح)/i.test(String(reply || ''));
+      const bodyOnly = String(reply || '').replace(/```yovia-promo-video[\s\S]*?```/g, '').trim();
+      if (card) {
+        const look = promoLook(String(card.brand || '') + lq);
+        const nDur = Number(card.duration);
         const out = {
-          brand: clean(o.brand, 24) || promoBrandFromQuery(lq) || 'YOVIA',
-          tagline: clean(o.tagline, 52),
-          cards: (Array.isArray(o.cards) ? o.cards : []).slice(0, 5).map(c => ({
+          brand: clean(card.brand, 24) || promoBrandFromQuery(lq) || 'YOVIA',
+          tagline: clean(card.tagline, 52),
+          cards: (Array.isArray(card.cards) ? card.cards : []).slice(0, 5).map(c => ({
             t: clean(c && (c.t || c.title), 26),
             s: clean(c && (c.s || c.sub), 40)
           })).filter(c => c.t),
-          c1: hx(o.c1, look.c1),
-          c2: hx(o.c2, look.c2),
-          accent: promoAccentFromQuery(lq) || hx(o.accent, look.accent),
+          c1: hx(card.c1, look.c1),
+          c2: hx(card.c2, look.c2),
+          accent: promoAccentFromQuery(lq) || hx(card.accent, look.accent),
           duration: isFinite(nDur) ? Math.min(15, Math.max(6, Math.round(nDur))) : 10,
-          size: ['portrait', 'square', 'landscape'].indexOf(String(o.size || '')) >= 0 ? String(o.size) : 'portrait'
+          size: ['portrait', 'square', 'landscape'].indexOf(String(card.size || '')) >= 0 ? String(card.size) : 'portrait'
         };
         if (!out.cards.length) {
-          const fb = promoVideoCard(reply, lq);
+          const fb = promoVideoCard('', lq);
           if (fb) out.cards = fb.cards;
         }
-        if (!out.cards.length) return '';
-        return '```yovia-promo-video\n' + JSON.stringify(out) + '\n```';
-      });
-      if (reply.replace(/```yovia-promo-video[\s\S]*?```/g, '').trim().length < 30) {
-        reply = 'الفيديو جاهز — شوف المعاينة ونزّله من زرار التنزيل 👇\n\n' + reply;
+        // الموديل مابيعرفش إن المتصفح بيرسم الفيديو، فساعات بيرد «مش بيتم من هنا».
+        // الرد في الحالة دي بيتكتب من الكود: الكارت نفسه هو الفيديو.
+        if (refused || bodyOnly.length < 30) {
+          reply = 'الفيديو الدعائي جاهز 👇 دي معاينة شغالة جوه الشات، وزرار التنزيل بيسجّل الفيديو (١٠ ثواني) وتنزّله على جهازك.';
+        } else {
+          reply = bodyOnly;
+        }
+        reply += '\n\n```yovia-promo-video\n' + JSON.stringify(out) + '\n```\n';
       }
     }
     // العنوان بيتكوّن من كلام المستخدم نفسه، مش من الموديل
