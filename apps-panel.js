@@ -99,7 +99,7 @@
     });
     var html = '';
     [{ k: 'connected', t: 'مربوط' }, { k: 'ready', t: 'متاح للربط' }, { k: 'soon', t: 'قريب' }].forEach(function (g) {
-      var items = list.filter(function (a) { return a.state === g.k; });
+      var items = list.filter(function (a) { return (a.kind === 'oauth' && a.state === 'soon' ? 'ready' : a.state) === g.k; });
       if (!items.length) return;
       html += '<div class="ap-sec">' + g.t + '</div><div class="ap-card">' + items.map(row).join('') + '</div>';
     });
