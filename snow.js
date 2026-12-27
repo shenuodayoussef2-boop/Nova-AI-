@@ -67,6 +67,11 @@
         ctx.fillStyle = '#ffffff';
         ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
         ctx.fill();
+        // حد باهت خفيف عشان الن دف تبان على الخلفية الفاتحة كمان (أبيض على أبيض مش بيبان)
+        ctx.globalAlpha = f.alpha * 0.55;
+        ctx.strokeStyle = '#b9cbe6';
+        ctx.lineWidth = 0.7;
+        ctx.stroke();
       }
       ctx.globalAlpha = 1;
     }
