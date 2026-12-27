@@ -310,7 +310,8 @@
     // الشخصية
     var mIn = ease(seg(t, 0.45, 1.45));
     var fin = seg(t, D - 2.4, D - 1.4);
-    var mSc = (po.size === 'landscape' ? W * 0.00019 : po.size === 'square' ? W * 0.00029 : W * 0.000375) * (1 - 0.12 * fin);
+    // عرض الشخصية حوالي ٢٨٪ من عرض الكادر (الرسم نفسه عرضه ~٢٩٠ وحدة)
+    var mSc = (po.size === 'landscape' ? W * 0.00055 : po.size === 'square' ? W * 0.00090 : W * 0.00096) * (1 - 0.12 * fin);
     var mY = H * (po.size === 'landscape' ? 0.44 : 0.40) - 70 * u * fin + (1 - mIn) * 120 * u;
     if (mIn > 0) drawMascot(ctx, W * 0.5, mY, mSc, po, t, mIn);
 
