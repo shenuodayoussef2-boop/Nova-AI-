@@ -3860,34 +3860,34 @@ async function chatBotWebhook(req, res) {
         error: 'حصل خطأ وأنا بربط الحساب. جرّب تاني.'
       };
       await tgSendText(chatId, map[result] || map.error);
-      return;
+      return res.status(200).json({ ok: true });
     }
     if (/^\/start(\s|$)/i.test(text) || (!text && !isVoice)) {
       await tgSendText(chatId, 'أهلاً بيك في يوفيا 👋\n\nأنا بوت الكلام — اسألني أي حاجة، وابعتلي فويس وأنا أرد عليك صوت.\n\nعشان أرد من حسابك (بنفس ذاكرتك وباقتك) اربط الشات مرة واحدة: افتح يوفيا ← صفحة التطبيقات ← تليجرام ← «وصل»، وابعتلي الكود اللي هيظهرلك هنا.');
-      return;
+      return res.status(200).json({ ok: true });
     }
     const link = await botUserForChat(chatId);
     if (!link) {
       await tgSendText(chatId, 'الشات ده مش مربوط بحساب يوفيا لسه.\nافتح يوفيا ← صفحة التطبيقات ← تليجرام ← «وصل»، وابعتلي الكود اللي هيظهر (شكله YV-XXXXXX).');
-      return;
+      return res.status(200).json({ ok: true });
     }
     // صوت -> نص
     let voiceBuf = null;
     if (isVoice) {
       const v = msg.voice || msg.audio;
       const dl = await botDownload(v.file_id);
-      if (!dl) { await tgSendText(chatId, 'مقدرتش أنزّل الرسالة الصوتية. جرّب تبعتها تاني.'); return; }
+      if (!dl) { await tgSendText(chatId, 'مقدرتش أنزّل الرسالة الصوتية. جرّب تبعتها تاني.'); return res.status(200).json({ ok: true }); }
       voiceBuf = dl.buf;
       const tr = await botTranscribe(dl.buf, dl.path.split('/').pop());
-      if (!tr) { await tgSendText(chatId, 'مقدرتش أفهم الصوت. ابعت تاني أو اكتبها كتابة.'); return; }
+      if (!tr) { await tgSendText(chatId, 'مقدرتش أفهم الصوت. ابعت تاني أو اكتبها كتابة.'); return res.status(200).json({ ok: true }); }
       text = tr;
     }
-    if (!text) return;
+    if (!text) return res.status(200).json({ ok: true });
     // نفس حد الرسايل ونفس الباقة
     const q = require('./_quota');
     let quota = null;
     try { quota = await q.checkQuota(link.userId); } catch (e) { quota = null; }
-    if (quota && !quota.ok) { await tgSendText(chatId, q.limitMessage(quota)); return; }
+    if (quota && !quota.ok) { await tgSendText(chatId, q.limitMessage(quota)); return res.status(200).json({ ok: true }); }
     const mem = await botMemory(link.userId);
     const now = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
     const sys = [
@@ -3898,7 +3898,7 @@ async function chatBotWebhook(req, res) {
       mem ? ('اللي فاكره عن المستخدم:\n' + mem) : ''
     ].filter(Boolean).join('\n');
     const answer = await botModel(sys, text);
-    if (!answer) { await tgSendText(chatId, 'مش قادر أرد دلوقتي، جرّب تاني بعد شوية.'); return; }
+    if (!answer) { await tgSendText(chatId, 'مش قادر أرد دلوقتي، جرّب تاني بعد شوية.'); return res.status(200).json({ ok: true }); }
     await tgSendText(chatId, answer);
     // الرد الصوتي: لو جاله فويس، أو طلب رد صوتي صريح
     if (isVoice || /(رد صوتي|بصوتك|قولها صوت|voice)/i.test(text)) {
