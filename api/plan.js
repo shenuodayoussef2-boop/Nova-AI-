@@ -2280,7 +2280,9 @@ async function appsHandle(req, res, action) {
       const id = String(body.provider || '');
       const a = appById(id);
       if (!a) return res.status(400).json({ ok: false, error: 'تطبيق غير معروف', code: 'bad_provider' });
-      if (a.state !== 'ready') return res.status(400).json({ ok: false, error: 'التطبيق ده لسه قريب', code: 'soon' });
+      // موصلات OAuth بتتفتح حتى وهي «قريب»: لو السيرفر متظبط بترجّع رابط الموافقة،
+      // ولو المتغيرات لسه مش موجودة بترجّع رسالة واضحة. اللافتة نفسها بتتشال بعد نجاح الربط بس.
+      if (a.kind !== 'oauth' && a.state !== 'ready') return res.status(400).json({ ok: false, error: 'التطبيق ده لسه قريب', code: 'soon' });
       if (a.kind === 'telegram') {
         const t = await appTgStart(u);
         return res.status(200).json(Object.assign({ ok: true, mode: 'telegram_code', provider: id }, t));
