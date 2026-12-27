@@ -2673,6 +2673,8 @@ module.exports = async function handler(req, res) {
 
     // التطبيقات (Integrations): apps_* — نفس مخزن yovia_connections المشفر
     if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('apps_') === 0) return await appsHandle(req, res, req.query.action);
+    // شاشة البوت: bot_* — نفس المعالج (مستخدم مسجّل، والتحكم لصاحب الحساب بس)
+    if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('bot_') === 0) return await appsHandle(req, res, req.query.action);
     // الربط الآمن: connect_* (لينك/حفظ/قائمة/حذف) وأدوات الشات user_tool
     if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('connect_') === 0) return await cnHandle(req, res, req.query.action);
     if (req.method === 'POST' && req.query && req.query.action === 'user_tool') return await cnUserTool(req, res);
