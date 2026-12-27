@@ -1855,6 +1855,102 @@ async function cnUserTool(req, res) {
   }
 }
 
+// ===== OAuth مستقل لموصلات جوجل (Sheets / Gmail) =====
+// عميل جوجل بتاع يوفيا نفسه (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET في متغيرات فيرشل).
+// الـstate متوقّع بـ HMAC على CONNECT_KEY، فمحدش يقدر يربط توكن على حساب حد تاني.
+const OAUTH_GOOGLE = {
+  gsheets: { scopes: 'https://www.googleapis.com/auth/spreadsheets', label: 'gsheets' },
+  gmail:   { scopes: 'https://www.googleapis.com/auth/gmail.readonly', label: 'gmail' }
+};
+function oauthKey() { return cnEncKey(); }
+function oauthSign(payload) {
+  const body = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const mac = crypto.createHmac('sha256', oauthKey()).update(body).digest('base64url');
+  return body + '.' + mac;
+}
+function oauthVerify(state) {
+  const parts = String(state || '').split('.');
+  if (parts.length !== 2) return null;
+  const mac = crypto.createHmac('sha256', oauthKey()).update(parts[0]).digest('base64url');
+  if (!safeEq(mac, parts[1])) return null;
+  let p = null;
+  try { p = JSON.parse(Buffer.from(parts[0], 'base64url').toString('utf8')); } catch (e) { return null; }
+  if (!p || !p.u || !p.p || !p.t) return null;
+  if (Date.now() - Number(p.t) > 10 * 60000) return null;   // الـstate صالح ١٠ دقايق
+  return p;
+}
+function oauthRedirectUri(req) {
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'yovia-ai-one-cyan.vercel.app');
+  return 'https://' + host + '/api/plan?action=oauth_callback&provider=google';
+}
+async function handleOauthStart(req, res) {
+  try {
+    const u = await cnGetUser(req);
+    if (!u) return res.status(401).json({ ok: false, error: 'سجّل دخولك الأول', code: 'auth' });
+    const body = cnBody(req);
+    const id = String(body.provider || '');
+    const cfg = OAUTH_GOOGLE[id];
+    if (!cfg) return res.status(400).json({ ok: false, error: 'موصل غير معروف', code: 'bad_provider' });
+    const cid = String(process.env.GOOGLE_CLIENT_ID || '');
+    if (!cid || !process.env.GOOGLE_CLIENT_SECRET) {
+      return res.status(200).json({ ok: false, error: 'ربط جوجل لسه مش متظبط على السيرفر (GOOGLE_CLIENT_ID و GOOGLE_CLIENT_SECRET).', code: 'not_configured' });
+    }
+    const state = oauthSign({ u: u.id, p: id, t: Date.now() });
+    const url = 'https://accounts.google.com/o/oauth2/v2/auth?' + [
+      'client_id=' + encodeURIComponent(cid),
+      'redirect_uri=' + encodeURIComponent(oauthRedirectUri(req)),
+      'response_type=code',
+      'scope=' + encodeURIComponent(cfg.scopes),
+      'access_type=offline',
+      'prompt=consent',
+      'include_granted_scopes=true',
+      'state=' + encodeURIComponent(state)
+    ].join('&');
+    return res.status(200).json({ ok: true, url: url });
+  } catch (e) {
+    return res.status(500).json({ ok: false, error: 'خطأ في السيرفر', code: 'error' });
+  }
+}
+async function handleOauthCallback(req, res) {
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'yovia-ai-one-cyan.vercel.app');
+  const back = (q) => res.redirect(302, 'https://' + host + '/apps.html?connect=' + encodeURIComponent(q));
+  try {
+    const q = req.query || {};
+    if (q.error) return back('denied');
+    const code = String(q.code || '');
+    const st = oauthVerify(q.state);
+    if (!code || !st) return back('bad_state');
+    const cfg = OAUTH_GOOGLE[st.p];
+    if (!cfg) return back('bad_provider');
+    const cid = String(process.env.GOOGLE_CLIENT_ID || '');
+    const csec = String(process.env.GOOGLE_CLIENT_SECRET || '');
+    if (!cid || !csec) return back('not_configured');
+    const tr = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ code: code, client_id: cid, client_secret: csec, redirect_uri: oauthRedirectUri(req), grant_type: 'authorization_code' }).toString()
+    });
+    const tj = await tr.json().catch(function () { return null; });
+    if (!tr.ok || !tj || !tj.access_token) return back('token_failed');
+    let email = '';
+    try {
+      const ui = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + tj.access_token }, signal: AbortSignal.timeout(6000) });
+      const uj = await ui.json().catch(function () { return null; });
+      email = String((uj && uj.email) || '');
+    } catch (e) {}
+    const payload = JSON.stringify({
+      access_token: String(tj.access_token), refresh_token: tj.refresh_token ? String(tj.refresh_token) : null,
+      expires_at: tj.expires_in ? new Date(Date.now() + Number(tj.expires_in) * 1000).toISOString() : null,
+      scopes: String(tj.scope || cfg.scopes), email: email, saved_at: new Date().toISOString()
+    });
+    const ok = await appUpsert({ user_id: st.u, site: 'app:' + st.p, label: st.p, base_url: null, header_name: null,
+      username: email || null, secret_enc: cnEncrypt(payload), saved_at: new Date().toISOString(), notified: true });
+    await logInfo('oauth_callback', JSON.stringify({ provider: st.p, ok: !!ok }));
+    return back(ok ? st.p : 'save_failed');
+  } catch (e) {
+    return back('error');
+  }
+}
+
 // ===== التطبيقات (Integrations) =====
 // كل تطبيق بيتخزن في نفس جدول yovia_connections المشفر (صف واحد لكل تطبيق لكل مستخدم):
 // label = معرف التطبيق، site = 'app:<id>'، auth_type = 'app'، والسر جوه secret_enc (AES-256-GCM).
@@ -2834,6 +2930,8 @@ module.exports = async function handler(req, res) {
       const wallet = process.env.WALLET_NUMBER || '01229010082';
       return res.status(200).json({ limits: q.limitsMap(), features: q.PLAN_FEATURES, prices: prices, pay: { wallet: wallet, instant: true } });
     }
+    if (req.method === 'POST' && req.query && req.query.action === 'oauth_start') return await handleOauthStart(req, res);
+    if (req.method === 'GET' && req.query && req.query.action === 'oauth_callback') return await handleOauthCallback(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_set_plan') return await handleAdminSetPlan(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_log_delete') return await handleAdminLogDelete(req, res);
