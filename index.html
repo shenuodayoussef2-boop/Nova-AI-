@@ -905,6 +905,52 @@ body.fc-open .chat-scroll,body.fc-open .composer-wrap,body.fc-open .student-bann
 .fc-file b{flex:0 0 auto}
 .fc-file span{flex:1;opacity:.65}
 .fc-x{border:0;background:transparent;color:#e08a8a;cursor:pointer;font-size:12px;font-family:inherit}
+#spacesView{display:none;flex:1;overflow-y:auto;padding:20px 18px 44px}
+body.sp-open #spacesView{display:block}
+body.sp-open .chat-scroll,body.sp-open .composer-wrap,body.sp-open .student-banner,body.sp-open .quota-lock{display:none!important}
+.sp-wrap{max-width:860px;margin:0 auto}
+.sp-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin:10px 0 14px;border-bottom:1px solid var(--border)}
+.sp-tab{white-space:nowrap;border:0;background:transparent;color:inherit;opacity:.6;font-family:inherit;font-size:13px;padding:8px 12px;border-radius:10px;cursor:pointer}
+.sp-tab.on{opacity:1;font-weight:700;background:rgba(224,178,90,.14);color:#e0b25a}
+.sp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:12px}
+.sp-kpi{border:1px solid var(--border);border-radius:14px;padding:12px 14px;background:rgba(255,255,255,.03)}
+.sp-kpi b{display:block;font-size:18px}
+.sp-kpi span{display:block;font-size:12.5px;opacity:.7;margin-top:3px}
+.sp-kpi.ok{border-color:rgba(90,200,120,.4);background:rgba(90,200,120,.07)}
+.sp-card{border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:12px;background:rgba(255,255,255,.02)}
+.sp-card h3{margin:0 0 10px;font-size:14px}
+.sp-dim{opacity:.55;font-size:12px;font-weight:400}
+.sp-note{font-size:12px;opacity:.6;line-height:1.8;margin:8px 0 0}
+.sp-tbl{overflow-x:auto}
+.sp-tbl table{width:100%;border-collapse:collapse;font-size:12.5px}
+.sp-tbl th,.sp-tbl td{padding:7px 6px;text-align:right;border-bottom:1px solid rgba(255,255,255,.07)}
+.sp-tbl th{opacity:.6;font-weight:600}
+.sp-tbl td.pos{color:#5ac878}.sp-tbl td.neg{color:#e08a8a}
+.sp-cell{border:1px solid var(--border);background:transparent;color:inherit;font-family:inherit;font-size:11.5px;padding:4px 10px;border-radius:8px;cursor:pointer;min-width:62px}
+.sp-cell.free{border-color:rgba(90,200,120,.5);color:#5ac878;background:rgba(90,200,120,.1)}
+.sp-cell.busy{border-color:rgba(220,90,90,.45);color:#e08a8a;background:rgba(220,90,90,.08)}
+.sp-inrow{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.sp-inrow input,.sp-inrow select{flex:1;min-width:130px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:inherit;font-family:inherit;font-size:13px}
+.sp-inrow input:focus,.sp-inrow select:focus{outline:none;border-color:#e0b25a}
+.sp-mini{border:1px solid var(--border);background:transparent;color:inherit;font-family:inherit;font-size:12px;padding:6px 10px;border-radius:8px;cursor:pointer}
+.sp-mini:hover{border-color:#e0b25a}
+.sp-mini.del{color:#e08a8a}
+.sp-poll{margin-bottom:10px}
+.sp-opt{display:flex;align-items:center;gap:10px;margin-bottom:7px;position:relative}
+.sp-opt-bar{position:absolute;inset-inline-start:0;top:0;bottom:0;width:100%;background:rgba(224,178,90,.10);border-radius:8px;overflow:hidden}
+.sp-opt-bar i{display:block;height:100%;background:rgba(224,178,90,.22)}
+.sp-opt-t{position:relative;flex:1;padding:6px 10px;font-size:13px}
+.sp-opt b{position:relative}
+.sp-items{display:flex;flex-direction:column;gap:6px}
+.sp-item{display:flex;align-items:center;gap:9px;font-size:13px;padding:6px 8px;border:1px solid var(--border);border-radius:9px}
+.sp-item.done span{text-decoration:line-through;opacity:.5}
+.sp-item span{flex:1}
+.sp-item em{font-style:normal;font-size:11.5px;opacity:.55}
+.sp-code{display:flex;align-items:center;gap:10px}
+.sp-code b{font-family:ui-monospace,monospace;font-size:17px;letter-spacing:1px}
+.sp-settle{display:flex;flex-direction:column;gap:8px}
+.sp-settle-row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;padding:8px 10px;border:1px dashed rgba(224,178,90,.4);border-radius:10px}
+.sp-exp-in input,.sp-exp-in select{min-width:110px}
 .sec-wrap{max-width:760px;margin:0 auto}
 .sec-wrap h2{font-size:19px;font-weight:700}
 .sec-sub{font-size:12.5px;color:var(--text-dim);margin:4px 0 16px;line-height:1.7}
@@ -1531,6 +1577,21 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       <button class="fc-tab" data-fc-tab="data" type="button">البيانات</button>
     </div>
     <div id="fcBody"></div>
+  </div>
+</div>
+
+<div id="spacesView" hidden>
+  <div class="sp-wrap">
+    <div class="st-top"><h2>المساحات</h2><button class="st-back" id="spClose" type="button">← المحادثة</button></div>
+    <p class="st-sub">مساحة مشتركة للعيلة أو الفريق: نتقابل إمتى، تصويت، قوايم ومهام، ومصاريف مقسومة بالتسوية.</p>
+    <div class="sp-tabs" id="spTabs">
+      <button class="sp-tab on" data-sp-tab="meet" type="button">نتقابل إمتى</button>
+      <button class="sp-tab" data-sp-tab="polls" type="button">تصويت</button>
+      <button class="sp-tab" data-sp-tab="lists" type="button">قوايم ومهام</button>
+      <button class="sp-tab" data-sp-tab="money" type="button">مصاريف مقسومة</button>
+      <button class="sp-tab" data-sp-tab="admin" type="button">الإدارة</button>
+    </div>
+    <div id="spBody"></div>
   </div>
 </div>
 
@@ -8264,6 +8325,7 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="/bot.js"></script>
 <script src="/factory-core.js"></script>
 <script src="/factory.js"></script>
+<script src="/spaces.js"></script>
 <script src="tools-hooks.js"></script>
 </body>
 </html>
