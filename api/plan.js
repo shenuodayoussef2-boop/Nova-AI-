@@ -2190,9 +2190,14 @@ async function connFetch(url, opts, ms) {
 }
 function connErr(res) {
   const j = res.json || {};
-  const msg = (j.message || j.error_description || j.error || (j.errors && JSON.stringify(j.errors)) || res.text || '').toString().slice(0, 220);
-  const e = new Error(msg || ('HTTP ' + res.status));
-  e.code = (j.code || j.error || ('HTTP_' + res.status)).toString().slice(0, 40);
+  // بعض الشركات (زي ستراييب) بترجّع error كـ object جوه الرد: {error:{code,message,type}}
+  const eo = (j.error && typeof j.error === 'object') ? j.error : null;
+  const raw = (eo && eo.message) || j.message || j.error_description ||
+    (typeof j.error === 'string' ? j.error : '') || (j.errors && JSON.stringify(j.errors)) || res.text || '';
+  const msg = String(raw || ('HTTP ' + res.status)).slice(0, 220);
+  const e = new Error(msg);
+  const code = (eo && eo.code) || j.code || (typeof j.error === 'string' ? j.error : '') || ('HTTP_' + res.status);
+  e.code = String(code).slice(0, 40);
   return e;
 }
 
