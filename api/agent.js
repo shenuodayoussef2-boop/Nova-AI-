@@ -4124,9 +4124,11 @@ module.exports = async function handler(req, res) {
     // لو السؤال عن جداوله أو أرقام في قاعدته: بنجيب قايمة الجداول كسياق جاهز قبل الرد،
     // مش بنستنى الموديل يقرر ينادي الأداة (كان بيرفض أو يرد كلام عام).
     let dbBlock = '';
-    if (userId && ctx && ctx.auth && /(جداول|جدول|قاعدة\s*بيانات|داتابيز|database|\btables?\b|مشتركين|المشتركين|subscribers|صفوف|\brows\b|سجلات|records)/i.test(String(lastU ? lastU.content : ''))) {
+    const _dbAuth = String(auth || '');
+    const _dbHost = String(req.headers['x-forwarded-host'] || req.headers.host || '');
+    if (userId && _dbAuth && _dbHost && /(جداول|جدول|قاعدة\s*بيانات|داتابيز|database|\btables?\b|مشتركين|المشتركين|subscribers|صفوف|\brows\b|سجلات|records)/i.test(String(lastU ? lastU.content : ''))) {
       try {
-        const dr = await fetch('https://' + ctx.host + '/api/plan?action=user_tool', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: ctx.auth }, body: JSON.stringify({ op: 'db_profile' }), signal: AbortSignal.timeout(4000) });
+        const dr = await fetch('https://' + _dbHost + '/api/plan?action=user_tool', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: _dbAuth }, body: JSON.stringify({ op: 'db_profile' }), signal: AbortSignal.timeout(4000) });
         const dj = await dr.json().catch(function () { return null; });
         if (dj && dj.ok && Array.isArray(dj.tables)) {
           dbBlock = '\n\n[جداول قاعدة بيانات المستخدم المربوطة على ' + String((dj.database && dj.database.server) || '') + ']\n'
