@@ -4465,7 +4465,7 @@ module.exports = async function handler(req, res) {
     }
     // شبكة أمان: الموديل رد بكود الصفحة في النص بدل ما ينشرها — بننشرها من السيرفر
     // عشان المستخدم ياخد اللينك العام زي ما وعدناه، بدل ما يلاقي كود في الشات.
-    if (userId && toolCtx && !artifacts.some(a => a.type === 'html')) {
+    if (userId && toolCtx && !videoIntent && !artifacts.some(a => a.type === 'html')) {
       const raw = extractHtmlDoc(reply);
       const _qS = raw ? SITES.siteQualityProblems(raw) : [];
       if (raw && !_qS.length) {
@@ -4634,7 +4634,7 @@ module.exports = async function handler(req, res) {
       if (mb) { try { card = JSON.parse(String(mb[1] || '').trim()); } catch (e) { card = null; } }
       if (!card || typeof card !== 'object') card = promoVideoCard(reply, lq);
       const refused = /(مش بيتم|مش ممكن|مش قادر|مقدرش|مش هقدر|مش هينفع|مش هعمل|مش بدعم|مش بعمل فيديو|مش متاح|مش أقدر|مش اقدر)/i.test(String(reply || ''));
-      const bodyOnly = String(reply || '').replace(/```yovia-promo-video[\s\S]*?```/g, '').trim();
+      const bodyOnly = String(reply || '').replace(/```yovia-promo-video[\s\S]*?```/g, '').replace(/```html[\s\S]*?```/gi, '').trim();
       if (card) {
         const look = promoLook(String(card.brand || '') + lq);
         const nDur = Number(card.duration);
