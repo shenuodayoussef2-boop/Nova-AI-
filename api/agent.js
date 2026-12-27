@@ -4633,7 +4633,7 @@ module.exports = async function handler(req, res) {
       const mb = String(reply).match(/```yovia-promo-video\s*([\s\S]*?)```/);
       if (mb) { try { card = JSON.parse(String(mb[1] || '').trim()); } catch (e) { card = null; } }
       if (!card || typeof card !== 'object') card = promoVideoCard(reply, lq);
-      const refused = /(مش بيتم من هنا|مش ممكن|مش قادر|مقدرش|مش بدعم|مش بعمل فيديو|مقدر أعمل فيديو|مش متاح)/i.test(String(reply || ''));
+      const refused = /(مش بيتم|مش ممكن|مش قادر|مقدرش|مش هقدر|مش هينفع|مش هعمل|مش بدعم|مش بعمل فيديو|مش متاح|مش أقدر|مش اقدر)/i.test(String(reply || ''));
       const bodyOnly = String(reply || '').replace(/```yovia-promo-video[\s\S]*?```/g, '').trim();
       if (card) {
         const look = promoLook(String(card.brand || '') + lq);
