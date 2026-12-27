@@ -2069,6 +2069,29 @@ async function appsHandle(req, res, action) {
       return res.status(200).json({ ok: true, apps: out, bot_ready: !!(TG_TOKEN || TGA_TOKEN), bot_via: TGA_TOKEN ? 'assistant' : 'plans' });
     }
 
+    // حفظ توكن OAuth (Google Sheets / Gmail / Outlook) اللي المتصفح رجّعه من Supabase.
+    // التوكن بيتشفر على السيرفر ومش بيرجع للمتصفح تاني.
+    if (action === 'apps_oauth_save') {
+      const id = String(body.provider || '');
+      const a = appById(id);
+      if (!a || a.kind !== 'oauth') return res.status(400).json({ ok: false, error: 'تطبيق غير معروف', code: 'bad_provider' });
+      const at = String(body.access_token || '');
+      if (!at || at.length > 4000) return res.status(400).json({ ok: false, error: 'التوكن ناقص أو غير صالح', code: 'bad_token' });
+      const rt = String(body.refresh_token || '').slice(0, 4000);
+      const payload = JSON.stringify({
+        access_token: at,
+        refresh_token: rt || null,
+        expires_at: body.expires_at ? String(body.expires_at).slice(0, 40) : null,
+        scopes: String(body.scopes || '').slice(0, 500),
+        email: String(body.email || '').slice(0, 200),
+        saved_at: new Date().toISOString()
+      });
+      const ok = await appUpsert({ user_id: u.id, site: 'app:' + id, label: id, base_url: null, header_name: null,
+        username: String(body.email || '').slice(0, 200) || null, secret_enc: cnEncrypt(payload), saved_at: new Date().toISOString(), notified: true });
+      if (!ok) return res.status(500).json({ ok: false, error: 'مقدرتش أحفظ الربط', code: 'save_failed' });
+      await logInfo('app_oauth_save', JSON.stringify({ user: u.id, provider: id }));
+      return res.status(200).json({ ok: true, provider: id });
+    }
     if (action === 'apps_connect_start') {
       const id = String(body.provider || '');
       const a = appById(id);
