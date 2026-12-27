@@ -1912,8 +1912,8 @@ async function googleToken(userId, id) {
   const exp = t.expires_at ? Date.parse(t.expires_at) : 0;
   if (t.access_token && (!exp || exp - Date.now() > 60000)) return { ok: true, token: t.access_token, email: t.email || '' };
   if (!t.refresh_token) return { ok: false, error: 'التوكن خلص ومفيش refresh token. اربط الموصل من جديد من صفحة التطبيقات.' };
-  const cid = String(process.env.GOOGLE_CLIENT_ID || '');
-  const csec = String(process.env.GOOGLE_CLIENT_SECRET || '');
+  const cid = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+  const csec = String(process.env.GOOGLE_CLIENT_SECRET || '').trim();
   if (!cid || !csec) return { ok: false, error: 'ربط جوجل مش متظبط على السيرفر.' };
   try {
     const r = await fetch('https://oauth2.googleapis.com/token', {
@@ -1969,8 +1969,8 @@ function oauthRedirectUri(req) {
 function googleAuthUrl(req, userId, id) {
   const cfg = OAUTH_GOOGLE[id];
   if (!cfg) return { ok: false, error: 'موصل غير معروف', code: 'bad_provider' };
-  const cid = String(process.env.GOOGLE_CLIENT_ID || '');
-  if (!cid || !process.env.GOOGLE_CLIENT_SECRET) {
+  const cid = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+  if (!cid || !String(process.env.GOOGLE_CLIENT_SECRET || '').trim()) {
     return { ok: false, error: 'ربط جوجل لسه مش متظبط على السيرفر (GOOGLE_CLIENT_ID و GOOGLE_CLIENT_SECRET).', code: 'not_configured' };
   }
   {
@@ -2010,8 +2010,8 @@ async function handleOauthCallback(req, res) {
     if (!code || !st) return back('bad_state');
     const cfg = OAUTH_GOOGLE[st.p];
     if (!cfg) return back('bad_provider');
-    const cid = String(process.env.GOOGLE_CLIENT_ID || '');
-    const csec = String(process.env.GOOGLE_CLIENT_SECRET || '');
+    const cid = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+    const csec = String(process.env.GOOGLE_CLIENT_SECRET || '').trim();
     if (!cid || !csec) return back('not_configured');
     const tr = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
