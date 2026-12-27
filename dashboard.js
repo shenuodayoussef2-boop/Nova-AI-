@@ -53,13 +53,18 @@
 
   function localStats() {
     var chats = [], msgs = 0, today = 0;
-    try {
-      if (typeof state !== 'undefined' && state && state.chats) chats = state.chats;
-      else {
-        var raw = localStorage.getItem('Yovia.v3');
-        if (raw) { var o = JSON.parse(raw); chats = (o && o.chats) || []; }
+    try { if (typeof state !== 'undefined' && state && Array.isArray(state.chats) && state.chats.length) chats = state.chats; } catch (e) {}
+    if (!chats.length) {
+      var keys = ['Yovia.v3'];
+      try { if (typeof dataStorageKey === 'function') keys.unshift(dataStorageKey()); } catch (e) {}
+      for (var ki = 0; ki < keys.length; ki++) {
+        try {
+          var raw = localStorage.getItem(keys[ki]); if (!raw) continue;
+          var o = JSON.parse(raw);
+          if (o && Array.isArray(o.chats) && o.chats.length) { chats = o.chats; break; }
+        } catch (e) {}
       }
-    } catch (e) {}
+    }
     var start = new Date(); start.setHours(0, 0, 0, 0);
     chats.forEach(function (c) {
       (c.messages || []).forEach(function (m) {
