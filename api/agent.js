@@ -3696,8 +3696,30 @@ module.exports = async function handler(req, res) {
       if (!snap) return res.status(404).json({ error: 'الرابط ده مش موجود أو اتلغى.' });
       return res.status(200).json({ share: { title: snap.title || 'محادثة', created_at: snap.created_at || '', messages: Array.isArray(snap.messages) ? snap.messages : [] } });
     }
-    const cron = String(req.headers['x-vercel-cron'] || '') || String((req.query && req.query.cron) || '');
-    if (!cron) return res.status(405).json({ error: 'POST only' });
+    // ---- حماية مسار الكرون ----
+    // قبل كده كان أي نداء فيه ?cron=أي_حاجة بيشغّل الـ night run، يعني أي حد يعرف الرابط
+    // يقدر يشغّله زي ما يحب. القاعدة دلوقتي:
+    //  - السر (CRON_SECRET، أو TELEGRAM_WEBHOOK_SECRET الموجود أصلًا) لازم يتبعت في
+    //    Authorization: Bearer أو ?cron= .
+    //  - لو CRON_SECRET متظبط في البيئة، الهيدر لوحده مابيكفيش (فيرشل بيبعته بس هو قابل للتزييف).
+    //  - طالما CRON_SECRET مش متظبط، بنسمح بهيدر فيرشل x-vercel-cron عشان الكرون اليومي مايقفش.
+    const cronHdr = String(req.headers['x-vercel-cron'] || '');
+    const authHdr = String(req.headers.authorization || '');
+    const qCron = String((req.query && req.query.cron) || '');
+    const CRON_SECRET = String(process.env.CRON_SECRET || '');
+    const CRON_FALLBACK = String(process.env.TELEGRAM_WEBHOOK_SECRET || '');
+    const provided = qCron || authHdr.replace(/^Bearer\s+/i, '');
+    const sameStr = (a, b) => {
+      try {
+        const A = Buffer.from(String(a || '')), B = Buffer.from(String(b || ''));
+        if (!A.length || A.length !== B.length) return false;
+        return require('crypto').timingSafeEqual(A, B);
+      } catch (e) { return false; }
+    };
+    const okSecret = (!!CRON_SECRET && sameStr(provided, CRON_SECRET)) || (!!CRON_FALLBACK && sameStr(provided, CRON_FALLBACK));
+    const okVercel = !CRON_SECRET && !!cronHdr;
+    if (!okSecret && !okVercel) return res.status(401).json({ error: 'unauthorized' });
+    const cron = 'ok';
     try {
       let tick = null;
       try { tick = await require('./_tools5').tickAll(); } catch (e) { tick = { error: String((e && e.message) || 'tick failed') }; }
