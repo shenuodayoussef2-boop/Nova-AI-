@@ -1751,7 +1751,10 @@ async function cnUserTool(req, res) {
       const table = String(body.table || '').trim();
       if (table && !brainIdent(table)) return res.status(200).json({ ok: false, error: 'اسم الجدول غير صالح' });
       const r = dbRows.filter(function (x) { return x.label === String(body.provider || '') })[0] || dbRows[0];
-      const cfg = JSON.parse(cnDecrypt(r.secret_enc));
+      let cfg;
+      try { cfg = JSON.parse(cnDecrypt(r.secret_enc)); }
+      catch (e) { return res.status(200).json({ ok: false, error: 'مقدرتش أفك بيانات الاتصال المحفوظة. اربط قاعدة البيانات من جديد من صفحة التطبيقات.' }); }
+      try {
       if (table) {
         const one = await brainDbTable(r.label, cfg, table);
         return res.status(200).json({ ok: true, database: { provider: r.label, server: String(cfg.host || '') + ':' + String(cfg.port || '') + '/' + String(cfg.database || '') }, table: one,
@@ -1761,6 +1764,9 @@ async function cnUserTool(req, res) {
       return res.status(200).json({ ok: true, database: { provider: r.label, server: String(cfg.host || '') + ':' + String(cfg.port || '') + '/' + String(cfg.database || '') },
         tables: (prof.tables || []), count: (prof.tables || []).length,
         note: 'دي أسماء جداول المستخدم نفسه (public الأول). rows_est تقدير تقريبي لعدد الصفوف. لو سأل عن عدد أو تفاصيل جدول معين، نادي db_tables تاني وحدد table باسم الجدول عشان تاخد الرقم الدقيق.' });
+      } catch (e) {
+        return res.status(200).json({ ok: false, error: 'مقدرتش أقرا قاعدة البيانات: ' + String((e && e.message) || e).replace(/\b(password|pwd)\s*=\s*\S+/gi, '$1=***').slice(0, 160) });
+      }
     }
     if (op === 'list') {
       const list = await cnSb('yovia_connections?user_id=eq.' + u.id + '&select=label,site,base_url,auth_type,created_at');
