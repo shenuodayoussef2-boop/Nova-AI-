@@ -23,7 +23,7 @@
     { id: 'projects', name: 'المشاريع', open: 'projects', icon: ic('<path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4l1.8 2H18a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/><path d="M8 13h8"/>') },
     { id: 'jobs', name: 'المهام المجدولة', open: 'jobs', icon: ic('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>') },
     { id: 'memory', name: 'الذاكرة', open: 'memory', icon: ic('<path d="M9 4.5h6v3H9zM7 7.5h10v12H7z"/><path d="M10 11.5h4M10 15h4"/>') },
-    { id: 'network', name: 'الشبكة', soon: true, icon: ic('<circle cx="12" cy="6" r="2.4"/><circle cx="6" cy="17" r="2.4"/><circle cx="18" cy="17" r="2.4"/><path d="M12 8.4v3.2M10.4 13.6 7.6 15.4M13.6 13.6l2.8 1.8"/>') },
+    { id: 'network', name: 'الشبكة', open: 'network', icon: ic('<circle cx="12" cy="6" r="2.4"/><circle cx="6" cy="17" r="2.4"/><circle cx="18" cy="17" r="2.4"/><path d="M12 8.4v3.2M10.4 13.6 7.6 15.4M13.6 13.6l2.8 1.8"/>') },
     { id: 'student', name: 'وضع الطالب', open: 'student', icon: ic('<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/>') },
     { id: 'plans', name: 'الخطط', open: 'plans', icon: ic('<path d="M4 18V7l4 2.5V7l4 2.5V6l4 2.5V5l4 2.5V18z"/>') }
   ];
@@ -87,6 +87,7 @@
       if (t.open === 'bot') { if (window.openBot) window.openBot(); return; }
       if (t.open === 'factory') { if (window.openFactory) window.openFactory(); return; }
       if (t.open === 'spaces') { if (window.openSpaces) window.openSpaces(); return; }
+      if (t.open === 'network') { if (window.openNet) window.openNet(); return; }
       if (t.open === 'student') {
         var on = false;
         try { on = window.yvToggleStudent ? window.yvToggleStudent() : false; } catch (e) {}
