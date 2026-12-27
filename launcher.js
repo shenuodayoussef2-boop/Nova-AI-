@@ -16,7 +16,7 @@
     { id: 'factory', name: 'إدارة المصنع', soon: true, icon: ic('<path d="M3 20V9l5 3V9l5 3V6l8 4v10z"/><path d="M7 20v-3h3v3M14 20v-3h3v3"/>') },
     { id: 'security', name: 'فحص الأمان', open: 'security', icon: ic('<path d="M12 3l7 3v6c0 4.4-3 7.4-7 9-4-1.6-7-4.6-7-9V6z"/><path d="m9 12 2 2 4-4"/>') },
     { id: 'spaces', name: 'المساحات', soon: true, icon: ic('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M3.5 9h17M9 9v10.5"/>') },
-    { id: 'bot', name: 'Bot', soon: true, icon: ic('<rect x="4" y="7" width="16" height="11" rx="3.5"/><path d="M12 4v3M8.5 12h.01M15.5 12h.01M9.5 15.5h5"/>') },
+    { id: 'bot', name: 'Bot', open: 'bot', icon: ic('<rect x="4" y="7" width="16" height="11" rx="3.5"/><path d="M12 4v3M8.5 12h.01M15.5 12h.01M9.5 15.5h5"/>') },
     { id: 'api', name: 'واجهة API', open: 'api', icon: ic('<path d="M8 8 4 12l4 4M16 8l4 4-4 4M13.5 6l-3 12"/>') },
     { id: 'decisions', name: 'سجل القرارات', open: 'decisions', icon: ic('<path d="M6 3.5h9l4 4V20a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/><path d="M14.5 3.5V8H19M8.5 12h7M8.5 15.5h5"/>') },
     { id: 'board', name: 'اللوحة', open: 'board', icon: ic('<rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M7.5 15V11M12 15V8M16.5 15v-5"/>') },
@@ -84,6 +84,7 @@
       if (t.open === 'security') { if (window.openSecurity) window.openSecurity(); return; }
       if (t.open === 'studio') { if (window.openStudio) window.openStudio(); return; }
       if (t.open === 'board') { if (window.openBoard) window.openBoard(); return; }
+      if (t.open === 'bot') { if (window.openBot) window.openBot(); return; }
       if (t.open === 'student') {
         var on = false;
         try { on = window.yvToggleStudent ? window.yvToggleStudent() : false; } catch (e) {}

@@ -21,6 +21,7 @@
     hostinger: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="#673DE6"/><path d="M8 7v10M16 7v10M8 12h8" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>',
     hubspot: '<svg viewBox="0 0 24 24"><circle cx="16" cy="7" r="2.6" fill="#FF7A59"/><circle cx="7" cy="17" r="2.6" fill="#FF7A59"/><circle cx="16.5" cy="16.5" r="2.2" fill="#FF7A59"/><path d="M16 9.6v4.6M14.3 16.2 9.2 17" stroke="#FF7A59" stroke-width="1.7" stroke-linecap="round"/></svg>',
     odoo: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="#714B67"/><ellipse cx="8.5" cy="12" rx="2.6" ry="2.2" fill="#fff"/><ellipse cx="15.5" cy="12" rx="2.6" ry="2.2" fill="#fff"/></svg>',
+    stripe: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="#635BFF"/><path d="M11.5 10.2c0-.5.4-.7 1-.7.9 0 2 .3 2.9.8V7.6a7.4 7.4 0 0 0-2.9-.6c-2.4 0-4 1.3-4 3.4 0 3.3 4.5 2.8 4.5 4.2 0 .5-.5.7-1.1.7-1 0-2.3-.4-3.3-1v2.8c1.1.5 2.2.7 3.3.7 2.4 0 4.1-1.2 4.1-3.4 0-3.5-4.5-3-4.5-4.2z" fill="#fff"/></svg>',
     mcp: '<svg viewBox="0 0 24 24" fill="none" stroke="#e0b25a" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3v6M15 3v6"/><path d="M6 9h12v3a6 6 0 0 1-12 0z"/><path d="M12 18v3"/></svg>'
   };
   function icon(id) { return ICONS[id] || '<svg viewBox="0 0 24 24" fill="none" stroke="#e0b25a" stroke-width="1.8"><circle cx="12" cy="12" r="8"/></svg>'; }
@@ -218,6 +219,8 @@
       fields: [ { k: 'token', label: 'Private app token', type: 'password', ltr: 1 } ] },
     odoo: { hint: 'رابط النسخة + اسم القاعدة + يوزر وباسورد (بيتأكد من تسجيل الدخول فعليًا).',
       fields: [ { k: 'url', label: 'رابط أودو', ph: 'https://mycompany.odoo.com', ltr: 1 }, { k: 'db', label: 'اسم قاعدة البيانات', ltr: 1 }, { k: 'login', label: 'المستخدم', ltr: 1 }, { k: 'password', label: 'الباسورد', type: 'password', ltr: 1 } ] },
+    stripe: { hint: 'من لوحة Stripe ← Developers ← API keys، وخد الـ Secret key (يبدأ بـ sk_live أو sk_test). بيقرا رصيد الحساب الحقيقي — قراءة بس.',
+      fields: [ { k: 'secret', label: 'Secret key', ph: 'sk_live_...', type: 'password', ltr: 1 } ] },
     mcp: { hint: 'رابط سيرفر MCP (https) + أي هيدرز مطلوبة. هنجرب تهيئة MCP حقيقية.',
       fields: [ { k: 'name', label: 'اسم للسيرفر' }, { k: 'url', label: 'رابط السيرفر', ph: 'https://mcp.example.com/mcp', ltr: 1 }, { k: 'headers', label: 'هيدرز إضافية (JSON) — اختياري', ph: '{"X-API-Key":"..."}', ltr: 1 }, { k: 'token', label: 'توكن Bearer — اختياري', type: 'password', ltr: 1 } ] }
   };

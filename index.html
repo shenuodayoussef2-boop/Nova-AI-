@@ -839,6 +839,25 @@ body.bd-open .chat-scroll,body.bd-open .composer-wrap,body.bd-open .student-bann
 .bd-row-s{opacity:.55;font-size:11.5px;white-space:nowrap}
 .bd-empty{opacity:.6;font-size:13px;margin:0}
 .bd-when{font-size:11.5px;opacity:.5;margin-top:6px}
+#botView{display:none;flex:1;overflow-y:auto;padding:22px 18px 44px}
+body.bt-open #botView{display:block}
+body.bt-open .chat-scroll,body.bt-open .composer-wrap,body.bt-open .student-banner,body.bt-open .quota-lock{display:none!important}
+.bt-wrap{max-width:720px;margin:0 auto}
+.bt-hero{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:14px;border:1px solid var(--border);background:rgba(255,255,255,.03);margin-bottom:12px}
+.bt-hero.on{border-color:rgba(90,200,120,.45);background:rgba(90,200,120,.08)}
+.bt-hero.off{border-color:rgba(220,90,90,.4);background:rgba(220,90,90,.07)}
+.bt-dot{width:10px;height:10px;border-radius:50%;background:#c05;flex:0 0 auto}
+.bt-hero.on .bt-dot{background:#3fbf6a}
+.bt-hero b{display:block;font-size:15px}
+.bt-hero small{display:block;font-size:12.5px;opacity:.7;margin-top:2px}
+.bt-card{border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:12px;background:rgba(255,255,255,.02)}
+.bt-card h3{margin:0 0 10px;font-size:14.5px}
+.bt-steps{margin:0 0 12px;padding-inline-start:18px;font-size:13px;line-height:1.9;opacity:.85}
+.bt-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.bt-hint{font-size:12px;opacity:.6;margin:0 0 8px;line-height:1.7}
+.bt-quote{margin:0 0 6px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13px;line-height:1.8;white-space:pre-wrap}
+.bt-ta{width:100%;min-height:110px;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:inherit;font-family:inherit;font-size:13.5px;line-height:1.8;resize:vertical}
+.bt-ta:focus{outline:none;border-color:#e0b25a}
 .sec-wrap{max-width:760px;margin:0 auto}
 .sec-wrap h2{font-size:19px;font-weight:700}
 .sec-sub{font-size:12.5px;color:var(--text-dim);margin:4px 0 16px;line-height:1.7}
@@ -1440,6 +1459,14 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
     <div class="bd-grid" id="bdGrid"></div>
     <div id="bdLists"></div>
     <p class="bd-when" id="bdWhen"></p>
+  </div>
+</div>
+
+<div id="botView" hidden>
+  <div class="bt-wrap">
+    <div class="st-top"><h2>Bot</h2><span class="bd-topb"><button class="st-back" id="btRefresh" type="button">حدّث</button><button class="st-back" id="btClose" type="button">← المحادثة</button></span></div>
+    <p class="st-sub">بوت تليجرام الموجود. الحالة هنا من تليجرام نفسه، مش من تقدير.</p>
+    <div id="botOut"></div>
   </div>
 </div>
 
@@ -8170,6 +8197,7 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="/security.js"></script>
 <script src="/studio.js"></script>
 <script src="/dashboard.js"></script>
+<script src="/bot.js"></script>
 <script src="tools-hooks.js"></script>
 </body>
 </html>
