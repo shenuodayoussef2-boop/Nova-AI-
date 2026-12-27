@@ -2353,10 +2353,18 @@ async function appsHandle(req, res, action) {
       let cfg;
       try { cfg = JSON.parse(cnDecrypt(row.secret_enc)); } catch (e) { return res.status(200).json({ ok: false, error: 'مقدرتش أفك البيانات المحفوظة، اربط من جديد', code: 'decrypt' }); }
       if (a.kind === 'telegram') {
-        if (!TG_TOKEN) return res.status(200).json({ ok: false, error: 'بوت تليجرام مش متظبط على السيرفر', code: 'no_bot' });
-        const chat = await tgApi('getChat', { chat_id: cfg.chat_id });
+        // الشات بيتحدد وقت الربط بالبوت المساعد، فبنختبر بنفس ترتيب الربط:
+        // البوت المساعد الأول (لو متظبط) وبعده بوت الباقات. قبل كده كان بيستخدم بوت الباقات بس،
+        // فكان بيفشل على أي شات مربوط بالبوت المساعد.
+        const toks = [TGA_TOKEN, TG_TOKEN].filter(Boolean);
+        if (!toks.length) return res.status(200).json({ ok: false, error: 'بوت تليجرام مش متظبط على السيرفر', code: 'no_bot' });
+        let chat = null, via = '';
+        for (const tk of toks) {
+          chat = await tgApiAs(tk, 'getChat', { chat_id: cfg.chat_id });
+          if (chat) { via = (tk === TGA_TOKEN ? 'assistant' : 'plans'); break; }
+        }
         if (!chat) return res.status(200).json({ ok: false, error: 'البوت مش قادر يوصل للشات المحفوظ', code: tgLastError || 'tg_error' });
-        return res.status(200).json({ ok: true, provider: id, chat: { title: chat.title || chat.first_name || null, username: chat.username ? ('@' + chat.username) : null } });
+        return res.status(200).json({ ok: true, provider: id, via: via, chat: { title: chat.title || chat.first_name || null, username: chat.username ? ('@' + chat.username) : null } });
       }
       if (a.kind === 'oauth') {
         const tk = await googleToken(u.id, id);
