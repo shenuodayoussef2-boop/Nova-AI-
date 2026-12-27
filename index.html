@@ -5896,7 +5896,15 @@ function init(){
       window.speechSynthesis.cancel();
       const u=new SpeechSynthesisUtterance(clean.slice(0,1200));
       const v=yvArabicVoice();
-      if(v){ u.voice=v; u.lang=v.lang; } else { u.lang='ar-EG'; }
+      if(v){ u.voice=v; u.lang=v.lang; }
+      else {
+        u.lang='ar-EG';
+        // مفيش صوت عربي على الجهاز: نقولها مرة واحدة بدل ما الصوت يطلع ساكت
+        if(!window.__yvVoiceWarned){
+          window.__yvVoiceWarned=true;
+          try{ toast('جهازك مفيهوش صوت عربي متسطّب. لو الرد مطلعش صوت، نزّل صوت عربي من إعدادات الجهاز (Android: Google TTS / iPhone: الإعدادات ← إمكانية الوصول ← المحتوى المنطوق).',true); }catch(e){}
+        }
+      }
       u.rate=1.02; u.pitch=1;
       window.speechSynthesis.speak(u);
       return true;
