@@ -3952,9 +3952,13 @@ module.exports = async function handler(req, res) {
     const okVercel = !CRON_SECRET && !!cronHdr;
     if (!okSecret && !okVercel) return res.status(401).json({ error: 'unauthorized' });
     const cron = 'ok';
+    // ?tick=1 = تنفيذ المهام المستحقة والتذكيرات بس (سريع ورخيص) — ده اللي البينجر الخارجي بينداه كل كام دقيقة.
+    // من غير tick = الـ night run الكامل، وده لكرون فيرشل اليومي بس.
+    const tickOnly = String((req.query && req.query.tick) || '') === '1';
     try {
       let tick = null;
       try { tick = await require('./_tools5').tickAll(); } catch (e) { tick = { error: String((e && e.message) || 'tick failed') }; }
+      if (tickOnly) return res.status(200).json({ ok: true, mode: 'tick', tick: tick, at: new Date().toISOString() });
       return await agNightRun(res, tick);
     } catch (e) { return res.status(500).json({ error: 'night run failed' }); }
   }
