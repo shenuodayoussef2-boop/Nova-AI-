@@ -1752,7 +1752,7 @@ async function cnUserTool(req, res) {
       for (const r of dbRows.slice(0, 2)) {
         try {
           const cfg = JSON.parse(cnDecrypt(r.secret_enc));
-          const prof = await brainDbProfile(r.label, cfg, 3500);
+          const prof = await brainDbProfile(r.label, cfg, 2200);   // الشات له حد ١٠ ثواني: نخلي البروفايل سريع
           out.push({
             provider: r.label,
             server: String(cfg.host || '') + ':' + String(cfg.port || '') + '/' + String(cfg.database || ''),
