@@ -2358,12 +2358,13 @@ async function appsHandle(req, res, action) {
         // فكان بيفشل على أي شات مربوط بالبوت المساعد.
         const toks = [TGA_TOKEN, TG_TOKEN].filter(Boolean);
         if (!toks.length) return res.status(200).json({ ok: false, error: 'بوت تليجرام مش متظبط على السيرفر', code: 'no_bot' });
-        let chat = null, via = '';
+        let chat = null, via = '', firstErr = '';
         for (const tk of toks) {
           chat = await tgApiAs(tk, 'getChat', { chat_id: cfg.chat_id });
           if (chat) { via = (tk === TGA_TOKEN ? 'assistant' : 'plans'); break; }
+          if (!firstErr) firstErr = tgLastError;   // بنعرض خطأ البوت اللي اتربط بيه الشات فعلاً
         }
-        if (!chat) return res.status(200).json({ ok: false, error: 'البوت مش قادر يوصل للشات المحفوظ', code: tgLastError || 'tg_error' });
+        if (!chat) return res.status(200).json({ ok: false, error: 'البوت مش قادر يوصل للشات المحفوظ', code: firstErr || tgLastError || 'tg_error' });
         return res.status(200).json({ ok: true, provider: id, via: via, chat: { title: chat.title || chat.first_name || null, username: chat.username ? ('@' + chat.username) : null } });
       }
       if (a.kind === 'oauth') {
