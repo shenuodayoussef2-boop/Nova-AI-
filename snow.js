@@ -36,11 +36,12 @@
 
     // نجمة تلج: ٦ شعب + فرعين صغيرين على كل شعبة
     // shape 0 = كاملة، 1 = أبسط، 2 = صغيرة (شعاع قصير)
-    function drawFlake(g, S, shape, grow) {
+    function drawFlake(g, S, shape, grow, size) {
       var cx = S / 2, cy = S / 2;
-      var pad = S * 0.07;
+      // سماكة الخط بتتحسب بالنسبة لحجم الندلة المعروض، عشان الشعبة تبان حتى لو الندلة صغيرة
+      var base = Math.max(1.0, S * (1.15 / size)) + grow;
+      var pad = S * 0.06 + base;
       var R = S / 2 - pad;
-      var base = Math.max(1.0, S * 0.042) + grow;
       g.lineCap = 'round';
       g.lineJoin = 'round';
 
@@ -86,7 +87,7 @@
       var light = isLight();
       var key = shape + '|' + Math.round(size) + '|' + (light ? 'L' : 'D');
       if (sprites[key]) return sprites[key];
-      var S = Math.ceil(Math.min(150, Math.max(26, size * 4 * dpr)));
+      var S = Math.ceil(Math.min(160, Math.max(28, size * 3 * dpr)));
       var cv = document.createElement('canvas');
       cv.width = cv.height = S;
       var g = cv.getContext('2d');
@@ -94,11 +95,11 @@
         // خط رمادي رفيع حوالين الشكل عشان الندلة البيضا تبان على الخلفية البيضا
         g.strokeStyle = 'rgba(92,114,148,0.62)';
         g.fillStyle = 'rgba(92,114,148,0.62)';
-        drawFlake(g, S, shape, Math.max(1.1, S * 0.030));
+        drawFlake(g, S, shape, Math.max(0.9, S * (0.85 / size)), size);
       }
       g.strokeStyle = '#ffffff';
       g.fillStyle = '#ffffff';
-      drawFlake(g, S, shape, 0);
+      drawFlake(g, S, shape, 0, size);
       sprites[key] = { cv: cv, s: S };
       return sprites[key];
     }
@@ -107,17 +108,17 @@
       var t = Math.random();
       var size, vy, alpha;
       if (layer === 0) {                       // ورا: صغيرة، بطيئة، أوضح
-        size = 4 + t * 2.2;                    // ٤–٦ بكسل
+        size = 6 + t * 2.4;                    // ٦–٨ بكسل
         vy = 10 + Math.random() * 8;           // ١٠–١٨ بكسل/ثانية
-        alpha = 0.55 + Math.random() * 0.35;   // ٠.٥٥–٠.٩
+        alpha = 0.6 + Math.random() * 0.35;    // ٠.٦–٠.٩٥
       } else if (layer === 1) {                // وسط
-        size = 6.2 + t * 2.8;                  // ٦–٩
+        size = 8.4 + t * 3.2;                  // ٨–١١.٦
         vy = 18 + Math.random() * 8;           // ١٨–٢٦
-        alpha = 0.45 + Math.random() * 0.3;    // ٠.٤٥–٠.٧٥
+        alpha = 0.5 + Math.random() * 0.3;     // ٠.٥–٠.٨
       } else {                                 // قدام: أكبر وأشف
-        size = 9 + t * 4;                      // ٩–١٣
+        size = 11.6 + t * 4;                   // ١١.٦–١٥.٦
         vy = 26 + Math.random() * 8;           // ٢٦–٣٤
-        alpha = 0.30 + Math.random() * 0.2;    // ٠.٣–٠.٥
+        alpha = 0.35 + Math.random() * 0.2;    // ٠.٣٥–٠.٥٥
       }
       var shape = layer === 2 ? (Math.random() < 0.65 ? 0 : 1)
                 : layer === 1 ? (Math.random() < 0.45 ? 0 : 1)
@@ -143,8 +144,8 @@
 
     function count() {
       if (w < 560) return 50;                  // موبايل: ٤٠–٦٠
-      if (w < 900) return 100;
-      return 150;                              // ديسكتوب: ١٢٠–١٨٠
+      if (w < 900) return 95;
+      return 140;                              // ديسكتوب: ١٢٠–١٨٠
     }
 
     function size() {
