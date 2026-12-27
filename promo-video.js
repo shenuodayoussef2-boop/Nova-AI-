@@ -328,7 +328,8 @@
       var a = inP * (1 - 0.92 * fin);
       if (a <= 0.01) continue;
       var dx = (c.side === 'l' ? -1 : 1) * (1 - inP) * 130 * u;
-      c = { x: c.x + dx, y: c.y + (1 - inP) * 20 * u, w: c.w, h: c.h, rot: c.rot, side: c.side, i: c.i };
+      var spec = po.cards[c.i] || { t: '', s: '' };
+      c = { x: c.x + dx, y: c.y + (1 - inP) * 20 * u, w: c.w, h: c.h, rot: c.rot, side: c.side, i: c.i, t: spec.t, s: spec.s };
       drawCard(ctx, c, po, t, a, u);
     }
 
