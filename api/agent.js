@@ -278,6 +278,85 @@ function infoCard(reply, query) {
   return { type: 'infographic', theme: look.theme, hero: fbHero, scene: sceneFor(fbHero), title: 'إنفوجرافيك', platform: 'infographic', size: 'portrait', headline: headline, sub: '', points: points, brand: 'YOVIA', c1: look.c1, c2: look.c2, accent: look.accent };
 }
 
+// ===== فيديو دعائي =====
+// الكارت ده بيترسم في المتصفح (canvas) ويتسجل فيديو حقيقي هناك، فمفيش أي API مدفوع.
+// لو الموديل مجابش كارت، بنبنيه هنا من كلام المستخدم ونص الرد عشان المعاينة تظهر دايمًا.
+const PROMO_LOOKS = [
+  { c1: '#05060a', c2: '#131f38', accent: '#fbbf24' },
+  { c1: '#0a0616', c2: '#2a1050', accent: '#22d3ee' },
+  { c1: '#04110f', c2: '#0d3b34', accent: '#facc15' },
+  { c1: '#12060a', c2: '#3d0f1f', accent: '#fb7185' },
+  { c1: '#080b14', c2: '#1b2a4a', accent: '#60a5fa' },
+  { c1: '#0d0a04', c2: '#3a2a08', accent: '#f59e0b' }
+];
+const PROMO_COLORS = [
+  [/ذهبي|دهبي|gold/i, '#fbbf24'],
+  [/أحمر|احمر|red/i, '#ef4444'],
+  [/أخضر|اخضر|green/i, '#22c55e'],
+  [/أزرق|ازرق|blue/i, '#3b82f6'],
+  [/بنفسج|موف|purple|violet/i, '#8b5cf6'],
+  [/برتقال|orange/i, '#f97316'],
+  [/تركواز|فيروز|turquoise|teal/i, '#14b8a6'],
+  [/وردي|بينك|pink/i, '#ec4899'],
+  [/سماوي|لبني|cyan/i, '#06b6d4']
+];
+function promoLook(seed) {
+  let h = 0;
+  const t = String(seed || '');
+  for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) | 0;
+  return PROMO_LOOKS[Math.abs(h) % PROMO_LOOKS.length];
+}
+function promoAccentFromQuery(q) {
+  const t = String(q || '');
+  for (const [re, c] of PROMO_COLORS) if (re.test(t)) return c;
+  return '';
+}
+function promoBrandFromQuery(q) {
+  const t = String(q || '');
+  const m = t.match(/(?:اسمه|اسمها|اسم\s*(?:البراند|المشروع|المطعم|الشركة|الكافيه|الكوفي|المتجر)|براند|مشروع|مطعم|شركة|كافيه|كوفي|متجر|محل)\s*[:\-]?\s*([^\n،,.!؟]{2,26})/);
+  if (m) {
+    const b = m[1].replace(/\s+/g, ' ').replace(/^(بتاع|بتاعة|اسمه|اسمها)\s+/, '').trim();
+    if (b.length >= 2) return yvCut(b, 24);
+  }
+  if (/يوفيا|\byovia\b/i.test(t)) return 'YOVIA';
+  return '';
+}
+function promoVideoCard(reply, query) {
+  const q = String(query || '');
+  const brand = promoBrandFromQuery(q) || 'YOVIA';
+  const look = promoLook(brand + q);
+  const accent = promoAccentFromQuery(q) || look.accent;
+  const raw = String(reply || '').split(/\r?\n/);
+  const lines = [];
+  for (const l0 of raw) {
+    const l = l0.replace(/```[a-z-]*/gi, '').replace(/^[\s>*•\-–]+/, '').replace(/^\d+[.)]\s*/, '').replace(/[*_`]/g, '').trim();
+    if (l.length < 8 || l.length > 72) continue;
+    if (/^https?:\/\//.test(l) || l.indexOf('#') === 0) continue;
+    if (/^(تحب|عايز أ|أقدر|اقدر|ممكن أعمل|قولي|ملاحظة)/.test(l)) continue;
+    lines.push(l);
+  }
+  const cards = [];
+  for (const l of lines) {
+    const parts = l.split(/\s*[:：]\s*/);
+    let t = parts[0];
+    let sub = parts.slice(1).join(' ').trim();
+    if (t.length > 24) {
+      const w = t.split(' ');
+      let head = '';
+      while (w.length && (head + ' ' + w[0]).trim().length <= 24) head = (head + ' ' + w.shift()).trim();
+      sub = (w.join(' ') + ' ' + sub).trim();
+      t = head;
+    }
+    if (t.length < 3) continue;
+    cards.push({ t: yvCut(t, 24), s: yvCut(sub, 36) });
+    if (cards.length >= 4) break;
+  }
+  if (!cards.length) return null;
+  const size = /ريلز|ريل|ستوري|ستوريز|تيك\s*توك|tiktok|reel/i.test(q) ? 'portrait'
+    : (/يوتيوب|youtube|لاند|عرضي|landscape/i.test(q) ? 'landscape' : 'portrait');
+  return { brand: yvCut(brand, 24), tagline: '', cards, c1: look.c1, c2: look.c2, accent, duration: 10, size };
+}
+
 async function memForget(userId) {
   try {
     if (!KB_KEY || !SUPABASE_URL || !userId) return 'memory off';
@@ -438,6 +517,17 @@ size: square (1080×1080) أو portrait (1080×1350) أو link (1200×630). ال
 - كل نقطة ليها أيقونة: i لازم يكون اسم من القايمة دي بالظبط: heart, droplet, coffee, bean, utensils, cart, megaphone, trending, target, users, message, tag, calendar, lightbulb, star, shield, lock, key, cpu, code, wifi, cloud, eye, book, grad, pencil, award, plane, pin, compass, camera, dumbbell, clock, zap, sun, moon, leaf, activity, home. اختار الأيقونة اللي تناسب معنى النقطة (مشي/حركة = activity، صحة = heart، وقت = clock، أمان = shield، أكل = utensils، قهوة = coffee، فلوس = tag، تسويق = megaphone). ممنوع تكرر نفس الأيقونة في كل النقاط.
 - لو طلب لون معيّن (ذهبي، تركواز، بنفسجي، أخضر...) اللون ده لازم يكون هو الخلفية نفسها في c1 و c2، مش في accent بس. accent يبقى لون متباين معاه. ممنوع تسيب الخلفية رمادية أو سوداء واللون في accent لوحده.
 من 3 لـ 6 نقاط، كل نقطة جملة قصيرة من غير ترقيم (الترقيم بيتضاف تلقائي)، والنص عربي زي ما المستخدم طلب. مقاس portrait (1080×1350) أو square (1080×1080).
+
+عند طلبات الفيديو الدعائي (فيديو إعلاني، برومو، ريلز، فيديو للمشروع، فيديو لعميل، فيديو تعريفي) نفّذ مباشرة بدون أسئلة كثيرة:
+- اكتب سطرين عن فكرة الفيديو (المشهد والحركة والإيقاع)، وبعدها كارت واحد بالشكل ده بالظبط. المتصفح بيرسم الفيديو ويعرضه معاينة شغالة جوه الشات، والمستخدم بينزّله فيديو جاهز بزرار:
+\`\`\`yovia-promo-video
+{"brand":"اسم البراند","tagline":"سطر قصير تحت الاسم","cards":[{"t":"عنوان قصير","s":"سطر توضيحي"}],"c1":"#05060a","c2":"#131f38","accent":"#fbbf24","duration":10,"size":"portrait"}
+\`\`\`
+- brand: اسم المشروع أو البراند من كلام المستخدم أو من الذاكرة. لو الطلب عن يوفيا نفسها اكتب YOVIA.
+- cards: من 3 لـ 5 كروت، عنوان كل كارت أقصر من 22 حرف والسطر التوضيحي أقصر من 34 حرف، وكلها من كلام المستخدم نفسه. ممنوع اختراع أرقام أو أسعار أو أرقام تليفونات أو إيميلات.
+- c1 و c2 خلفية داكنة (HEX) وaccent لون مميز. لو المستخدم ذكر ألوان أو مزاج (فخم، تقني، دافي، طبي) استخدمها.
+- duration من 6 لـ 15 ثانية، وsize: portrait (1080×1920) أو square (1080×1080) أو landscape (1920×1080).
+- الفيديو من غير صوت (مفيش موسيقى) لأن كل الأدوات مجانية. متوعدش بصوت أو موسيقى، ولو سأل عن الصوت قول إن الفيديو صامت.
 4) الرد على تعليق أو رسالة: اكتب الرد بصيغة المستخدم وبأسلوبه هو، قصير وطبيعي وجاهز للنسخ وبدون مبالغات. لو المستخدم وصف أسلوبه (مثال: "خلي أسلوبك ودود ومصري") احفظه فورًا في كتلة واحدة كده:
 \`\`\`yovia-tone
 {"tone":"وصف الأسلوب بكلماته"}
@@ -4187,6 +4277,10 @@ module.exports = async function handler(req, res) {
     const workSignal = !!userId && !quotedText && /شركتي|شركتنا|مشروعي|مشروعنا|شغلي|عميلي|عملائي|عملائنا|أكبر عميل|اكبر عميل|بنعمل|بنقدم|أسلوبي|اسلوبي|بكتب|بنكتب|رقمي|تليفوني|واتسابي|إيميلي|ايميلي/i.test(intentText);
     const forceWorkTool = '';
     const infoIntent = /إنفوجرافيك|انفوجرافيك|انفوجراف|infographic/i.test(lq);
+    // طلب فيديو دعائي: لازم يتحوّل لكارت فيديو، والكلام عن «إزاي» مش طلب تنفيذ
+    const videoIntent = /(فيديو|فيديوهات|ريلز|ريل|برومو|\bpromo\b|\breels?\b|\bvideo\b)/i.test(intentText)
+      && /(اعمل|اعملي|اعملّي|اعملولي|صمم|صممي|سوي|سوّي|ابني|ابنلي|عايز|عاوز|محتاج|ممكن|هات|جهز|حضّر|حضر|ضيف|فيديو دعائي|فيديو إعلاني|فيديو اعلاني|برومو|ريلز)/i.test(intentText)
+      && !/(ازاي|إزاي|how to|شرح|يعني ايه|ايه هو|اية هو|بكام|سعر)/i.test(intentText);
     const maxTok = (wantsBuild(lq) || fileIntent) ? 5500 : 1800;
     let reply = '';
     let providerUsed = '';
@@ -4489,6 +4583,48 @@ module.exports = async function handler(req, res) {
         }
       }
       if (reply.length < 40) reply = 'الإنفوجرافيك جاهز، اضغط زرار التنزيل 👇';
+    }
+    // فيديو دعائي: الكارت لازم يظهر عشان المستخدم يشوف المعاينة وينزّل الفيديو،
+    // والكارت بيتصلح هنا (نصوص مقصوصة وألوان ومقاس مظبوطين) قبل ما يوصل للمتصفح
+    if (reply && videoIntent) {
+      if (reply.indexOf('yovia-promo-video') === -1) {
+        const vc = promoVideoCard(reply, lq);
+        if (vc) reply += '\n\n```yovia-promo-video\n' + JSON.stringify(vc) + '\n```\n';
+      }
+      const clean = (v, n) => yvCut(String(v == null ? '' : v).replace(/\s+/g, ' ').trim(), n);
+      const hx = (v, d) => (/^#[0-9a-f]{6}$/i.test(String(v || '')) ? String(v).toLowerCase() : d);
+      reply = reply.replace(/```yovia-promo-video\s*([\s\S]*?)```/g, (m, body) => {
+        let o = null;
+        try { o = JSON.parse(String(body || '').trim()); } catch (e) { o = null; }
+        if (!o || typeof o !== 'object') {
+          const fb = promoVideoCard(reply, lq);
+          return fb ? '```yovia-promo-video\n' + JSON.stringify(fb) + '\n```' : '';
+        }
+        const look = promoLook(String(o.brand || '') + lq);
+        const nDur = Number(o.duration);
+        const out = {
+          brand: clean(o.brand, 24) || promoBrandFromQuery(lq) || 'YOVIA',
+          tagline: clean(o.tagline, 52),
+          cards: (Array.isArray(o.cards) ? o.cards : []).slice(0, 5).map(c => ({
+            t: clean(c && (c.t || c.title), 26),
+            s: clean(c && (c.s || c.sub), 40)
+          })).filter(c => c.t),
+          c1: hx(o.c1, look.c1),
+          c2: hx(o.c2, look.c2),
+          accent: promoAccentFromQuery(lq) || hx(o.accent, look.accent),
+          duration: isFinite(nDur) ? Math.min(15, Math.max(6, Math.round(nDur))) : 10,
+          size: ['portrait', 'square', 'landscape'].indexOf(String(o.size || '')) >= 0 ? String(o.size) : 'portrait'
+        };
+        if (!out.cards.length) {
+          const fb = promoVideoCard(reply, lq);
+          if (fb) out.cards = fb.cards;
+        }
+        if (!out.cards.length) return '';
+        return '```yovia-promo-video\n' + JSON.stringify(out) + '\n```';
+      });
+      if (reply.replace(/```yovia-promo-video[\s\S]*?```/g, '').trim().length < 30) {
+        reply = 'الفيديو جاهز — شوف المعاينة ونزّله من زرار التنزيل 👇\n\n' + reply;
+      }
     }
     // العنوان بيتكوّن من كلام المستخدم نفسه، مش من الموديل
     const headlineFromUser=(q)=>{

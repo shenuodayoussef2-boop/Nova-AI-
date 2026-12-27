@@ -337,6 +337,11 @@ a{color:var(--brand-a);text-decoration:none}
 .ypost-slot:empty{display:none}
 .ypost-prev{display:block;width:100%;max-width:330px;height:auto;border-radius:12px;margin:12px auto 2px;border:1px solid var(--border)}
 .ypost-note{font-size:12.5px;opacity:.7;margin:6px 0}
+.ypromo-card{display:block}
+.ypromo-slot{margin-top:12px;display:flex;justify-content:center}
+.ypromo-canvas{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--border);background:#05060a}
+.ypromo-note{font-size:12px;opacity:.6;margin:8px 0 0;line-height:1.7}
+.ypromo-card .ypost-head{flex-wrap:wrap}
 .ysite-card{margin:.9em 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
 .ysite-head{display:flex;align-items:center;gap:12px}
 .ysite-ic{font-size:26px}
@@ -3035,6 +3040,13 @@ function renderMarkdown(src){
         }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز الصورة، جرّب تاني.</p>';
         continue;
       }
+      if(lang==='yovia-promo-video'){
+        let pv=null;try{pv=JSON.parse(buf.join('\n'));}catch(e){}
+        if(pv&&window.yPromoCardHTML){
+          try{out+=window.yPromoCardHTML(pv);}catch(e){out+='<p class="ypost-note">⚠️ تعذّر تجهيز الفيديو، جرّب تاني.</p>';}
+        }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز الفيديو، جرّب تاني.</p>';
+        continue;
+      }
       if(lang==='yovia-draft'){
         let dr=null;try{dr=JSON.parse(buf.join('\n'));}catch(e){}
         if(dr){
@@ -3256,7 +3268,7 @@ function messageNode(msg){
   const content=isUser?esc(msg.text):renderMarkdown(msg.text||'');
   const actions=`<div class="msg-actions"><button class="msg-act" data-act="copy" data-i18n-title="copy" title="نسخ">${ICON.copy}</button>${!isUser?`<button class="msg-act" data-act="regen" data-i18n-title="regenerate" title="إعادة">${ICON.refresh}</button><button class="msg-act" data-act="like" data-i18n-title="like" title="إعجاب">${ICON.thumbUp}</button><button class="msg-act" data-act="dislike" data-i18n-title="dislike" title="عدم إعجاب">${ICON.thumbDown}</button>`:''}</div>`;
   el.innerHTML=`${avatar}<div class="msg-body"><div class="msg-head"><span class="msg-name">${isUser?'أنت':'Yovia'}</span><span class="msg-time">${time}</span></div><div class="msg-content" data-content>${content}</div>${filesHtml}${actions}</div>`;
-  setTimeout(()=>{try{ypostRenderAll(el);}catch(e){}},0);
+  setTimeout(()=>{try{ypostRenderAll(el);}catch(e){}try{if(window.yPromoRenderAll)yPromoRenderAll(el);}catch(e){}},0);
   return el;
 }
 // 25 ديسمبر: قاموس بالمفاتيح — ممنوع مطابقة النص العربي في الـ DOM (كانت بتقلب اللغة)
@@ -4844,6 +4856,7 @@ async function sendMessage(){
     renderHistory($('#searchInput').value);
     contentEl.innerHTML=renderMarkdown(finalText);
     ypostRenderAll(contentEl);
+    try{if(window.yPromoRenderAll)yPromoRenderAll(contentEl);}catch(e){}
     if(window.__yvSpeakThis){ window.__yvSpeakThis=false; try{ yvSpeak(finalText); }catch(e){} }
     yvToneFrom(finalText);
     try{ notifyReply(finalText); }catch(e){}
@@ -8495,5 +8508,6 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="/network.js"></script>
 <script src="tools-hooks.js"></script>
 <script src="snow.js" defer></script>
+<script src="/promo-video.js?v=1"></script>
 </body>
 </html>
