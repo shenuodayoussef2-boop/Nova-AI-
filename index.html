@@ -3859,14 +3859,14 @@ function showQuotaLock(q){
   quotaExhausted=true;
   quotaLockData={plan:plan,lim:lim,reset_at:(q&&q.reset_at)||''};
   try{ updateSendState(); }catch(e){}
-  try{localStorage.setItem('yovia_quota_lock',JSON.stringify({plan:plan,lim:lim,reset_at:(q&&q.reset_at)||''}));}catch(e){}
+  try{localStorage.setItem('yovia_quota_lock::'+dataScope,JSON.stringify({plan:plan,lim:lim,reset_at:(q&&q.reset_at)||''}));}catch(e){}
   scheduleQuotaUnlock(q&&q.reset_at);
 }
 function hideQuotaLock(){
   const el=$('#quotaLock'); if(el) el.hidden=true;
   quotaExhausted=false;
   try{ updateSendState(); }catch(e){}
-  try{localStorage.removeItem('yovia_quota_lock');}catch(e){}
+  try{localStorage.removeItem('yovia_quota_lock::'+dataScope);}catch(e){}
   if(quotaLockTimer){clearTimeout(quotaLockTimer);quotaLockTimer=null;}
 }
 function scheduleQuotaUnlock(iso){
@@ -3889,7 +3889,7 @@ async function checkQuotaUnlock(){
 (function initQuotaLock(){
   // بنرسم القفل المحفوظ بسرعة، وبعدها بنسأل السيرفر على طول:
   // ممكن يكون المستخدم اشترك أو الحد اتجدد، والقفل لازم يختفي من غير ما يستنى الوقت.
-  let saved=null; try{saved=JSON.parse(localStorage.getItem('yovia_quota_lock')||'null');}catch(e){}
+  let saved=null; try{saved=JSON.parse(localStorage.getItem('yovia_quota_lock::'+dataScope)||'null');}catch(e){}
   if(saved) showQuotaLock(saved);
   checkQuotaUnlock();
 })();
