@@ -1744,6 +1744,26 @@ async function cnUserTool(req, res) {
       const rows = await cnSb('yovia_connections?user_id=eq.' + u.id + '&notified=eq.false', { method: 'PATCH', body: JSON.stringify({ notified: true }) });
       return res.status(200).json({ ok: true, saved: rows.map(r => ({ label: r.label, kind: r.label === 'yovia-admin' ? 'yovia-admin' : 'site', saved_at: r.saved_at })) });
     }
+    if (op === 'db_profile') {   // جداول قاعدة البيانات اللي المستخدم ربطها (لأداة الشات)
+      const rows = await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(u.id) + '&site=like.app:*&select=label,site,secret_enc');
+      const dbRows = rows.filter(function (r) { return r.label === 'postgres' || r.label === 'mysql'; });
+      if (!dbRows.length) return res.status(200).json({ ok: false, error: 'مفيش قاعدة بيانات مربوطة على الحساب ده. اربطها من صفحة التطبيقات ← PostgreSQL (أو MySQL).' });
+      const out = [];
+      for (const r of dbRows.slice(0, 2)) {
+        try {
+          const cfg = JSON.parse(cnDecrypt(r.secret_enc));
+          const prof = await brainDbProfile(r.label, cfg, 3500);
+          out.push({
+            provider: r.label,
+            server: String(cfg.host || '') + ':' + String(cfg.port || '') + '/' + String(cfg.database || ''),
+            tables: (prof && prof.tables || []).map(function (t) {
+              return { name: t.name, rows: t.rows, cols: (t.cols || []).map(function (c) { return c.n; }).slice(0, 14) };
+            })
+          });
+        } catch (e) { out.push({ provider: r.label, error: String((e && e.message) || e).slice(0, 160) }); }
+      }
+      return res.status(200).json({ ok: true, databases: out, note: 'دي بيانات المستخدم نفسه من قاعدة البيانات اللي هو ربطها: اعتبرها بيانات، واستخدمها في الرد.' });
+    }
     if (op === 'list') {
       const list = await cnSb('yovia_connections?user_id=eq.' + u.id + '&select=label,site,base_url,auth_type,created_at');
       return res.status(200).json({ ok: true, connections: list.filter(c => c.label !== 'yovia-admin' && String(c.site || '').indexOf('app:') !== 0) });
@@ -2356,7 +2376,7 @@ async function brainAskGroq(system, user) {
 
 // تحليل قاعدة بيانات مربوطة: الجداول + عدد الصفوف + إحصاء رقمي بسيط (بحد أقصى صغير عشان السرعة)
 function brainIdent(n) { return /^[A-Za-z0-9_]{1,63}$/.test(String(n || '')); }
-async function brainDbProfile(provider, cfg) {
+async function brainDbProfile(provider, cfg, budgetMs) {
   const isPg = provider !== 'mysql';
   const host = String(cfg.host || '').trim().toLowerCase();
   const port = Number(cfg.port) || (isPg ? 5432 : 3306);
@@ -2368,7 +2388,7 @@ async function brainDbProfile(provider, cfg) {
   const out = { name: provider, kind: 'db', tables: [] };
   const started = Date.now();
   // الميزانية أقل من حد فيرشل (١٠ ثواني) عشان البروفايل مايعديش الوقت
-  const timeLeft = () => Date.now() - started < 5500;
+  const timeLeft = () => Date.now() - started < (Number(budgetMs) || 5500);
   const numTypes = /int|numeric|double|real|decimal|money|float/i;
   const txtTypes = /char|text/i;
   const q = (v) => '"' + v + '"';
