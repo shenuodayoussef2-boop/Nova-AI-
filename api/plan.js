@@ -489,24 +489,6 @@ async function handleRequestStatus(req, res, user) {
   return res.status(200).json({ status: row.status, plan: row.plan });
 }
 
-// نص ترحيب البوت: محفوظ في yovia_connections (صف واحد، من غير جدول جديد). كاش دقيقة.
-const BOT_DEFAULT_WELCOME = 'أهلاً بيك 👋\nده بوت Yovia للتفعيل. أي طلب باقة بيوصلك هنا، وتوافق أو ترفض من الأزرار اللي تحت الرسالة.';
-let botWelcomeCache = { text: null, at: 0 };
-async function botWelcome() {
-  if (botWelcomeCache.text && (Date.now() - botWelcomeCache.at) < 60000) return { text: botWelcomeCache.text, cached: true };
-  let text = BOT_DEFAULT_WELCOME;
-  try {
-    const r = await sbRest('yovia_connections?site=eq.' + encodeURIComponent('app:bot') + '&label=eq.bot_settings&select=secret_enc&limit=1');
-    const row = r && r.data && r.data[0];
-    if (row && row.secret_enc) {
-      const o = JSON.parse(cnDecrypt(row.secret_enc) || '{}');
-      if (o && o.welcome) text = String(o.welcome).slice(0, 600);
-    }
-  } catch (e) {}
-  botWelcomeCache = { text: text, at: Date.now() };
-  return { text: text, cached: false };
-}
-
 // ردود تليجرام (زرار قبول/رفض) — وصلت هنا بعد التحقق من سر الويب هوك
 async function handleTelegram(req, res) {
   const cq = req.body && req.body.callback_query;
@@ -532,10 +514,10 @@ async function handleTelegram(req, res) {
       return res.status(200).json({ ok: true });
     }
     if (/^\/start(\s|$)/i.test(text)) {
-      const w = await botWelcome().catch(function () { return { text: BOT_DEFAULT_WELCOME }; });
       await tgApi('sendMessage', {
         chat_id: chatId,
-        text: String(w.text || BOT_DEFAULT_WELCOME) + '\nرقم الشات بتاعك: ' + chatId
+        text: 'أهلاً بيك 👋\nده بوت Yovia للتفعيل. أي طلب باقة بيوصلك هنا، وتوافق أو ترفض من الأزرار اللي تحت الرسالة.\n'
+          + 'رقم الشات بتاعك: ' + chatId
       });
     } else if (text) {
       await tgApi('sendMessage', {
@@ -2024,47 +2006,6 @@ async function appsHandle(req, res, action) {
     const u = await cnGetUser(req);
     if (!u) return res.status(401).json({ ok: false, error: 'سجّل دخولك الأول', error_en: 'Unauthorized', code: 'auth' });
 
-    // ===== Bot: شاشة إعدادات للبوت الموجود (بدون أي تخزين جديد — بنستخدم yovia_connections) =====
-    if (action === 'bot_status') {
-      const isAdmin = await adminOk(req).catch(function () { return false; });
-      const token = TGA_TOKEN || TG_TOKEN;
-      let bot = null, wh = null;
-      if (token) {
-        const me = await tgApiAs(token, 'getMe', {});
-        if (me) bot = { username: me.username || '', name: me.first_name || '', id: me.id || null };
-        const info = await tgApiAs(token, 'getWebhookInfo', {});
-        if (info) wh = { url: info.url || '', pending: info.pending_update_count || 0, last_error: info.last_error_message || null };
-      }
-      const w = await botWelcome();
-      return res.status(200).json({ ok: true, admin: isAdmin, via: TGA_TOKEN ? 'assistant' : 'plans', bot: bot, webhook: wh, welcome: w.text, default_welcome: BOT_DEFAULT_WELCOME, configured: !!token });
-    }
-    if (action === 'bot_toggle') {
-      if (!(await adminOk(req))) return res.status(403).json({ ok: false, error: 'التشغيل والإيقاف لصاحب الحساب بس', code: 'admin' });
-      const token = TGA_TOKEN || TG_TOKEN;
-      if (!token) return res.status(200).json({ ok: false, error: 'توكن البوت مش متظبط على السيرفر', code: 'no_token' });
-      const on = !!body.on;
-      if (on) {
-        const url = 'https://' + req.headers.host + '/api/plan';
-        const ok = await tgApiAs(token, 'setWebhook', { url: url, secret_token: TG_SECRET || undefined, drop_pending_updates: false });
-        if (!ok) return res.status(200).json({ ok: false, error: 'تليجرام رفض التشغيل: ' + String(tgLastError || 'سبب غير معروف'), code: 'tg' });
-        return res.status(200).json({ ok: true, on: true, url: url });
-      }
-      const ok = await tgApiAs(token, 'deleteWebhook', { drop_pending_updates: false });
-      if (!ok) return res.status(200).json({ ok: false, error: 'تليجرام رفض الإيقاف: ' + String(tgLastError || 'سبب غير معروف'), code: 'tg' });
-      return res.status(200).json({ ok: true, on: false });
-    }
-    if (action === 'bot_welcome_save') {
-      if (!(await adminOk(req))) return res.status(403).json({ ok: false, error: 'تعديل نص الترحيب لصاحب الحساب بس', code: 'admin' });
-      const text = String(body.text || '').trim().slice(0, 600);
-      if (!text) return res.status(200).json({ ok: false, error: 'اكتب نص الترحيب الأول', code: 'empty' });
-      const okSave = await appUpsert({ user_id: u.id, site: 'app:bot', label: 'bot_settings',
-        base_url: 'telegram', header_name: null, username: null,
-        secret_enc: cnEncrypt(JSON.stringify({ welcome: text })), saved_at: new Date().toISOString(), notified: true });
-      if (!okSave) return res.status(200).json({ ok: false, error: 'مقدرتش أحفظ النص', code: 'save_failed' });
-      botWelcomeCache = { text: text, at: Date.now() };
-      return res.status(200).json({ ok: true, welcome: text });
-    }
-
     if (action === 'apps_list') {
       const rows = await appRows(u.id);
       const byId = {};
@@ -2713,8 +2654,6 @@ module.exports = async function handler(req, res) {
 
     // التطبيقات (Integrations): apps_* — نفس مخزن yovia_connections المشفر
     if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('apps_') === 0) return await appsHandle(req, res, req.query.action);
-    // شاشة البوت: bot_* — نفس المعالج (مستخدم مسجّل، والتحكم لصاحب الحساب بس)
-    if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('bot_') === 0) return await appsHandle(req, res, req.query.action);
     // الربط الآمن: connect_* (لينك/حفظ/قائمة/حذف) وأدوات الشات user_tool
     if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('connect_') === 0) return await cnHandle(req, res, req.query.action);
     if (req.method === 'POST' && req.query && req.query.action === 'user_tool') return await cnUserTool(req, res);
