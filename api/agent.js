@@ -333,6 +333,7 @@ function promoVideoCard(reply, query) {
     if (l.length < 8 || l.length > 72) continue;
     if (/^https?:\/\//.test(l) || l.indexOf('#') === 0) continue;
     if (/^(تحب|عايز أ|أقدر|اقدر|ممكن أعمل|قولي|ملاحظة)/.test(l)) continue;
+    if (/(لينك|اتنشر|منشور|https?:|زرار|الفيديو جاهز|تحت الأمر)/i.test(l)) continue;
     lines.push(l);
   }
   const cards = [];
@@ -528,6 +529,7 @@ size: square (1080×1080) أو portrait (1080×1350) أو link (1200×630). ال
 - c1 و c2 خلفية داكنة (HEX) وaccent لون مميز. لو المستخدم ذكر ألوان أو مزاج (فخم، تقني، دافي، طبي) استخدمها.
 - duration من 6 لـ 15 ثانية، وsize: portrait (1080×1920) أو square (1080×1080) أو landscape (1920×1080).
 - الفيديو من غير صوت (مفيش موسيقى) لأن كل الأدوات مجانية. متوعدش بصوت أو موسيقى، ولو سأل عن الصوت قول إن الفيديو صامت.
+- لو الطلب فيديو دعائي: ممنوع تبني موقع أو صفحة أو تستخدم build_website، وممنوع تكتب كود HTML. الكارت بس هو التنفيذ.
 4) الرد على تعليق أو رسالة: اكتب الرد بصيغة المستخدم وبأسلوبه هو، قصير وطبيعي وجاهز للنسخ وبدون مبالغات. لو المستخدم وصف أسلوبه (مثال: "خلي أسلوبك ودود ومصري") احفظه فورًا في كتلة واحدة كده:
 \`\`\`yovia-tone
 {"tone":"وصف الأسلوب بكلماته"}
@@ -4250,6 +4252,10 @@ module.exports = async function handler(req, res) {
     // نية الطلب بتتحدد من كلام المستخدم بس، مش من محتوى الملف المرفق:
     // اسم ملف .xlsx كان بيخلي النظام يفكر إنه طالب ملف، فيرد بملف بدل ما يحلل.
     const intentText = String(lq || '').replace(/--- محتوى [\s\S]*$/, '').replace(/\[\[img:[\s\S]*?\]\]/g, ' ').trim();
+    // طلب فيديو دعائي: لازم يتحوّل لكارت فيديو، والكلام عن «إزاي» مش طلب تنفيذ
+    const videoIntent = /(فيديو|فيديوهات|ريلز|ريل|برومو|\bpromo\b|\breels?\b|\bvideo\b)/i.test(intentText)
+      && /(اعمل|اعملي|اعملّي|اعملولي|صمم|صممي|سوي|سوّي|ابني|ابنلي|عايز|عاوز|محتاج|ممكن|هات|جهز|حضّر|حضر|ضيف|فيديو دعائي|فيديو إعلاني|فيديو اعلاني|برومو|ريلز)/i.test(intentText)
+      && !/(ازاي|إزاي|how to|شرح|يعني ايه|ايه هو|اية هو|بكام|سعر)/i.test(intentText);
     const toolIntent = wantsBuild(intentText) || /مواقعي|مواقعى|موقعي|موقعى|مواقعي|عدّل الموقع|عدل الموقع/i.test(lq) || /دولار|يورو|ريال|جنيه|عملة|سعر الصرف|exchange|usd|eur|احسب|حساب|calculate|\d\s*[+\-*/×÷^%]\s*\d|انسى|انس كل|forget|افتح (الرابط|الصفحة)|read_page|https?:\/\/|عميل|عملاء|ليدز|leads|prospect|قائمة عملاء|تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly/i.test(lq);
     // أدوات الذاكرة وملف الشغل بتتعرض بس لو الباقة فيها ذاكرة؛ مسح الذاكرة بيفضل متاح دائمًا
     const memToolsOn = memoryOn ? MEMORY_TOOLS : MEMORY_TOOLS.filter(t => t.function.name === 'forget_all_memory');
@@ -4269,7 +4275,10 @@ module.exports = async function handler(req, res) {
     const dbIntent = !!userId && /(جداول|جدول|قاعدة\s*بيانات|داتابيز|database|\btables?\b|مشتركين|المشتركين|subscribers|صفوف|\brows\b|سجلات|records)/i.test(intentText);
     const googleIntent = !!userId && /(شيت|شيتس|she?ets?|spreadsheet|جوجل\s*شيت|ايميلات|إيميلات|ايميلي|إيميلي|جيميل|gmail|بريدي|inbox|انبوكس)/i.test(intentText);
     const tools = ((siteIntent || dbIntent) ? SITE_TOOLS : []).concat(ownerIntent ? OWNER_TOOLS : []).concat(googleIntent ? GOOGLE_TOOLS : []).concat(baseTools);
+    // فيديو دعائي مش موقع: منع أدوات بناء المواقع عشان الموديل مايبنيش صفحة بدل الفيديو
+    const siteToolNames = /^(build_website|update_website|get_website|list_websites|delete_website)$/;
     // طلبات العملاء المحتملين والتقرير الأسبوعي بيبنوا الملف بنفسهم، فمنسيبش create_file ياخد الدور
+    const finalTools = videoIntent ? tools.filter(t => !siteToolNames.test(t.function.name)) : tools;
     const fileIntent = wantsFile(intentText) && !/تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly|عميل|عملاء|ليدز|leads|prospect/i.test(intentText);
     // لو الكلام فيه معلومة عن شغله، بنجبر الموديل يسجّلها بدل ما يقول إنه حفظها وهو محفظهاش
     // نص منقول أو مقتبس عن حد تاني (عميل، إيميل، رسالة) مينفعش يتعلم منه حاجة عن المستخدم
@@ -4277,10 +4286,6 @@ module.exports = async function handler(req, res) {
     const workSignal = !!userId && !quotedText && /شركتي|شركتنا|مشروعي|مشروعنا|شغلي|عميلي|عملائي|عملائنا|أكبر عميل|اكبر عميل|بنعمل|بنقدم|أسلوبي|اسلوبي|بكتب|بنكتب|رقمي|تليفوني|واتسابي|إيميلي|ايميلي/i.test(intentText);
     const forceWorkTool = '';
     const infoIntent = /إنفوجرافيك|انفوجرافيك|انفوجراف|infographic/i.test(lq);
-    // طلب فيديو دعائي: لازم يتحوّل لكارت فيديو، والكلام عن «إزاي» مش طلب تنفيذ
-    const videoIntent = /(فيديو|فيديوهات|ريلز|ريل|برومو|\bpromo\b|\breels?\b|\bvideo\b)/i.test(intentText)
-      && /(اعمل|اعملي|اعملّي|اعملولي|صمم|صممي|سوي|سوّي|ابني|ابنلي|عايز|عاوز|محتاج|ممكن|هات|جهز|حضّر|حضر|ضيف|فيديو دعائي|فيديو إعلاني|فيديو اعلاني|برومو|ريلز)/i.test(intentText)
-      && !/(ازاي|إزاي|how to|شرح|يعني ايه|ايه هو|اية هو|بكام|سعر)/i.test(intentText);
     const maxTok = (wantsBuild(lq) || fileIntent) ? 5500 : 1800;
     let reply = '';
     let providerUsed = '';
@@ -4325,11 +4330,11 @@ module.exports = async function handler(req, res) {
 
     // بناء موقع: الصفحة بتتكتب في بلوك HTML واحد والسيرفر بينشرها،
     // لأن تمرير صفحة كاملة جوه tool call بيرجّع JSON ناقص عند الموديل.
-    if (userId && /(موقع|صفحة|لاندنج|site|page)/i.test(intentText) && /(اعمل|اعملي|اعمللى|اعمليلى|صمم|ابني|انشئ|أنشئ|عايز|عاوز|محتاج|ممكن)/i.test(intentText) && !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير)/i.test(intentText)) {
+    if (userId && !videoIntent && /(موقع|صفحة|لاندنج|site|page)/i.test(intentText) && /(اعمل|اعملي|اعمللى|اعمليلى|صمم|ابني|انشئ|أنشئ|عايز|عاوز|محتاج|ممكن)/i.test(intentText) && !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير)/i.test(intentText)) {
       messages[0].content += '\n\n- طلب موقع: اكتب الصفحة كاملة كملف HTML واحد جوه بلوك ```html في ردك (مش بأداة build_website). ممنوع أي كلام قبل البلوك أو بعده غير سطر واحد قصير في الآخر.';
     }
     // طلب موقع: بنبنيه على مرحلتين قبل أي أداة، عشان يخلص في الوقت ويطلع كامل
-    const _siteAsk = !!userId && !fileIntent && !infoIntent && wantsBuild(intentText) &&
+    const _siteAsk = !!userId && !fileIntent && !infoIntent && !videoIntent && wantsBuild(intentText) &&
       /(موقع|صفحة|لاندنج|site|page|تطبيق|لعبة)/i.test(intentText) &&
       /(اعمل|اعملي|اعمللى|اعمليلى|صمم|ابني|انشئ|أنشئ|عايز|عاوز|محتاج|ممكن)/i.test(intentText) &&
       !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير|خلي|خلّي|زود|شيل|امسح|احذف)/i.test(intentText);
@@ -4347,10 +4352,10 @@ module.exports = async function handler(req, res) {
     for (let step = 0; step < MAX_STEPS && !reply; step++) {
       const last = step === MAX_STEPS - 1;
       const haveFile = artifacts.some(x => x.type === 'file');
-      const stepTools = haveFile ? [] : ((fileIntent && !forceWorkTool) ? allTools.filter(t => t.function.name === 'create_file') : tools.filter(t => !(infoIntent && (t.function.name === 'generate_image' || t.function.name === 'build_website'))));
+      const stepTools = haveFile ? [] : ((fileIntent && !forceWorkTool) ? allTools.filter(t => t.function.name === 'create_file') : finalTools.filter(t => !(infoIntent && (t.function.name === 'generate_image' || t.function.name === 'build_website'))));
       // طلب موقع جديد: بنجبر الأداة من أول خطوة، لأن الموديل أحيانًا بيرد بكود HTML في النص
     // من غير ما ينشر — والمستخدم مستني اللينك العام مش كود.
-    const siteBuildIntent = !!userId && !fileIntent && !infoIntent && wantsBuild(intentText) &&
+    const siteBuildIntent = !!userId && !fileIntent && !infoIntent && !videoIntent && wantsBuild(intentText) &&
       /(موقع|صفحة|لاندنج|site|page|تطبيق|لعبة)/i.test(intentText) &&
       /(اعمل|اعملي|اعمللى|اعمليلى|صمم|ابني|انشئ|أنشئ|عايز|عاوز|محتاج|ممكن)/i.test(intentText) &&
       !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير|خلي|خلّي|زود|شيل|امسح|احذف)/i.test(intentText);
