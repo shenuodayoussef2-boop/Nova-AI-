@@ -858,6 +858,53 @@ body.bt-open .chat-scroll,body.bt-open .composer-wrap,body.bt-open .student-bann
 .bt-quote{margin:0 0 6px;padding:10px 12px;border-radius:10px;background:rgba(255,255,255,.04);font-size:13px;line-height:1.8;white-space:pre-wrap}
 .bt-ta{width:100%;min-height:110px;padding:12px 14px;border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:inherit;font-family:inherit;font-size:13.5px;line-height:1.8;resize:vertical}
 .bt-ta:focus{outline:none;border-color:#e0b25a}
+#factoryView{display:none;flex:1;overflow-y:auto;padding:20px 18px 44px}
+body.fc-open #factoryView{display:block}
+body.fc-open .chat-scroll,body.fc-open .composer-wrap,body.fc-open .student-banner,body.fc-open .quota-lock{display:none!important}
+.fc-wrap{max-width:880px;margin:0 auto}
+.fc-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin:10px 0 14px;border-bottom:1px solid var(--border)}
+.fc-tab{white-space:nowrap;border:0;background:transparent;color:inherit;opacity:.6;font-family:inherit;font-size:13px;padding:8px 12px;border-radius:10px;cursor:pointer}
+.fc-tab:hover{opacity:.9;background:rgba(255,255,255,.04)}
+.fc-tab.on{opacity:1;font-weight:700;background:rgba(224,178,90,.14);color:#e0b25a}
+.fc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:14px}
+.fc-kpi{border:1px solid var(--border);border-radius:14px;padding:12px 14px;background:rgba(255,255,255,.03)}
+.fc-kpi b{display:block;font-size:19px;line-height:1.25}
+.fc-kpi span{display:block;font-size:12.5px;opacity:.75;margin-top:3px}
+.fc-kpi small{display:block;font-size:11.5px;opacity:.55;margin-top:4px}
+.fc-kpi.ok{border-color:rgba(90,200,120,.4);background:rgba(90,200,120,.07)}
+.fc-kpi.bad{border-color:rgba(220,90,90,.45);background:rgba(220,90,90,.07)}
+.fc-kpi.warn{border-color:rgba(224,178,90,.45);background:rgba(224,178,90,.07)}
+.fc-card{border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:12px;background:rgba(255,255,255,.02)}
+.fc-card h3{margin:0 0 10px;font-size:14px}
+.fc-note{font-size:12px;opacity:.6;line-height:1.8;margin:8px 0 0}
+.fc-tbl{overflow-x:auto}
+.fc-tbl table{width:100%;border-collapse:collapse;font-size:12.5px}
+.fc-tbl th,.fc-tbl td{padding:8px 6px;text-align:right;border-bottom:1px solid rgba(255,255,255,.07);white-space:nowrap}
+.fc-tbl th{opacity:.6;font-weight:600}
+.fc-tbl tr.bad td{color:#e08a8a}
+.fc-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;border:1px solid}
+.fc-pill.ok{color:#5ac878;border-color:rgba(90,200,120,.5)}
+.fc-pill.bad{color:#e08a8a;border-color:rgba(220,90,90,.5)}
+.fc-pill.warn{color:#e0b25a;border-color:rgba(224,178,90,.5)}
+.fc-bars{display:flex;align-items:flex-end;gap:6px;height:130px;padding-top:6px}
+.fc-bar{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%}
+.fc-bar i{display:block;width:70%;background:linear-gradient(180deg,#e0b25a,rgba(224,178,90,.35));border-radius:5px 5px 0 0;min-height:2px}
+.fc-bar span{font-size:10px;opacity:.55;margin-top:4px;white-space:nowrap}
+.fc-bar em{font-size:10.5px;opacity:.8;font-style:normal}
+.fc-pick{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.fc-chip{border:1px solid var(--border);background:rgba(255,255,255,.03);color:inherit;border-radius:999px;padding:6px 12px;font-size:12.5px;font-family:inherit;cursor:pointer}
+.fc-chip.on{background:#e0b25a;border-color:#e0b25a;color:#1a1206;font-weight:700}
+.fc-in{margin-bottom:12px}
+#fcPaste{width:100%;min-height:120px;padding:12px;border-radius:12px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:inherit;font-family:ui-monospace,monospace;font-size:12.5px;direction:ltr;text-align:left}
+#fcPaste:focus{outline:none;border-color:#e0b25a}
+.fc-inrow{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.fc-upload{border:1px dashed var(--border);border-radius:10px;padding:8px 14px;font-size:12.5px;cursor:pointer}
+.fc-upload:hover{border-color:#e0b25a}
+.fc-files{display:flex;flex-direction:column;gap:8px}
+.fc-file{display:flex;align-items:center;gap:10px;font-size:12.5px;padding:8px 10px;border:1px solid var(--border);border-radius:10px}
+.fc-file b{flex:0 0 auto}
+.fc-file span{flex:1;opacity:.65}
+.fc-x{border:0;background:transparent;color:#e08a8a;cursor:pointer;font-size:12px;font-family:inherit}
 .sec-wrap{max-width:760px;margin:0 auto}
 .sec-wrap h2{font-size:19px;font-weight:700}
 .sec-sub{font-size:12.5px;color:var(--text-dim);margin:4px 0 16px;line-height:1.7}
@@ -1467,6 +1514,23 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
     <div class="st-top"><h2>Bot</h2><span class="bd-topb"><button class="st-back" id="btRefresh" type="button">حدّث</button><button class="st-back" id="btClose" type="button">← المحادثة</button></span></div>
     <p class="st-sub">بوت تليجرام الموجود. الحالة هنا من تليجرام نفسه، مش من تقدير.</p>
     <div id="botOut"></div>
+  </div>
+</div>
+
+<div id="factoryView" hidden>
+  <div class="fc-wrap">
+    <div class="st-top"><h2>إدارة المصنع</h2><button class="st-back" id="fcClose" type="button">← المحادثة</button></div>
+    <p class="st-sub">قرار إنتاج بالفلوس، من بياناتك إنت. ارفع سجل الإنتاج والطلبيات والمخزون والتكلفة، ويوفيا تحسب: تنتج إيه النهاردة، الهدر فين، وإيه اللي بيخسرك.</p>
+    <div class="fc-tabs" id="fcTabs">
+      <button class="fc-tab on" data-fc-tab="overview" type="button">نظرة عامة</button>
+      <button class="fc-tab" data-fc-tab="today" type="button">قرار اليوم</button>
+      <button class="fc-tab" data-fc-tab="waste" type="button">الهدر</button>
+      <button class="fc-tab" data-fc-tab="maint" type="button">توقف الخطوط</button>
+      <button class="fc-tab" data-fc-tab="inv" type="button">المخزون</button>
+      <button class="fc-tab" data-fc-tab="cost" type="button">التكلفة الحقيقية</button>
+      <button class="fc-tab" data-fc-tab="data" type="button">البيانات</button>
+    </div>
+    <div id="fcBody"></div>
   </div>
 </div>
 
@@ -8198,6 +8262,8 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="/studio.js"></script>
 <script src="/dashboard.js"></script>
 <script src="/bot.js"></script>
+<script src="/factory-core.js"></script>
+<script src="/factory.js"></script>
 <script src="tools-hooks.js"></script>
 </body>
 </html>
