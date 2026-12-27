@@ -1090,6 +1090,24 @@ async function handleAdminLogCheck(req, res) {
   return res.status(200).json({ ok: true, tag: tag, before_id: beforeId, after_id: afterId, wrote: afterId !== beforeId });
 }
 
+// مسح حسابات تجربة محددة بالاسم (قايمة مقفولة) — محمي بحماية الأدمن
+// مفيش أي إيميل تاني ممكن يتمسح من هنا، عشان ما يبقاش فيه مسار لمسح حساب مستخدم حقيقي.
+const ADMIN_DELETABLE_EMAILS = ['yoviaaicompany3+studenttest@gmail.com', 'yoviaaicompany3+studenttest2@gmail.com'];
+async function handleAdminUserDelete(req, res) {
+  if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const email = String((req.body && req.body.email) || '').trim().toLowerCase();
+  if (ADMIN_DELETABLE_EMAILS.indexOf(email) === -1) return res.status(400).json({ ok: false, error: 'الإيميل ده مش في قايمة حسابات التجربة المسموح مسحها' });
+  const ur = await fetch(SB_URL + '/auth/v1/admin/users?per_page=1000', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
+  if (!ur.ok) return res.status(500).json({ ok: false, error: 'مش قادر أقرا الحسابات' });
+  const uj = await ur.json().catch(function () { return {}; });
+  const target = (uj.users || []).filter(function (u) { return String(u.email || '').toLowerCase() === email; })[0];
+  if (!target) return res.status(404).json({ ok: false, error: 'الحساب مش موجود', email: email });
+  const del = await fetch(SB_URL + '/auth/v1/admin/users/' + target.id, { method: 'DELETE', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
+  if (!del.ok) return res.status(500).json({ ok: false, error: 'مش قادر أمسح الحساب' });
+  return res.status(200).json({ ok: true, deleted: email, user_id: target.id });
+}
+
 // ================= بوابة باسورد الموقع =================
 // الصفحات بتتحول هنا من vercel.json (كل مسار صفحة، من غير أي استثناء).
 // التحقق: كوكي موقّع HMAC (نفس الدالة اللي الشات والوكيل بيستخدموها) + باسورد بمقارنة ثابتة الزمن.
@@ -2667,6 +2685,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && req.query && req.query.action === 'admin_set_plan') return await handleAdminSetPlan(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_log_delete') return await handleAdminLogDelete(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_log_check') return await handleAdminLogCheck(req, res);
+    if (req.method === 'POST' && req.query && req.query.action === 'admin_user_delete') return await handleAdminUserDelete(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'tg_probe') return await handleTgProbe(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'tg_resend') return await handleTgResend(req, res);
