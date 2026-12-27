@@ -1,4 +1,12 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://nova-ai-one-cyan.vercel.app/sitemap.xml
+# مسارات داخلية: مش للفهرسة
+Disallow: /api/
+Disallow: /admin.html
+Disallow: /keys-admin.html
+Disallow: /gate.html
+Disallow: /connect.html
+Disallow: /api-docs.html
+
+Sitemap: https://yovia-ai-one-cyan.vercel.app/sitemap.xml
