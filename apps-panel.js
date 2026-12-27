@@ -471,7 +471,8 @@
     var d = await api('apps_brain', { files: brain.files, providers: providers });
     brain.busy = false; renderSrcs();
     if (!d.ok) { $msg.innerHTML = '<div class="ap-note err">' + esc(d.error || 'مقدرتش أطلّع فرص') + '</div>'; return; }
-    $msg.innerHTML = '<div class="ap-note ok">تم ✓ اشتغلت على ' + (d.sources || []).length + ' مصادر' + (d.db_errors && d.db_errors.length ? ' — ملاحظات: ' + esc(d.db_errors.join(' · ')) : '') + '</div>';
+    var _nsrc = (d.sources || []).length;
+    $msg.innerHTML = '<div class="ap-note ok">تم ✓ اشتغلت على ' + (_nsrc === 1 ? 'مصدر واحد' : _nsrc + ' مصادر') + (d.db_errors && d.db_errors.length ? ' — ملاحظات: ' + esc(d.db_errors.join(' · ')) : '') + '</div>';
     $opps.innerHTML = (d.opportunities || []).map(function (o, i) {
       var cls = /عالية/.test(o.confidence) ? 'hi' : (/منخفضة/.test(o.confidence) ? 'lo' : 'mid');
       return '<div class="ap-opp"><div class="ap-opp-top"><span class="ap-opp-n">' + (i + 1) + '</span><div class="ap-opp-t">' + esc(o.title) + '</div>' +

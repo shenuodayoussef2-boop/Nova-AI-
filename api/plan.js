@@ -2898,7 +2898,10 @@ function brainDocFallback(sources) {
     ['sales', 'المبيعات'], ['marketing', 'التسويق'], ['accounting', 'المحاسبة'], ['design', 'التصميم'],
     ['frontend', 'الواجهات الأمامية'], ['backend', 'الواجهات الخلفية'], ['data', 'البيانات']
   ];
-  const skills = lexicon.filter(function (x) { return low.indexOf(x[0]) !== -1; }).map(function (x) { return x[1]; });
+  const skills = lexicon.filter(function (x) {
+    if (/^[a-z .]+$/.test(x[0])) { try { return new RegExp('(^|[^a-z])' + x[0].replace('.', '\\.') + '([^a-z]|$)', 'i').test(low); } catch (e) { return low.indexOf(x[0]) !== -1; } }
+    return low.indexOf(x[0]) !== -1;
+  }).map(function (x) { return x[1]; });
   const yearsM = /(\d{1,2})\s*(?:\+|years|year|سنوات|سنة|عام)/i.exec(txt);
   const years = yearsM ? yearsM[1] : '';
   const teamM = /(?:team of|فريق(?: من)?)\s*(\d{1,2})/i.exec(txt);
