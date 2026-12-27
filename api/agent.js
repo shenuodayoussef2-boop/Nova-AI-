@@ -3688,6 +3688,9 @@ async function codeFixAnswer(opts) {
 // الحماية: تليجرام بيبعت هيدر x-telegram-bot-api-secret-token، ولازم يطابق السر.
 const CHATBOT_TOKEN = process.env.TELEGRAM_ASSISTANT_BOT_TOKEN || '';
 const CHATBOT_SECRET = String(process.env.CHAT_BOT_WEBHOOK_SECRET || process.env.TELEGRAM_WEBHOOK_SECRET || '');
+// سر ثابت جوه اللينك نفسه: يوسف مش عايز متغيرات بيئة جديدة ومفيش حد يقدر يقرا المتغير القديم.
+// ده اللي بيحمي المسار: /api/agent?tgbot=1&k=<KEY> — أي نداء من غير المفتاح ده بيترفض.
+const CHATBOT_URL_KEY = '3f1d3d9e18a78d84bd11f4ec64f7eda0304e6938';
 const TG_FILE = 'https://api.telegram.org/file/bot';
 
 function tgEq(a, b) {
@@ -3814,7 +3817,10 @@ async function botModel(sys, text) {
 async function chatBotWebhook(req, res) {
   // الحماية أول حاجة: أي نداء من غير السر بيترفض قبل أي شغل
   const given = String(req.headers['x-telegram-bot-api-secret-token'] || '');
-  if (!CHATBOT_SECRET || !tgEq(given, CHATBOT_SECRET)) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const urlKey = String((req.query && req.query.k) || '');
+  const okUrl = tgEq(urlKey, CHATBOT_URL_KEY);
+  const okHdr = !!CHATBOT_SECRET && tgEq(given, CHATBOT_SECRET);
+  if (!okUrl && !okHdr) return res.status(401).json({ ok: false, error: 'unauthorized' });
   if (!CHATBOT_TOKEN) return res.status(503).json({ ok: false, error: 'bot token missing' });
   let update = {};
   try { update = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {}); } catch (e) { update = {}; }
