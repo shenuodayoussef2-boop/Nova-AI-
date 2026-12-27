@@ -92,13 +92,13 @@
       cv.width = cv.height = S;
       var g = cv.getContext('2d');
       if (light) {
-        // خط رمادي رفيع حوالين الشكل عشان الندلة البيضا تبان على الخلفية البيضا
-        g.strokeStyle = 'rgba(92,114,148,0.62)';
-        g.fillStyle = 'rgba(92,114,148,0.62)';
-        drawFlake(g, S, shape, Math.max(0.9, S * (0.85 / size)), size);
+        // على الخلفية البيضا: الشكل نفسه رمادي فاتح مايل للأزرق (أبيض على أبيض مش بيبان)
+        g.strokeStyle = 'rgba(122,144,176,0.9)';
+        g.fillStyle = 'rgba(122,144,176,0.9)';
+      } else {
+        g.strokeStyle = '#ffffff';
+        g.fillStyle = '#ffffff';
       }
-      g.strokeStyle = '#ffffff';
-      g.fillStyle = '#ffffff';
       drawFlake(g, S, shape, 0, size);
       sprites[key] = { cv: cv, s: S };
       return sprites[key];
