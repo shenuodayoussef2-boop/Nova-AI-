@@ -4601,7 +4601,8 @@ async function examFlow(text,files,ui){
     onDone:()=>{},
     onError:e=>{err=e;}
   },{maxTokens:3000});
-  if(out){ out=pinExamNumbers(out,fmt); if(ui.set)ui.set(out); }
+  try{ if(window.__yvExamDebug){ window.__yvExamDebug.raw=out; } }catch(e){}
+  if(out){ out=pinExamNumbers(out,fmt); try{ if(window.__yvExamDebug){ window.__yvExamDebug.pinned=out; } }catch(e){} if(ui.set)ui.set(out); }
   if(!out){
     ui.say('مقدرتش أكمّل الامتحان دلوقتي'+(err?': '+String(err).slice(0,120):'')+'. جرّب تاني.');
     return true;
