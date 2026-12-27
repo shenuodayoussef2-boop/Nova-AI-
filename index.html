@@ -2140,31 +2140,82 @@ async function getYoviaAccessToken(){
 }
 
 /* ---------- Storage ---------- */
-function save(){ try{localStorage.setItem(STORE_KEY,JSON.stringify(state));}catch(e){} }
+// المحادثات بقت لكل حساب لوحده: مفتاح الإعدادات (لغة/ثيم/موديل) فضل على مستوى الجهاز،
+// ومفتاح تاني للمحادثات مربوط بمعرّف الحساب — عشان تسجيل الخروج والدخول بحساب تاني
+// مايورّيش محادثات حد. الضيف ليه نطاق لوحده ('guest').
+const DATA_KEY='Yovia.data';
+let dataScope='guest';
+function dataStorageKey(){ return DATA_KEY+'::'+dataScope; }
+function saveSettingsOnly(){ try{localStorage.setItem(STORE_KEY,JSON.stringify({settings:state.settings}));}catch(e){} }
+function saveData(){
+  try{ localStorage.setItem(dataStorageKey(),JSON.stringify({chats:state.chats,currentId:state.currentId})); }catch(e){}
+}
+function save(){ saveSettingsOnly(); saveData(); }
+function loadData(){
+  let d=null;
+  try{ const raw=localStorage.getItem(dataStorageKey()); if(raw)d=JSON.parse(raw); }catch(e){}
+  state.chats=(d&&Array.isArray(d.chats))?d.chats:[];
+  state.currentId=(d&&d.currentId)||null;
+}
+// ترحيل مرة واحدة: المحادثات اللي كانت متخزنة على الجهاز قبل التقسيم بتتنقل لأول حساب
+// بيسجل دخول على الجهاز ده (حساب صاحب الجهاز)، وبعدها بتتشال من مفتاح الجهاز خالص.
+function adoptLegacyChats(){
+  if(!window.__yvLegacyChats||!window.__yvLegacyChats.length)return false;
+  try{ if(localStorage.getItem('Yovia.migrated.v1')==='1')return false; }catch(e){}
+  let existing=null; try{ existing=localStorage.getItem(dataStorageKey()); }catch(e){}
+  if(!existing){
+    try{ localStorage.setItem(dataStorageKey(),JSON.stringify({chats:window.__yvLegacyChats,currentId:window.__yvLegacyCurrentId})); }catch(e){}
+  }
+  try{ localStorage.setItem('Yovia.migrated.v1','1'); }catch(e){}
+  try{
+    const raw=localStorage.getItem(STORE_KEY);
+    if(raw){ const b=JSON.parse(raw); delete b.chats; delete b.currentId; localStorage.setItem(STORE_KEY,JSON.stringify(b)); }
+  }catch(e){}
+  window.__yvLegacyChats=null;window.__yvLegacyCurrentId=null;
+  return true;
+}
+// تبديل نطاق البيانات (حساب <-> ضيف): بنحفظ اللي في الإيد الأول، وبعدين نقرا نطاق تاني ونرسم من جديد
+function switchDataScope(scope){
+  if(scope===dataScope)return false;
+  try{ saveData(); }catch(e){}
+  dataScope=scope;
+  try{ loadData(); }catch(e){}
+  try{ if($('#searchInput'))renderHistory($('#searchInput').value||''); }catch(e){}
+  try{ renderChat(); }catch(e){}
+  try{ if(window.__yvCallRelabel)window.__yvCallRelabel(); }catch(e){}
+  return true;
+}
 function load(){
   try{
     const raw=localStorage.getItem(STORE_KEY);
+    let legacy=null;
     if(raw){
-      const p=JSON.parse(raw);
-      state.chats=p.chats||[];
-      state.currentId=p.currentId||null;
-      Object.assign(state.settings,p.settings||{});
-      if(p.settings&&p.settings.api)Object.assign(state.settings.api,p.settings.api);
+      try{ legacy=JSON.parse(raw); }catch(e){ legacy=null; }
+      if(legacy){
+        Object.assign(state.settings,legacy.settings||{});
+        if(legacy.settings&&legacy.settings.api)Object.assign(state.settings.api,legacy.settings.api);
+        // محادثات النسخة القديمة: مش بنحمّلها هنا، بنحتفظ بيها للترحيل بعد معرفة الحساب
+        if(Array.isArray(legacy.chats)&&legacy.chats.length){
+          window.__yvLegacyChats=legacy.chats;
+          window.__yvLegacyCurrentId=legacy.currentId||null;
+        }
+      }
     }
+    loadData();
     // ترحيل مرة واحدة: التصميم الجديد فاتح افتراضيًا. أي حد كان محفوظ له الوضع
     // القديم (الداكن) من غير ما يختاره بنفسه بيتحول للفاتح مرة واحدة، وبعدها
     // اختياره هو اللي يتحفظ ويحترم زي ما هو.
     if(state.settings.skin!==2){
       state.settings.theme='light';
       state.settings.skin=2;
-      save();
+      saveSettingsOnly();
     }
   }catch(e){}
 }
 
 /* ---------- Markdown ---------- */
 const GOV_CHK=/^\s*[-*+]\s+\[[ xX]\]\s+/;
-function govKey(t){let h=0;for(let k=0;k<t.length;k++)h=(h*31+t.charCodeAt(k))|0;return 'yv_chk_'+h;}
+function govKey(t){let h=0;for(let k=0;k<t.length;k++)h=(h*31+t.charCodeAt(k))|0;return 'yv_chk_'+dataScope+'_'+h;}
 function govGet(t){try{return localStorage.getItem(govKey(t))==='1';}catch(e){return false;}}
 function govProg(list){
   const all=list.querySelectorAll('.gov-item'),d=list.querySelectorAll('.gov-item.done');
@@ -6300,7 +6351,19 @@ function showCodeStep(type,email){
 }
 function applyUser(user){
   if(!user)return;
+  const wasScoped=(dataScope===String(user.id));
   yoviaUser=user;
+  // محادثات كل حساب لوحده: بنبدّل النطاق لمعرّف الحساب، وأول مرة بنرحّل محادثات الجهاز
+  try{
+    if(!wasScoped){
+      const prev=dataScope;
+      dataScope=String(user.id);
+      adoptLegacyChats();
+      loadData();
+      try{ if($('#searchInput'))renderHistory($('#searchInput').value||''); }catch(e){}
+      try{ renderChat(); }catch(e){}
+    }
+  }catch(e){}
   const name=(user.user_metadata&&user.user_metadata.name)||(user.email||'').split('@')[0]||'مستخدم Yovia';
   const n=document.querySelector('.user-name');if(n)n.textContent=name;
   const a=document.querySelector('.avatar-sm');if(a)a.textContent=(name.trim()[0]||'م').toUpperCase();
@@ -6310,6 +6373,8 @@ function applyUser(user){
 }
 function setGuestUI(){
   yoviaUser=null;
+  // الخروج مايمسحش محادثات الحساب: بنسيب مفتاحه زي ما هو ونرجع لنطاق الضيف
+  try{ switchDataScope('guest'); }catch(e){}
   const n=document.querySelector('.user-name');if(n)n.textContent='مستخدم Yovia';
   const a=document.querySelector('.avatar-sm');if(a)a.textContent='م';
   const p=AU('userMode');if(p)p.textContent='ضيف';
