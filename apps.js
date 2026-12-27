@@ -48,8 +48,7 @@
     } else if (a.state === 'ready' || a.kind === 'oauth') {
       // موصلات OAuth (جوجل/مايكروسوفت) ليها زرار «وصل» حتى وهي متعلمة «قريب»،
       // واللافتة بتتشال من السيرفر بعد نجاح الربط.
-      right = '<button class="btn gold" data-connect="' + a.id + '">وصل</button>'
-        + ((a.state !== 'ready' && a.note) ? ' <span class="chip soon">' + esc(a.note) + '</span>' : '');
+      right = '<button class="btn gold" data-connect="' + a.id + '">وصل</button>';
     } else {
       right = '<span class="chip soon">' + esc(a.note || 'قريب') + '</span>';
     }
