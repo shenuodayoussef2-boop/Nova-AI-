@@ -1748,21 +1748,19 @@ async function cnUserTool(req, res) {
       const rows = await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(u.id) + '&site=like.app:*&select=label,site,secret_enc');
       const dbRows = rows.filter(function (r) { return r.label === 'postgres' || r.label === 'mysql'; });
       if (!dbRows.length) return res.status(200).json({ ok: false, error: 'مفيش قاعدة بيانات مربوطة على الحساب ده. اربطها من صفحة التطبيقات ← PostgreSQL (أو MySQL).' });
-      const out = [];
-      for (const r of dbRows.slice(0, 2)) {
-        try {
-          const cfg = JSON.parse(cnDecrypt(r.secret_enc));
-          const prof = await brainDbProfile(r.label, cfg, 2200);   // الشات له حد ١٠ ثواني: نخلي البروفايل سريع
-          out.push({
-            provider: r.label,
-            server: String(cfg.host || '') + ':' + String(cfg.port || '') + '/' + String(cfg.database || ''),
-            tables: (prof && prof.tables || []).map(function (t) {
-              return { name: t.name, rows: t.rows, cols: (t.cols || []).map(function (c) { return c.n; }).slice(0, 14) };
-            })
-          });
-        } catch (e) { out.push({ provider: r.label, error: String((e && e.message) || e).slice(0, 160) }); }
+      const table = String(body.table || '').trim();
+      if (table && !brainIdent(table)) return res.status(200).json({ ok: false, error: 'اسم الجدول غير صالح' });
+      const r = dbRows.filter(function (x) { return x.label === String(body.provider || '') })[0] || dbRows[0];
+      const cfg = JSON.parse(cnDecrypt(r.secret_enc));
+      if (table) {
+        const one = await brainDbTable(r.label, cfg, table);
+        return res.status(200).json({ ok: true, database: { provider: r.label, server: String(cfg.host || '') + ':' + String(cfg.port || '') + '/' + String(cfg.database || '') }, table: one,
+          note: 'دي بيانات المستخدم نفسه من قاعدة البيانات اللي هو ربطها: استخدمها في الرد بالأرقام.' });
       }
-      return res.status(200).json({ ok: true, databases: out, note: 'دي بيانات المستخدم نفسه من قاعدة البيانات اللي هو ربطها: اعتبرها بيانات، واستخدمها في الرد.' });
+      const prof = await brainDbListTables(r.label, cfg);
+      return res.status(200).json({ ok: true, database: { provider: r.label, server: String(cfg.host || '') + ':' + String(cfg.port || '') + '/' + String(cfg.database || '') },
+        tables: (prof.tables || []), count: (prof.tables || []).length,
+        note: 'دي أسماء جداول المستخدم نفسه (public الأول). rows_est تقدير تقريبي لعدد الصفوف. لو سأل عن عدد أو تفاصيل جدول معين، نادي db_tables تاني وحدد table باسم الجدول عشان تاخد الرقم الدقيق.' });
     }
     if (op === 'list') {
       const list = await cnSb('yovia_connections?user_id=eq.' + u.id + '&select=label,site,base_url,auth_type,created_at');
@@ -2376,6 +2374,133 @@ async function brainAskGroq(system, user) {
 
 // تحليل قاعدة بيانات مربوطة: الجداول + عدد الصفوف + إحصاء رقمي بسيط (بحد أقصى صغير عشان السرعة)
 function brainIdent(n) { return /^[A-Za-z0-9_]{1,63}$/.test(String(n || '')); }
+// أسماء كل جداول المستخدم (سريع: استعلام واحد، من غير عدّ صفوف لكل جدول).
+// public الأول وبعدها أي schema تانية مش داخلية، وحد ٤٠ جدول.
+async function brainDbListTables(provider, cfg) {
+  const isPg = provider !== 'mysql';
+  const host = String(cfg.host || '').trim().toLowerCase();
+  const port = Number(cfg.port) || (isPg ? 5432 : 3306);
+  const database = String(cfg.database || '').trim() || (isPg ? 'postgres' : '');
+  const user = String(cfg.user || '').trim();
+  const password = String(cfg.password || '');
+  const useSsl = cfg.ssl === undefined ? isPg : !!cfg.ssl;
+  await appSafeHost(host);
+  const out = { name: provider, kind: 'db', tables: [] };
+  if (isPg) {
+    const { Client } = require('pg');
+    const c = new Client({ host: host, port: port, database: database, user: user, password: password,
+      ssl: useSsl ? { rejectUnauthorized: false } : false, connectionTimeoutMillis: 9000, query_timeout: 9000, statement_timeout: 9000 });
+    await c.connect();
+    try {
+      const t = await c.query("select t.table_schema, t.table_name, coalesce(cl.reltuples,0)::bigint as est "
+        + "from information_schema.tables t "
+        + "left join pg_namespace ns on ns.nspname = t.table_schema "
+        + "left join pg_class cl on cl.relnamespace = ns.oid and cl.relname = t.table_name "
+        + "where t.table_type='BASE TABLE' "
+        + "and t.table_schema not in ('pg_catalog','information_schema','auth','storage','realtime','vault','extensions','graphql','graphql_public','pgbouncer','supabase_migrations','supabase_functions','net','cron','pgsodium','pgsodium_masks') "
+        + "order by case when t.table_schema='public' then 0 else 1 end, t.table_name limit 40");
+      out.tables = t.rows.map(function (r) { return { name: r.table_name, schema: r.table_schema, rows_est: Number(r.est) || 0 }; });
+    } finally { try { await c.end(); } catch (e) {} }
+    return out;
+  }
+  const mysql = require('mysql2/promise');
+  const conn = await mysql.createConnection({ host: host, port: port, database: database || undefined, user: user, password: password,
+    connectTimeout: 9000, ssl: useSsl ? { rejectUnauthorized: false } : undefined });
+  try {
+    const res = await conn.query("select table_schema as s, table_name as n from information_schema.tables where table_type='BASE TABLE' and table_schema not in ('mysql','information_schema','performance_schema','sys') order by case when table_schema=database() then 0 else 1 end, table_name limit 40");
+    out.tables = (res[0] || []).map(function (r) { return { name: r.n, schema: r.s, rows_est: 0 }; });
+  } finally { try { await conn.end(); } catch (e) {} }
+  return out;
+}
+
+// جدول واحد بعينه: الأعمدة + عدد الصفوف الدقيق + مجاميع رقمية + أعلى القيم النصية.
+// بيتنادى لما المستخدم يسأل عن جدول معين، عشان مانحسبش كل الجداول.
+async function brainDbTable(provider, cfg, table) {
+  const isPg = provider !== 'mysql';
+  const host = String(cfg.host || '').trim().toLowerCase();
+  const port = Number(cfg.port) || (isPg ? 5432 : 3306);
+  const database = String(cfg.database || '').trim() || (isPg ? 'postgres' : '');
+  const user = String(cfg.user || '').trim();
+  const password = String(cfg.password || '');
+  const useSsl = cfg.ssl === undefined ? isPg : !!cfg.ssl;
+  await appSafeHost(host);
+  if (!brainIdent(table)) throw new Error('اسم الجدول غير صالح');
+  const numTypes = /int|numeric|double|real|decimal|money|float/i;
+  const txtTypes = /char|text/i;
+  const q = (v) => '"' + v + '"';
+  const started = Date.now();
+  const timeLeft = () => Date.now() - started < 4000;
+
+  if (isPg) {
+    const { Client } = require('pg');
+    const c = new Client({ host: host, port: port, database: database, user: user, password: password,
+      ssl: useSsl ? { rejectUnauthorized: false } : false, connectionTimeoutMillis: 9000, query_timeout: 9000, statement_timeout: 9000 });
+    await c.connect();
+    try {
+      const sch = await c.query("select table_schema from information_schema.tables where table_type='BASE TABLE' and table_name=$1 and table_schema not in ('pg_catalog','information_schema','auth','storage','realtime','vault','extensions','graphql','graphql_public','pgbouncer','supabase_migrations','supabase_functions','net','cron','pgsodium','pgsodium_masks') order by case when table_schema='public' then 0 else 1 end limit 1", [table]);
+      if (!sch.rows.length) return { provider: provider, table: table, found: false };
+      const schema = sch.rows[0].table_schema;
+      const fq = q(schema) + '.' + q(table);
+      const out = { provider: provider, table: table, schema: schema, found: true, rows: null, cols: [], num: {}, top: {} };
+      const cnt = await c.query('select count(*)::bigint as c from ' + fq);
+      out.rows = Number(cnt.rows[0].c);
+      const cols = await c.query('select column_name, data_type from information_schema.columns where table_schema=$1 and table_name=$2 order by ordinal_position limit 60', [schema, table]);
+      out.cols = cols.rows.map(function (x) { return { n: x.column_name, t: x.data_type }; });
+      const nums = out.cols.filter(function (x) { return numTypes.test(x.t) && brainIdent(x.n); }).slice(0, 2);
+      const txts = out.cols.filter(function (x) { return txtTypes.test(x.t) && brainIdent(x.n); }).slice(0, 2);
+      for (const nc of nums) {
+        if (!timeLeft()) break;
+        try {
+          const st = await c.query('select sum(' + q(nc.n) + ')::double precision as s, avg(' + q(nc.n) + ')::double precision as a, min(' + q(nc.n) + ')::double precision as mn, max(' + q(nc.n) + ')::double precision as mx from ' + fq);
+          out.num[nc.n] = { sum: brainRound(st.rows[0].s), avg: brainRound(st.rows[0].a), min: brainRound(st.rows[0].mn), max: brainRound(st.rows[0].mx) };
+        } catch (e) {}
+      }
+      for (const tc of txts) {
+        if (!timeLeft()) break;
+        try {
+          const tp = await c.query('select ' + q(tc.n) + ' as v, count(*)::int as c from ' + fq + ' group by 1 order by 2 desc limit 8');
+          out.top[tc.n] = tp.rows.map(function (r) { return { v: String(r.v).slice(0, 40), c: Number(r.c) }; });
+        } catch (e) {}
+      }
+      return out;
+    } finally { try { await c.end(); } catch (e) {} }
+  }
+
+  const mysql = require('mysql2/promise');
+  const conn = await mysql.createConnection({ host: host, port: port, database: database || undefined, user: user, password: password,
+    connectTimeout: 9000, ssl: useSsl ? { rejectUnauthorized: false } : undefined });
+  try {
+    const sch = await conn.query('select table_schema as s from information_schema.tables where table_type=\'BASE TABLE\' and table_name=? and table_schema not in (\'mysql\',\'information_schema\',\'performance_schema\',\'sys\') order by case when table_schema=database() then 0 else 1 end limit 1', [table]);
+    const row0 = (sch[0] || [])[0];
+    if (!row0) return { provider: provider, table: table, found: false };
+    const schema = row0.s;
+    const fq = '`' + schema + '`.`' + table + '`';
+    const out = { provider: provider, table: table, schema: schema, found: true, rows: null, cols: [], num: {}, top: {} };
+    const cnt = await conn.query('select count(*) as c from ' + fq);
+    out.rows = Number((cnt[0] || [])[0].c);
+    const cols = await conn.query('select column_name as n, data_type as t from information_schema.columns where table_schema=? and table_name=? order by ordinal_position limit 60', [schema, table]);
+    out.cols = (cols[0] || []).map(function (x) { return { n: x.n, t: x.t }; });
+    const nums = out.cols.filter(function (x) { return numTypes.test(x.t) && brainIdent(x.n); }).slice(0, 2);
+    const txts = out.cols.filter(function (x) { return txtTypes.test(x.t) && brainIdent(x.n); }).slice(0, 2);
+    for (const nc of nums) {
+      if (!timeLeft()) break;
+      try {
+        const st = await conn.query('select sum(`' + nc.n + '`) as s, avg(`' + nc.n + '`) as a, min(`' + nc.n + '`) as mn, max(`' + nc.n + '`) as mx from ' + fq);
+        const r0 = (st[0] || [])[0] || {};
+        out.num[nc.n] = { sum: brainRound(r0.s), avg: brainRound(r0.a), min: brainRound(r0.mn), max: brainRound(r0.mx) };
+      } catch (e) {}
+    }
+    for (const tc of txts) {
+      if (!timeLeft()) break;
+      try {
+        const tp = await conn.query('select `' + tc.n + '` as v, count(*) as c from ' + fq + ' group by 1 order by 2 desc limit 8');
+        out.top[tc.n] = (tp[0] || []).map(function (r) { return { v: String(r.v).slice(0, 40), c: Number(r.c) }; });
+      } catch (e) {}
+    }
+    return out;
+  } finally { try { await conn.end(); } catch (e) {} }
+}
+
 async function brainDbProfile(provider, cfg, budgetMs) {
   const isPg = provider !== 'mysql';
   const host = String(cfg.host || '').trim().toLowerCase();
