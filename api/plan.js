@@ -505,8 +505,10 @@ async function handleTelegram(req, res) {
       const linked = await appTgLink(chatId, 'YV-' + appCode[1].toUpperCase(), msg.from);
       const replies = {
         ok: '✅ تم ربط تليجرام بحسابك في يوفيا.\nارجع لصفحة التطبيقات وهتلاقيه «متصل».',
+        linked: 'انت مربوط بالفعل بحسابك في يوفيا ✅\nمش محتاج كود جديد — ابعتلي أي رسالة وأنا أرد من حسابك.',
+        already_other: 'الشات ده مربوط بحساب تاني في يوفيا.\nافصله من صفحة التطبيقات (تليجرام ← فصل) وبعدها ابعت كود جديد.',
         used: 'الكود ده اتستخدم قبل كده. اعمل كود جديد من صفحة التطبيقات في يوفيا.',
-        expired: 'الكود ده خلص وقته (١٥ دقيقة). اعمل كود جديد من صفحة التطبيقات.',
+        expired: 'الكود ده خلص وقته (١٠ دقايق). اعمل كود جديد من صفحة التطبيقات.',
         unknown: 'الكود مش معروف. خده من صفحة التطبيقات في يوفيا وابعتّه زي ما هو.',
         error: 'حصل خطأ وأنا بربط الحساب. جرب تاني من صفحة التطبيقات.'
       };
@@ -1969,9 +1971,20 @@ async function appTgStart(user) {
   const full = 'YV-' + code;
   await cnSb('yovia_connect_tokens', { method: 'POST', body: JSON.stringify({
     token_hash: cnSha(full), user_id: user.id, kind: 'tg-link', used: false, attempts: 0,
-    expires_at: new Date(Date.now() + 15 * 60000).toISOString() }) });
-  return { code: full, bot: (me && me.username) ? ('@' + me.username) : null, minutes: 15, via: useAssistant ? 'assistant' : 'plans' };
+    expires_at: new Date(Date.now() + 10 * 60000).toISOString() }) });
+  return { code: full, bot: (me && me.username) ? ('@' + me.username) : null, minutes: 10, via: useAssistant ? 'assistant' : 'plans' };
 }
+// الشات ده مربوط بحساب مين؟ (بنقرا الشات من التوكن المشفر، مش من الكود)
+async function appTgByChat(chatId) {
+  try {
+    const rows = await cnSb('yovia_connections?site=eq.' + encodeURIComponent('app:telegram') + '&select=user_id,secret_enc&limit=500');
+    for (const row of rows) {
+      try { const p = JSON.parse(cnDecrypt(row.secret_enc)); if (String(p.chat_id) === String(chatId)) return row.user_id; } catch (e) {}
+    }
+  } catch (e) { await cnLog('app_tg_bychat', e); }
+  return null;
+}
+
 async function appTgLink(chatId, code, from) {
   const h = cnSha(code);
   let rows;
@@ -1979,6 +1992,18 @@ async function appTgLink(chatId, code, from) {
   catch (e) { await cnLog('app_tg_select', e); return 'error'; }
   if (!rows.length) return 'unknown';
   const r = rows[0];
+
+  // الشات مربوط خلاص؟ (تليجرام بيبعت نفس الرسالة أكتر من مرة، والمستخدم ممكن يبعت كود جديد وهو مربوط)
+  // في الحالتين الرد «انت مربوط بالفعل» مش «الكود مستخدم».
+  const linkedUser = await appTgByChat(chatId);
+  if (linkedUser) {
+    if (String(linkedUser) !== String(r.user_id)) return 'already_other';
+    if (r.used !== true) {
+      try { await cnSb('yovia_connect_tokens?token_hash=eq.' + h + '&used=eq.false', { method: 'PATCH', body: JSON.stringify({ used: true }) }); } catch (e) {}
+    }
+    return 'linked';
+  }
+
   if (r.used === true) return 'used';
   if (new Date(r.expires_at) < new Date()) return 'expired';
   const burned = await cnSb('yovia_connect_tokens?token_hash=eq.' + h + '&used=eq.false', { method: 'PATCH', body: JSON.stringify({ used: true }) });

@@ -3824,6 +3824,14 @@ async function chatBotWebhook(req, res) {
   if (!CHATBOT_TOKEN) return res.status(503).json({ ok: false, error: 'bot token missing' });
   let update = {};
   try { update = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {}); } catch (e) { update = {}; }
+  // تليجرام بيعيد إرسال نفس التحديث لو الرد اتأخر — بنتجاهل النسخة المكررة
+  const uid = String(update.update_id || '');
+  if (uid) {
+    const seen = global.__yvTgSeen || (global.__yvTgSeen = new Set());
+    if (seen.has(uid)) return res.status(200).json({ ok: true, dup: true });
+    seen.add(uid);
+    if (seen.size > 300) seen.clear();
+  }
   const msg = update.message || update.edited_message || null;
   if (!msg || !msg.chat) return res.status(200).json({ ok: true });
   const chatId = msg.chat.id;
@@ -3842,8 +3850,10 @@ async function chatBotWebhook(req, res) {
       const result = j && j.result;
       const map = {
         ok: '✅ ات ربط الشات ده بحسابك في يوفيا. ابعتلي أي حاجة وأنا أرد.',
+        linked: 'انت مربوط بالفعل بحسابك في يوفيا ✅\nمش محتاج كود جديد — ابعتلي أي رسالة وأنا أرد من حسابك.',
+        already_other: 'الشات ده مربوط بحساب تاني في يوفيا.\nافصله من صفحة التطبيقات (تليجرام ← فصل) وبعدها ابعت كود جديد.',
         used: 'الكود ده اتستخدم قبل كده. اعمل كود جديد من صفحة التطبيقات في يوفيا.',
-        expired: 'الكود خلص وقته (١٥ دقيقة). اعمل كود جديد من صفحة التطبيقات.',
+        expired: 'الكود خلص وقته (١٠ دقايق). اعمل كود جديد من صفحة التطبيقات.',
         unknown: 'الكود مش معروف. خده من صفحة التطبيقات في يوفيا وابعتّه زي ما هو.',
         error: 'حصل خطأ وأنا بربط الحساب. جرّب تاني.'
       };
