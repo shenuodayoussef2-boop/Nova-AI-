@@ -9,6 +9,7 @@
   var TYPES = { production: 'سجل إنتاج', cost: 'تكلفة منتجات', orders: 'طلبيات', inventory: 'مخزون', maintenance: 'صيانة وتوقفات', sensors: 'قراءات حساسات' };
   var state = { tab: 'overview', data: {} };
   var cur = 'production';
+  var picked = false; // المستخدم اختار النوع بإيده؟ لو لأ، بنمشي على اللي اكتشفناه
 
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function n(x, d) {
@@ -200,9 +201,10 @@
       if (!text) { if (msg) msg.innerHTML = '<div class="ap-note err">الزق بيانات أو ارفع ملف الأول.</div>'; return; }
       var p = F.parseCSV(text);
       var detected = F.detectType(p.headers);
-      var useType = cur || detected;
+      var useType = picked ? cur : (detected || cur);
       if (!detected && !useType) { msg.innerHTML = '<div class="ap-note err">مش عارف نوع البيانات — اختار النوع من فوق.</div>'; return; }
       state.data[useType] = { name: TYPES[useType] + ' — لصق', rows: p.rows, headers: p.headers, at: Date.now() };
+      picked = false;
       save();
       if (ta) ta.value = '';
       render();
@@ -217,7 +219,7 @@
         var rd = new FileReader();
         rd.onload = function () {
           var p = F.parseCSV(rd.result);
-          var t = F.detectType(p.headers) || cur;
+          var t = picked ? cur : (F.detectType(p.headers) || cur);
           if (!t) { report.push(f.name + ': نوع غير معروف'); done++; if (done === files.length) render(); return; }
           state.data[t] = { name: f.name, rows: p.rows, headers: p.headers, at: Date.now() };
           report.push(f.name + ' → ' + TYPES[t] + ' (' + p.rows.length + ' صف)');
@@ -238,7 +240,7 @@
   });
   bodyEl.addEventListener('click', function (e) {
     var b = e.target.closest('[data-fc-type]'); if (!b) return;
-    cur = b.dataset.fcType; render();
+    cur = b.dataset.fcType; picked = true; render();
   });
 
   window.openFactory = function () {
