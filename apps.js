@@ -45,8 +45,11 @@
       right = '<span class="chip on">متصل ✓</span>' +
         '<button class="dots" data-menu="' + a.id + '" aria-label="خيارات">' +
         '<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>';
-    } else if (a.state === 'ready') {
-      right = '<button class="btn gold" data-connect="' + a.id + '">وصل</button>';
+    } else if (a.state === 'ready' || a.kind === 'oauth') {
+      // موصلات OAuth (جوجل/مايكروسوفت) ليها زرار «وصل» حتى وهي متعلمة «قريب»،
+      // واللافتة بتتشال من السيرفر بعد نجاح الربط.
+      right = '<button class="btn gold" data-connect="' + a.id + '">وصل</button>'
+        + ((a.state !== 'ready' && a.note) ? ' <span class="chip soon">' + esc(a.note) + '</span>' : '');
     } else {
       right = '<span class="chip soon">' + esc(a.note || 'قريب') + '</span>';
     }
@@ -73,7 +76,7 @@
     ];
     var html = '';
     groups.forEach(function (g) {
-      var items = list.filter(function (a) { return a.state === g.key; });
+      var items = list.filter(function (a) { return (a.kind === 'oauth' && a.state === 'soon' ? 'ready' : a.state) === g.key; });
       if (!items.length) return;
       html += '<div class="sec-title">' + g.title + '</div><div class="card">' + items.map(row).join('') + '</div>';
     });

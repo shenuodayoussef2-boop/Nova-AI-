@@ -78,8 +78,9 @@
       right = '<span class="ap-chip on">متصل ✓</span>' +
         '<button class="ap-dots" data-ap-menu="' + a.id + '" aria-label="خيارات">' +
         '<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>';
-    } else if (a.state === 'ready') {
-      right = '<button class="ap-btn gold" data-ap-connect="' + a.id + '">وصل</button>';
+    } else if (a.state === 'ready' || a.kind === 'oauth') {
+      right = '<button class="ap-btn gold" data-ap-connect="' + a.id + '">وصل</button>'
+        + ((a.state !== 'ready' && a.note) ? ' <span class="ap-chip soon">' + esc(a.note) + '</span>' : '');
     } else {
       right = '<span class="ap-chip soon">' + esc(a.note || 'قريب') + '</span>';
     }
