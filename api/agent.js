@@ -3703,8 +3703,10 @@ function tgEq(a, b) {
 async function tgCall(method, payload) {
   if (!CHATBOT_TOKEN) return null;
   try {
+    // مهلة ثابتة: نداء تليجرام معلّق مايقفلش الدالة كلها (فيرشل بيقطع بعد ١٠ ثواني)
     const r = await fetch('https://api.telegram.org/bot' + CHATBOT_TOKEN + '/' + method, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload || {})
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload || {}),
+      signal: AbortSignal.timeout(8000)
     });
     return await r.json().catch(() => null);
   } catch (e) { return null; }
