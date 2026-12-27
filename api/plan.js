@@ -928,12 +928,15 @@ async function handleAdmin(req, res) {
   let errors = [];
   let errors24h = null;
   {
-    const r = await sbRest('/yovia_server_logs?select=*&order=created_at.desc&limit=20');
+    const r = await sbRest('/yovia_server_logs?select=*&order=created_at.desc&limit=200');
     if (!r.ok) {
       notes.push('قسم أخطاء السيرفر محتاج جدول yovia_server_logs (الـ SQL بتاعه في ملف setup-server-logs.sql). لحد ما يتعمل، القسم هيفضل فاضي.');
     } else {
-      const rows = Array.isArray(r.data) ? r.data : [];
-      errors = rows.map(e => ({
+      // سطور تجارب الموصّلات (source بيبدأ بـ connect:test:) نتيجة متوقعة لتجربة المستخدم
+      // وليست خطأ سيرفر — مستبعدة من العدّاد ومن القايمة عشان ما تخفيش خطأ حقيقي.
+      const isTestLog = (x) => /^(connect:)?test:/.test(String((x && x.source) || ''));
+      const rows = (Array.isArray(r.data) ? r.data : []).filter(x => !isTestLog(x));
+      errors = rows.slice(0, 20).map(e => ({
         time: String(e.created_at || '').slice(11, 16),
         text: (e.source ? e.source + ': ' : '') + (e.message || e.error || '')
       })).filter(e => e.time);
@@ -1047,6 +1050,17 @@ async function handleAdminSetPlan(req, res) {
 async function handleAdminLogDelete(req, res) {
   if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  // مسح سطور تجارب الموصّلات القديمة (اللي اتسجلت قبل ما نعلّمها test:)
+  const wantSource = String((req.body && req.body.source) || '').trim();
+  if (wantSource) {
+    if (!/^connect:(test:|conn_test:|app_db_test$|app_tg_select$)/.test(wantSource)) {
+      return res.status(400).json({ ok: false, error: 'source غير مسموح' });
+    }
+    const d = await sbRest('/yovia_server_logs?source=eq.' + encodeURIComponent(wantSource), { method: 'DELETE', headers: { Prefer: 'return=representation' } });
+    if (!d.ok) return res.status(500).json({ ok: false, error: 'مش قادر أمسح السطور' });
+    const gone = Array.isArray(d.data) ? d.data : [];
+    return res.status(200).json({ ok: true, source: wantSource, deleted: gone.length });
+  }
   // الأسماء المسموح مسحها: عمليات ناجحة اتسجلت غلط في جدول الأخطاء. أي حاجة تانية مرفوضة.
   const ALLOWED = ['admin_set_plan', 'request_sent', 'resend_sent', 'vip_plan'];
   const match = String((req.body && req.body.match) || '').trim();
@@ -2072,7 +2086,8 @@ async function appsHandle(req, res, action) {
           return res.status(200).json({ ok: false, error: e.message, code: 'invalid', provider: id });
         }
         const err = appDbError(e);
-        await cnLog('app_db_test', new Error(err.code + ': ' + err.message));
+        // فشل تجربة اتصال من المستخدم = نتيجة متوقعة، مش خطأ سيرفر: بنعلّمه test:
+        await cnLog('test:app_db_test', new Error(err.code + ': ' + err.message));
         return res.status(200).json({ ok: false, error: 'فشل الاتصال بقاعدة البيانات', code: err.code, message: err.message, provider: id });
       }
       if (body.save !== false) await appDbSave(u.id, id, body, out);
@@ -2313,7 +2328,8 @@ async function appsConnTest(req, res, user, body) {
   try { out = await connProbe(provider, f); }
   catch (e) {
     const err = { code: (e && e.code) || 'ERROR', message: String((e && e.message) || e).slice(0, 240) };
-    await cnLog('conn_test:' + provider, new Error(err.code + ': ' + err.message));
+    // فشل تجربة اتصال = نتيجة متوقعة، مش خطأ سيرفر: بنعلّمه test:
+    await cnLog('test:conn_test:' + provider, new Error(err.code + ': ' + err.message));
     return res.status(200).json({ ok: false, error: 'فشل الاتصال', code: err.code, message: err.message, provider: provider });
   }
   const payload = JSON.stringify(Object.assign({}, f, { saved_at: new Date().toISOString() }));
