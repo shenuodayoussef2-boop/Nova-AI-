@@ -39,7 +39,7 @@
     function drawFlake(g, S, shape, grow, size) {
       var cx = S / 2, cy = S / 2;
       // سماكة الخط بتتحسب بالنسبة لحجم الندلة المعروض، عشان الشعبة تبان حتى لو الندلة صغيرة
-      var base = Math.max(1.0, S * (1.15 / size)) + grow;
+      var base = Math.max(1.0, S * (1.5 / size)) + grow;
       var pad = S * 0.06 + base;
       var R = S / 2 - pad;
       g.lineCap = 'round';
@@ -108,17 +108,17 @@
       var t = Math.random();
       var size, vy, alpha;
       if (layer === 0) {                       // ورا: صغيرة، بطيئة، أوضح
-        size = 6 + t * 2.4;                    // ٦–٨ بكسل
+        size = 6.6 + t * 2.4;                  // ٦.٦–٩ بكسل
         vy = 10 + Math.random() * 8;           // ١٠–١٨ بكسل/ثانية
-        alpha = 0.6 + Math.random() * 0.35;    // ٠.٦–٠.٩٥
+        alpha = 0.72 + Math.random() * 0.26;   // ٠.٧٢–٠.٩٨
       } else if (layer === 1) {                // وسط
-        size = 8.4 + t * 3.2;                  // ٨–١١.٦
+        size = 9 + t * 3.2;                    // ٩–١٢.٢
         vy = 18 + Math.random() * 8;           // ١٨–٢٦
-        alpha = 0.5 + Math.random() * 0.3;     // ٠.٥–٠.٨
+        alpha = 0.6 + Math.random() * 0.28;    // ٠.٦–٠.٨٨
       } else {                                 // قدام: أكبر وأشف
-        size = 11.6 + t * 4;                   // ١١.٦–١٥.٦
+        size = 12.2 + t * 4;                   // ١٢.٢–١٦.٢
         vy = 26 + Math.random() * 8;           // ٢٦–٣٤
-        alpha = 0.35 + Math.random() * 0.2;    // ٠.٣٥–٠.٥٥
+        alpha = 0.42 + Math.random() * 0.22;   // ٠.٤٢–٠.٦٤
       }
       var shape = layer === 2 ? (Math.random() < 0.65 ? 0 : 1)
                 : layer === 1 ? (Math.random() < 0.45 ? 0 : 1)
