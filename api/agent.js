@@ -298,7 +298,8 @@ const PROMO_COLORS = [
   [/برتقال|orange/i, '#f97316'],
   [/تركواز|فيروز|turquoise|teal/i, '#14b8a6'],
   [/وردي|بينك|pink/i, '#ec4899'],
-  [/سماوي|لبني|cyan/i, '#06b6d4']
+  [/سماوي|لبني|cyan/i, '#06b6d4'],
+  [/دافي|دافئ|دافيه|دافئة|warm/i, '#f59e0b']
 ];
 function promoLook(seed) {
   let h = 0;
@@ -362,11 +363,13 @@ function promoVideoCard(reply, query) {
     if (/^https?:\/\//.test(l) || l.indexOf('#') === 0) continue;
     if (/^(تحب|عايز أ|أقدر|اقدر|ممكن أعمل|قولي|ملاحظة)/.test(l)) continue;
     if (/(لينك|اتنشر|منشور|https?:|زرار|الفيديو جاهز|تحت الأمر)/i.test(l)) continue;
+    if (l.indexOf('|') >= 0 || /^["'{}\[\]]/.test(l)) continue;
+    if (/^(فيديو|برومو|ريلز|إنفوجرافيك)|ثواني|ثانية|ثوان|دعائي|إعلاني|اعلاني|المستند|الملف جاهز|اختار الصيغة|الصيغة اللي/.test(l)) continue;
     lines.push(l);
   }
   const cards = fromQuery.filter(t => t && t !== brand).map(t => ({ t: t, s: '' }));
   for (const l of lines) {
-    if (cards.length >= 4) break;
+    if (cards.length >= 3) break;
     const parts = l.split(/\s*[:：]\s*/);
     let t = parts[0];
     let sub = parts.slice(1).join(' ').trim();
