@@ -1,8 +1,10 @@
-/* تلج يوفيا — تلج حقيقي بيسقط على كل صفحات التطبيق (زي تلج تليجرام).
-   - أحجام مختلفة، سرعات مختلفة، تمايل بموجة sin، شفافية متغيرة، حواف ناعمة.
-   - ٣ طبقات عمق: صغيرة بطيئة ورا، ومتوسطة، وكبيرة أسرع قدام.
+/* تلج يوفيا — ندف بشكل نجمة تلج حقيقية (٦ شعب وفرعين على كل شعبة)، زي تلج تليجرام.
+   - الشكل بيترسم مرة واحدة على كانفس صغير بدقة عالية (sprite)، وبعدها بيتكبر/بيتصغر لكل ندلة.
+   - ٣ أشكال مختلفة عشان الشكل مايبقاش مكرر.
+   - كل ندلة بتلف حول نفسها ببطء، وبتنزل بسرعة مختلفة، وبتتمايل بموجة sin.
+   - ٣ طبقات عمق: نجوم صغيرة بطيئة ورا، وأكبر شفافة قدام.
    - بيقف لوحده بعد رأس السنة ٢٠٢٧ (تاريخ في الكود، من غير كرون).
-   - خفيف: كانفس واحد + صور جاهزة للندف، بيتوقف لما التاب يبقى مش ظاهر.
+   - خفيف: كانفس واحد + sprites جاهزة، بيتوقف لما التاب يبقى مش ظاهر.
    - مابيمنعش أي كليك (pointer-events: none). */
 (function () {
   'use strict';
@@ -25,7 +27,6 @@
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
     var w = 0, h = 0, flakes = [], sprites = {};
 
-    // صورة ناعمة لكل حجم ندلة: أبيض في النص + هالة رمادية خفيفة تبان على الخلفية البيضا
     function isLight() {
       try {
         return document.documentElement.getAttribute('data-theme') === 'light' ||
@@ -33,79 +34,117 @@
       } catch (e) { return false; }
     }
 
-    function sprite(r) {
+    // نجمة تلج: ٦ شعب + فرعين صغيرين على كل شعبة
+    // shape 0 = كاملة، 1 = أبسط، 2 = صغيرة (شعاع قصير)
+    function drawFlake(g, S, shape, grow) {
+      var cx = S / 2, cy = S / 2;
+      var pad = S * 0.07;
+      var R = S / 2 - pad;
+      var base = Math.max(1.0, S * 0.042) + grow;
+      g.lineCap = 'round';
+      g.lineJoin = 'round';
+
+      function seg(x1, y1, x2, y2, lw) {
+        g.lineWidth = lw;
+        g.beginPath();
+        g.moveTo(x1, y1);
+        g.lineTo(x2, y2);
+        g.stroke();
+      }
+      function branch(a, t, side, blen, lw) {
+        var px = cx + Math.cos(a) * R * t, py = cy + Math.sin(a) * R * t;
+        var a2 = a + side * 0.72;              // ~٤١ درجة
+        seg(px, py, px + Math.cos(a2) * blen, py + Math.sin(a2) * blen, lw);
+      }
+
+      for (var k = 0; k < 6; k++) {
+        var a = k * Math.PI / 3;
+        var ex = cx + Math.cos(a) * R, ey = cy + Math.sin(a) * R;
+        if (shape === 0) {
+          seg(cx, cy, ex, ey, base);
+          branch(a, 0.50, 1, R * 0.30, base * 0.8);
+          branch(a, 0.50, -1, R * 0.30, base * 0.8);
+          branch(a, 0.76, 1, R * 0.20, base * 0.72);
+          branch(a, 0.76, -1, R * 0.20, base * 0.72);
+        } else if (shape === 1) {
+          seg(cx, cy, ex, ey, base);
+          branch(a, 0.60, 1, R * 0.28, base * 0.82);
+          branch(a, 0.60, -1, R * 0.28, base * 0.82);
+        } else {
+          seg(cx, cy, cx + Math.cos(a) * R * 0.86, cy + Math.sin(a) * R * 0.86, base * 1.05);
+        }
+      }
+      if (shape === 2) {
+        g.beginPath();
+        g.arc(cx, cy, base * 0.85, 0, Math.PI * 2);
+        g.fillStyle = g.strokeStyle;
+        g.fill();
+      }
+    }
+
+    function sprite(shape, size) {
       var light = isLight();
-      var key = (Math.round(r * 4) / 4) + (light ? 'L' : 'D');
+      var key = shape + '|' + Math.round(size) + '|' + (light ? 'L' : 'D');
       if (sprites[key]) return sprites[key];
-      var rr = Math.round(r * 4) / 4;
-      var pad = Math.max(3.2, rr * 1.9);
-      var s = Math.ceil((rr + pad) * 2);
+      var S = Math.ceil(Math.min(150, Math.max(26, size * 4 * dpr)));
       var cv = document.createElement('canvas');
-      cv.width = cv.height = Math.ceil(s * dpr);
+      cv.width = cv.height = S;
       var g = cv.getContext('2d');
-      g.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var cx = s / 2, cy = s / 2;
-      // ظل رمادي خفيف (بلور) — هو اللي بيخلي الندلة تبان على الأبيض
-      g.beginPath();
-      g.arc(cx, cy, rr, 0, Math.PI * 2);
-      g.shadowColor = light ? 'rgba(96,118,150,0.85)' : 'rgba(104,126,158,0.6)';
-      g.shadowBlur = Math.max(1.8, (Math.round(r * 4) / 4) * 1.5);
+      if (light) {
+        // خط رمادي رفيع حوالين الشكل عشان الندلة البيضا تبان على الخلفية البيضا
+        g.strokeStyle = 'rgba(92,114,148,0.62)';
+        g.fillStyle = 'rgba(92,114,148,0.62)';
+        drawFlake(g, S, shape, Math.max(1.1, S * 0.030));
+      }
+      g.strokeStyle = '#ffffff';
       g.fillStyle = '#ffffff';
-      g.fill();
-      g.fill();
-      g.shadowBlur = 0;
-      // حد رمادي باهت جداً
-      g.beginPath();
-      g.arc(cx, cy, rr, 0, Math.PI * 2);
-      g.strokeStyle = light ? 'rgba(108,130,162,0.5)' : 'rgba(112,134,164,0.28)';
-      g.lineWidth = Math.max(0.5, (Math.round(r * 4) / 4) * 0.14);
-      g.stroke();
-      sprites[key] = { cv: cv, s: s };
+      drawFlake(g, S, shape, 0);
+      sprites[key] = { cv: cv, s: S };
       return sprites[key];
     }
 
     function make(anywhere, layer) {
-      // layer 0 = ورا (صغيرة وبطيئة)، 1 = وسط، 2 = قدام (كبيرة وأسرع وأشف)
       var t = Math.random();
-      var r, vy, alpha, swayAmp, swaySp;
-      if (layer === 0) {
-        r = 1.0 + t * 0.5;                   // حجم ١–١.٥
-        vy = 10 + Math.random() * 8;         // ١٠–١٨ بكسل/ثانية
-        alpha = 0.6 + Math.random() * 0.35;  // ٠.٦–٠.٩٥
-        swayAmp = 4 + Math.random() * 5;
-        swaySp = 0.5 + Math.random() * 0.7;
-      } else if (layer === 1) {
-        r = 1.5 + t * 0.8;                   // حجم ١.٥–٢.٣
-        vy = 18 + Math.random() * 8;         // ١٨–٢٦
-        alpha = 0.5 + Math.random() * 0.3;   // ٠.٥–٠.٨
-        swayAmp = 8 + Math.random() * 7;
-        swaySp = 0.7 + Math.random() * 0.8;
-      } else {
-        r = 2.3 + t * 1.1;                   // حجم ٢.٣–٣.٤
-        vy = 26 + Math.random() * 8;         // ٢٦–٣٤
-        alpha = 0.35 + Math.random() * 0.2;  // ٠.٣٥–٠.٥٥ (الكبيرة أشف = تبان قريبة)
-        swayAmp = 13 + Math.random() * 9;
-        swaySp = 0.9 + Math.random() * 0.9;
+      var size, vy, alpha;
+      if (layer === 0) {                       // ورا: صغيرة، بطيئة، أوضح
+        size = 4 + t * 2.2;                    // ٤–٦ بكسل
+        vy = 10 + Math.random() * 8;           // ١٠–١٨ بكسل/ثانية
+        alpha = 0.55 + Math.random() * 0.35;   // ٠.٥٥–٠.٩
+      } else if (layer === 1) {                // وسط
+        size = 6.2 + t * 2.8;                  // ٦–٩
+        vy = 18 + Math.random() * 8;           // ١٨–٢٦
+        alpha = 0.45 + Math.random() * 0.3;    // ٠.٤٥–٠.٧٥
+      } else {                                 // قدام: أكبر وأشف
+        size = 9 + t * 4;                      // ٩–١٣
+        vy = 26 + Math.random() * 8;           // ٢٦–٣٤
+        alpha = 0.30 + Math.random() * 0.2;    // ٠.٣–٠.٥
       }
+      var shape = layer === 2 ? (Math.random() < 0.65 ? 0 : 1)
+                : layer === 1 ? (Math.random() < 0.45 ? 0 : 1)
+                : (Math.random() < 0.5 ? 2 : 1);
+      var degPerSec = (0.2 + Math.random() * 0.6) * 60;   // ٠.٢–٠.٨ درجة/فريم
       return {
         x: Math.random() * (w + 60) - 30,
-        y: anywhere ? Math.random() * h : -20 - Math.random() * 60,
-        r: r,
+        y: anywhere ? Math.random() * h : -24 - Math.random() * 60,
+        size: size,
+        shape: shape,
+        sp: sprite(shape, size),
         vy: vy,
         alpha: alpha,
         sway: Math.random() * Math.PI * 2,
-        swayAmp: swayAmp,
-        swaySp: swaySp,
-        drift: (Math.random() - 0.5) * 6,    // انحراف بسيط مع الريح
-        layer: layer,
-        sp: sprite(r)
+        swayAmp: 4 + Math.random() * 14,
+        swaySp: 0.5 + Math.random() * 1.2,
+        drift: (Math.random() - 0.5) * 6,
+        rot: Math.random() * Math.PI * 2,
+        rotSpd: (degPerSec * Math.PI / 180) * (Math.random() < 0.5 ? -1 : 1),
+        layer: layer
       };
     }
 
     function count() {
-      if (w < 560) return 50;               // موبايل: ٤٠–٦٠
-      if (w < 900) return 110;
-      return 165;                           // ديسكتوب: ١٢٠–١٨٠
+      if (w < 560) return 50;                  // موبايل: ٤٠–٦٠
+      if (w < 900) return 100;
+      return 150;                              // ديسكتوب: ١٢٠–١٨٠
     }
 
     function size() {
@@ -117,7 +156,6 @@
       if (flakes.length > n) flakes.length = n;
       while (flakes.length < n) {
         var i = flakes.length;
-        // توزيع الطبقات: ٤٥٪ ورا، ٣٥٪ وسط، ٢٠٪ قدام
         var layer = i % 100 < 45 ? 0 : (i % 100 < 80 ? 1 : 2);
         flakes.push(make(true, layer));
       }
@@ -127,7 +165,7 @@
     function frame(t) {
       raf = requestAnimationFrame(frame);
       if (!last) { last = t; return; }
-      var dt = Math.min(0.05, (t - last) / 1000); // ثواني، بحد أقصى ٥٠ مللي
+      var dt = Math.min(0.05, (t - last) / 1000);   // ثواني، بحد أقصى ٥٠ مللي
       last = t;
       ctx.clearRect(0, 0, w, h);
       for (var i = 0; i < flakes.length; i++) {
@@ -135,14 +173,19 @@
         f.sway += f.swaySp * dt;
         f.y += f.vy * dt;
         f.x += (Math.sin(f.sway) * f.swayAmp + f.drift) * dt;
-        if (f.y - f.sp.s > h + 10 || f.x < -60 || f.x > w + 60) {
+        f.rot += f.rotSpd * dt;
+        if (f.y - f.size > h + 16 || f.x < -60 || f.x > w + 60) {
           flakes[i] = make(false, f.layer);
           continue;
         }
+        var half = f.size / 2;
+        ctx.save();
         ctx.globalAlpha = f.alpha;
-        ctx.drawImage(f.sp.cv, f.x - f.sp.s / 2, f.y - f.sp.s / 2, f.sp.s, f.sp.s);
+        ctx.translate(f.x, f.y);
+        ctx.rotate(f.rot);
+        ctx.drawImage(f.sp.cv, -half, -half, f.size, f.size);
+        ctx.restore();
       }
-      ctx.globalAlpha = 1;
     }
     function run() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
     function pause() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
@@ -150,11 +193,11 @@
     size();
     run();
     window.addEventListener('resize', size);
-    // لو المستخدم غيّر الثيم، نعيد رسم الندف بحواف أوضح على الأبيض
+    // لو المستخدم غيّر الثيم، نعيد رسم الندف بالحواف المناسبة للخلفية
     try {
       new MutationObserver(function () {
         sprites = {};
-        for (var j = 0; j < flakes.length; j++) flakes[j].sp = sprite(flakes[j].r);
+        for (var j = 0; j < flakes.length; j++) flakes[j].sp = sprite(flakes[j].shape, flakes[j].size);
       }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     } catch (e) {}
     document.addEventListener('visibilitychange', function () {
