@@ -29,7 +29,7 @@
     function sprite(r) {
       var key = Math.round(r * 4) / 4;
       if (sprites[key]) return sprites[key];
-      var pad = Math.max(2.2, key * 1.1);
+      var pad = Math.max(3.2, key * 1.9);
       var s = Math.ceil((key + pad) * 2);
       var cv = document.createElement('canvas');
       cv.width = cv.height = Math.ceil(s * dpr);
@@ -39,8 +39,8 @@
       // ظل رمادي خفيف (بلور) — هو اللي بيخلي الندلة تبان على الأبيض
       g.beginPath();
       g.arc(cx, cy, key, 0, Math.PI * 2);
-      g.shadowColor = 'rgba(104,126,158,0.55)';
-      g.shadowBlur = Math.max(1.4, key * 1.0);
+      g.shadowColor = 'rgba(104,126,158,0.6)';
+      g.shadowBlur = Math.max(1.8, key * 1.5);
       g.fillStyle = '#ffffff';
       g.fill();
       g.fill();
@@ -48,8 +48,8 @@
       // حد رمادي باهت جداً
       g.beginPath();
       g.arc(cx, cy, key, 0, Math.PI * 2);
-      g.strokeStyle = 'rgba(112,134,164,0.30)';
-      g.lineWidth = Math.max(0.45, key * 0.16);
+      g.strokeStyle = 'rgba(112,134,164,0.28)';
+      g.lineWidth = Math.max(0.5, key * 0.14);
       g.stroke();
       sprites[key] = { cv: cv, s: s };
       return sprites[key];
@@ -60,21 +60,21 @@
       var t = Math.random();
       var r, vy, alpha, swayAmp, swaySp;
       if (layer === 0) {
-        r = 0.75 + t * 0.35;                 // قطر ١.٥–٢.٢ بكسل
+        r = 1.0 + t * 0.5;                   // حجم ١–١.٥
         vy = 10 + Math.random() * 8;         // ١٠–١٨ بكسل/ثانية
-        alpha = 0.55 + Math.random() * 0.35; // ٠.٥٥–٠.٩
+        alpha = 0.6 + Math.random() * 0.35;  // ٠.٦–٠.٩٥
         swayAmp = 4 + Math.random() * 5;
         swaySp = 0.5 + Math.random() * 0.7;
       } else if (layer === 1) {
-        r = 1.1 + t * 0.45;                  // قطر ٢.٢–٣.١
+        r = 1.5 + t * 0.8;                   // حجم ١.٥–٢.٣
         vy = 18 + Math.random() * 8;         // ١٨–٢٦
-        alpha = 0.45 + Math.random() * 0.3;  // ٠.٤٥–٠.٧٥
+        alpha = 0.5 + Math.random() * 0.3;   // ٠.٥–٠.٨
         swayAmp = 8 + Math.random() * 7;
         swaySp = 0.7 + Math.random() * 0.8;
       } else {
-        r = 1.55 + t * 0.45;                 // قطر ٣.١–٤
+        r = 2.3 + t * 1.1;                   // حجم ٢.٣–٣.٤
         vy = 26 + Math.random() * 8;         // ٢٦–٣٤
-        alpha = 0.30 + Math.random() * 0.2;  // ٠.٣–٠.٥ (الكبيرة أشف = تبان قريبة)
+        alpha = 0.35 + Math.random() * 0.2;  // ٠.٣٥–٠.٥٥ (الكبيرة أشف = تبان قريبة)
         swayAmp = 13 + Math.random() * 9;
         swaySp = 0.9 + Math.random() * 0.9;
       }
@@ -96,7 +96,7 @@
     function count() {
       if (w < 560) return 50;               // موبايل: ٤٠–٦٠
       if (w < 900) return 110;
-      return 150;                           // ديسكتوب: ١٢٠–١٨٠
+      return 165;                           // ديسكتوب: ١٢٠–١٨٠
     }
 
     function size() {
