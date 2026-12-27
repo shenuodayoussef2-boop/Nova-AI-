@@ -384,6 +384,8 @@ function promoVideoCard(reply, query) {
     cards.push({ t: yvCut(t, 24), s: yvCut(sub, 36) });
     if (cards.length >= 4) break;
   }
+  // فيديو بكارت أو اتنين بيبان فاضي، فبنكمّل باسم البراند نفسه (مش اختراع محتوى)
+  if (cards.length < 3 && brand && !cards.some(c => c.t === brand)) cards.push({ t: yvCut(brand, 24), s: '' });
   if (!cards.length) return null;
   const size = /ريلز|ريل|ستوري|ستوريز|تيك\s*توك|tiktok|reel/i.test(q) ? 'portrait'
     : (/يوتيوب|youtube|لاند|عرضي|landscape/i.test(q) ? 'landscape' : 'portrait');
