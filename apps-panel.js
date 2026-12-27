@@ -285,8 +285,8 @@
     var run = document.getElementById('apRun');
     if (run) {
       var n = brainSourcesCount();
-      run.disabled = n < 2 || brain.busy;
-      run.textContent = n < 2 ? 'طلّع فرص (محتاج مصدرين)' : 'طلّع فرص من ' + n + ' مصادر';
+      run.disabled = n < 1 || brain.busy;
+      run.textContent = n < 1 ? 'طلّع فرص (محتاج مصدر)' : 'طلّع فرص من ' + n + (n === 1 ? ' مصدر' : ' مصادر');
     }
   }
 
@@ -394,6 +394,35 @@
       document.head.appendChild(sc);
     });
   }
+  function loadPdfJs() {
+    return new Promise(function (res, rej) {
+      if (window.pdfjsLib) return res(window.pdfjsLib);
+      var sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+      sc.onload = function () {
+        try {
+          if (window.pdfjsLib) window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+          res(window.pdfjsLib);
+        } catch (e) { rej(e); }
+      };
+      sc.onerror = function () { rej(new Error('مكتبة قراءة PDF مش اتحملت')); };
+      document.head.appendChild(sc);
+    });
+  }
+  async function readPdfText(file) {
+    var lib = await loadPdfJs();
+    var buf = await new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsArrayBuffer(file); });
+    var doc = await lib.getDocument({ data: new Uint8Array(buf) }).promise;
+    var parts = [];
+    var pages = Math.min(doc.numPages, 12);
+    for (var i = 1; i <= pages; i++) {
+      var pg = await doc.getPage(i);
+      var tc = await pg.getTextContent();
+      parts.push((tc.items || []).map(function (it) { return it.str || ''; }).join(' '));
+    }
+    return parts.join('\n').replace(/[ \t]{2,}/g, ' ').trim();
+  }
+
   async function addFile(file) {
     if (!file) return;
     try {
@@ -401,6 +430,22 @@
       if (/\.csv$/i.test(file.name)) {
         var text = await file.text();
         rows = parseCsv(text); sheet = file.name;
+      } else if (/\.pdf$/i.test(file.name)) {
+        var pdfText = await readPdfText(file);
+        if (!pdfText || pdfText.replace(/\s/g, '').length < 40) { toast('الـPDF مفيهوش نص مقروء (ممكن يكون صورة)'); return; }
+        brain.files.push({ name: file.name, kind: 'doc', text: pdfText.slice(0, 12000) });
+        if (brain.files.length > 3) brain.files = brain.files.slice(-3);
+        renderSrcs();
+        toast('تمت قراءة ' + file.name + ' (' + pdfText.split(/\s+/).filter(Boolean).length + ' كلمة)');
+        return;
+      } else if (/\.(txt|md)$/i.test(file.name)) {
+        var tx = await file.text();
+        if (!tx || tx.replace(/\s/g, '').length < 40) { toast('الملف فاضي'); return; }
+        brain.files.push({ name: file.name, kind: 'doc', text: tx.slice(0, 12000) });
+        if (brain.files.length > 3) brain.files = brain.files.slice(-3);
+        renderSrcs();
+        toast('تمت قراءة ' + file.name);
+        return;
       } else {
         await loadXlsx();
         var buf = await new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsArrayBuffer(file); });
@@ -418,7 +463,7 @@
   }
 
   async function runBrain() {
-    if (brainSourcesCount() < 2 || brain.busy) return;
+    if (brainSourcesCount() < 1 || brain.busy) return;
     brain.busy = true; renderSrcs();
     var providers = Object.keys(brain.db).filter(function (k) { return brain.db[k]; });
     $opps.innerHTML = '';

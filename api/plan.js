@@ -2989,6 +2989,11 @@ async function appsBrain(req, res, user, body) {
   const sources = [];
   files.forEach(function (f) {
     if (!f || typeof f !== 'object') return;
+    // مستند نصي (سيرة ذاتية، ملف PDF/تيكست): بنبعت نصه للموديل بدل جداول أرقام
+    if (f.kind === 'doc' && typeof f.text === 'string' && f.text.trim()) {
+      sources.push({ name: String(f.name || 'مستند').slice(0, 60), kind: 'doc', text: f.text.slice(0, 6000) });
+      return;
+    }
     sources.push({ name: String(f.name || 'ملف').slice(0, 60), kind: 'file', tables: (Array.isArray(f.tables) ? f.tables.slice(0, 3) : []) });
   });
   const dbErrors = [];
@@ -3003,7 +3008,7 @@ async function appsBrain(req, res, user, body) {
     } catch (e) { dbErrors.push(p + ': ' + String((e && e.message) || e).slice(0, 120)); }
   }
   if (!sources.length) return res.status(200).json({ ok: false, error: 'محتاج مصدر واحد على الأقل فيه بيانات', code: 'no_sources', db_errors: dbErrors });
-  const raw = JSON.stringify({ sources: sources }).slice(0, 24000);
+  const raw = JSON.stringify({ sources: sources }).slice(0, 32000);
   const system = 'أنت محلل بيانات لمشروع صغير. هتاخد ملخص أرقام مجمّع من مصادر المستخدم (مش صفوف خام). '
     + 'طلّع من 3 لـ 5 فرص عملية مبنية على الأرقام دي بس. قواعد صارمة: ممنوع تخترع أي رقم مش موجود في الملخص؛ '
     + 'كل فرصة لازم تشاور على الرقم اللي اتبنت عليه؛ لو البيانات مش كفاية قولها بصراحة واقترح إيه الناقص. '
@@ -3012,8 +3017,12 @@ async function appsBrain(req, res, user, body) {
     + 'لو فيه months (مجاميع شهرية) استخدمها في المقارنة بين الشهور. '
     + 'خانة "number" اكتبها جملة قصيرة بالمصري فيها الرقم ووحدته ومعناه (مثال: "136,500 جنيه = 57% من الإيرادات")، ومتحطش أسماء حقول زي s أو c أو sum. '
     + 'اكتب عربي مصري بسيط. رجّع JSON بس بالشكل: {"opportunities":[{"title":"...","number":"...","why":"...","action":"...","confidence":"عالية|متوسطة|منخفضة"}]}';
-  let ai = await brainAskGroq(system, 'ملخص البيانات:\n' + raw);
-  if (!ai) { await new Promise(function (r) { setTimeout(r, 1500); }); ai = await brainAskGroq(system, 'ملخص البيانات:\n' + raw); }
+  const hasDoc = sources.some(function (x) { return x.kind === 'doc'; });
+  const docSystem = hasDoc
+    ? '\n\nفي المصادر مستند نصي (زي سيرة ذاتية). لو المستخدم رفع سيرة ذاتية: اقراها كويس واستخرج (١) أقوى ٣ نقاط في خبرته بالأدلة من النص، (٢) الفجوات أو الحاجات الناقصة، (٣) من ٣ لـ ٥ فرص/أدوار مناسبة له وليه. ممنوع تخترع شركات أو أرقام أو سنوات خبرة مش مكتوبة في النص؛ ولو حاجة مش واضحة قول إنها مش واضحة. متكررش بيانات تواصل زي التليفون أو الإيميل.'
+    : '';
+  let ai = await brainAskGroq(system + docSystem, 'ملخص المصادر:\n' + raw);
+  if (!ai) { await new Promise(function (r) { setTimeout(r, 1500); }); ai = await brainAskGroq(system + docSystem, 'ملخص المصادر:\n' + raw); }
   let ops = null, by = 'rules';
   if (ai && ai.text) {
     try {
