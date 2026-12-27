@@ -206,8 +206,9 @@
         if (kind === 'monthly') b2.monthday = d;
         await YV.api('t5_jobs_add', b2);
       }
+      var wasEdit = !!editing;
       closeEditor();
-      msg(editing ? 'اتحفظ التعديل.' : 'اتضافت.');
+      msg(wasEdit ? 'اتحفظ التعديل.' : 'اتضافت.');
       await load();
     } catch (e) {
       msg(YV.esc(e.message || 'مقدرتش أحفظ.'), true);
