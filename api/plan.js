@@ -2330,6 +2330,25 @@ async function appsHandle(req, res, action) {
         if (!chat) return res.status(200).json({ ok: false, error: 'البوت مش قادر يوصل للشات المحفوظ', code: tgLastError || 'tg_error' });
         return res.status(200).json({ ok: true, provider: id, chat: { title: chat.title || chat.first_name || null, username: chat.username ? ('@' + chat.username) : null } });
       }
+      if (a.kind === 'oauth') {
+        const tk = await googleToken(u.id, id);
+        if (!tk.ok) return res.status(200).json({ ok: false, error: tk.error, provider: id });
+        let email = tk.email || '';
+        try {
+          const ui = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: 'Bearer ' + tk.token }, signal: AbortSignal.timeout(6000) });
+          const uj = await ui.json().catch(function () { return null; });
+          if (uj && uj.email) email = String(uj.email);
+          if (!ui.ok) return res.status(200).json({ ok: false, error: 'التوكن موجود بس جوجل رفضته (' + ui.status + '). اربط الموصل من جديد.', provider: id });
+        } catch (e) { return res.status(200).json({ ok: false, error: 'مقدرتش أوصل لجوجل. جرب تاني.', provider: id }); }
+        let hasRefresh = false;
+        try {
+          const rr = await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(u.id) + '&label=eq.' + encodeURIComponent(id) + '&select=secret_enc');
+          const o = JSON.parse(cnDecrypt(rr[0].secret_enc));
+          hasRefresh = !!o.refresh_token;
+        } catch (e) {}
+        return res.status(200).json({ ok: true, provider: id, chat: { title: email || null }, has_refresh: hasRefresh,
+          note: hasRefresh ? 'التوكن شغال وفيه refresh token' : 'التوكن شغال بس مفيش refresh token — اربط من جديد عشان يفضل شغال بعد ساعة.' });
+      }
       if (a.kind === 'db') {
         let out;
         try { out = await appDbConnect(Object.assign({ provider: id }, cfg)); }
