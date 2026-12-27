@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>يوفيا — التقويم</title>
+<meta name="theme-color" content="#0a0a0d">
+<link rel="stylesheet" href="tools.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="tools-common.js"></script>
+<style>
+.cal-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:14px}
+.cal-title{font-weight:800;font-size:17px;flex:1;min-width:150px}
+.cal-nav{display:flex;gap:6px}
+.cal-nav .btn{padding:7px 12px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
+.cal-dow{font-size:11.5px;opacity:.55;text-align:center;padding:4px 0;font-weight:700}
+.cal-day{min-height:78px;border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:6px 7px;background:rgba(255,255,255,.02);cursor:pointer;transition:border-color .15s,background .15s}
+.cal-day:hover{border-color:rgba(227,191,98,.4)}
+.cal-day.out{opacity:.32}
+.cal-day.today{border-color:rgba(227,191,98,.75);background:rgba(227,191,98,.07)}
+.cal-day .dn{font-size:11.5px;opacity:.6;font-weight:700;margin-bottom:4px}
+.cal-day.today .dn{color:#f0d68c;opacity:1}
+.cal-ev{font-size:10.5px;line-height:1.5;background:rgba(227,191,98,.14);color:#f3e6c4;border-radius:7px;padding:3px 5px;margin-bottom:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cal-ev.rem{background:rgba(120,180,255,.15);color:#cfe2ff}
+.cal-ev.paused{opacity:.45;text-decoration:line-through}
+.cal-ev b{font-weight:700;opacity:.75;font-size:10px}
+.cal-week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
+.cal-wcol{border:1px solid rgba(255,255,255,.07);border-radius:12px;padding:7px;min-height:170px;background:rgba(255,255,255,.02)}
+.cal-wcol.today{border-color:rgba(227,191,98,.75);background:rgba(227,191,98,.07)}
+.cal-wcol .wh{font-size:11.5px;font-weight:700;opacity:.7;margin-bottom:6px;text-align:center}
+.cal-wcol.today .wh{color:#f0d68c;opacity:1}
+.cal-wempty{font-size:11px;opacity:.35;text-align:center;padding:8px 0}
+.cal-tabs{display:flex;gap:6px}
+.cal-tabs .chip{padding:6px 12px}
+.cal-empty{font-size:13px;opacity:.6;text-align:center;padding:22px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top" id="top"></div>
+
+  <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-top:6px">
+    <div style="flex:1;min-width:200px">
+      <h1>التقويم</h1>
+      <p class="sub" style="margin-bottom:0">مهامك وتذكيراتك على الشهر والأسبوع — وتقدر تضيف وتعدّل من هنا.</p>
+    </div>
+    <button class="btn primary" id="addBtn" type="button">＋ إضافة</button>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="cal-head">
+      <div class="cal-title" id="calTitle">…</div>
+      <div class="cal-tabs" id="viewTabs">
+        <button class="chip on" data-view="month" type="button">شهر</button>
+        <button class="chip" data-view="week" type="button">أسبوع</button>
+      </div>
+      <div class="cal-nav">
+        <button class="btn" id="prevBtn" type="button">‹</button>
+        <button class="btn" id="todayBtn" type="button">النهارده</button>
+        <button class="btn" id="nextBtn" type="button">›</button>
+      </div>
+    </div>
+    <div id="calBody"></div>
+    <div class="hint" id="calHint">التوقيت بتوقيت القاهرة. دوس على أي يوم تضيف عليه، أو على أي مهمة تعدّلها.</div>
+  </div>
+
+  <div id="msg"></div>
+  <div class="divider"></div>
+  <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+    <div style="font-weight:700">الجاي</div>
+    <button class="btn sm" id="reloadBtn" type="button">تحديث</button>
+  </div>
+  <div id="upcoming" class="list"></div>
+</div>
+
+<div class="modal" id="mEdit">
+  <div class="sheet">
+    <h3 id="mTitle">مهمة جديدة</h3>
+    <div class="field">
+      <label class="lbl">المهمة</label>
+      <textarea id="eText" maxlength="600" placeholder="مثال: اتصل بعميل نور"></textarea>
+    </div>
+    <div class="field">
+      <label class="lbl">التكرار</label>
+      <div class="chips" id="eKind">
+        <button class="chip on" data-kind="once" type="button">مرة واحدة</button>
+        <button class="chip" data-kind="daily" type="button">كل يوم</button>
+        <button class="chip" data-kind="weekly" type="button">كل أسبوع</button>
+        <button class="chip" data-kind="monthly" type="button">كل شهر</button>
+      </div>
+    </div>
+    <div class="row">
+      <div><label class="lbl">التاريخ</label><input id="eDate" type="date"></div>
+      <div><label class="lbl">الساعة</label><select id="eHour"></select></div>
+      <div><label class="lbl">الدقيقة</label><select id="eMinute"></select></div>
+    </div>
+    <div class="hint">التوقيت بتوقيت القاهرة.</div>
+    <div class="foot">
+      <button class="btn primary" id="eSave" type="button">احفظ</button>
+      <button class="btn danger" id="eDel" type="button" hidden>امسح</button>
+      <button class="btn ghost" data-close type="button">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<script src="calendar.js"></script>
+</body>
+</html>
