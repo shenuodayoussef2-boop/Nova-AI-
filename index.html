@@ -4815,6 +4815,10 @@ async function sendMessage(){
   scrollBottom();
 
   const contentEl=botEl.querySelector('[data-content]');
+  // لو آخر إدخال كان بالمايك (خلال ٣ دقايق)، الرد يطلع صوت كمان مع النص
+  window.__yvSpeakThis = !!(window.__yvVoiceInputAt && (Date.now()-window.__yvVoiceInputAt) < 180000);
+  window.__yvVoiceInputAt = 0;
+  if(window.__yvSpeakThis) yvStopSpeaking();
   let fullText='';
   let renderPending=false;
   let lastRender=0;
@@ -4840,6 +4844,7 @@ async function sendMessage(){
     renderHistory($('#searchInput').value);
     contentEl.innerHTML=renderMarkdown(finalText);
     ypostRenderAll(contentEl);
+    if(window.__yvSpeakThis){ window.__yvSpeakThis=false; try{ yvSpeak(finalText); }catch(e){} }
     yvToneFrom(finalText);
     try{ notifyReply(finalText); }catch(e){}
     if(!botEl.querySelector('.msg-actions')){
@@ -5832,6 +5837,7 @@ function init(){
         }catch(e){}
         txt=String(txt||'').trim();
         if(!txt) return;
+        window.__yvVoiceInputAt=Date.now();   // الرسالة دي جاية بالصوت → الرد يبقى صوت كمان
         const cur=String(input.value||'');
         input.value=(cur.trim()? cur.replace(/\s+$/,'')+' ' : '')+txt;
         autoResize(input);updateSendState();input.focus();
@@ -5853,6 +5859,52 @@ function init(){
     try{ window.__yvRec.start(); }
     catch(e){ window.__yvRecording=false; btn.classList.remove('recording'); toast('تعذّر تشغيل المايك. جرّب تاني.',true); }
   });
+
+  /* الرد بالصوت: لما المستخدم يبعت رسالة بالمايك، يوفيا ترد عليه صوت كمان.
+     كله من المتصفح (speechSynthesis) — مفيش أي خدمة مدفوعة، والنص بيفضل ظاهر زي ما هو. */
+  let yvVoicesWarmed=false;
+  function yvArabicVoice(){
+    try{
+      const vs=(window.speechSynthesis&&window.speechSynthesis.getVoices())||[];
+      return vs.find(v=>/^ar[-_]EG/i.test(v.lang)) || vs.find(v=>/^ar/i.test(v.lang)) || null;
+    }catch(e){ return null; }
+  }
+  function yvWarmVoices(){
+    try{
+      if(yvVoicesWarmed||!window.speechSynthesis) return;
+      yvVoicesWarmed=true;
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged=function(){ try{window.speechSynthesis.getVoices();}catch(e){} };
+    }catch(e){}
+  }
+  function yvSpeakableText(t){
+    return String(t||'')
+      .replace(/```[\s\S]*?```/g,' ')
+      .replace(/!\[[^\]]*\]\([^)]*\)/g,' ')
+      .replace(/\[([^\]]+)\]\([^)]*\)/g,'$1')
+      .replace(/https?:\/\/\S+/g,' ')
+      .replace(/[*_#>`~|]/g,' ')
+      .replace(/\s+/g,' ')
+      .trim();
+  }
+  function yvSpeak(text){
+    try{
+      if(!('speechSynthesis' in window)) return false;
+      if(window.__yvInCall) return false;           // مكالمة الصوت ليها مسارها
+      const clean=yvSpeakableText(text);
+      if(!clean) return false;
+      window.speechSynthesis.cancel();
+      const u=new SpeechSynthesisUtterance(clean.slice(0,1200));
+      const v=yvArabicVoice();
+      if(v){ u.voice=v; u.lang=v.lang; } else { u.lang='ar-EG'; }
+      u.rate=1.02; u.pitch=1;
+      window.speechSynthesis.speak(u);
+      return true;
+    }catch(e){ return false; }
+  }
+  function yvStopSpeaking(){ try{ if(window.speechSynthesis) window.speechSynthesis.cancel(); }catch(e){} }
+  window.__yvSpeak=yvSpeak; window.__yvStopSpeaking=yvStopSpeaking;
+  yvWarmVoices();
 
   /* Drag & Drop */
   const dropOverlay=$('#dropOverlay');
