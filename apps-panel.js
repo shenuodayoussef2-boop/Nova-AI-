@@ -474,6 +474,7 @@
       t.disabled = false; t.textContent = 'وصل';
       if (!d.ok) { toast(d.error || 'حصل خطأ'); return; }
       if (d.mode === 'telegram_code') openTelegram(d);
+      else if (d.mode === 'oauth') { window.location.href = d.url; return; }
       else if (d.mode === 'db_form') openDb(a);
       else if (d.mode === 'conn_form') openConn(a);
       return;

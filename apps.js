@@ -200,6 +200,7 @@
       t.disabled = false; t.textContent = 'وصل';
       if (!d.ok) { toast(d.error || 'حصل خطأ'); return; }
       if (d.mode === 'telegram_code') openTelegram(d);
+      else if (d.mode === 'oauth') { window.location.href = d.url; return; }
       else if (d.mode === 'db_form') openDb(a);
       else if (d.mode === 'conn_form') toast('الربط ده من جوه التطبيق — أيقونة المربعات في التوب بار');
       return;
@@ -237,5 +238,15 @@
     var s = await window.novaSupabase.auth.getSession();
     if (!s || !s.data || !s.data.session) { window.location.replace('/login.html'); return; }
     await load();
+    // رجوع من موافقة جوجل: ?connect=gsheets|gmail|denied|bad_state|...
+    try {
+      var cp = new URLSearchParams(location.search).get('connect');
+      if (cp) {
+        var okMsg = { gsheets: 'تم ربط Google Sheets ✓', gmail: 'تم ربط Gmail ✓' };
+        var msg = okMsg[cp] || 'مقدرناش نكمل الربط (' + cp + '). جرّب تاني.';
+        toast(msg);
+        if (history.replaceState) history.replaceState(null, '', location.pathname);
+      }
+    } catch (e) {}
   })();
 })();
