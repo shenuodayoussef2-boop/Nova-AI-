@@ -28,7 +28,7 @@
       c.width = Math.floor(w * dpr);
       c.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var n = w < 520 ? 38 : (w < 900 ? 60 : 85);
+      var n = w < 520 ? 45 : (w < 900 ? 70 : 95);
       if (flakes.length > n) flakes.length = n;
       while (flakes.length < n) flakes.push(make(true));
     }
@@ -37,12 +37,12 @@
       return {
         x: Math.random() * w,
         y: anywhere ? Math.random() * h : -8 - Math.random() * 40,
-        r: 1 + r * 2.4,                       // نصف القطر
+        r: 1.6 + r * 2.8,                     // نصف القطر
         vy: 0.28 + Math.random() * 0.5,       // سرعة النزول: هادية
         drift: (Math.random() - 0.5) * 0.28,  // ميل بسيط
         sway: Math.random() * Math.PI * 2,    // تمايل
         swaySp: 0.006 + Math.random() * 0.012,
-        alpha: 0.35 + Math.random() * 0.45
+        alpha: 0.5 + Math.random() * 0.4
       };
     }
 
@@ -69,7 +69,7 @@
         ctx.fill();
         // حد باهت خفيف عشان الن دف تبان على الخلفية الفاتحة كمان (أبيض على أبيض مش بيبان)
         ctx.globalAlpha = f.alpha * 0.55;
-        ctx.strokeStyle = '#b9cbe6';
+        ctx.strokeStyle = '#9fb6d4';
         ctx.lineWidth = 0.7;
         ctx.stroke();
       }
