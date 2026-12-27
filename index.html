@@ -951,6 +951,41 @@ body.sp-open .chat-scroll,body.sp-open .composer-wrap,body.sp-open .student-bann
 .sp-settle{display:flex;flex-direction:column;gap:8px}
 .sp-settle-row{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;padding:8px 10px;border:1px dashed rgba(224,178,90,.4);border-radius:10px}
 .sp-exp-in input,.sp-exp-in select{min-width:110px}
+#netView{display:none;flex:1;overflow-y:auto;padding:20px 18px 44px}
+body.nw-open #netView{display:block}
+body.nw-open .chat-scroll,body.nw-open .composer-wrap,body.nw-open .student-banner,body.nw-open .quota-lock{display:none!important}
+.nw-wrap{max-width:860px;margin:0 auto}
+.nw-tabs{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin:10px 0 14px;border-bottom:1px solid var(--border)}
+.nw-tab{white-space:nowrap;border:0;background:transparent;color:inherit;opacity:.6;font-family:inherit;font-size:13px;padding:8px 12px;border-radius:10px;cursor:pointer}
+.nw-tab.on{opacity:1;font-weight:700;background:rgba(224,178,90,.14);color:#e0b25a}
+.nw-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.nw-kpi{border:1px solid var(--border);border-radius:14px;padding:12px 14px;background:rgba(255,255,255,.03)}
+.nw-kpi b{display:block;font-size:18px}
+.nw-kpi span{display:block;font-size:12.5px;opacity:.7;margin-top:3px}
+.nw-card{border:1px solid var(--border);border-radius:14px;padding:14px 16px;margin-bottom:12px;background:rgba(255,255,255,.02)}
+.nw-card h3{margin:0 0 10px;font-size:14px}
+.nw-note{font-size:12px;opacity:.6;line-height:1.8;margin:8px 0 0}
+.nw-inrow{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.nw-inrow input,.nw-inrow textarea{flex:1;min-width:120px;padding:10px 12px;border-radius:10px;border:1px solid var(--border);background:rgba(255,255,255,.04);color:inherit;font-family:inherit;font-size:13px}
+.nw-inrow input:focus,.nw-inrow textarea:focus{outline:none;border-color:#e0b25a}
+.nw-ta{min-height:80px;resize:vertical;line-height:1.7}
+.nw-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px dashed rgba(255,255,255,.08);flex-wrap:wrap}
+.nw-row:last-child{border-bottom:0}
+.nw-row.blocked .nw-main b{text-decoration:line-through;opacity:.5}
+.nw-main{flex:1;min-width:140px}
+.nw-main b{display:block;font-size:13.5px}
+.nw-main small{display:block;font-size:11.5px;opacity:.55;margin-top:2px}
+.nw-acts{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.nw-mini{border:1px solid var(--border);background:transparent;color:inherit;font-family:inherit;font-size:12px;padding:5px 10px;border-radius:8px;cursor:pointer}
+.nw-mini:hover{border-color:#e0b25a}
+.nw-mini.del{color:#e08a8a}
+.nw-pill{display:inline-block;padding:2px 9px;border-radius:999px;font-size:11.5px;border:1px solid rgba(255,255,255,.2)}
+.nw-pill.ok{color:#5ac878;border-color:rgba(90,200,120,.5)}
+.nw-pill.bad{color:#e08a8a;border-color:rgba(220,90,90,.5)}
+.nw-pill.warn{color:#e0b25a;border-color:rgba(224,178,90,.5)}
+.nw-rfq{border-bottom:1px dashed rgba(255,255,255,.08);padding-bottom:8px;margin-bottom:8px}
+.nw-rfq:last-child{border-bottom:0}
+.nw-log{font-size:11.5px;opacity:.6;padding:4px 10px;line-height:1.8}
 .sec-wrap{max-width:760px;margin:0 auto}
 .sec-wrap h2{font-size:19px;font-weight:700}
 .sec-sub{font-size:12.5px;color:var(--text-dim);margin:4px 0 16px;line-height:1.7}
@@ -1592,6 +1627,21 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       <button class="sp-tab" data-sp-tab="admin" type="button">الإدارة</button>
     </div>
     <div id="spBody"></div>
+  </div>
+</div>
+
+<div id="netView" hidden>
+  <div class="nw-wrap">
+    <div class="st-top"><h2>الشبكة</h2><button class="st-back" id="nwClose" type="button">← المحادثة</button></div>
+    <p class="st-sub">أصحابك وشركاتك وطلبات عروض السعر، وهويتك في الشبكة.</p>
+    <div class="nw-tabs" id="netTabs">
+      <button class="nw-tab on" data-nw-tab="people" type="button">أصحاب</button>
+      <button class="nw-tab" data-nw-tab="companies" type="button">شركات</button>
+      <button class="nw-tab" data-nw-tab="rfq" type="button">طلبات عروض سعر</button>
+      <button class="nw-tab" data-nw-tab="invites" type="button">الدعوات</button>
+      <button class="nw-tab" data-nw-tab="me" type="button">هويتي</button>
+    </div>
+    <div id="netBody"></div>
   </div>
 </div>
 
@@ -8326,6 +8376,7 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="/factory-core.js"></script>
 <script src="/factory.js"></script>
 <script src="/spaces.js"></script>
+<script src="/network.js"></script>
 <script src="tools-hooks.js"></script>
 </body>
 </html>
