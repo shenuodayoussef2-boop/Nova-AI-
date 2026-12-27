@@ -64,8 +64,8 @@
     }
     if (O && O.totalProfit != null) html += kpi('ربح الطلبيات', egp(O.totalProfit), n(O.withProfit, 0) + ' طلبية محسوبة', O.lossMaking ? 'bad' : 'ok');
     if (I && I.totalValue != null) html += kpi('قيمة المخزون', egp(I.totalValue), n(I.low.length, 0) + ' تحت حد الطلب');
-    if (C && C.lossMaking.length) html += kpi('منتجات بتتباع بخسارة', n(C.lossMaking.length, 0), C.lossMaking.map(function (x) { return x.name; }).slice(0, 3).join(' · '), 'bad');
-    if (M && M.high.length) html += kpi('ماكينات في خطر', n(M.high.length, 0), M.high.map(function (x) { return x.machine; }).slice(0, 2).join(' · '), 'bad');
+    if (C && C.lossMaking.length) html += kpi('منتج بيتباع بخسارة', n(C.lossMaking.length, 0), C.lossMaking.map(function (x) { return x.name; }).slice(0, 3).join(' · '), 'bad');
+    if (M && M.high.length) html += kpi('ماكينة في خطر (٧ أيام)', n(M.high.length, 0), M.high.map(function (x) { return x.machine; }).slice(0, 2).join(' · '), 'bad');
     html += '</div>';
     html += card('الملفات المحمّلة', listData());
     return html;
@@ -120,7 +120,7 @@
   function renderMaintenance() {
     if (!rows('maintenance').length) return empty('صيانة وتوقفات');
     var M = F.maintenance(rows('maintenance'), 7);
-    var html = '<div class="fc-grid">' + kpi('ماكينات مسجّلة', n(M.list.length, 0), n(M.high.length, 0) + ' في خطر خلال ٧ أيام', M.high.length ? 'bad' : 'ok') + '</div>';
+    var html = '<div class="fc-grid">' + kpi('ماكينة مسجّلة', n(M.list.length, 0), n(M.high.length, 0) + ' في خطر خلال ٧ أيام', M.high.length ? 'bad' : 'ok') + '</div>';
     html += card('احتمال التوقف خلال ٧ أيام',
       '<div class="fc-tbl"><table><thead><tr><th>الماكينة</th><th>مرات التوقف</th><th>إجمالي التوقف</th><th>متوسط المرة</th><th>آخر توقف قبل</th><th>الخطر</th></tr></thead><tbody>' +
       M.list.map(function (x) {
@@ -135,7 +135,7 @@
     var I = F.inventory(rows('inventory'), {});
     var html = '<div class="fc-grid">';
     html += kpi('قيمة المخزون', egp(I.totalValue), n(I.list.length, 0) + ' صنف');
-    html += kpi('تحت حد الطلب', n(I.low.length, 0), I.low.slice(0, 2).map(function (x) { return x.name; }).join(' · '), I.low.length ? 'bad' : 'ok');
+    html += kpi('صنف تحت حد الطلب', n(I.low.length, 0), I.low.slice(0, 2).map(function (x) { return x.name; }).join(' · '), I.low.length ? 'bad' : 'ok');
     html += '</div>';
     html += card('الأصناف',
       '<div class="fc-tbl"><table><thead><tr><th>الصنف</th><th>المخزون</th><th>حد الطلب</th><th>القيمة</th><th>كمية مقترحة</th></tr></thead><tbody>' +
