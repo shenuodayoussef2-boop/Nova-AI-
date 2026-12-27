@@ -2884,6 +2884,56 @@ async function brainDbProfile(provider, cfg, budgetMs) {
   return out;
 }
 
+// خطة بديلة لما الموديل مايرجعش JSON: تحليل حتمي من نص المستند (من غير اختراع أرقام)
+function brainDocFallback(sources) {
+  const doc = (sources || []).filter(function (x) { return x.kind === 'doc'; })[0];
+  const txt = doc ? String(doc.text || '') : '';
+  if (!txt) return [];
+  const low = txt.toLowerCase();
+  const lexicon = [
+    ['react', 'React'], ['next', 'Next.js'], ['javascript', 'JavaScript'], ['typescript', 'TypeScript'],
+    ['python', 'Python'], ['java', 'Java'], ['php', 'PHP'], ['sql', 'SQL'], ['node', 'Node.js'],
+    ['figma', 'Figma'], ['css', 'CSS'], ['html', 'HTML'], ['excel', 'Excel'], ['power bi', 'Power BI'],
+    ['flutter', 'Flutter'], ['dart', 'Dart'], ['aws', 'AWS'], ['docker', 'Docker'], ['git', 'Git'],
+    ['sales', 'المبيعات'], ['marketing', 'التسويق'], ['accounting', 'المحاسبة'], ['design', 'التصميم'],
+    ['frontend', 'الواجهات الأمامية'], ['backend', 'الواجهات الخلفية'], ['data', 'البيانات']
+  ];
+  const skills = lexicon.filter(function (x) { return low.indexOf(x[0]) !== -1; }).map(function (x) { return x[1]; });
+  const yearsM = /(\d{1,2})\s*(?:\+|years|year|سنوات|سنة|عام)/i.exec(txt);
+  const years = yearsM ? yearsM[1] : '';
+  const teamM = /(?:team of|فريق(?: من)?)\s*(\d{1,2})/i.exec(txt);
+  const team = teamM ? teamM[1] : '';
+  const hasDegree = /(bsc|bachelor|بكالوريوس|جامعة|university)/i.test(txt);
+  const out = [];
+  if (skills.length) {
+    out.push({ title: 'أدوار مطابقة لمهاراتك: ' + skills.slice(0, 4).join(' · '),
+      number: years ? (years + ' سنة خبرة مذكورة في المستند') : (skills.length + ' مهارة مذكورة'),
+      why: 'المستند بيذكر ' + skills.slice(0, 5).join(' و') + (years ? (' وخبرة ' + years + ' سنة') : '') + '.',
+      action: 'قدّم على أدوار بتطلب المهارات دي، واكتب في أول سطر من الـCV أهم إنجاز بالأرقام اللي عندك.',
+      confidence: 'متوسطة' });
+  }
+  if (team) {
+    out.push({ title: 'خبرة قيادة فريق صغير',
+      number: 'فريق من ' + team + ' أشخاص',
+      why: 'المستند بيذكر إدارة فريق من ' + team + ' أشخاص، وده بيدعم التقديم على أدوار قائد فريق.',
+      action: 'أضف سطر واضح عن قرار اتخذته مع الفريق ونتيجته الرقمية.',
+      confidence: 'متوسطة' });
+  }
+  out.push({ title: 'حوّل خبرتك لخدمة بتقدمها بنفسك',
+    number: skills.length ? (skills.slice(0, 3).join(' · ')) : 'خبرتك الحالية',
+    why: 'نفس المهارات اللي في المستند مطلوبة كخدمة مباشرة للشركات الصغيرة، ومش محتاج رقم سعر مني — إنت اللي تحدد سعرك.',
+    action: 'جهّز صفحة واحدة فيها ٣ أعمال سابقة وطريقة تواصل، وابعت عرض قصير لـ١٠ شركات في مجالك.',
+    confidence: 'منخفضة' });
+  if (!hasDegree) {
+    out.push({ title: 'المستند مفيهوش مؤهل تعليمي واضح',
+      number: 'معلومة ناقصة',
+      why: 'مفيش سطر عن الشهادة أو الجامعة، وبعض الجهات بتطلبه.',
+      action: 'لو عندك مؤهل اكتبه في سطر واحد، ولو مش عندك ركّز على الأعمال السابقة.',
+      confidence: 'منخفضة' });
+  }
+  return out.slice(0, 5);
+}
+
 function brainRules(profile) {
   const ops = [];
   (profile.sources || []).forEach(function (src) {
@@ -3038,7 +3088,8 @@ async function appsBrain(req, res, user, body) {
       }
     } catch (e) {}
   }
-  if (!ops || !ops.length) ops = brainRules({ sources: sources });
+  if (!ops || !ops.length) ops = hasDoc ? brainDocFallback(sources) : brainRules({ sources: sources });
+  if (!ops || !ops.length) return res.status(200).json({ ok: false, error: 'المستند اتقرا بس مفيش فرص واضحة أطلعها منه. جرّب ملف فيه خبرات ومهارات مكتوبة.', code: 'empty', sources: sources.map(function (s2) { return { name: s2.name, kind: s2.kind }; }) });
   return res.status(200).json({ ok: true, opportunities: ops, generated_by: by, sources: sources.map(function (s) { return { name: s.name, kind: s.kind, tables: (s.tables || []).length }; }), db_errors: dbErrors });
 }
 
