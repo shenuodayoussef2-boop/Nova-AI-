@@ -230,7 +230,7 @@
     if (c.s) {
       var sSize = Math.round(c.h * 0.165);
       ctx.font = '400 ' + sSize + 'px ' + FONT;
-      ctx.fillStyle = 'rgba(255,255,255,.62)';
+      ctx.fillStyle = 'rgba(255,255,255,.72)';
       ctx.fillText(fit(ctx, c.s, maxW), tx, c.h * 0.18);
     }
     ctx.restore();
@@ -325,7 +325,7 @@
       var c = spots[k];
       var inP = ease(seg(t, cardStart + k * step, cardStart + k * step + 0.55));
       if (inP <= 0) continue;
-      var a = inP * (1 - 0.92 * fin);
+      var a = inP * (1 - fin);
       if (a <= 0.01) continue;
       var dx = (c.side === 'l' ? -1 : 1) * (1 - inP) * 130 * u;
       var spec = po.cards[c.i] || { t: '', s: '' };
@@ -367,15 +367,19 @@
       // لمعة بتمر على الاسم
       var sh = (seg(t, D - 1.5, D - 0.35));
       if (sh > 0 && sh < 1) {
-        ctx.globalAlpha = fin * 0.9;
+        ctx.save();
+        ctx.globalCompositeOperation = 'lighter';
+        ctx.globalAlpha = fin * 0.55;
         var tw = ctx.measureText(po.brand).width;
         var sx2 = W * 0.5 - tw / 2 + tw * sh;
-        var sg = ctx.createLinearGradient(sx2 - 60 * u, 0, sx2 + 60 * u, 0);
+        var sw = 46 * u;
+        var sg = ctx.createLinearGradient(sx2 - sw, 0, sx2 + sw, 0);
         sg.addColorStop(0, 'rgba(255,255,255,0)');
-        sg.addColorStop(0.5, rgba(ac, 0.9));
+        sg.addColorStop(0.5, rgba(ac, 0.85));
         sg.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = sg;
-        ctx.fillRect(sx2 - 60 * u, wy - bs, 120 * u, bs * 1.8);
+        ctx.fillRect(sx2 - sw, wy - bs * 0.9, sw * 2, bs * 1.7);
+        ctx.restore();
       }
       ctx.restore();
     }
