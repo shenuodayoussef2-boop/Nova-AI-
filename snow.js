@@ -1,7 +1,9 @@
-/* تلج يوفيا — ندف بيضاء خفيفة بتقع على كل صفحات التطبيق.
+/* تلج يوفيا — تلج حقيقي بيسقط على كل صفحات التطبيق (زي تلج تليجرام).
+   - أحجام مختلفة، سرعات مختلفة، تمايل بموجة sin، شفافية متغيرة، حواف ناعمة.
+   - ٣ طبقات عمق: صغيرة بطيئة ورا، ومتوسطة، وكبيرة أسرع قدام.
    - بيقف لوحده بعد رأس السنة ٢٠٢٧ (تاريخ في الكود، من غير كرون).
-   - خفيف: كانفس واحد، عدد ندف معقول، بيتوقف لما التاب يبقى مش ظاهر.
-   - مابيمنعش أي كليك (pointer-events: none) ومابيلمعش. */
+   - خفيف: كانفس واحد + صور جاهزة للندف، بيتوقف لما التاب يبقى مش ظاهر.
+   - مابيمنعش أي كليك (pointer-events: none). */
 (function () {
   'use strict';
   // آخر لحظة يشتغل فيها: ١ يناير ٢٠٢٧ الساعة ١٢ بالليل بتوقيت القاهرة
@@ -21,57 +23,115 @@
     if (!ctx) { c.remove(); return; }
 
     var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var w = 0, h = 0, flakes = [];
+    var w = 0, h = 0, flakes = [], sprites = {};
+
+    // صورة ناعمة لكل حجم ندلة: أبيض في النص + هالة رمادية خفيفة تبان على الخلفية البيضا
+    function sprite(r) {
+      var key = Math.round(r * 4) / 4;
+      if (sprites[key]) return sprites[key];
+      var pad = Math.max(2.2, key * 1.1);
+      var s = Math.ceil((key + pad) * 2);
+      var cv = document.createElement('canvas');
+      cv.width = cv.height = Math.ceil(s * dpr);
+      var g = cv.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      var cx = s / 2, cy = s / 2;
+      // ظل رمادي خفيف (بلور) — هو اللي بيخلي الندلة تبان على الأبيض
+      g.beginPath();
+      g.arc(cx, cy, key, 0, Math.PI * 2);
+      g.shadowColor = 'rgba(104,126,158,0.55)';
+      g.shadowBlur = Math.max(1.4, key * 1.0);
+      g.fillStyle = '#ffffff';
+      g.fill();
+      g.fill();
+      g.shadowBlur = 0;
+      // حد رمادي باهت جداً
+      g.beginPath();
+      g.arc(cx, cy, key, 0, Math.PI * 2);
+      g.strokeStyle = 'rgba(112,134,164,0.30)';
+      g.lineWidth = Math.max(0.45, key * 0.16);
+      g.stroke();
+      sprites[key] = { cv: cv, s: s };
+      return sprites[key];
+    }
+
+    function make(anywhere, layer) {
+      // layer 0 = ورا (صغيرة وبطيئة)، 1 = وسط، 2 = قدام (كبيرة وأسرع وأشف)
+      var t = Math.random();
+      var r, vy, alpha, swayAmp, swaySp;
+      if (layer === 0) {
+        r = 0.75 + t * 0.35;                 // قطر ١.٥–٢.٢ بكسل
+        vy = 10 + Math.random() * 8;         // ١٠–١٨ بكسل/ثانية
+        alpha = 0.55 + Math.random() * 0.35; // ٠.٥٥–٠.٩
+        swayAmp = 4 + Math.random() * 5;
+        swaySp = 0.5 + Math.random() * 0.7;
+      } else if (layer === 1) {
+        r = 1.1 + t * 0.45;                  // قطر ٢.٢–٣.١
+        vy = 18 + Math.random() * 8;         // ١٨–٢٦
+        alpha = 0.45 + Math.random() * 0.3;  // ٠.٤٥–٠.٧٥
+        swayAmp = 8 + Math.random() * 7;
+        swaySp = 0.7 + Math.random() * 0.8;
+      } else {
+        r = 1.55 + t * 0.45;                 // قطر ٣.١–٤
+        vy = 26 + Math.random() * 8;         // ٢٦–٣٤
+        alpha = 0.30 + Math.random() * 0.2;  // ٠.٣–٠.٥ (الكبيرة أشف = تبان قريبة)
+        swayAmp = 13 + Math.random() * 9;
+        swaySp = 0.9 + Math.random() * 0.9;
+      }
+      return {
+        x: Math.random() * (w + 60) - 30,
+        y: anywhere ? Math.random() * h : -20 - Math.random() * 60,
+        r: r,
+        vy: vy,
+        alpha: alpha,
+        sway: Math.random() * Math.PI * 2,
+        swayAmp: swayAmp,
+        swaySp: swaySp,
+        drift: (Math.random() - 0.5) * 6,    // انحراف بسيط مع الريح
+        layer: layer,
+        sp: sprite(r)
+      };
+    }
+
+    function count() {
+      if (w < 560) return 50;               // موبايل: ٤٠–٦٠
+      if (w < 900) return 110;
+      return 150;                           // ديسكتوب: ١٢٠–١٨٠
+    }
 
     function size() {
       w = window.innerWidth; h = window.innerHeight;
       c.width = Math.floor(w * dpr);
       c.height = Math.floor(h * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      var n = w < 520 ? 45 : (w < 900 ? 70 : 95);
+      var n = count();
       if (flakes.length > n) flakes.length = n;
-      while (flakes.length < n) flakes.push(make(true));
-    }
-    function make(anywhere) {
-      var r = Math.random();
-      return {
-        x: Math.random() * w,
-        y: anywhere ? Math.random() * h : -8 - Math.random() * 40,
-        r: 1.6 + r * 2.8,                     // نصف القطر
-        vy: 0.28 + Math.random() * 0.5,       // سرعة النزول: هادية
-        drift: (Math.random() - 0.5) * 0.28,  // ميل بسيط
-        sway: Math.random() * Math.PI * 2,    // تمايل
-        swaySp: 0.006 + Math.random() * 0.012,
-        alpha: 0.5 + Math.random() * 0.4
-      };
+      while (flakes.length < n) {
+        var i = flakes.length;
+        // توزيع الطبقات: ٤٥٪ ورا، ٣٥٪ وسط، ٢٠٪ قدام
+        var layer = i % 100 < 45 ? 0 : (i % 100 < 80 ? 1 : 2);
+        flakes.push(make(true, layer));
+      }
     }
 
     var raf = 0, last = 0;
     function frame(t) {
       raf = requestAnimationFrame(frame);
-      if (!last) last = t;
-      var dt = Math.min(48, t - last); last = t;
-      var k = dt / 16.7;                      // تعديل حسب سرعة الجهاز
+      if (!last) { last = t; return; }
+      var dt = Math.min(0.05, (t - last) / 1000); // ثواني، بحد أقصى ٥٠ مللي
+      last = t;
       ctx.clearRect(0, 0, w, h);
       for (var i = 0; i < flakes.length; i++) {
         var f = flakes[i];
-        f.sway += f.swaySp * k;
-        f.y += f.vy * k;
-        f.x += (f.drift + Math.sin(f.sway) * 0.35) * k;
-        if (f.y - f.r > h + 6 || f.x < -30 || f.x > w + 30) {
-          flakes[i] = make(false);
+        f.sway += f.swaySp * dt;
+        f.y += f.vy * dt;
+        f.x += (Math.sin(f.sway) * f.swayAmp + f.drift) * dt;
+        if (f.y - f.sp.s > h + 10 || f.x < -60 || f.x > w + 60) {
+          flakes[i] = make(false, f.layer);
           continue;
         }
-        ctx.beginPath();
         ctx.globalAlpha = f.alpha;
-        ctx.fillStyle = '#ffffff';
-        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-        ctx.fill();
-        // حد باهت خفيف عشان الن دف تبان على الخلفية الفاتحة كمان (أبيض على أبيض مش بيبان)
-        ctx.globalAlpha = f.alpha * 0.55;
-        ctx.strokeStyle = '#9fb6d4';
-        ctx.lineWidth = 0.7;
-        ctx.stroke();
+        ctx.drawImage(f.sp.cv, f.x - f.sp.s / 2, f.y - f.sp.s / 2, f.sp.s, f.sp.s);
       }
       ctx.globalAlpha = 1;
     }
