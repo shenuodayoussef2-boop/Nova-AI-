@@ -2367,7 +2367,8 @@ async function brainDbProfile(provider, cfg) {
   await appSafeHost(host);
   const out = { name: provider, kind: 'db', tables: [] };
   const started = Date.now();
-  const timeLeft = () => Date.now() - started < 26000;
+  // الميزانية أقل من حد فيرشل (١٠ ثواني) عشان البروفايل مايعديش الوقت
+  const timeLeft = () => Date.now() - started < 5500;
   const numTypes = /int|numeric|double|real|decimal|money|float/i;
   const txtTypes = /char|text/i;
   const q = (v) => '"' + v + '"';
@@ -2378,18 +2379,30 @@ async function brainDbProfile(provider, cfg) {
       ssl: useSsl ? { rejectUnauthorized: false } : false, connectionTimeoutMillis: 9000, query_timeout: 9000, statement_timeout: 9000 });
     await c.connect();
     try {
-      const t = await c.query("select table_schema, table_name from information_schema.tables where table_type='BASE TABLE' and table_schema not in ('pg_catalog','information_schema') order by table_name limit 4");
+      // جداول المستخدم الأول (public)، وبعدها أي schema تانية مش بتاعة سوبابيز نفسها.
+      // من غير كده على سوبابيز كانت بتاخد auth/storage الأول (ترتيب أبجدي) وجداول المستخدم ماتظهرش خالص.
+      const t = await c.query("select t.table_schema, t.table_name, coalesce(cl.reltuples,0)::bigint as est "
+        + "from information_schema.tables t "
+        + "left join pg_namespace ns on ns.nspname = t.table_schema "
+        + "left join pg_class cl on cl.relnamespace = ns.oid and cl.relname = t.table_name "
+        + "where t.table_type='BASE TABLE' "
+        + "and t.table_schema not in ('pg_catalog','information_schema','auth','storage','realtime','vault','extensions','graphql','graphql_public','pgbouncer','supabase_migrations','supabase_functions','net','cron','pgsodium','pgsodium_masks') "
+        + "order by case when t.table_schema='public' then 0 else 1 end, t.table_name limit 10");
       for (const row of t.rows) {
         if (!timeLeft()) break;
         if (!brainIdent(row.table_schema) || !brainIdent(row.table_name)) continue;
         const fq = q(row.table_schema) + '.' + q(row.table_name);
         const tb = { name: row.table_name, rows: null, cols: [], num: {}, top: {} };
-        try { const cnt = await c.query('select count(*)::bigint as c from ' + fq); tb.rows = Number(cnt.rows[0].c); } catch (e) { continue; }
+        const est = Number(row.est) || 0;
+        // العدد التقريبي من pg_class سريع؛ count(*) الدقيق للجداول الصغيرة بس
+        if (est > 200000) { tb.rows = est; }
+        else { try { const cnt = await c.query('select count(*)::bigint as c from ' + fq); tb.rows = Number(cnt.rows[0].c); } catch (e) { continue; } }
         try {
           const cols = await c.query('select column_name, data_type from information_schema.columns where table_schema=$1 and table_name=$2 order by ordinal_position limit 40', [row.table_schema, row.table_name]);
           tb.cols = cols.rows.map(function (x) { return { n: x.column_name, t: x.data_type }; });
-          const nums = tb.cols.filter(function (x) { return numTypes.test(x.t) && brainIdent(x.n); }).slice(0, 2);
-          const txts = tb.cols.filter(function (x) { return txtTypes.test(x.t) && brainIdent(x.n); }).slice(0, 1);
+          const tooBig = (tb.rows || 0) > 500000;
+          const nums = tooBig ? [] : tb.cols.filter(function (x) { return numTypes.test(x.t) && brainIdent(x.n); }).slice(0, 2);
+          const txts = tooBig ? [] : tb.cols.filter(function (x) { return txtTypes.test(x.t) && brainIdent(x.n); }).slice(0, 1);
           for (const nc of nums) {
             if (!timeLeft()) break;
             try {
@@ -2415,7 +2428,7 @@ async function brainDbProfile(provider, cfg) {
   const conn = await mysql.createConnection({ host: host, port: port, database: database || undefined, user: user, password: password,
     connectTimeout: 9000, ssl: useSsl ? { rejectUnauthorized: false } : undefined });
   try {
-    const res = await conn.query("select table_schema, table_name from information_schema.tables where table_type='BASE TABLE' and table_schema not in ('mysql','information_schema','performance_schema','sys') order by table_name limit 4");
+    const res = await conn.query("select table_schema, table_name from information_schema.tables where table_type='BASE TABLE' and table_schema not in ('mysql','information_schema','performance_schema','sys') order by case when table_schema=database() then 0 else 1 end, table_name limit 12");
     const rows = res[0] || [];
     for (const row of rows) {
       if (!timeLeft()) break;
