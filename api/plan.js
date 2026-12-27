@@ -1092,7 +1092,7 @@ async function handleAdminLogCheck(req, res) {
 
 // مسح حسابات تجربة محددة بالاسم (قايمة مقفولة) — محمي بحماية الأدمن
 // مفيش أي إيميل تاني ممكن يتمسح من هنا، عشان ما يبقاش فيه مسار لمسح حساب مستخدم حقيقي.
-const ADMIN_DELETABLE_EMAILS = ['yoviaaicompany3+studenttest@gmail.com', 'yoviaaicompany3+studenttest2@gmail.com'];
+const ADMIN_DELETABLE_EMAILS = ['yoviaaicompany3+studenttest@gmail.com', 'yoviaaicompany3+studenttest2@gmail.com', 'yoviaaicompany3+studenttest3@gmail.com'];
 async function handleAdminUserDelete(req, res) {
   if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });

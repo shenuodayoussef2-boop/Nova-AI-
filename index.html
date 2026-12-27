@@ -303,6 +303,13 @@ a{color:var(--brand-a);text-decoration:none}
 .ysite-dot{width:6px;height:6px;border-radius:50%;background:#3d4452;flex:0 0 auto}
 .ysite-addr{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9.5px;color:#c7cdd8}
 .ysite-phone iframe{display:block;width:100%;height:430px;border:0;background:#fff}
+.ysite-fs-btn{background:rgba(227,191,98,.14);border:1px solid rgba(227,191,98,.45);color:#f0d68c;border-radius:10px;padding:7px 12px;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.ysite-fs-btn:hover{background:rgba(227,191,98,.24)}
+#ysiteFs{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:#0b0b0c}
+#ysiteFs .fs-bar{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#12100a;border-bottom:1px solid rgba(240,214,140,.16);color:#f3efe4;font-size:12.5px;direction:ltr}
+#ysiteFs .fs-url{flex:1;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#ysiteFs .fs-x{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);color:#f3efe4;border-radius:10px;padding:7px 14px;font-family:inherit;font-size:13px;cursor:pointer}
+#ysiteFs iframe{flex:1;width:100%;border:0;background:#fff}
 .yjobs-card{margin:.9em 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
 .yjobs-head{font-weight:700;font-size:14px;margin-bottom:8px}
 .yjobs-row{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-top:1px solid var(--border)}
@@ -3038,7 +3045,7 @@ function renderMarkdown(src){
         let so=null;try{so=JSON.parse(buf.join('\n'));}catch(e){}
         if(so&&so.url){
           const u=esc(so.url);
-          out+='<div class="ysite-card"><div class="ysite-head"><span class="ysite-ic">🌐</span><span class="ysite-name">'+esc(so.title||'موقع')+'<small>موقع منشور — أي حد معاه اللينك يقدر يفتحه</small></span></div><div class="ysite-link-row"><a class="ysite-url" href="'+u+'" target="_blank" rel="noopener">'+u+'</a><button class="ysite-copy" type="button" data-i18n="copyLink">نسخ اللينك</button><a class="ysite-open" href="'+u+'" target="_blank" rel="noopener" data-i18n="openSite">افتح الموقع</a><a class="ysite-dl" href="'+u+'/download" download data-i18n="downloadHtml">تحميل HTML ⬇</a></div><div class="ysite-prev"><div class="ysite-phone"><div class="ysite-bar"><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-addr">'+u.replace(/^https?:\/\//,'')+'</span></div><iframe src="'+u+'" loading="lazy" title="معاينة الموقع"></iframe></div></div></div>';
+          out+='<div class="ysite-card"><div class="ysite-head"><span class="ysite-ic">🌐</span><span class="ysite-name">'+esc(so.title||'موقع')+'<small>موقع منشور — أي حد معاه اللينك يقدر يفتحه</small></span></div><div class="ysite-link-row"><a class="ysite-url" href="'+u+'" target="_blank" rel="noopener">'+u+'</a><button class="ysite-fs-btn" type="button" data-fs="'+u+'">⛶ ملء الشاشة</button><button class="ysite-copy" type="button" data-i18n="copyLink">نسخ اللينك</button><a class="ysite-open" href="'+u+'" target="_blank" rel="noopener" data-i18n="openSite">افتح الموقع</a><a class="ysite-dl" href="'+u+'/download" download data-i18n="downloadHtml">تحميل HTML ⬇</a></div><div class="ysite-prev"><div class="ysite-phone"><div class="ysite-bar"><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-addr">'+u.replace(/^https?:\/\//,'')+'</span></div><iframe src="'+u+'" loading="lazy" title="معاينة الموقع"></iframe></div></div></div>';
         }else out+='<p class="ypost-note">⚠️ تعذّر نشر الموقع، جرّب تاني.</p>';
         continue;
       }
@@ -6784,6 +6791,31 @@ async function authInit(){
     }
   }catch(e){setGuestUI();}
 }
+// معاينة الموقع: ملء الشاشة (Fullscreen API، ولو المتصفح رفضها بنكبر الطبقة على قد الشاشة)
+document.addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('[data-fs]');
+  if(!b)return;
+  e.preventDefault();
+  var url=b.getAttribute('data-fs')||'';
+  if(!url)return;
+  var old=document.getElementById('ysiteFs'); if(old)old.remove();
+  var wrap=document.createElement('div');
+  wrap.id='ysiteFs';
+  wrap.innerHTML='<div class="fs-bar"><span class="fs-url">'+url.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span><button type="button" class="fs-x">إغلاق ✕</button></div><iframe src="'+url.replace(/"/g,'&quot;')+'" title="معاينة الموقع"></iframe>';
+  document.body.appendChild(wrap);
+  var closed=false;
+  function close(){
+    if(closed)return; closed=true;
+    try{ if(document.fullscreenElement)document.exitFullscreen().catch(function(){}); }catch(err){}
+    wrap.remove();
+  }
+  wrap.querySelector('.fs-x').addEventListener('click',close);
+  document.addEventListener('fullscreenchange',function onFs(){
+    if(!document.fullscreenElement){ close(); document.removeEventListener('fullscreenchange',onFs); }
+  });
+  document.addEventListener('keydown',function onEsc(ev){ if(ev.key==='Escape'){ close(); document.removeEventListener('keydown',onEsc); } });
+  try{ if(wrap.requestFullscreen)wrap.requestFullscreen().catch(function(){}); }catch(err){}
+});
 document.addEventListener('DOMContentLoaded',authInit);
 
 })();

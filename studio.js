@@ -70,11 +70,23 @@
     return { ok: r.status, data: d };
   }
 
-  function pickFile(data, want) {
+  // نفس المستند بييجي من السيرفر بالتلات صيغ في مجموعة واحدة (group)،
+  // فبنعرض التلاتة مع بعض زي الشات بدل ما نختار واحدة.
+  var FMT_ORDER = { pdf: 0, docx: 1, xlsx: 2 };
+  function pickGroup(data, want) {
     var files = ((data && data.artifacts) || []).filter(function (a) { return a.type === 'file'; });
     if (!files.length) return null;
-    for (var i = 0; i < files.length; i++) if (files[i].kind === want) return files[i];
-    return files[0];
+    var groups = {};
+    files.forEach(function (f) { var g = f.group || '_'; (groups[g] = groups[g] || []).push(f); });
+    var keys = Object.keys(groups);
+    var withWant = keys.filter(function (k) {
+      return groups[k].some(function (f) { return f.kind === want; });
+    });
+    var key = withWant[0] || keys[0];
+    var list = groups[key].slice().sort(function (a, b) {
+      return (FMT_ORDER[a.kind] === undefined ? 9 : FMT_ORDER[a.kind]) - (FMT_ORDER[b.kind] === undefined ? 9 : FMT_ORDER[b.kind]);
+    });
+    return { all: list, main: list[0] };
   }
 
   async function run() {
@@ -101,12 +113,12 @@
       note('err', 'السيرفر رد بـ ' + res.ok + ': ' + esc(d.error || 'مفيش تفاصيل'));
       return;
     }
-    var f = pickFile(d, want);
+    var f = pickGroup(d, want);
     if (!f) {
       // محاولة تانية صريحة: المرة الأولى رجعت نص بدل ملف
       var second = msgs.concat([{ role: 'assistant', content: String(d.reply || '').slice(0, 1200) }, { role: 'user', content: 'مش عايز نص — اعمل الملف دلوقتي بأداة create_file بصيغة ' + wantTxt + ' ونفس المحتوى.' }]);
       var r2 = await ask(second);
-      f = pickFile(r2.data, want);
+      f = pickGroup(r2.data, want);
       if (f) d = r2.data;
     }
     goBtn.disabled = false; goBtn.textContent = 'اعمل الملف';
@@ -122,9 +134,10 @@
       note('err', 'الملف ماجاش من السيرفر. ' + (txt ? 'ده اللي رجع بداله:<br><div class="st-txt">' + esc(txt).replace(/\n/g, '<br>') + '</div>' : 'مفيش رد.') + '<br>جرّب تقلل التفاصيل أو تضغط تاني.');
       return;
     }
-    out.innerHTML = cardHtml(f) +
-      (d.reply ? '<p class="st-said">' + esc(String(d.reply).slice(0, 400)) + '</p>' : '') +
-      '<p class="ap-foot">الملف اتبني على جهازك من المحتوى اللي يوفيا كتبته. لو مش عاجبك عدّل التفاصيل واعمله تاني.</p>';
+    out.innerHTML = '<p class="st-fmtline">نفس المستند جاهز بالتلات صيغ — اختار اللي يناسبك:</p>'
+      + f.all.map(cardHtml).join('')
+      + (d.reply ? '<p class="st-said">' + esc(String(d.reply).slice(0, 400)) + '</p>' : '')
+      + '<p class="ap-foot">الملفات بتتبني على جهازك من المحتوى اللي يوفيا كتبته، وكلها نفس المحتوى. لو مش عاجبك عدّل التفاصيل واعمله تاني.</p>';
   }
 
   window.openStudio = function () {
