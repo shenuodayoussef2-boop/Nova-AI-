@@ -202,10 +202,11 @@
     ctx.fillStyle = gl;
     roundRect(ctx, x, y, c.w, c.h, 26 * u); ctx.fill();
 
-    // حلقة تقدّم
-    var rx = x + c.h * 0.46; // مركز الحلقة
+    // حلقة تقدّم (على الشمال، والنص على اليمين جنبها)
+    var pad = c.h * 0.17;
+    var rx = -c.w / 2 + c.h * 0.55;
     var ry = 0;
-    var r = c.h * 0.24;
+    var r = c.h * 0.23;
     ctx.lineWidth = 7 * u;
     ctx.strokeStyle = 'rgba(255,255,255,.14)';
     ctx.beginPath(); ctx.arc(rx, ry, r, 0, 6.2832); ctx.stroke();
@@ -217,19 +218,20 @@
     ctx.beginPath(); ctx.arc(rx, ry, r * 0.34, 0, 6.2832); ctx.fill();
 
     // النص
-    var tx = c.w / 2 - c.h * 0.30;
+    var tx = c.w / 2 - pad;
+    var maxW = Math.max(c.w * 0.15, tx - (rx + r + pad * 1.1));
     ctx.direction = 'rtl';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'middle';
-    var tSize = Math.round(c.h * 0.235);
+    var tSize = Math.round(c.h * 0.23);
     ctx.font = '700 ' + tSize + 'px ' + FONT;
     ctx.fillStyle = 'rgba(255,255,255,.96)';
-    ctx.fillText(fit(ctx, c.t, tx - c.h * 0.34), tx, c.s ? -c.h * 0.13 : 0);
+    ctx.fillText(fit(ctx, c.t, maxW), tx, c.s ? -c.h * 0.14 : 0);
     if (c.s) {
-      var sSize = Math.round(c.h * 0.17);
+      var sSize = Math.round(c.h * 0.165);
       ctx.font = '400 ' + sSize + 'px ' + FONT;
-      ctx.fillStyle = 'rgba(255,255,255,.58)';
-      ctx.fillText(fit(ctx, c.s, tx - c.h * 0.34), tx, c.h * 0.17);
+      ctx.fillStyle = 'rgba(255,255,255,.62)';
+      ctx.fillText(fit(ctx, c.s, maxW), tx, c.h * 0.18);
     }
     ctx.restore();
   }
