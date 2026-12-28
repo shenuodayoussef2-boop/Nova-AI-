@@ -80,8 +80,10 @@
         '<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>';
     } else if (a.state === 'ready' || a.kind === 'oauth') {
       right = '<button class="ap-btn gold" data-ap-connect="' + a.id + '">وصل</button>';
+    } else if (a.state === 'blocked') {
+      right = '<button class="ap-chip soon" data-ap-why="' + a.id + '" title="' + esc(a.reason || '') + '">' + esc(a.note || 'مش متاح') + '</button>';
     } else {
-      right = '<span class="ap-chip soon">' + esc(a.note || 'قريب') + '</span>';
+      right = '<span class="ap-chip soon">' + esc(a.note || 'مش متاح') + '</span>';
     }
     var sub = a.desc;
     if (a.state === 'connected' && a.info && (a.info.detail || a.info.user)) sub = [a.info.detail, a.info.user].filter(Boolean).join(' · ');
@@ -485,7 +487,21 @@
 
   /* ---------- الفتح والقفل ---------- */
   var savedTitle = null;
+  var connectMsgShown = false;
+  function showConnectResult() {
+    if (connectMsgShown) return;
+    var cp = null;
+    try { cp = new URLSearchParams(location.search).get('connect'); } catch (e) {}
+    if (!cp) return;
+    connectMsgShown = true;
+    var okMsg = { gsheets: 'تم ربط Google Sheets ✓', gmail: 'تم ربط Gmail ✓' };
+    var msg = okMsg[cp] || ('مقدرناش نكمل الربط (' + cp + '). جرّب تاني.');
+    try { toast(msg); } catch (e) {}
+    try { if (history.replaceState) history.replaceState(null, '', location.pathname + location.hash); } catch (e) {}
+  }
+
   function openView() {
+    showConnectResult();
     view.hidden = false;
     document.body.classList.add('apps-open');
     var btn = document.getElementById('appsTopBtn') || document.getElementById('appsBtn');
@@ -518,11 +534,28 @@
       t.disabled = true; t.innerHTML = '<span class="spin"></span>';
       var d = await api('apps_connect_start', { provider: t.dataset.apConnect });
       t.disabled = false; t.textContent = 'وصل';
-      if (!d.ok) { toast(d.error || 'حصل خطأ'); return; }
+      if (!d.ok) {
+        // مفيش زرار ميت: بنحوّله لوسم بيقول السبب الحقيقي، والضغط عليه تاني بيشرح أكتر
+        if (a) {
+          var label = '';
+          if (d.code === 'not_configured') {
+            label = /microsoft|outlook/i.test(String(d.error || '')) ? 'يحتاج موافقة مايكروسوفت' : 'يحتاج موافقة جوجل';
+          } else label = 'مش متاح دلوقتي';
+          a.state = 'blocked'; a.note = label; a.reason = d.error || d.code || '';
+          render();
+        }
+        toast(d.error || 'حصل خطأ');
+        return;
+      }
       if (d.mode === 'telegram_code') openTelegram(d);
       else if (d.mode === 'oauth') { window.location.href = d.url; return; }
       else if (d.mode === 'db_form') openDb(a);
       else if (d.mode === 'conn_form') openConn(a);
+      return;
+    }
+    if (t.dataset.apWhy) {
+      var wa = state.apps.filter(function (x) { return x.id === t.dataset.apWhy; })[0];
+      toast((wa && (wa.reason || wa.note)) || 'مش متاح دلوقتي');
       return;
     }
     if (t.dataset.apMenu) {

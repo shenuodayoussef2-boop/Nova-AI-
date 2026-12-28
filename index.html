@@ -772,6 +772,7 @@ body.apps-open .chat-scroll,body.apps-open .composer-wrap,body.apps-open .studen
 .ap-chip.on{background:rgba(62,207,142,.13);color:#3ecf8e}
 [data-theme="light"] .ap-chip.on{background:rgba(31,138,91,.10);color:#1f8a5b}
 .ap-chip.soon{background:var(--surface-2);color:var(--text-mute);border:1px solid var(--border)}
+button.ap-chip.soon{cursor:pointer;font-family:inherit}button.ap-chip.soon:hover{border-color:var(--brand-a);color:inherit}
 .ap-dots{width:32px;height:32px;border-radius:10px;color:var(--text-dim);display:flex;align-items:center;justify-content:center;background:none;border:0;cursor:pointer}
 .ap-dots:hover{background:var(--surface-3);color:var(--text)}
 .ap-menu{position:fixed;z-index:120;background:var(--surface-2);border:1px solid var(--border-strong);border-radius:12px;padding:5px;min-width:170px;box-shadow:var(--shadow-lg)}
@@ -8945,6 +8946,18 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="/factory.js"></script>
 <script src="/spaces.js"></script>
 <script src="/network.js"></script>
+<script>
+/* /index.html#apps بيفتح لوحة التطبيقات (كل روابط التطبيقات بقت هنا) */
+(function () {
+  function go() {
+    if (location.hash !== '#apps') return;
+    if (!window.openAppsView) { setTimeout(go, 600); return; }
+    try { window.openAppsView(); } catch (e) {}
+  }
+  window.addEventListener('hashchange', go);
+  window.addEventListener('load', function () { setTimeout(go, 700); });
+})();
+</script>
 <script src="tools-hooks.js"></script>
 <script src="snow.js" defer></script>
 <script src="/promo-video.js?v=1"></script>

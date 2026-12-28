@@ -2029,7 +2029,8 @@ async function handleOauthStart(req, res) {
 }
 async function handleOauthCallback(req, res) {
   const host = String(req.headers['x-forwarded-host'] || req.headers.host || 'yovia-ai-one-cyan.vercel.app');
-  const back = (q) => res.redirect(302, 'https://' + host + '/apps.html?connect=' + encodeURIComponent(q));
+  // الرجوع بقى على لوحة التطبيقات جوه التطبيق (مفيش صفحة منفصلة ناقصة)
+  const back = (q) => res.redirect(302, 'https://' + host + '/index.html?connect=' + encodeURIComponent(q) + '#apps');
   try {
     const q = req.query || {};
     if (q.error) return back('denied');
