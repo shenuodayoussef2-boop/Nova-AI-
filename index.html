@@ -3418,6 +3418,8 @@ function renderChat(){
     $('#chatSubtitle').textContent=isApiMode()?(enUI?'Ready to help':'جاهز للمساعدة'):(enUI?'Add an API key to start chatting':'أضف مفتاح API لبدء المحادثة');
   }
   updateModeUI();
+  // محادثة قديمة كانت مفتوحة على وضع الطالب وحسابها مجاني: بنقفله
+  try{ if(chat&&chat.student&&!isPaidPlan()){ chat.student=false; save(); } }catch(e){}
   try{ renderStudentChrome(); }catch(e){}
   if(chat&&chat.student&&$('#chatSubtitle'))$('#chatSubtitle').textContent='وضع الطالب';
   if(!chat||chat.messages.length===0){inner.appendChild(welcomeNode());return;}
