@@ -4685,6 +4685,16 @@ function isQuizRequest(text){
   if(QUIZ_EXAM_WORDS.test(t))return false;
   return true;
 }
+// الطالب بيكتب المادة والسنة بس («عربي اول اعدادي») — ده طلب كويز في وضع الطالب
+const QUIZ_STAGE_RE=/(?:اول|أول|تاني|ثاني|تالت|ثالث|رابع|خامس|سادس|[١-٦])\s*(?:اعدادي|إعدادي|ثانوي|ابتدائي|ابتدائى|ازهري|أزهري)|(?:اعدادي|إعدادي|ثانوي|ابتدائي|ابتدائى|ازهري|أزهري)/i;
+const QUIZ_EXPLAIN_RE=/(اشرح|اشرحي|فسر|وضح|وضّح|لخص|لخّص|علل|يعني ايه|ايه معنى|عايز افهم|عاوز افهم)/i;
+function looksLikeQuizSubject(text){
+  const t=String(text||'').trim();
+  if(!t||t.length>70)return false;
+  if(QUIZ_EXPLAIN_RE.test(t))return false;
+  if(t.split(/\s+/).filter(Boolean).length>6)return false;
+  return QUIZ_STAGE_RE.test(t);
+}
 function quizNumQuestions(text){
   const m=String(text||'').match(/([0-9٠-٩]{1,2})\s*(?:أسئلة|اسئلة|سؤال|questions?)/i);
   if(!m)return 5;
@@ -4705,10 +4715,25 @@ function quizValid(j,n){
     return a>=0&&a<=3;
   });
 }
-function quizPendingGet(){ const c=currentChat(); return (c&&c.quizPending)||null; }
+function quizPendingGet(){
+  const c=currentChat();
+  if(c&&c.quizPending)return c.quizPending;
+  try{
+    const raw=localStorage.getItem('yovia_quiz_pending');
+    if(raw){
+      const v=JSON.parse(raw);
+      if(v&&(Date.now()-(v.at||0))<6*3600*1000)return v;
+    }
+  }catch(e){}
+  return null;
+}
 function quizPendingSet(v){
-  const c=currentChat(); if(!c)return;
-  if(v)c.quizPending=v; else delete c.quizPending;
+  const c=currentChat();
+  if(c){ if(v)c.quizPending=v; else delete c.quizPending; }
+  try{
+    if(v)localStorage.setItem('yovia_quiz_pending',JSON.stringify({subject:v.subject||'',year:v.year||'',at:Date.now()}));
+    else localStorage.removeItem('yovia_quiz_pending');
+  }catch(e){}
   try{ save(); }catch(e){}
 }
 function quizCard(quiz,msgId){
@@ -4742,7 +4767,7 @@ function quizCard(quiz,msgId){
 async function quizFlow(text,files,ui){
   if(!studentOn())return false;
   const pend=quizPendingGet();
-  const ask=isQuizRequest(text);
+  const ask=isQuizRequest(text)||looksLikeQuizSubject(text);
   if(!ask&&!pend)return false;
   const hadAbort=!!abortController;
   if(!hadAbort)abortController=new AbortController();
