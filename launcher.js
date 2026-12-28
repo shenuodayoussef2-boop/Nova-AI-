@@ -34,15 +34,12 @@
   function render() {
     var studentOn = false;
     try { studentOn = !!(window.yvStudentOn && window.yvStudentOn()); } catch (e) {}
-    // وضع الطالب للباقات المدفوعة: التايل بيعرض «بالباقة» لو الحساب مجاني
-    var studentPaid = true;
-    try { studentPaid = !!(window.yvIsPaidPlan && window.yvIsPaidPlan()); } catch (e) { studentPaid = true; }
     grid.innerHTML = TILES.map(function (t) {
       var on = (t.id === 'student' && studentOn);
       return '<button class="lc-tile' + (t.soon ? ' soon' : '') + (on ? ' on' : '') + '" data-lc="' + t.id + '" type="button">' +
         '<span class="lc-ic">' + t.icon + '</span>' +
         '<span class="lc-name">' + esc(t.name) + '</span>' +
-        (t.soon ? '<span class="lc-soon">قريب</span>' : (on ? '<span class="lc-soon on">شغال</span>' : (t.id === 'student' && !studentPaid ? '<span class="lc-soon lock">بالباقة</span>' : ''))) + '</button>';
+        (t.soon ? '<span class="lc-soon">قريب</span>' : (on ? '<span class="lc-soon on">شغال</span>' : '')) + '</button>';
     }).join('');
   }
 
