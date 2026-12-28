@@ -850,6 +850,9 @@ body.apps-open .chat-scroll,body.apps-open .composer-wrap,body.apps-open .studen
 .lc-foot{margin-top:12px;font-size:11px;color:var(--text-mute);text-align:center}
 .lc-tile.on{border-color:rgba(224,178,90,.55);background:rgba(224,178,90,.10)}
 .lc-soon.on{background:rgba(62,207,142,.16);color:#3ecf8e;border-color:rgba(62,207,142,.35)}
+.gate-card{margin-top:12px;border:1px solid var(--border);border-radius:14px;padding:12px 14px;background:var(--surface-2)}
+.gate-btn{margin-top:8px;padding:9px 16px;border-radius:10px;border:1px solid var(--brand-a);background:rgba(108,140,255,.14);color:var(--text);font-family:inherit;font-size:13px;cursor:pointer}
+.gate-btn:hover{background:rgba(108,140,255,.24)}
 .quiz-card{margin-top:12px;border:1px solid var(--border);border-radius:14px;padding:12px 14px;background:var(--surface-2)}
 .quiz-head{font-size:13px;font-weight:700;margin-bottom:6px}
 .quiz-q{margin:12px 0 2px}
@@ -3279,7 +3282,7 @@ function messageNode(msg){
   }
   const content=isUser?esc(msg.text):renderMarkdown(msg.text||'');
   const actions=`<div class="msg-actions"><button class="msg-act" data-act="copy" data-i18n-title="copy" title="نسخ">${ICON.copy}</button>${!isUser?`<button class="msg-act" data-act="regen" data-i18n-title="regenerate" title="إعادة">${ICON.refresh}</button><button class="msg-act" data-act="like" data-i18n-title="like" title="إعجاب">${ICON.thumbUp}</button><button class="msg-act" data-act="dislike" data-i18n-title="dislike" title="عدم إعجاب">${ICON.thumbDown}</button>`:''}</div>`;
-  el.innerHTML=`${avatar}<div class="msg-body"><div class="msg-head"><span class="msg-name">${isUser?'أنت':'Yovia'}</span><span class="msg-time">${time}</span></div><div class="msg-content" data-content>${content}${msg.quiz?quizCard(msg.quiz,msg.id):''}</div>${filesHtml}${actions}</div>`;
+  el.innerHTML=`${avatar}<div class="msg-body"><div class="msg-head"><span class="msg-name">${isUser?'أنت':'Yovia'}</span><span class="msg-time">${time}</span></div><div class="msg-content" data-content>${content}${msg.quiz?quizCard(msg.quiz,msg.id):''}${msg.gate?gateCard(msg.gate,msg.id):''}</div>${filesHtml}${actions}</div>`;
   setTimeout(()=>{try{ypostRenderAll(el);}catch(e){}try{if(window.yPromoRenderAll)yPromoRenderAll(el);}catch(e){}},0);
   return el;
 }
@@ -3713,7 +3716,7 @@ async function readFileAsText(file){
 async function buildMessages(userText,files){
   const chat=currentChat();
   let sys=state.settings.api.systemPrompt||'أنت مساعد ذكي.';
-  if(studentOn())sys+='\n\nوضع الطالب شغال: اللي بيكلمك طالب. اعتمد على الكتاب وامتحانات الميد اللي رفعها في المحادثة دي، واسأله لو مش واضح. ردّك بالعربي وبأسلوب مدرس مبسّط. لو طلب شرح درس، اشرحه من الكتاب بأمثلة. لو طلب امتحان، التزم بشكل الميد ودرجاته. لو طلب تصحيح، قول الغلط فين بالظبط ودرجته.';
+  if(studentOn())sys+='\n\nوضع الطالب شغال: اللي بيكلمك طالب. اعتمد على الكتاب وامتحانات الميد اللي رفعها في المحادثة دي، واسأله لو مش واضح. ردّك بالعربي وبأسلوب مدرس مبسّط. لو طلب حاجة مش دراسة، قوله إن الوضع ده للمذاكرة بس ووجّهه للشات العادي، ومتجاوبهاش كأنها دراسة. لو طلب شرح درس، اشرحه من الكتاب بأمثلة. لو طلب امتحان، التزم بشكل الميد ودرجاته. لو طلب تصحيح، قول الغلط فين بالظبط ودرجته.';
   const msgs=[{role:'system',content:sys}];
   const allHistory=chat.messages||[];
   const last=allHistory[allHistory.length-1];
@@ -4676,6 +4679,73 @@ async function examFlow(text,files,ui){
   return true;
 }
 
+/* ---------- فصل وضع الطالب عن الشات العادي ---------- */
+const SCHOOL_SUBJECT_RE=/(رياضيات|رياضه|حساب|جبر|هندسة|هندسه|عربي|عربية|لغة\s*عربية|انجليزي|إنجليزي|english|علوم|أحياء|احياء|فيزياء|كيمياء|دراسات|تاريخ|جغرافيا|فلسفة|منطق|تربية\s*دينية|دين|حاسب|كمبيوتر|برمجة|اقتصاد|علم\s*نفس)/i;
+const SCHOOL_STAGE_RE=/(ابتدائي|ابتدائى|إعدادي|اعدادي|ثانوي|ثانوى|ازهري|أزهري|الصف\s+(?:الأول|الاول|الثاني|التاني|الثالث|التالت|الرابع|الخامس|السادس)|اول[هى]?\s*(?:ثانوي|اعدادي|إعدادي|ابتدائي)|تاني[ه]?\s*(?:ثانوي|اعدادي|إعدادي|ابتدائي)|تالت[ه]?\s*(?:ثانوي|اعدادي|إعدادي|ابتدائي)|رابع[ه]?\s*(?:ثانوي|اعدادي|إعدادي|ابتدائي))/i;
+const SCHOOL_TASK_RE=/(واجب|واجبات|امتحان|امتحانات|كويز|اختبار|مذاكرة|أذاكر|اذاكر|درس|دروس|منهج|المنهج|فصل\s*الدراسة|حل\s*أسئلة|حل\s*اسئلة|مسألة|مسائل|homework|exam|quiz|study)/i;
+const STUDY_VERB_RE=/(اشرح|اشرحي|فسر|وضح|وضّح|لخص|لخّص|علل|ذاكر|صحح|صحّح|اختبرني|امتحنّي|امتحني)/i;
+const GREET_RE=/^\s*(اهلا|أهلا|هاي|هلا|مرحبا|السلام|صباح|مساء|شكرا|شكرًا|تسلم|تمام|اوك|أوك|ماشي|ازيك|إزيك|ازيك|hi|hello|thanks|ok)[\s!.,،؟?]*$/i;
+
+const SCHOOL_STRONG_TASK_RE=/(كويز|اختبار|واجب|منهج|امتحان|مذاكرة|homework|exam|quiz)/i;
+function isSchoolRequest(text){
+  const t=String(text||'');
+  if(!t)return false;
+  const stage=SCHOOL_STAGE_RE.test(t);
+  const subject=SCHOOL_SUBJECT_RE.test(t);
+  const task=SCHOOL_TASK_RE.test(t);
+  const strong=SCHOOL_STRONG_TASK_RE.test(t);
+  if(stage)return true;
+  if(strong)return true;
+  if(subject&&(task||t.length<=40))return true;
+  return false;
+}
+function isStudyRequest(text){
+  const t=String(text||'');
+  if(!t)return false;
+  if(isSchoolRequest(t))return true;
+  if(SCHOOL_TASK_RE.test(t))return true;
+  if(STUDY_VERB_RE.test(t))return true;
+  return false;
+}
+function isSmallTalk(text){
+  return GREET_RE.test(String(text||''));
+}
+function gateCard(a,msgId){
+  return '<div class="gate-card"><button type="button" class="gate-btn" data-redirect="'+esc(msgId)+'">'+esc(a.label)+'</button></div>';
+}
+// بنشيل رسالة المستخدم وتنبيه المساعد ونبعت نفس الكلام تاني في الوضع الصح
+window.yvRedirectChat=function(text,toStudent){
+  const c=currentChat(); if(!c)return;
+  const ms=c.messages||[];
+  if(ms.length&&ms[ms.length-1].role==='assistant'&&ms[ms.length-1].gate)ms.pop();
+  if(ms.length&&ms[ms.length-1].role==='user'&&String(ms[ms.length-1].text||'')===String(text||''))ms.pop();
+  try{ save(); }catch(e){}
+  setStudentMode(!!toStudent);
+  renderChat();
+  const ta=$('#input'); if(ta){ ta.value=text; try{ ta.dispatchEvent(new Event('input',{bubbles:true})); }catch(e){} }
+  const sb=$('#sendBtn'); if(sb)sb.click();
+};
+// في وضع الطالب: أي حاجة مش دراسة تتوجه للشات العادي
+async function studyGateFlow(text,ui){
+  if(!studentOn())return false;
+  if(isSmallTalk(text))return false;
+  if(isStudyRequest(text))return false;
+  window.__yvPendingGate={text:String(text||''),toStudent:false,label:'افتح الشات العادي وأكمل سؤالي'};
+  ui.say('وضع الطالب للمذاكرة بس: الكتاب والامتحانات والشرح والتصحيح.\n\nالسؤال ده مش دراسة، فمش هجاوبه هنا — افتح الشات العادي وأنا أجاوبك فيه.');
+  return true;
+}
+// في الشات العادي: أي حاجة مدرسية تتوجه لوضع الطالب
+async function normalGateFlow(text,ui){
+  if(studentOn())return false;
+  if(isSmallTalk(text))return false;
+  if(!isSchoolRequest(text))return false;
+  window.__yvPendingGate={text:String(text||''),toStudent:true,label:'افتح وضع الطالب وأكمل'};
+  ui.say('ده سؤال دراسة (مادة/منهج/واجب/امتحان)، وده مكانه وضع الطالب.\n\nافتح وضع الطالب من الزرار تحت وأنا أكمّل معاك هناك — الكتاب وامتحانات الميد والشرح والتصحيح كله هناك.');
+  return true;
+}
+window.__yvStudyGate=function(t,u){return studyGateFlow(t,u);};
+window.__yvNormalGate=function(t,u){return normalGateFlow(t,u);};
+
 /* ---------- كويز وضع الطالب: الطالب بيختار الإجابة بدل ما يكتبها ---------- */
 const QUIZ_RE=/(كويز|كويزات|اختبار|اختبرني|امتحنّي|امتحني|quiz|mcq)/i;
 const QUIZ_EXAM_WORDS=/(فاينل|ميد|final|midterm)/i;
@@ -5046,12 +5116,13 @@ async function sendMessage(){
 
   function finishSuccess(finalText){
     const _qz=window.__yvPendingQuiz||null; window.__yvPendingQuiz=null;
-    chat.messages.push({id:botMsgId,role:'assistant',text:finalText,quiz:_qz||undefined,time:Date.now()});
+    const _gt=window.__yvPendingGate||null; window.__yvPendingGate=null;
+    chat.messages.push({id:botMsgId,role:'assistant',text:finalText,quiz:_qz||undefined,gate:_gt||undefined,time:Date.now()});
     chat.updatedAt=Date.now();
     isGenerating=false;abortController=null;
     updateSendState();save();
     renderHistory($('#searchInput').value);
-    contentEl.innerHTML=renderMarkdown(finalText)+(_qz?quizCard(_qz,botMsgId):'');
+    contentEl.innerHTML=renderMarkdown(finalText)+(_qz?quizCard(_qz,botMsgId):'')+(_gt?gateCard(_gt,botMsgId):'');
     ypostRenderAll(contentEl);
     try{if(window.yPromoRenderAll)yPromoRenderAll(contentEl);}catch(e){}
     if(window.__yvSpeakThis){ window.__yvSpeakThis=false; try{ yvSpeak(finalText); }catch(e){} }
@@ -5071,6 +5142,19 @@ async function sendMessage(){
   }
 
   try{
+    // فصل وضع الطالب عن الشات العادي: كل حاجة في مكانها
+    {
+      let gated=false;
+      try{
+        const gui={
+          progress:m=>{ contentEl.innerHTML='<div class="msg-error" style="border-color:var(--line);color:var(--muted)">'+esc(m)+'</div>'; scrollBottom(false); },
+          say:m=>{ fullText=m; contentEl.innerHTML=renderMarkdown(m); },
+          token:d=>{}, set:m=>{ fullText=m; }, tail:t=>{ fullText+=t; }
+        };
+        gated=(await studyGateFlow(text,gui))||(await normalGateFlow(text,gui));
+      }catch(e){ gated=false; }
+      if(gated){ finishSuccess(fullText); return; }
+    }
     // كويز وضع الطالب: الطالب بيختار الإجابة بدل ما يكتبها
     {
       let quizzed=false;
@@ -6001,6 +6085,16 @@ function init(){
   };
   window.yvStudentOn=function(){ try{ return studentOn(); }catch(e){ return false; } };
   $('#studentExit').addEventListener('click',function(){ setStudentMode(false); });
+  // زرار التحويل بين وضع الطالب والشات العادي
+  document.addEventListener('click',function(e){
+    const b=e.target&&e.target.closest?e.target.closest('[data-redirect]'):null;
+    if(!b)return;
+    const msgId=b.dataset.redirect;
+    const chat=currentChat(); if(!chat)return;
+    const m=(chat.messages||[]).find(x=>x.id===msgId);
+    if(!m||!m.gate)return;
+    try{ window.yvRedirectChat(m.gate.text,!!m.gate.toStudent); }catch(err){}
+  });
   // اختيار إجابة في كويز وضع الطالب
   document.addEventListener('click',function(e){
     const b=e.target&&e.target.closest?e.target.closest('.quiz-opt'):null;
