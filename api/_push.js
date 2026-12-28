@@ -214,7 +214,8 @@ async function userFromAuth(auth) {
 }
 
 module.exports = async function handler(req, res) {
-  const action = String((req.query && req.query.action) || '').trim();
+  let action = String((req.query && req.query.action) || '').trim();
+  if (action.indexOf('push_') === 0) action = action.slice(5); // بينادى من /api/plan?action=push_*
   if (action === 'key') {
     const v = vapid();
     if (!v) return json(res, 200, { ok: false, key: '', error: 'الإشعارات مش متفعلة على السيرفر' });

@@ -3147,6 +3147,8 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && req.query && req.query.action === 'oauth_start') return await handleOauthStart(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'oauth_callback') return await handleOauthCallback(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
+    // إشعارات الموبايل: المسار هنا عشان عدد دوال فيرشل ما يزيدش
+    if (req.query && String(req.query.action || '').indexOf('push_') === 0) return await require('./_push')(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_set_plan') return await handleAdminSetPlan(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_log_delete') return await handleAdminLogDelete(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_log_check') return await handleAdminLogCheck(req, res);

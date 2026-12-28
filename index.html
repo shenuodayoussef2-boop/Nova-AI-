@@ -2411,7 +2411,7 @@ async function yPushEnable(ask){
   try{ if(perm==='default'&&ask)perm=await Notification.requestPermission(); }catch(e){}
   if(perm!=='granted')return {ok:false,reason:perm};
   let key='';
-  try{ const r=await fetch('/api/push?action=key'); const j=await r.json(); key=(j&&j.key)||''; }catch(e){}
+  try{ const r=await fetch('/api/plan?action=push_key'); const j=await r.json(); key=(j&&j.key)||''; }catch(e){}
   if(!key)return {ok:false,reason:'nokey'};
   try{
     const reg=await navigator.serviceWorker.ready;
@@ -2422,7 +2422,7 @@ async function yPushEnable(ask){
     const token=await getYoviaAccessToken();
     if(!token)return {ok:false,reason:'auth'};
     const body=JSON.stringify({subscription:(sub.toJSON?sub.toJSON():sub),ua:navigator.userAgent});
-    const r=await fetch('/api/push?action=subscribe',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:body});
+    const r=await fetch('/api/plan?action=push_subscribe',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:body});
     const j=await r.json().catch(()=>({}));
     return {ok:!!(j&&j.ok),reason:(j&&j.error)||''};
   }catch(e){return {ok:false,reason:String(e&&e.message||e)};}
