@@ -4824,6 +4824,29 @@ function isStudyRequest(text){
 function isSmallTalk(text){
   return GREET_RE.test(String(text||''));
 }
+function lastAssistantText(){
+  const c=currentChat(); const ms=(c&&c.messages)||[];
+  for(let i=ms.length-1;i>=0;i--) if(ms[i].role==='assistant'&&!ms[i].gate) return String(ms[i].text||'');
+  return '';
+}
+// المحادثة دي فيها دراسة بالفعل؟ (كويز/امتحان/شرح) → اللي بعد كده دراسة
+function midStudyInChat(){
+  const c=currentChat(); if(!c)return false;
+  if(c.quizPending)return true;
+  if((c.messages||[]).some(function(m){return m&&m.quiz;}))return true;
+  const last=lastAssistantText();
+  if(!last)return false;
+  return /(السؤال|الدرس|الفصل|المنهج|امتحان|كويز|إعراب|اعراب|جمع|مفرد|معادلة|مسألة|شرح|المادة|السنة الدراسية)/.test(last);
+}
+// حاجات واضحة إنها مش دراسة: أسعار، أخبار، رياضة، ترفيه، شراء، سفر، وظايف، دردشة
+const CLEAR_NONSTUDY_RE=/(سعر|أسعار|اسعار|الذهب|الدولار|بورصة|عملة|مباراة|ماتش|أخبار|اخبار|خبر|طقس|الجو\s*النهاردة|فيلم|مسلسل|أغنية|اغنية|لعبة|سفر|فندق|تذكرة|مطعم|وصفة|اشتري|أشتري|عرض\s*سعر|وظيفة|سيرة\s*ذاتية|ازيك|إزيك|عامل\s*ايه|اخبارك|مين\s*انت|اسمك\s*ايه|نكتة|ضحكني|هههه)/i;
+function clearlyNonStudy(text){
+  const t=String(text||'');
+  if(!t)return false;
+  if(!CLEAR_NONSTUDY_RE.test(t))return false;
+  if(SCHOOL_STAGE_RE.test(t)||SCHOOL_SUBJECT_RE.test(t)||SCHOOL_TASK_RE.test(t)||STUDY_VERB_RE.test(t))return false;
+  return true;
+}
 function gateCard(a,msgId){
   return '<div class="gate-card"><button type="button" class="gate-btn" data-redirect="'+esc(msgId)+'">'+esc(a.label)+'</button></div>';
 }
@@ -4844,6 +4867,8 @@ async function studyGateFlow(text,ui){
   if(!studentOn())return false;
   if(isSmallTalk(text))return false;
   if(isStudyRequest(text))return false;
+  if(!clearlyNonStudy(text))return false;    // مش واضحة إنها مش دراسة → سيبها للموديل (دراسة)
+  if(quizPendingGet())return false;          // فيه كويز مستني سؤال الطالب
   window.__yvPendingGate={text:String(text||''),toStudent:false,label:'افتح الشات العادي وأكمل سؤالي'};
   ui.say('وضع الطالب للمذاكرة بس: الكتاب والامتحانات والشرح والتصحيح.\n\nالسؤال ده مش دراسة، فمش هجاوبه هنا — افتح الشات العادي وأنا أجاوبك فيه.');
   return true;
@@ -4853,6 +4878,7 @@ async function normalGateFlow(text,ui){
   if(studentOn())return false;
   if(isSmallTalk(text))return false;
   if(!isSchoolRequest(text))return false;
+  if(midStudyInChat())return false;          // كمّل في نفس المحادثة بدل ما نرميه لوضع الطالب في النص
   window.__yvPendingGate={text:String(text||''),toStudent:true,label:'افتح وضع الطالب وأكمل'};
   ui.say('ده سؤال دراسة (مادة/منهج/واجب/امتحان)، وده مكانه وضع الطالب.\n\nافتح وضع الطالب من الزرار تحت وأنا أكمّل معاك هناك — الكتاب وامتحانات الميد والشرح والتصحيح كله هناك.');
   return true;
@@ -5063,7 +5089,11 @@ async function quizFlow(text,files,ui){
     const want=[];
     if(j.need.indexOf('subject')!==-1)want.push('المادة');
     if(j.need.indexOf('year')!==-1)want.push('السنة الدراسية');
-    ui.say('تمام، ناقصني بس: '+want.join(' و ')+'؟\n\nاكتبهم في سطر واحد، مثال: «أحياء — الصف الأول الثانوي».');
+    if(want.length){
+      ui.say('تمام، ناقصني بس: '+want.join(' و ')+'؟\n\nاكتبهم في سطر واحد، مثال: «أحياء — الصف الأول الثانوي».');
+    }else{
+      ui.say('تمام، هات السؤال أو الموضوع اللي عايز كويز عليه.');
+    }
     return true;
   }
   if(!quizValid(j,n)){
