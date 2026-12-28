@@ -2058,6 +2058,13 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 
         <!-- 4) الإشعارات -->
         <div class="panel" data-panel="notif">
+          <div class="field" style="margin-bottom:16px">
+            <label class="field-label">إشعارات الموبايل (توصلك حتى لو التطبيق مقفول)</label>
+            <div class="ypush-row" id="stPushRow">
+              <button type="button" class="ypush-on">🔔 فعّل الإشعارات والميكروفون</button>
+              <small>ضغطة واحدة تسأل عن الإشعارات والميكروفون مع بعض. لو مش سامع صوت: إعدادات الموبايل ← التطبيقات ← يوفيا ← الإشعارات ← فعّل الصوت.</small>
+            </div>
+          </div>
           <div class="switch-row">
             <div class="switch-txt"><div class="switch-title">الإشعارات</div><div class="switch-desc">إشعارات المتصفح والمهام</div></div>
             <div class="switch" data-switch="notifOn"></div>
@@ -6476,7 +6483,7 @@ function init(){
   });
 
   /* Message actions */
-  $('#chatInner').addEventListener('click',async e=>{
+  document.addEventListener('click',async e=>{
     const pushBtn=e.target.closest('.ypush-on');
     if(pushBtn){
       const row=pushBtn.closest('.ypush-row');
