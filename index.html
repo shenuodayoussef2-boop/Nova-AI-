@@ -4808,7 +4808,7 @@ async function quizFlow(text,files,ui){
   await streamChat([
     {role:'system',content:'أنت مدرس بتحضّر كويز اختيار من متعدد، وترد بـ JSON فقط.'},
     {role:'user',content:prompt}
-  ],{onToken:d=>{out+=d;},onDone:()=>{},onError:e=>{err=e;}},{maxTokens:1800});
+  ],{onToken:d=>{out+=d;},onDone:()=>{},onError:e=>{err=e;}},{maxTokens:2600});
   if(!hadAbort)abortController=null;
   let j=parseJsonLoose(out);
   try{ window.__yvQuizDebug={raw:out,err:err?String(err):null,at:Date.now()}; }catch(e){}
@@ -4819,12 +4819,13 @@ async function quizFlow(text,files,ui){
     try{
       await streamChat([
         {role:'system',content:'ردّك JSON صالح فقط. ممنوع أي كلام قبله أو بعده وممنوع ```.'},
-        {role:'user',content:prompt+'\n\nمهم: JSON صالح بس، وكل سؤال لازم ٤ اختيارات مختلفة فعلًا (مش نفس الاختيار مكرر)، وعدد الأسئلة '+n+'.'}
-      ],{onToken:d=>{out2+=d;},onDone:()=>{},onError:e=>{err2=e;}},{maxTokens:1800});
+        {role:'user',content:prompt+'\n\nمهم: المادة والسنة الدراسية مذكورين فوق — متسألش عنهم تاني. ردّ بالكويز JSON بس، وكل سؤال ٤ اختيارات مختلفة فعلًا (مش نفس الاختيار مكرر)، وعدد الأسئلة '+Math.min(n,5)+'.'}
+      ],{onToken:d=>{out2+=d;},onDone:()=>{},onError:e=>{err2=e;}},{maxTokens:2600});
     }catch(e){ err2=e; }
     const j2=parseJsonLoose(out2);
     try{ window.__yvQuizDebug.raw2=out2; window.__yvQuizDebug.err2=err2?String(err2):null; }catch(e){}
-    if(j2&&(j2.need&&j2.need.length?true:quizValid(j2,n)))j=j2;
+    // من المحاولة التانية بنقبل كويز سليم بس — مش بنقبل «ناقصني المادة» تاني
+    if(j2&&quizValid(j2,n))j=j2;
     if(!j&&!out)out=out2;
   }
   if(!j){
