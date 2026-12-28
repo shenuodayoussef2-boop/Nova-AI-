@@ -407,8 +407,10 @@ const FORM_HONEST_NOTE_HTML = '<p style="margin:10px 0 0;font-size:13px;line-hei
   'الفورم ده للعرض بس — مش بيبعت طلبات فعليًا لحد ما يتربط بخدمة استقبال. ' +
   'لو محتاج توصلك الرسايل بجد، ابعت على بيانات التواصل المكتوبة فوق.</p>';
 
-function siteQualityProblems(html) {
+function siteQualityProblems(html, opts) {
   const h = String(html || '');
+  // صفحة تطبيق (لوجين/تسجيل/داشبورد/شات/حجز): مطلوب منها فورم شغال، مش ٣ أقسام ولينكات تمرير
+  const appPage = !!(opts && opts.app);
   const low = h.toLowerCase();
   const missing = [];
   if (!/<meta[^>]+name=["']?viewport/i.test(h)) missing.push('وسم viewport للموبايل');
@@ -420,7 +422,7 @@ function siteQualityProblems(html) {
   const sectionTags = (h.match(/<section[\s>]/gi) || []).length;
   const sectionClasses = (h.match(/class=["'][^"']*\b(section|sec)\b/gi) || []).length;
   const sections = Math.max(sectionTags, sectionClasses);
-  if (sections < 3) missing.push('٣ أقسام على الأقل (عندك ' + sections + ')');
+  if (sections < (appPage ? 1 : 3)) missing.push((appPage ? 'قسم واحد على الأقل' : '٣ أقسام على الأقل') + ' (عندك ' + sections + ')');
   if (!/@media/i.test(h)) missing.push('تصميم متجاوب (@media للموبايل)');
   if (/\[\s*ضع\s|ضع العنوان هنا|ضع رقم التواصل هنا|lorem ipsum|TODO/i.test(h)) missing.push('مفيش placeholders — لازم محتوى حقيقي');
   if (/<button/i.test(h) && !/(addEventListener|onclick\s*=|onchange\s*=)/i.test(h)) missing.push('الأزرار لازم يكون ليها وظيفة بجافاسكريبت');
@@ -428,7 +430,7 @@ function siteQualityProblems(html) {
   // الفورم من غير باك-إند حقيقي لازم يقول ده بصراحة، مش يعرض «تم الإرسال» وخلاص
   const formHasBackend = /<form[^>]+action=["']https?:/i.test(h) || /fetch\(\s*["'][^"']*\/api\//i.test(h);
   if (/<form/i.test(h) && !formHasBackend && !FORM_HONEST_NOTE_RE.test(h)) missing.push('الفورم لازم يوضّح إنه مش بيبعت طلبات فعليًا (أو يتشال)');
-  if (!/(<a[^>]+href=["']#|scroll-behavior|scrollIntoView)/i.test(h)) missing.push('روابط/تمرير شغال بين الأقسام');
+  if (!appPage && !/(<a[^>]+href=["']#|scroll-behavior|scrollIntoView)/i.test(h)) missing.push('روابط/تمرير شغال بين الأقسام');
   return missing;
 }
 

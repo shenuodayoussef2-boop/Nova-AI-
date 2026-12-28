@@ -2087,7 +2087,6 @@ async function buildSiteTwoPhase(intentText) {
   if (!/<footer[\s>]/i.test(html)) finalMissing.push('footer');
   if (!/<script[\s>]/i.test(html)) finalMissing.push('script');
   if (!/<header[\s>]|<nav[\s>]/i.test(html)) finalMissing.push('header');
-  if (!/مش بيبعت طلبات فعليًا/i.test(html) && /<form[\s>]/i.test(html)) finalMissing.push('form note');
   if (!isAppPage && (html.match(/<section[\s>]/gi) || []).length < 4) finalMissing.push('sections');
   if (/lorem ipsum|placeholder text|نص تجريبي/i.test(html)) finalMissing.push('placeholder');
   if (!/<meta[^>]+viewport/i.test(html)) finalMissing.push('viewport');
@@ -4521,7 +4520,8 @@ module.exports = async function handler(req, res) {
     // عشان المستخدم ياخد اللينك العام زي ما وعدناه، بدل ما يلاقي كود في الشات.
     if (userId && toolCtx && !videoIntent && !artifacts.some(a => a.type === 'html')) {
       const raw = extractHtmlDoc(reply);
-      const _qS = raw ? SITES.siteQualityProblems(raw) : [];
+      const _appPage = /(لوجين|تسجيل\s*دخول|تسجيل\s*الدخول|انشاء\s*حساب|إنشاء\s*حساب|داشبورد|لوحة\s*تحكم|لوحة\s*إدارة|شات|محادثات|حجز|مواعيد|سلة|منيو|login|sign\s*in|signup|register|dashboard|chat|booking)/i.test(String(intentText || toolCtx.userText || ''));
+      const _qS = raw ? SITES.siteQualityProblems(raw, { app: _appPage }) : [];
       if (raw && !_qS.length) {
         try {
         const t = (String(intentText || '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'موقع');
