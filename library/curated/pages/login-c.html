@@ -1,0 +1,74 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&family=Cairo:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--teal:#0C3B36;--teal2:#0F5B52;--cream:#F7F2E7;--amber:#F2C14E;--ink:#0A2A26}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:radial-gradient(1200px 700px at 85% -10%,#13675C,#0C3B36 60%);color:var(--cream);font-family:Cairo,system-ui,sans-serif;display:grid;grid-template-columns:1fr 520px;align-items:center;overflow:hidden;position:relative}
+  .dots{position:absolute;inset:0;background-image:radial-gradient(rgba(247,242,231,.16) 1.4px,transparent 1.4px);background-size:26px 26px;mask-image:radial-gradient(circle at 20% 60%,#000,transparent 62%);opacity:.7}
+  .blob{position:absolute;border-radius:50%;filter:blur(2px)}
+  .blob.a{width:280px;height:280px;background:rgba(242,193,78,.16);top:-80px;inset-inline-start:-60px}
+  .blob.b{width:180px;height:180px;background:rgba(247,242,231,.10);bottom:-40px;inset-inline-start:42%}
+  .pitch{position:relative;z-index:2;padding:0 80px}
+  .kicker{display:inline-flex;align-items:center;gap:10px;font-size:12px;letter-spacing:.2em;color:var(--amber);margin-bottom:26px}
+  .kicker i{width:30px;height:1px;background:var(--amber);display:block}
+  .pitch h2{font-family:Tajawal;font-weight:900;font-size:54px;line-height:1.25;margin-bottom:20px;max-width:520px}
+  .pitch p{color:#CFE0DA;font-size:16px;line-height:1.9;max-width:420px;margin-bottom:34px}
+  .points{display:grid;gap:14px}
+  .points div{display:flex;align-items:center;gap:12px;font-size:14px;color:#E4EDE9}
+  .points i{width:26px;height:26px;border-radius:9px;background:rgba(242,193,78,.18);color:var(--amber);display:grid;place-items:center;font-style:normal;font-size:12px}
+  .card{position:relative;z-index:2;background:var(--cream);color:var(--ink);border-radius:28px;padding:38px 34px 30px;margin-inline-end:56px;box-shadow:0 30px 70px rgba(0,0,0,.28)}
+  .brand{display:flex;align-items:center;gap:10px;font-family:Tajawal;font-weight:900;font-size:22px;margin-bottom:22px}
+  .brand .mark{width:34px;height:34px;border-radius:11px;background:var(--teal);color:var(--cream);display:grid;place-items:center;font-size:15px}
+  h1{font-family:Tajawal;font-weight:800;font-size:27px;margin-bottom:6px}
+  .sub{color:#5C6F69;font-size:13.5px;line-height:1.8;margin-bottom:24px}
+  label{display:block;font-size:12px;font-weight:600;color:#3E544E;margin-bottom:6px}
+  .field{margin-bottom:14px;position:relative}
+  input{width:100%;height:50px;padding:0 14px;border:1px solid #DFD8C8;border-radius:13px;background:#FFFDF7;color:var(--ink);font:inherit;font-size:14px}
+  input::placeholder{color:#A9A292}
+  input:focus{outline:none;border-color:var(--teal2);box-shadow:0 0 0 4px rgba(15,91,82,.10)}
+  .eye{position:absolute;inset-inline-end:12px;top:37px;background:none;border:0;color:#7A8A84;font:inherit;font-size:11.5px;cursor:pointer}
+  .row{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:#5C6F69;margin:4px 0 20px}
+  .row a{color:var(--teal2);text-decoration:none;font-weight:600}
+  .check{display:flex;align-items:center;gap:7px}
+  .check input{width:14px;height:14px;accent-color:var(--teal2)}
+  .btn{width:100%;height:52px;border:0;border-radius:14px;background:var(--teal);color:var(--cream);font:inherit;font-family:Tajawal;font-size:16px;font-weight:700;cursor:pointer}
+  .sep{display:flex;align-items:center;gap:12px;color:#A9A292;font-size:11.5px;margin:18px 0}
+  .sep::before,.sep::after{content:"";flex:1;height:1px;background:#E4DCCC}
+  .socials{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .socials button{height:44px;border:1px solid #E0D9C9;border-radius:12px;background:#FFFDF7;color:var(--ink);font:inherit;font-size:12.5px;cursor:pointer}
+  .foot{text-align:center;margin-top:18px;font-size:12.5px;color:#5C6F69}
+  .foot a{color:var(--teal);font-weight:700;text-decoration:none}
+  @media (max-width:1000px){
+    body{grid-template-columns:1fr;overflow:auto;padding:26px 18px 34px;gap:26px;align-items:start}
+    .pitch{padding:0}
+    .pitch h2{font-size:34px}
+    .pitch p,.points{display:none}
+    .card{margin:0;padding:28px 20px 24px;border-radius:22px}
+  }
+</style></head>
+<body>
+  <div class="dots"></div><div class="blob a"></div><div class="blob b"></div>
+  <div class="pitch">
+    <div class="kicker"><i></i> زين — متجر الملابس</div>
+    <h2>كل اللي بتحبه،<br>في مكان واحد.</h2>
+    <p>سجّل دخولك وتلاقي مقاساتك، طلباتك، وعروض الأسبوع مستنياك — توصيل في ٤٨ ساعة لكل المحافظات.</p>
+    <div class="points">
+      <div><i>١</i> مقاساتك محفوظة — طلب أسرع</div>
+      <div><i>٢</i> تتبع الشحنة لحظة بلحظة</div>
+      <div><i>٣</i> استرجاع مجاني خلال ١٤ يوم</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="brand"><span class="mark">ز</span> زين</div>
+    <h1>تسجيل الدخول</h1>
+    <p class="sub">أهلاً بيك تاني — دخولك بياخد ثانية.</p>
+    <div class="field"><label for="e">البريد الإلكتروني</label><input id="e" type="email" placeholder="name@example.com"></div>
+    <div class="field"><label for="p">كلمة السر</label><input id="p" type="password" placeholder="••••••••"><button class="eye">إظهار</button></div>
+    <div class="row"><label class="check"><input type="checkbox" checked> فاكرني</label><a href="#">نسيت كلمة السر؟</a></div>
+    <button class="btn">دخول</button>
+    <div class="sep">أو</div>
+    <div class="socials"><button>الدخول بجوجل</button><button>الدخول بآبل</button></div>
+    <p class="foot">جديد عندنا؟ <a href="#">اعمل حساب</a></p>
+  </div>
+</body></html>

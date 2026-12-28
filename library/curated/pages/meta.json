@@ -253,5 +253,185 @@
   "description": "واجهة محادثات بعمودين: قايمة محادثات ببحث وبادج غير مقروء، نافذة شات برسائل واردة وصادرة ووقت، ومربع كتابة بيضيف الرسالة فعليًا.",
   "use_when": "لما الطلب تطبيق شات أو محادثات أو واجهة رسايل زي واتساب.",
   "quality": 5
+ },
+ "login-a.html": {
+  "title_ar": "صفحة تسجيل دخول — اتجاه «نهار» (دافي ورقي)",
+  "title": "Login page — Daylight direction",
+  "kind": "login",
+  "category": "auth",
+  "aliases": [
+   "لوجين",
+   "تسجيل الدخول",
+   "login",
+   "sign in",
+   "صفحة دخول",
+   "نهار",
+   "دافي",
+   "editorial"
+  ],
+  "tags": [
+   "login",
+   "auth",
+   "form",
+   "rtl",
+   "responsive",
+   "warm",
+   "editorial",
+   "دخول",
+   "تسجيل دخول"
+  ],
+  "description": "صفحة تسجيل دخول بعمودين: فورم على ورقي دافي (#FBF8F3) وخط Noto Kufi للعناوين، وصورة بتلوين طوبي على الجنب. تحقق من الحقول، إظهار كلمة السر، دخول اجتماعي، وترست لاين تحت.",
+  "use_when": "لما المستخدم عايز لوجين هادي وراقي بستايل ورقي دافي — مناسب للمتاجر والمطاعم والمشاريع الشخصية.",
+  "quality": 5
+ },
+ "login-b.html": {
+  "title_ar": "صفحة تسجيل دخول — اتجاه «ليلي» (داكن وذهبي)",
+  "title": "Login page — Night direction",
+  "kind": "login",
+  "category": "auth",
+  "aliases": [
+   "لوجين",
+   "تسجيل الدخول",
+   "login",
+   "dark login",
+   "صفحة دخول",
+   "ليلي",
+   "فاخر",
+   "premium"
+  ],
+  "tags": [
+   "login",
+   "auth",
+   "form",
+   "rtl",
+   "responsive",
+   "dark",
+   "gold",
+   "premium",
+   "دخول"
+  ],
+  "description": "لوجين داكن فاخر: كارت في النص بهالة ذهبية، حقول غامقة، زرار ذهبي متدرج، وشبكة خفيفة في الخلفية. مناسب للعلامات الفاخرة.",
+  "use_when": "لما الطلب لوجين فاخر أو داكن أو علامة تجارية راقية (مطعم فاخر، عطور، سيارات).",
+  "quality": 5
+ },
+ "login-c.html": {
+  "title_ar": "صفحة تسجيل دخول — اتجاه «حديث» (تركواز وكريمي)",
+  "title": "Login page — Modern direction",
+  "kind": "login",
+  "category": "auth",
+  "aliases": [
+   "لوجين",
+   "تسجيل الدخول",
+   "login",
+   "modern login",
+   "صفحة دخول",
+   "حديث",
+   "تركواز"
+  ],
+  "tags": [
+   "login",
+   "auth",
+   "form",
+   "rtl",
+   "responsive",
+   "modern",
+   "teal",
+   "bold",
+   "دخول"
+  ],
+  "description": "لوجين حديث: خلفية تركواز متدرجة بنقاط، كارت كريمي بحواف ٢٨px، عنوان Tajawal ثقيل، ونقط مزايا على الجنب. بيتحول لعمود واحد على الموبايل.",
+  "use_when": "لما الطلب ستايل حديث/شبابي أو تطبيق موبايل أولًا.",
+  "quality": 5
+ },
+ "restaurant-a.html": {
+  "title_ar": "موقع مطعم — اتجاه «نهار» (ورقي دافي)",
+  "title": "Restaurant site — Daylight direction",
+  "kind": "template",
+  "category": "restaurant",
+  "aliases": [
+   "مطعم",
+   "موقع مطعم",
+   "restaurant",
+   "food",
+   "مشويات",
+   "منيو",
+   "حجز طاولة",
+   "نهار"
+  ],
+  "tags": [
+   "restaurant",
+   "food",
+   "menu",
+   "booking",
+   "landing",
+   "rtl",
+   "responsive",
+   "warm",
+   "مطعم",
+   "منيو"
+  ],
+  "description": "موقع مطعم كامل: شريط عرض، هيدر ثابت، هيرو بعمودين مع صورة وكارت تقييم، أرقام ثقة، ٣ كروت أطباق بأسعار، قسم حكايتنا، باند حجز طاولة بفورم، وفوتر.",
+  "use_when": "موقع مطعم/كافيه/محل أكل بستايل دافي محترم — الأقرب لذوق السوق المصري.",
+  "quality": 5
+ },
+ "restaurant-b.html": {
+  "title_ar": "موقع مطعم — اتجاه «ليلي» (فاخر داكن)",
+  "title": "Restaurant site — Night direction",
+  "kind": "template",
+  "category": "restaurant",
+  "aliases": [
+   "مطعم",
+   "مطعم فاخر",
+   "restaurant",
+   "fine dining",
+   "منيو",
+   "حجز",
+   "ليلي",
+   "داكن"
+  ],
+  "tags": [
+   "restaurant",
+   "fine dining",
+   "menu",
+   "booking",
+   "dark",
+   "gold",
+   "rtl",
+   "responsive",
+   "فاخر"
+  ],
+  "description": "موقع مطعم فاخر: هيرو صورة داكنة بإطار ذهبي رفيع، منيو بأسعار على نقاط منقّطة في عمودين، اقتباس الشيف، باند حجز، وفوتر.",
+  "use_when": "مطعم فاخر أو فين دينينج أو علامة تجارية داكنة بذهبي.",
+  "quality": 5
+ },
+ "restaurant-c.html": {
+  "title_ar": "موقع مطعم — اتجاه «حديث» (تركواز وكريمي)",
+  "title": "Restaurant site — Modern direction",
+  "kind": "template",
+  "category": "restaurant",
+  "aliases": [
+   "مطعم",
+   "موقع مطعم",
+   "restaurant",
+   "modern",
+   "منيو",
+   "توصيل",
+   "حجز",
+   "حديث"
+  ],
+  "tags": [
+   "restaurant",
+   "food delivery",
+   "menu",
+   "cards",
+   "rtl",
+   "responsive",
+   "modern",
+   "teal",
+   "مطعم"
+  ],
+  "description": "موقع مطعم حديث: هيرو تركواز بحواف كبيرة وصور متراكبة، شيبس تصنيفات، ٣ كروت أطباق، باند أرقام، وباند حجز. متجاوب بالكامل مع الموبايل.",
+  "use_when": "مطعم توصيل أو علامة شبابية بستايل حديث.",
+  "quality": 5
  }
 }

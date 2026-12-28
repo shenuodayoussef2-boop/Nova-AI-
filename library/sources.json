@@ -1,70 +1,200 @@
 [
-  {
-    "key": "yovia",
-    "type": "files",
-    "dir": "library/curated/pages",
-    "author": "Yovia",
-    "license": "كود يوفيا الداخلي (ملك يوسف)",
-    "tags": ["yovia", "production"],
-    "quality": 5,
-    "enabled": true
-  },
-  {
-    "key": "pattern",
-    "type": "files",
-    "dir": "library/curated/patterns",
-    "author": "Yovia",
-    "license": "كود يوفيا الداخلي (ملك يوسف)",
-    "tags": ["pattern", "design-system"],
-    "quality": 4,
-    "enabled": true
-  },
-  {
-    "key": "yovia-app",
-    "type": "local",
-    "dir": ".",
-    "author": "Yovia",
-    "license": "كود يوفيا الداخلي (ملك يوسف)",
-    "tags": ["yovia", "production", "rtl"],
-    "quality": 4,
-    "files": [
-      "login.html", "signup.html", "about.html", "admin.html", "connect.html",
-      "files.html", "calendar.html", "decisions.html", "jobs.html", "apps.html",
-      "projects.html", "memory.html", "code-workspace.html", "api-docs.html"
-    ],
-    "enabled": true
-  },
-  {
-    "key": "startbootstrap",
-    "type": "raw",
-    "author": "Start Bootstrap",
-    "license": "MIT",
-    "tags": ["bootstrap", "free-template", "mit"],
-    "quality": 4,
-    "files": [
-      {"url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-landing-page/master/dist/index.html", "title": "Start Bootstrap Landing Page"},
-      {"url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-business-frontpage/master/dist/index.html", "title": "Business Frontpage"},
-      {"url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-creative/master/dist/index.html", "title": "Creative Agency"},
-      {"url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-agency/master/dist/index.html", "title": "Agency One Page"},
-      {"url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-clean-blog/master/dist/index.html", "title": "Clean Blog"},
-      {"url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-shop-homepage/master/dist/index.html", "title": "Shop Homepage"},
-      {"url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-one-page-wonder/master/dist/index.html", "title": "One Page Wonder"},
-      {"url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-freelancer/master/dist/index.html", "title": "Freelancer Portfolio"},
-      {"url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-simple-sidebar/master/dist/index.html", "title": "Simple Sidebar Dashboard"},
-      {"url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-blog-post/master/dist/index.html", "title": "Blog Post Page"}
-    ],
-    "enabled": true
-  },
-  {
-    "key": "h5bp",
-    "type": "raw",
-    "author": "HTML5 Boilerplate",
-    "license": "MIT",
-    "tags": ["boilerplate", "html5", "free-template", "mit"],
-    "quality": 3,
-    "files": [
-      {"url": "https://raw.githubusercontent.com/h5bp/html5-boilerplate/main/dist/index.html", "title": "HTML5 Boilerplate"}
-    ],
-    "enabled": true
-  }
+ {
+  "key": "yovia",
+  "type": "files",
+  "dir": "library/curated/pages",
+  "author": "Yovia",
+  "license": "كود يوفيا الداخلي (ملك يوسف)",
+  "tags": [
+   "yovia",
+   "production"
+  ],
+  "quality": 5,
+  "enabled": true
+ },
+ {
+  "key": "pattern",
+  "type": "files",
+  "dir": "library/curated/patterns",
+  "author": "Yovia",
+  "license": "كود يوفيا الداخلي (ملك يوسف)",
+  "tags": [
+   "pattern",
+   "design-system"
+  ],
+  "quality": 4,
+  "enabled": true
+ },
+ {
+  "key": "yovia-app",
+  "type": "local",
+  "dir": ".",
+  "author": "Yovia",
+  "license": "كود يوفيا الداخلي (ملك يوسف)",
+  "tags": [
+   "yovia",
+   "production",
+   "rtl"
+  ],
+  "quality": 4,
+  "files": [
+   "login.html",
+   "signup.html",
+   "about.html",
+   "admin.html",
+   "connect.html",
+   "files.html",
+   "calendar.html",
+   "decisions.html",
+   "jobs.html",
+   "apps.html",
+   "projects.html",
+   "memory.html",
+   "code-workspace.html",
+   "api-docs.html"
+  ],
+  "enabled": true
+ },
+ {
+  "key": "mgd",
+  "type": "mgd",
+  "author": "Made Good Designs",
+  "license": "مجاني للاستخدام والتعديل — كريدت Made Good Designs",
+  "tags": [
+   "food",
+   "hospitality",
+   "free-template"
+  ],
+  "quality": 4,
+  "enabled": true,
+  "keywords": [
+   "restaurant",
+   "bakery",
+   "cafe",
+   "bar",
+   "coffee",
+   "bistro",
+   "deli",
+   "food",
+   "catering",
+   "pizza",
+   "brunch",
+   "juice",
+   "ice-cream",
+   "steakhouse",
+   "sushi",
+   "burger",
+   "taqueria",
+   "winery",
+   "brewery",
+   "diner"
+  ]
+ },
+ {
+  "key": "startbootstrap",
+  "type": "raw",
+  "author": "Start Bootstrap",
+  "license": "MIT",
+  "tags": [
+   "bootstrap",
+   "free-template",
+   "mit"
+  ],
+  "quality": 4,
+  "files": [
+   {
+    "url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-landing-page/master/dist/index.html",
+    "title": "Start Bootstrap Landing Page"
+   },
+   {
+    "url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-business-frontpage/master/dist/index.html",
+    "title": "Business Frontpage"
+   },
+   {
+    "url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-creative/master/dist/index.html",
+    "title": "Creative Agency"
+   },
+   {
+    "url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-agency/master/dist/index.html",
+    "title": "Agency One Page"
+   },
+   {
+    "url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-clean-blog/master/dist/index.html",
+    "title": "Clean Blog"
+   },
+   {
+    "url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-shop-homepage/master/dist/index.html",
+    "title": "Shop Homepage"
+   },
+   {
+    "url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-one-page-wonder/master/dist/index.html",
+    "title": "One Page Wonder"
+   },
+   {
+    "url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-freelancer/master/dist/index.html",
+    "title": "Freelancer Portfolio"
+   },
+   {
+    "url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-simple-sidebar/master/dist/index.html",
+    "title": "Simple Sidebar Dashboard"
+   },
+   {
+    "url": "https://raw.githubusercontent.com/StartBootstrap/startbootstrap-blog-post/master/dist/index.html",
+    "title": "Blog Post Page"
+   }
+  ],
+  "enabled": true
+ },
+ {
+  "key": "h5bp",
+  "type": "raw",
+  "author": "HTML5 Boilerplate",
+  "license": "MIT",
+  "tags": [
+   "boilerplate",
+   "html5",
+   "free-template",
+   "mit"
+  ],
+  "quality": 3,
+  "files": [
+   {
+    "url": "https://raw.githubusercontent.com/h5bp/html5-boilerplate/main/dist/index.html",
+    "title": "HTML5 Boilerplate"
+   }
+  ],
+  "enabled": true
+ },
+ {
+  "key": "html5up",
+  "type": "html5up",
+  "author": "HTML5 UP",
+  "license": "CC BY 3.0",
+  "templates": [
+   "dimension",
+   "editorial",
+   "massively",
+   "forty",
+   "story",
+   "solid-state",
+   "spectral",
+   "highlights",
+   "phantom",
+   "ethereal",
+   "astral",
+   "aerial",
+   "verti",
+   "dopetrope",
+   "alpha",
+   "lens",
+   "multiverse"
+  ],
+  "tags": [
+   "html5up",
+   "free-template",
+   "cc-by"
+  ],
+  "quality": 3,
+  "enabled": true
+ }
 ]

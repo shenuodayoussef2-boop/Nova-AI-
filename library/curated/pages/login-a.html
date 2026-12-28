@@ -1,0 +1,76 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@500;700;800&family=IBM+Plex+Sans+Arabic:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#FBF8F3;--ink:#161311;--muted:#736A61;--line:#E8E0D5;--accent:#B4532A}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans Arabic",system-ui,sans-serif;display:grid;grid-template-columns:1.05fr .95fr;overflow:hidden}
+  .side{padding:44px 72px 44px 88px;display:flex;flex-direction:column}
+  .brand{display:flex;align-items:center;gap:11px;font-family:"Noto Kufi Arabic";font-weight:800;font-size:24px}
+  .brand .mark{width:32px;height:32px;border-radius:9px;background:var(--ink);color:var(--bg);display:grid;place-items:center;font-size:16px}
+  .body{margin:auto 0;width:100%;max-width:404px}
+  .kicker{display:flex;align-items:center;gap:10px;color:var(--accent);font-size:12.5px;font-weight:600;letter-spacing:.06em;margin-bottom:20px}
+  .kicker i{width:22px;height:1px;background:var(--accent)}
+  h1{font-family:"Noto Kufi Arabic";font-weight:800;font-size:38px;line-height:1.35;margin-bottom:10px}
+  .sub{color:var(--muted);font-size:15px;line-height:1.85;margin-bottom:34px;max-width:340px}
+  label{display:block;font-size:12.5px;font-weight:600;color:#463F39;margin-bottom:7px}
+  .field{margin-bottom:18px;position:relative}
+  input{width:100%;height:52px;padding:0 16px;border:1px solid var(--line);border-radius:11px;background:#fff;font:inherit;font-size:14.5px;color:var(--ink);transition:.16s}
+  input::placeholder{color:#B3AAA1}
+  input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 4px rgba(180,83,42,.09)}
+  .eye{position:absolute;inset-inline-end:14px;top:41px;background:none;border:0;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+  .row{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--muted);margin:4px 0 24px}
+  .row a{color:var(--accent);text-decoration:none;font-weight:500}
+  .check{display:flex;align-items:center;gap:8px}
+  .check input{width:15px;height:15px;accent-color:var(--accent)}
+  .btn{width:100%;height:52px;border:0;border-radius:11px;background:var(--ink);color:var(--bg);font:inherit;font-size:15.5px;font-weight:600;cursor:pointer}
+  .sep{display:flex;align-items:center;gap:14px;color:#B3AAA1;font-size:12px;margin:22px 0}
+  .sep::before,.sep::after{content:"";flex:1;height:1px;background:var(--line)}
+  .socials{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .socials button{height:48px;border:1px solid var(--line);border-radius:11px;background:#fff;font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer}
+  .foot{margin-top:26px;font-size:13.5px;color:var(--muted)}
+  .foot a{color:var(--ink);font-weight:600;text-decoration:none;border-bottom:1px solid #C9BEB2;padding-bottom:1px}
+  .trust{margin-top:auto;display:flex;align-items:center;gap:14px;font-size:12.5px;color:#8B8279;padding-top:26px;border-top:1px solid var(--line)}
+  .trust b{color:var(--ink);font-weight:600}
+  .art{position:relative;background:#1B1613;overflow:hidden}
+  .art img{width:100%;height:100%;object-fit:cover;filter:grayscale(.15) contrast(1.02)}
+  .art .wash{position:absolute;inset:0;background:linear-gradient(215deg,rgba(180,83,42,.34),rgba(22,19,17,.9) 72%)}
+  .art .top{position:absolute;top:40px;inset-inline-start:48px;display:flex;align-items:center;gap:10px;color:#F4E9DD;font-size:12.5px;letter-spacing:.05em}
+  .art .top i{width:24px;height:1px;background:#D8C3B0}
+  .art .quote{position:absolute;inset-inline:48px;bottom:52px;color:#FBF8F3}
+  .art .quote p{font-family:"Noto Kufi Arabic";font-weight:500;font-size:24px;line-height:1.85;margin-bottom:18px}
+  .art .quote span{font-size:12.5px;color:#D8C3B0}
+  .art .tag{position:absolute;top:40px;inset-inline-end:48px;color:#F4E9DD;font-size:12px;border:1px solid rgba(244,233,221,.35);border-radius:999px;padding:6px 12px}
+  @media (max-width:900px){
+    body{grid-template-columns:1fr;overflow:visible;height:auto;min-height:100%}
+    .art{display:none}
+    .side{padding:30px 22px 34px;min-height:100vh}
+    h1{font-size:30px}
+    .trust{margin-top:34px}
+  }
+</style></head>
+<body>
+  <div class="side">
+    <div class="brand"><span class="mark">ز</span> زين</div>
+    <div class="body">
+      <div class="kicker"><i></i> متجر الملابس</div>
+      <h1>أهلاً بيك تاني</h1>
+      <p class="sub">سجّل دخولك تكمل من المكان اللي وقفت فيه، وتلاقي طلباتك ومقاساتك محفوظة.</p>
+      <div class="field"><label for="e">البريد الإلكتروني</label><input id="e" type="email" placeholder="name@example.com"></div>
+      <div class="field"><label for="p">كلمة السر</label><input id="p" type="password" placeholder="••••••••"><button class="eye">إظهار</button></div>
+      <div class="row"><label class="check"><input type="checkbox" checked> فاكرني</label><a href="#">نسيت كلمة السر؟</a></div>
+      <button class="btn">دخول</button>
+      <div class="sep">أو</div>
+      <div class="socials"><button>الدخول بجوجل</button><button>الدخول بآبل</button></div>
+      <p class="foot">لسه معندكش حساب؟ <a href="#">اعمل حساب جديد</a></p>
+    </div>
+    <div class="trust"><b>٤.٩ من ٥</b> تقييم ١٢٤٠ عميل · شحن مجاني فوق ٩٩٩ ج</div>
+  </div>
+  <div class="art">
+    <img src="https://images.unsplash.com/photo-1490481651871-ab68de25d43d?w=1200&q=80" alt="">
+    <div class="wash"></div>
+    <div class="top"><i></i> تشكيلة خريف ٢٠٢٦</div>
+    <div class="tag">القاهرة</div>
+    <div class="quote"><p>«الهدوم اللي بتحبها، بقت على بعد خطوة.»</p><span>زين — متجر ملابس مصري</span></div>
+  </div>
+</body></html>

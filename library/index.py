@@ -25,6 +25,7 @@ Yovia library indexer — بيملا مكتبة الأكواد والقوالب 
   SUPABASE_ACCESS_TOKEN + SUPABASE_PROJECT_REF لـ --via mgmt (Management API)
 """
 import argparse
+import concurrent.futures
 import glob as globmod
 import hashlib
 import json
@@ -272,6 +273,178 @@ def load_sources(path):
         return json.load(f)
 
 
+def mgd_rows(src, batch):
+    """madegooddesigns.com: 99 قالب صفحة واحدة مجانية (أكل/ضيافة) — كل قالب صفحة HTML كاملة + DESIGN.md.
+    الترخيص: الاستخدام والتعديل مجاني، والكريدت مطلوب عند إعادة نشر الشاشات (صفحة الشروط مسجلة في كل صف)."""
+    rows = []
+    index_url = src.get("index") or "https://madegooddesigns.com/inspiration/ui/website-templates"
+    html = fetch(index_url, timeout=40)
+    detail = sorted(set(re.findall(r"/inspiration/ui/([a-z0-9-]+-[0-9a-f]{12})", html)))
+    only = [w.lower() for w in (src.get("keywords") or [])]
+    seen = []
+    for slug in detail:
+        if slug in seen:
+            continue
+        if only and not any(("-" + w + "-") in ("-" + slug + "-") for w in only):
+            continue
+        seen.append(slug)
+    print("mgd found %d templates" % len(seen), file=sys.stderr)
+    cache = os.path.join(HERE, ".cache", "mgd")
+    os.makedirs(cache, exist_ok=True)
+
+    def grab(slug):
+        tid = slug[-12:]
+        cp = os.path.join(cache, slug + ".html")
+        mp = os.path.join(cache, slug + ".md")
+        page, design = None, ""
+        if os.path.exists(cp):
+            page = read_local(cp)
+        else:
+            try:
+                page = fetch("https://madegooddesigns.com/inspiration/ui/raw/" + tid + ".html", timeout=30)
+                with open(cp, "w", encoding="utf-8") as f:
+                    f.write(page)
+            except Exception as e:  # noqa: BLE001
+                print("skip " + slug + " (" + str(e) + ")", file=sys.stderr)
+                return None
+        if os.path.exists(mp):
+            design = read_local(mp)
+        else:
+            try:
+                design = fetch("https://madegooddesigns.com/inspiration/ui/raw/" + tid + ".md", timeout=30)
+                with open(mp, "w", encoding="utf-8") as f:
+                    f.write(design)
+            except Exception:  # noqa: BLE001
+                design = ""
+        return (slug, page, design)
+
+    fetched = {}
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
+        for res in ex.map(grab, seen):
+            if res:
+                fetched[res[0]] = (res[1], res[2])
+    print("mgd fetched %d/%d" % (len(fetched), len(seen)), file=sys.stderr)
+
+    for slug in seen:
+        if slug not in fetched:
+            continue
+        page, design = fetched[slug]
+        page_url = "https://madegooddesigns.com/inspiration/ui/" + slug
+        if len(page) < 800 or "<html" not in page.lower():
+            continue
+        title = ""
+        m = re.search(r"<title[^>]*>([\s\S]{0,140}?)</title>", page, re.I)
+        if m:
+            title = strip_tags(m.group(1)).split("·")[0].strip()
+        bits = slug.split("-")
+        device = "mobile" if "mobile" in bits else "web"
+        kind_word = ""
+        for w in ("restaurant", "bakery", "cafe", "bar", "coffee", "cafe", "espresso", "bistro", "deli", "food", "catering", "pizza", "brunch"):
+            if w in bits:
+                kind_word = w
+                break
+        style = ""
+        for w in ("retro", "editorial", "playful", "luxury", "minimal", "corporate", "bento", "bold", "organic", "classic", "modern"):
+            if w in bits:
+                style = w
+                break
+        ar_map = {"restaurant": "مطعم", "bakery": "مخبز وحلويات", "cafe": "كافيه", "bar": "بار", "coffee": "كافيه",
+                  "bistro": "بيسترو", "deli": "دلي", "food": "أكل", "catering": "كاترينج", "pizza": "بيتزا", "brunch": "برنش"}
+        ar_kind = ar_map.get(kind_word, "مطعم/ضيافة")
+        style_ar = {"retro": "ريترو", "editorial": "إديتوريال", "playful": "مرح", "luxury": "فاخر", "minimal": "مينيمال",
+                    "corporate": "كوربوريت", "bento": "بينتو", "bold": "جريء", "organic": "طبيعي", "classic": "كلاسيك",
+                    "modern": "حديث"}.get(style, "")
+        layout = ""
+        for w in ("bento", "band", "folio", "menu", "reserve", "concierge", "atlas", "ledger", "grid", "split", "story"):
+            if w in bits:
+                layout = w
+                break
+        tags = ["madegooddesigns", "food", "hospitality", device, ar_kind]
+        if style:
+            tags += [style, style_ar]
+        if layout:
+            tags.append(layout)
+        colors = re.findall(r"#[0-9a-fA-F]{6}", design[:1500])
+        summary = summarise(page, "template")
+        if design:
+            tokens = []
+            for line in design.splitlines():
+                if re.match(r"^(name|description|accent|primary|background|fonts|sections|responsive|best for)", line.strip(), re.I):
+                    tokens.append(line.strip())
+                if len(" · ".join(tokens)) > 900:
+                    break
+            if tokens:
+                summary = (summary + " · " + " · ".join(tokens))[:1400]
+        rows.append({
+            "slug": "mgd-" + slug,
+            "title": (title or slug) + (" (موبايل)" if device == "mobile" else ""),
+            "title_ar": "قالب %s %s%s — Made Good Designs" % (ar_kind, ("فاخر " if style == "luxury" else ""), ("موبايل" if device == "mobile" else "صفحة كاملة")),
+            "kind": "template",
+            "category": "restaurant" if kind_word in ("restaurant", "bistro", "deli", "catering", "pizza") else ("bakery" if kind_word == "bakery" else "food"),
+            "aliases": [kind_word or "restaurant", style, layout, device, ar_kind, "madegooddesigns", slug],
+            "tags": sorted(set(tags)),
+            "description": clip(strip_tags(page)[:900], 380),
+            "use_when": "قالب %s كامل (%s) بستايل %s — استخدمه كأساس للمحتوى العربي وبدّل النصوص." % (ar_kind, device, style_ar or "حديث"),
+            "lang": "html",
+            "code": page,  # صفحة كاملة — من غير قص
+            "code_preview": clip(page, 1400),
+            "summary": summary,
+            "source_url": page_url,
+            "license": "مجاني للاستخدام والتعديل — كريدت Made Good Designs عند إعادة نشر الشاشات (madegooddesigns.com/inspiration/ui/terms)",
+            "author": "Made Good Designs",
+            "batch": batch,
+            "quality": 4,
+            "dedupe_key": hashlib.sha1(("mgd|" + slug).encode()).hexdigest(),
+        })
+    return rows
+
+
+def html5up_rows(src, batch):
+    """HTML5 UP: قوالب مجانية بترخيص CC BY 3.0. الديمو بيحمّل CSS خارجي، فبنجيبه ونحطه inline
+    عشان الصفحة تطلع كاملة ومستقلة (شرط إن الموقع يطلع كامل)."""
+    rows = []
+    for name in src.get("templates", []):
+        base = "https://html5up.net/uploads/demos/" + name + "/"
+        try:
+            page = fetch(base + "index.html", timeout=30)
+        except Exception as e:  # noqa: BLE001
+            print("skip html5up " + name + " (" + str(e) + ")", file=sys.stderr)
+            continue
+        css = ""
+        try:
+            css = fetch(base + "assets/css/main.css", timeout=30)
+        except Exception:  # noqa: BLE001
+            css = ""
+        if css:
+            page = re.sub(r'<link[^>]+href="assets/css/main\.css"[^>]*>', "<style>\n" + css + "\n</style>", page, count=1, flags=re.I)
+        title = name
+        m = re.search(r"<title[^>]*>([\s\S]{0,120}?)</title>", page, re.I)
+        if m:
+            title = strip_tags(m.group(1)) or name
+        rows.append({
+            "slug": "html5up-" + slugify(name),
+            "title": title + " (HTML5 UP)",
+            "title_ar": "قالب HTML5 UP: " + name,
+            "kind": "template",
+            "category": "landing",
+            "aliases": [name, "html5up", "html5 up", "قالب مجاني", "landing"],
+            "tags": ["html5up", "free-template", "cc-by-3.0", "responsive", "landing"],
+            "description": clip(strip_tags(page), 380),
+            "use_when": "قالب صفحة كاملة من HTML5 UP بستايل %s — استخدمه كأساس وبدّل المحتوى للعربي." % name,
+            "lang": "html",
+            "code": page,
+            "code_preview": clip(page, 1400),
+            "summary": summarise(page, "template"),
+            "source_url": base + "index.html",
+            "license": "CC BY 3.0 — كريدت HTML5 UP (html5up.net/license)",
+            "author": "HTML5 UP",
+            "batch": batch,
+            "quality": 3,
+            "dedupe_key": hashlib.sha1(("html5up|" + name).encode()).hexdigest(),
+        })
+    return rows
+
+
 def rows_from_source(src, batch):
     rows = []
     stype = src.get("type", "raw")
@@ -280,6 +453,12 @@ def rows_from_source(src, batch):
     lic = src.get("license") or ""
     tags = src.get("tags") or []
     quality = int(src.get("quality", 3))
+
+    if stype == "html5up":
+        return html5up_rows(src, batch)
+
+    if stype == "mgd":
+        return mgd_rows(src, batch)
 
     if stype == "files":
         d = os.path.join(ROOT, src["dir"])
