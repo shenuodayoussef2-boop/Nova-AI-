@@ -190,7 +190,23 @@ async function op(user, body) {
       fromName: clean(d.fromName, 80) || user.email,
       fromEmail: user.email, fromId: user.id, status: 'pending', at: new Date().toISOString()
     };
-    return { ok: await put(user.id, 'i:' + v.id, v), invite: v };
+    const stored = await put(user.id, 'i:' + v.id, v);
+    // المسار ١: إيميل تلقائي على نفس الـSMTP بتاع يوفيا
+    let mailed = false, mailInfo = '';
+    if (stored && toEmail) {
+      if (!mailReady()) { mailInfo = 'SMTP مش مظبوط على السيرفر'; }
+      else {
+        const host = String(process.env.PUBLIC_BASE_URL || 'https://yovia-ai-one-cyan.vercel.app').replace(/\/$/, '');
+        const url = host + '/?invite=' + encodeURIComponent(v.id) + '&email=' + encodeURIComponent(toEmail);
+        const r = await smtpSend(mailEnv(), toEmail, 'دعوة من ' + (v.fromName || 'يوفيا') + ' على يوفيا', '', inviteEmailHtml(v.fromName, url));
+        mailed = !!r.ok;
+        mailInfo = r.ok ? '250' : String(r.info || 'فشل');
+        v.mailed = mailed;
+        v.mailInfo = mailInfo;
+        if (mailed) await put(user.id, 'i:' + v.id, v);
+      }
+    }
+    return { ok: stored, invite: v, mailed: mailed, mailInfo: mailInfo, mailReady: mailReady() };
   }
   if (o === 'invite_answer') {
     const id = String(d.id || '');
@@ -218,6 +234,13 @@ module.exports = async function handler(req, res) {
   const user = await userFromAuth(req.headers.authorization || '');
   if (!user) return json(res, 401, { ok: false, error: 'سجّل دخول الأول' });
   try {
+    if (action === 'mailcheck') {
+      const e = mailEnv();
+      return json(res, 200, {
+        ok: true, ready: mailReady(),
+        have: { host: !!e.host, port: e.port || 0, user: !!e.user, pass: !!e.pass, from: !!e.from }
+      });
+    }
     if (action === 'state') return json(res, 200, await state(user));
     if (action === 'op') return json(res, 200, await op(user, body));
     return json(res, 400, { ok: false, error: 'action غير معروف' });
@@ -226,3 +249,139 @@ module.exports = async function handler(req, res) {
   }
 };
 module.exports.state = state;
+
+/* ---------------- إيميل الدعوة (SMTP موجود عندنا، من غير مكتبات) ---------------- */
+const tls = require('tls');
+const net = require('net');
+
+function mailEnv() {
+  return {
+    host: String(process.env.SMTP_HOST || process.env.MAIL_HOST || '').trim(),
+    port: Number(process.env.SMTP_PORT || process.env.MAIL_PORT || 587),
+    user: String(process.env.SMTP_USER || process.env.MAIL_USER || '').trim(),
+    pass: String(process.env.SMTP_PASS || process.env.SMTP_PASSWORD || process.env.MAIL_PASS || '').trim(),
+    from: String(process.env.MAIL_FROM || process.env.SMTP_FROM || process.env.SMTP_USER || '').trim()
+  };
+}
+function mailReady() { const e = mailEnv(); return !!(e.host && e.user && e.pass && e.from); }
+
+function smtpSend(env, rcpt, subject, text, html) {
+  return new Promise((resolve) => {
+    let sock = null;
+    let buf = '';
+    let step = 0;
+    const done = (ok, info) => { try { sock && sock.end(); } catch (e) { } resolve({ ok: ok, info: info || '' }); };
+    const timer = setTimeout(() => done(false, 'timeout'), 15000);
+    const from = env.from.indexOf('@') !== -1 ? env.from : (env.user.indexOf('@') !== -1 ? env.user : env.user + '@gmail.com');
+    const msg = [
+      'From: Yovia <' + from + '>',
+      'To: ' + rcpt,
+      'Subject: =?UTF-8?B?' + Buffer.from(subject, 'utf8').toString('base64') + '?=',
+      'MIME-Version: 1.0',
+      'Content-Type: text/html; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      Buffer.from(html, 'utf8').toString('base64').replace(/(.{76})/g, '$1\r\n'),
+      '.'
+    ].join('\r\n');
+
+    const onData = (chunk) => {
+      buf += chunk.toString('utf8');
+      let idx;
+      while ((idx = buf.indexOf('\r\n')) !== -1) {
+        const line = buf.slice(0, idx);
+        buf = buf.slice(idx + 2);
+        const code = parseInt(line.slice(0, 3), 10) || 0;
+        if (line.charAt(3) === '-') continue;
+        if (step === 0) { // greeting
+          if (code !== 220) return done(false, 'greet ' + code);
+          step = 1;
+          if (env.port === 465) {
+            sock.write('EHLO yovia.ai\r\n');
+          } else {
+            sock.write('EHLO yovia.ai\r\n');
+          }
+        } else if (step === 1) { // EHLO
+          if (code !== 250) return done(false, 'ehlo ' + code);
+          if (env.port !== 465 && sock.encrypted !== true) {
+            step = 2;
+            sock.write('STARTTLS\r\n');
+          } else {
+            step = 4;
+            sock.write('AUTH LOGIN\r\n');
+          }
+        } else if (step === 2) { // STARTTLS
+          if (code !== 220) return done(false, 'starttls ' + code);
+          const plain = sock;
+          sock = tls.connect({ socket: plain, servername: env.host }, () => {
+            step = 3;
+            sock.write('EHLO yovia.ai\r\n');
+          });
+          sock.on('data', onData);
+          sock.on('error', (e) => done(false, 'tls ' + (e && e.message)));
+          return;
+        } else if (step === 3) { // EHLO after TLS
+          if (code !== 250) return done(false, 'ehlo2 ' + code);
+          step = 4;
+          sock.write('AUTH LOGIN\r\n');
+        } else if (step === 4) {
+          if (code !== 334) return done(false, 'auth ' + code);
+          step = 5;
+          sock.write(Buffer.from(env.user, 'utf8').toString('base64') + '\r\n');
+        } else if (step === 5) {
+          if (code !== 334) return done(false, 'authuser ' + code);
+          step = 6;
+          sock.write(Buffer.from(env.pass, 'utf8').toString('base64') + '\r\n');
+        } else if (step === 6) {
+          if (code !== 235) return done(false, 'authpass ' + code);
+          step = 7;
+          sock.write('MAIL FROM:<' + from + '>\r\n');
+        } else if (step === 7) {
+          if (code !== 250) return done(false, 'mailfrom ' + code);
+          step = 8;
+          sock.write('RCPT TO:<' + rcpt + '>\r\n');
+        } else if (step === 8) {
+          if (code !== 250 && code !== 251) return done(false, 'rcpt ' + code);
+          step = 9;
+          sock.write('DATA\r\n');
+        } else if (step === 9) {
+          if (code !== 354) return done(false, 'data ' + code);
+          step = 10;
+          sock.write(msg + '\r\n');
+        } else if (step === 10) {
+          clearTimeout(timer);
+          if (code !== 250) return done(false, 'sent ' + code);
+          sock.write('QUIT\r\n');
+          return done(true, '250');
+        }
+      }
+    };
+
+    const attach = (s) => {
+      s.setEncoding('utf8');
+      s.on('data', onData);
+      s.on('error', (e) => { clearTimeout(timer); done(false, 'net ' + (e && e.message)); });
+    };
+
+    try {
+      if (env.port === 465) {
+        sock = tls.connect({ host: env.host, port: env.port, servername: env.host }, () => { });
+        attach(sock);
+      } else {
+        sock = net.connect({ host: env.host, port: env.port }, () => { });
+        attach(sock);
+      }
+    } catch (e) { clearTimeout(timer); return resolve({ ok: false, info: String(e && e.message) }); }
+  });
+}
+
+function inviteEmailHtml(fromName, acceptUrl) {
+  return '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;background:#0b1020;padding:24px">' +
+    '<div style="max-width:520px;margin:auto;background:#fff;border-radius:16px;padding:24px;color:#111">' +
+    '<div style="font-weight:700;font-size:20px;color:#1f3a8a">يوفيا</div>' +
+    '<h2 style="font-size:18px;margin:16px 0 8px">' + String(fromName || 'حد معارفك') + ' بعتلك دعوة على يوفيا</h2>' +
+    '<p style="font-size:14px;line-height:1.9;color:#333">لو قبلت الدعوة، هتبقوا متصلين في الشبكة: تشوفوا شركات بعض وطلبات عروض السعر، وتقدروا تشتغلوا مع بعض من جوه يوفيا.</p>' +
+    '<p style="margin:22px 0"><a href="' + acceptUrl + '" style="background:#1f3a8a;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-size:14px;display:inline-block">افتح الدعوة في يوفيا</a></p>' +
+    '<p style="font-size:12px;color:#777;line-height:1.8">الدعوة بتظهر كمان جوه حسابك في يوفيا ← الشبكة ← الدعوات. لو مش عايز، تجاهل الرسالة.</p>' +
+    '</div></div>';
+}
