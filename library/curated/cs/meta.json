@@ -1,0 +1,46 @@
+{
+ "HttpClientHelper.cs": {
+  "title_ar": "عميل HTTP لـ .NET",
+  "kind": "snippet",
+  "category": "backend",
+  "aliases": [
+   "csharp",
+   "dotnet",
+   "http",
+   "api"
+  ],
+  "tags": [
+   "csharp",
+   "c#",
+   "csharp",
+   "dotnet"
+  ],
+  "description": "GetJsonAsync بمهلة وإعادة محاولة وقراءة JSON.",
+  "use_when": "استخدمه لما الطلب csharp: عميل HTTP لـ .NET.",
+  "lang": "csharp",
+  "framework": ".NET",
+  "quality": 4
+ },
+ "TodoService.cs": {
+  "title_ar": "خدمة مهام بـ C#",
+  "kind": "snippet",
+  "category": "backend",
+  "aliases": [
+   "csharp",
+   "dotnet",
+   "todo",
+   "json"
+  ],
+  "tags": [
+   "csharp",
+   "c#",
+   "csharp",
+   "dotnet"
+  ],
+  "description": "إضافة/تبديل/حذف مع حفظ في ملف JSON.",
+  "use_when": "استخدمه لما الطلب csharp: خدمة مهام بـ C#.",
+  "lang": "csharp",
+  "framework": ".NET",
+  "quality": 4
+ }
+}

@@ -39,6 +39,28 @@ function isCodeIntent(text) {
   return /(قالب|مكتبة|library|theme|boilerplate)/i.test(t);
 }
 
+// لغة الكود المطلوبة من نص المستخدم — عشان طلب «سلايدر جافاسكريبت» يرجع JS مش صفحة جاهزة
+const LANG_HINTS = [
+  ['typescript', /(typescript|\bts\b|رياكت|react|next\.?js|tsx)/i],
+  ['javascript', /(javascript|\bjs\b|جافا\s*سكريبت|سكربت|node\.?js|jquery|فانيلا)/i],
+  ['csharp', /(c#|csharp|c\s*sharp|دوت\s*نت|\.net|asp\.?net)/i],
+  ['cpp', /(c\+\+|cpp|سي\s*\+\+)/i],
+  ['python', /(python|بايثون|بايثون|django|flask|fastapi|pandas)/i],
+  ['java', /(java(?!script)|جافا(?!\s*سكريبت))/i],
+  ['php', /(php|لارافيل|laravel|ووردبريس|wordpress)/i],
+  ['sql', /(sql|قاعدة\s*بيانات|استعلام|postgres|mysql|supabase|جدول\s*بيانات)/i],
+  ['css', /(css|ستايل\s*شيت|تنسيق|sass|scss|tailwind)/i],
+  ['html', /(html|صفحة|موقع|لاندنج|template|قالب|section|قسم)/i]
+];
+
+function langFor(text) {
+  const t = String(text || '');
+  for (let i = 0; i < LANG_HINTS.length; i++) {
+    if (LANG_HINTS[i][1].test(t)) return LANG_HINTS[i][0];
+  }
+  return '';
+}
+
 async function rpc(fn, body) {
   if (!SB_URL || !SB_KEY) return null;
   const ctrl = new AbortController();
@@ -70,12 +92,16 @@ async function rpc(fn, body) {
   }
 }
 
-async function search(q, k) {
+async function search(q, k, lang) {
   const query = cleanQuery(q);
   if (!query) return [];
-  const rows = await rpc('yovia_library_search', { q: query, k: Math.max(1, Math.min(Number(k) || 4, 8)) });
+  const limit = Math.max(1, Math.min(Number(k) || 4, 8));
+  const want = String(lang || langFor(q) || '');
+  let rows = await rpc('yovia_library_search', { q: query, k: limit, p_lang: want || null });
+  if (!Array.isArray(rows)) rows = [];
+  // لو فلتر اللغة رجّع فاضي (مفيش كود باللغة دي للموضوع)، بنبحث من غير فلتر بدل ما نرجّع ولا حاجة
+  if (!rows.length && want) rows = await rpc('yovia_library_search', { q: query, k: limit, p_lang: null });
   if (!Array.isArray(rows)) return [];
-  // بنشيل النتايج الضعيفة جدًا (مطابقة عشوائية) عشان ما نضلّش الموديل
   return rows.filter(function (r) { return Number(r.score || 0) >= 0.35; });
 }
 
@@ -114,7 +140,7 @@ async function brief(query, opts) {
   const k = opts.k || 3;
   const codeChars = opts.codeChars || 2200;
   let rows = [];
-  try { rows = await search(query, k); } catch (e) { rows = []; }
+  try { rows = await search(query, k, opts.lang); } catch (e) { rows = []; }
   if (!rows.length) {
     return '\n\n[مكتبة يوفيا — مفيش نتيجة مطابقة]\nبحثت في المكتبة قبل ما أكتب، ومفيش عنصر مطابق للطلب ده. اكتب من معرفتك بقواعد التصميم العادية، وخلّي الشكل زي هوية يوفيا (أبيض/أسود، بسيط، متجاوب).';
   }
@@ -141,9 +167,9 @@ async function brief(query, opts) {
 }
 
 // أقرب عنصر واحد بكوده الكامل (للبناء على مرحلتين: الصفحة بتتبني على قالب حقيقي)
-async function baseFor(query, maxChars) {
+async function baseFor(query, maxChars, optsLang) {
   let rows = [];
-  try { rows = await search(query, 2); } catch (e) { rows = []; }
+  try { rows = await search(query, 2, optsLang); } catch (e) { rows = []; }
   if (!rows.length) return null;
   const top = rows[0];
   if (Number(top.score || 0) < 0.9) return null; // مطابقة ضعيفة مش أساس
@@ -175,4 +201,4 @@ function toolResultText(rows) {
   }).join('\n\n---\n\n') + '\n\n(لو عايز الكود الكامل لعنصر: library_read بالـ slug.)';
 }
 
-module.exports = { search: search, read: read, brief: brief, baseFor: baseFor, cleanQuery: cleanQuery, isCodeIntent: isCodeIntent, toolResultText: toolResultText };
+module.exports = { langFor: langFor, search: search, read: read, brief: brief, baseFor: baseFor, cleanQuery: cleanQuery, isCodeIntent: isCodeIntent, toolResultText: toolResultText };

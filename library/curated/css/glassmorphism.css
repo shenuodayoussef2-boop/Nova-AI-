@@ -1,0 +1,15 @@
+/* زجاج ضبابي: كروت فوق صورة أو خلفية ملونة */
+.yv-glass {
+  background: rgba(255, 255, 255, .16);
+  border: 1px solid rgba(255, 255, 255, .28);
+  border-radius: 18px;
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  color: #fff;
+  padding: 22px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, .22);
+}
+.yv-glass.dark { background: rgba(15, 23, 42, .42); border-color: rgba(255, 255, 255, .14); }
+@supports not (backdrop-filter: blur(1px)) {
+  .yv-glass { background: rgba(17, 24, 39, .72); }
+}

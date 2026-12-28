@@ -1,0 +1,10 @@
+/* حقول فورم عربية: حالات focus/error/success + حقل بكلمة سر بزر إظهار */
+.yv-field { margin-bottom: 16px; }
+.yv-field label { display: block; font-size: 13px; color: #374151; margin-bottom: 6px; }
+.yv-field input, .yv-field select, .yv-field textarea { width: 100%; padding: 12px 14px; border: 1px solid #e5e7eb; border-radius: 11px; background: #fff; font: inherit; color: #111827; transition: border-color .15s, box-shadow .15s; }
+.yv-field input:focus, .yv-field textarea:focus, .yv-field select:focus { outline: none; border-color: #111827; box-shadow: 0 0 0 4px rgba(17, 24, 39, .08); }
+.yv-field input[aria-invalid="true"] { border-color: #dc2626; box-shadow: 0 0 0 4px rgba(220, 38, 38, .08); }
+.yv-field .yv-err { color: #dc2626; font-size: 12px; margin-top: 5px; }
+.yv-field.ok input { border-color: #059669; }
+.yv-pw { position: relative; }
+.yv-pw button { position: absolute; inset-inline-end: 10px; top: 50%; transform: translateY(-50%); background: none; border: 0; color: #6b7280; font: inherit; font-size: 12px; cursor: pointer; }

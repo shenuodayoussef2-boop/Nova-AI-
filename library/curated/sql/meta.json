@@ -1,0 +1,68 @@
+{
+ "schema_indexes.sql": {
+  "title_ar": "جدول وفهارس صح (SQL)",
+  "kind": "snippet",
+  "category": "database",
+  "aliases": [
+   "sql",
+   "schema",
+   "indexes",
+   "فهارس"
+  ],
+  "tags": [
+   "sql",
+   "postgres",
+   "sql",
+   "schema"
+  ],
+  "description": "جدول طلبات مع check constraints وفهارس للتقارير والبحث النصي.",
+  "use_when": "استخدمه لما الطلب sql: جدول وفهارس صح (SQL).",
+  "lang": "sql",
+  "framework": "postgres",
+  "quality": 4
+ },
+ "upsert_report.sql": {
+  "title_ar": "upsert وتقرير يومي (SQL)",
+  "kind": "snippet",
+  "category": "database",
+  "aliases": [
+   "sql",
+   "upsert",
+   "report",
+   "تقرير"
+  ],
+  "tags": [
+   "sql",
+   "postgres",
+   "sql",
+   "upsert"
+  ],
+  "description": "إدخال/تحديث بذكاء + تقرير ١٤ يوم بنسبة نمو.",
+  "use_when": "استخدمه لما الطلب sql: upsert وتقرير يومي (SQL).",
+  "lang": "sql",
+  "framework": "postgres",
+  "quality": 4
+ },
+ "pagination_search.sql": {
+  "title_ar": "بحث وترقيم صفحات (SQL)",
+  "kind": "snippet",
+  "category": "database",
+  "aliases": [
+   "sql",
+   "pagination",
+   "search",
+   "ترقيم"
+  ],
+  "tags": [
+   "sql",
+   "postgres",
+   "sql",
+   "pagination"
+  ],
+  "description": "بحث بـ ilike مع keyset pagination بدل offset.",
+  "use_when": "استخدمه لما الطلب sql: بحث وترقيم صفحات (SQL).",
+  "lang": "sql",
+  "framework": "postgres",
+  "quality": 4
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "csv_reader.cpp": {
+  "title_ar": "قراءة CSV وحساب مجموع عمود (C++)",
+  "kind": "snippet",
+  "category": "data",
+  "aliases": [
+   "cpp",
+   "c++",
+   "csv",
+   "file"
+  ],
+  "tags": [
+   "cpp",
+   "c++",
+   "cpp",
+   "c++"
+  ],
+  "description": "تحليل سطور CSV بعلامات تنصيص وحساب مجموع عمود رقمي.",
+  "use_when": "استخدمه لما الطلب cpp: قراءة CSV وحساب مجموع عمود (C++).",
+  "lang": "cpp",
+  "framework": "",
+  "quality": 4
+ },
+ "inventory.cpp": {
+  "title_ar": "كلاس مخزون (C++)",
+  "kind": "snippet",
+  "category": "backend",
+  "aliases": [
+   "cpp",
+   "c++",
+   "inventory",
+   "class"
+  ],
+  "tags": [
+   "cpp",
+   "c++",
+   "cpp",
+   "c++"
+  ],
+  "description": "كلاس إضافة/خصم/بحث مع تحقق من الكمية.",
+  "use_when": "استخدمه لما الطلب cpp: كلاس مخزون (C++).",
+  "lang": "cpp",
+  "framework": "",
+  "quality": 4
+ }
+}

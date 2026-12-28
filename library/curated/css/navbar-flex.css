@@ -1,0 +1,12 @@
+/* نافبار متجاوب: لوجو + لينكات + زر، وقائمة موبايل تفتح بـ checkbox بدون JS */
+.yv-nav { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 14px 22px; border-bottom: 1px solid #e5e7eb; position: sticky; top: 0; background: #fff; z-index: 40; }
+.yv-nav .links { display: flex; gap: 22px; font-size: 15px; }
+.yv-nav .links a { color: #374151; text-decoration: none; }
+.yv-nav .links a:hover { color: #111827; }
+.yv-nav .actions { display: flex; gap: 10px; align-items: center; }
+.yv-nav .burger { display: none; background: none; border: 0; font-size: 22px; cursor: pointer; }
+@media (max-width: 820px) {
+  .yv-nav .links { display: none; position: absolute; inset-inline: 0; top: 100%; background: #fff; flex-direction: column; padding: 14px 22px; border-bottom: 1px solid #e5e7eb; }
+  .yv-nav.open .links { display: flex; }
+  .yv-nav .burger { display: block; }
+}

@@ -1,0 +1,275 @@
+{
+ "grid-layouts.css": {
+  "title_ar": "شبكات CSS جاهزة (كروت/١٢ عمود/سايدبار)",
+  "kind": "style",
+  "category": "layout",
+  "aliases": [
+   "شبكة",
+   "grid",
+   "كروت",
+   "layout",
+   "تخطيط"
+  ],
+  "tags": [
+   "css",
+   "شبكة",
+   "grid"
+  ],
+  "description": "تخطيطات جاهزة: كروت متجاوبة، شبكة ١٢ عمود، سايدبار، وmasonry.",
+  "use_when": "استخدمه لما الطلب يكون شبكات CSS جاهزة (كروت/١٢ عمود/سايدبار).",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ },
+ "navbar-flex.css": {
+  "title_ar": "نافبار متجاوب",
+  "kind": "style",
+  "category": "layout",
+  "aliases": [
+   "نافبار",
+   "header",
+   "navbar",
+   "قائمة"
+  ],
+  "tags": [
+   "css",
+   "نافبار",
+   "header"
+  ],
+  "description": "هيدر ثابت بلوجو ولينكات وقائمة موبايل، من غير JS.",
+  "use_when": "استخدمه لما الطلب يكون نافبار متجاوب.",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ },
+ "card-hover.css": {
+  "title_ar": "كروت بصور وتأثير تحويم",
+  "kind": "style",
+  "category": "ui",
+  "aliases": [
+   "كارت",
+   "بطاقة",
+   "card",
+   "hover"
+  ],
+  "tags": [
+   "css",
+   "كارت",
+   "بطاقة"
+  ],
+  "description": "كارت منتج/طبق بصورة ٤:٣ وتكبير خفيف وظل عند التحويم.",
+  "use_when": "استخدمه لما الطلب يكون كروت بصور وتأثير تحويم.",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ },
+ "glassmorphism.css": {
+  "title_ar": "زجاج ضبابي (glassmorphism)",
+  "kind": "style",
+  "category": "ui",
+  "aliases": [
+   "زجاج",
+   "glass",
+   "blur",
+   "فخم"
+  ],
+  "tags": [
+   "css",
+   "زجاج",
+   "glass"
+  ],
+  "description": "خلفية زجاجية ضبابية بكارت جاهز — بتليق على الهيرو الداكن.",
+  "use_when": "استخدمه لما الطلب يكون زجاج ضبابي (glassmorphism).",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ },
+ "gradients.css": {
+  "title_ar": "تدرجات جاهزة للهيرو والأزرار",
+  "kind": "style",
+  "category": "ui",
+  "aliases": [
+   "تدرج",
+   "gradient",
+   "خلفية",
+   "الوان"
+  ],
+  "tags": [
+   "css",
+   "تدرج",
+   "gradient"
+  ],
+  "description": "خمس تدرجات هادية كمتغيرات CSS + نص متدرج وزرار متدرج.",
+  "use_when": "استخدمه لما الطلب يكون تدرجات جاهزة للهيرو والأزرار.",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ },
+ "keyframes-animations.css": {
+  "title_ar": "أنيميشن CSS جاهز",
+  "kind": "style",
+  "category": "animation",
+  "aliases": [
+   "انيميشن",
+   "animation",
+   "keyframes",
+   "حركة"
+  ],
+  "tags": [
+   "css",
+   "انيميشن",
+   "animation"
+  ],
+  "description": "ظهور/طفو/نبض/سبينر مع احترام prefers-reduced-motion.",
+  "use_when": "استخدمه لما الطلب يكون أنيميشن CSS جاهز.",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ },
+ "skeleton-loading.css": {
+  "title_ar": "سكيليتون تحميل",
+  "kind": "style",
+  "category": "ui",
+  "aliases": [
+   "سكيليتون",
+   "loading",
+   "تحميل",
+   "shimmer"
+  ],
+  "tags": [
+   "css",
+   "سكيليتون",
+   "loading"
+  ],
+  "description": "بلوكات تحميل بتلمع لحد ما البيانات توصل.",
+  "use_when": "استخدمه لما الطلب يكون سكيليتون تحميل.",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ },
+ "fluid-typography.css": {
+  "title_ar": "تايبوجرافي سائل للعربي",
+  "kind": "style",
+  "category": "typography",
+  "aliases": [
+   "خطوط",
+   "typography",
+   "clamp",
+   "عربي"
+  ],
+  "tags": [
+   "css",
+   "خطوط",
+   "typography"
+  ],
+  "description": "أحجام خطوط بتكبر مع الشاشة بـ clamp، ومتغيرات للخطوط العربية.",
+  "use_when": "استخدمه لما الطلب يكون تايبوجرافي سائل للعربي.",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ },
+ "dark-mode-vars.css": {
+  "title_ar": "دارك مود بمتغيرات CSS",
+  "kind": "style",
+  "category": "theme",
+  "aliases": [
+   "دارك",
+   "theme",
+   "متغيرات",
+   "dark"
+  ],
+  "tags": [
+   "css",
+   "دارك",
+   "theme"
+  ],
+  "description": "ألوان كمتغيرات وتبديل بـ data-theme على <html>.",
+  "use_when": "استخدمه لما الطلب يكون دارك مود بمتغيرات CSS.",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ },
+ "buttons.css": {
+  "title_ar": "أزرار جاهزة",
+  "kind": "style",
+  "category": "ui",
+  "aliases": [
+   "زرار",
+   "button",
+   "ازرار"
+  ],
+  "tags": [
+   "css",
+   "زرار",
+   "button"
+  ],
+  "description": "أزرار أساسي/ثانوي/خطر/أيقونة بأحجام وحالات hover/disabled.",
+  "use_when": "استخدمه لما الطلب يكون أزرار جاهزة.",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ },
+ "forms.css": {
+  "title_ar": "حقول فورم عربية",
+  "kind": "style",
+  "category": "forms",
+  "aliases": [
+   "فورم",
+   "حقول",
+   "input",
+   "forms"
+  ],
+  "tags": [
+   "css",
+   "فورم",
+   "حقول"
+  ],
+  "description": "حقول بحالة focus/error/success وحقل كلمة سر بزر إظهار.",
+  "use_when": "استخدمه لما الطلب يكون حقول فورم عربية.",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ },
+ "rtl-helpers.css": {
+  "title_ar": "أدوات RTL",
+  "kind": "style",
+  "category": "rtl",
+  "aliases": [
+   "rtl",
+   "عربي",
+   "اتجاه",
+   "logical"
+  ],
+  "tags": [
+   "css",
+   "rtl",
+   "عربي"
+  ],
+  "description": "مسافات وحدود بـ logical properties وعزل النص اللاتيني.",
+  "use_when": "استخدمه لما الطلب يكون أدوات RTL.",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ },
+ "misc-utilities.css": {
+  "title_ar": "أدوات صغيرة (قص نص/نسبة صور/فوتر ثابت)",
+  "kind": "style",
+  "category": "utility",
+  "aliases": [
+   "utility",
+   "clamp",
+   "aspect-ratio",
+   "scrollbar"
+  ],
+  "tags": [
+   "css",
+   "utility",
+   "clamp"
+  ],
+  "description": "قص نص بسطرين، صور بنسبة، سكرول بار مخصص، وفوتر ثابت.",
+  "use_when": "استخدمه لما الطلب يكون أدوات صغيرة (قص نص/نسبة صور/فوتر ثابت).",
+  "lang": "css",
+  "framework": "",
+  "quality": 4
+ }
+}

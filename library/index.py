@@ -457,6 +457,54 @@ def rows_from_source(src, batch):
     if stype == "html5up":
         return html5up_rows(src, batch)
 
+    if stype == "snippets":
+        d = os.path.join(ROOT, src["dir"])
+        meta = {}
+        mp = os.path.join(d, "meta.json")
+        if os.path.exists(mp):
+            with open(mp, "r", encoding="utf-8") as f:
+                meta = json.load(f)
+        for name in sorted(os.listdir(d)):
+            if name.endswith(".json") or name.startswith("."):
+                continue
+            m = meta.get(name)
+            if not m:
+                continue
+            code = read_local(os.path.join(d, name))
+            if len(code.strip()) < 80:
+                continue
+            lang = m.get("lang") or os.path.splitext(name)[1].lstrip(".")
+            AR_LANG = {"python": "بايثون", "javascript": "جافاسكريبت", "typescript": "تايبسكريبت", "csharp": "سي شارب",
+                       "cpp": "سي بلس بلس", "java": "جافا", "php": "بي إتش بي", "sql": "إس كيو إل",
+                       "css": "سي إس إس", "html": "إتش تي إم إل"}
+            tags = list(dict.fromkeys([t for t in (m.get("tags") or []) if t] + [lang, AR_LANG.get(lang, "")]))
+            tags = [t for t in tags if t]
+            fw = m.get("framework") or ""
+            if fw:
+                tags.append(fw)
+            rows.append({
+                "slug": key + "-" + slugify(os.path.splitext(name)[0]),
+                "title": m.get("title") or name,
+                "title_ar": m.get("title_ar") or m.get("title") or name,
+                "kind": m.get("kind") or "snippet",
+                "category": m.get("category") or "",
+                "aliases": list(m.get("aliases") or []) + [lang],
+                "tags": tags,
+                "description": m.get("description") or "",
+                "use_when": m.get("use_when") or "",
+                "lang": lang,
+                "code": code,
+                "code_preview": clip(code, 1200),
+                "summary": summarise(code, m.get("kind") or "snippet") + (" · " + fw if fw else ""),
+                "source_url": m.get("source_url") or ("yovia://library/" + src["dir"] + "/" + name),
+                "license": m.get("license") or src.get("license") or "كود يوفيا الداخلي",
+                "author": m.get("author") or author or "Yovia",
+                "batch": batch,
+                "quality": int(m.get("quality", quality)),
+                "dedupe_key": hashlib.sha1((key + "|" + name + "|" + h8(code)).encode()).hexdigest(),
+            })
+        return rows
+
     if stype == "mgd":
         return mgd_rows(src, batch)
 

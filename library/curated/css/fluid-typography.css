@@ -1,0 +1,14 @@
+/* تايبوجرافي سائل للعربي: أحجام بتكبر مع الشاشة بدون media queries */
+:root {
+  --yv-font: "IBM Plex Sans Arabic", "Noto Kufi Arabic", system-ui, Tahoma, sans-serif;
+  --yv-step--1: clamp(.82rem, .78rem + .2vw, .95rem);
+  --yv-step-0: clamp(1rem, .95rem + .3vw, 1.15rem);
+  --yv-step-1: clamp(1.2rem, 1.05rem + .7vw, 1.55rem);
+  --yv-step-2: clamp(1.5rem, 1.2rem + 1.4vw, 2.2rem);
+  --yv-step-3: clamp(1.9rem, 1.35rem + 2.4vw, 3.1rem);
+}
+body { font-family: var(--yv-font); font-size: var(--yv-step-0); line-height: 1.75; }
+h1 { font-size: var(--yv-step-3); line-height: 1.25; }
+h2 { font-size: var(--yv-step-2); line-height: 1.35; }
+h3 { font-size: var(--yv-step-1); line-height: 1.45; }
+small { font-size: var(--yv-step--1); }

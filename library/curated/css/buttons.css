@@ -1,0 +1,9 @@
+/* أزرار بأحجام وحالات: أساسي، ثانوي، خطر، وأيقونة */
+.yv-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 46px; padding: 0 22px; border-radius: 12px; border: 1px solid transparent; background: #111827; color: #fff; font: inherit; font-weight: 600; cursor: pointer; transition: transform .08s, background .15s; }
+.yv-btn:hover { background: #1f2937; }
+.yv-btn:active { transform: translateY(1px); }
+.yv-btn:disabled { opacity: .55; cursor: not-allowed; }
+.yv-btn.ghost { background: transparent; border-color: #d1d5db; color: #111827; }
+.yv-btn.danger { background: #dc2626; }
+.yv-btn.sm { height: 36px; padding: 0 14px; font-size: 13px; border-radius: 10px; }
+.yv-btn.icon { width: 44px; padding: 0; }

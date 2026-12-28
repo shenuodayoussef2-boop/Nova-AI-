@@ -1,0 +1,469 @@
+{
+ "slider.js": {
+  "title_ar": "سلايدر صور بجافاسكريبت (أسهم + نقاط + سحب)",
+  "kind": "component",
+  "category": "ui",
+  "aliases": [
+   "سلايدر",
+   "كاروسيل",
+   "slider",
+   "carousel",
+   "معرض صور"
+  ],
+  "tags": [
+   "slider",
+   "carousel",
+   "ui",
+   "vanilla-js",
+   "javascript",
+   "js"
+  ],
+  "description": "سلايدر كامل بجافاسكريبت خالص: أسهم، نقاط، سحب بالإصبع، وتشغيل تلقائي كل ٥ ثواني. محتاج بس <div class=\"yv-slider\"><div class=\"yv-track\">…</div></div>.",
+  "use_when": "استخدمه لما الطلب يكون سلايدر صور بجافاسكريبت (أسهم + نقاط + سحب) أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "tabs.js": {
+  "title_ar": "تابات بجافاسكريبت",
+  "kind": "component",
+  "category": "ui",
+  "aliases": [
+   "تابات",
+   "تبويبات",
+   "tabs",
+   "switcher"
+  ],
+  "tags": [
+   "tabs",
+   "ui",
+   "vanilla-js",
+   "javascript",
+   "js"
+  ],
+  "description": "تبديل بين لوحات بأزرار تابات، مع aria-selected وتحديث الـ hash في الرابط.",
+  "use_when": "استخدمه لما الطلب يكون تابات بجافاسكريبت أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "accordion.js": {
+  "title_ar": "أكورديون (أسئلة شائعة)",
+  "kind": "component",
+  "category": "ui",
+  "aliases": [
+   "اكورديون",
+   "accordion",
+   "اسئلة شائعة",
+   "faq"
+  ],
+  "tags": [
+   "accordion",
+   "faq",
+   "ui",
+   "javascript",
+   "js"
+  ],
+  "description": "أكورديون بفتح واحد في نفس الوقت وارتفاع متحرك ناعم.",
+  "use_when": "استخدمه لما الطلب يكون أكورديون (أسئلة شائعة) أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "modal.js": {
+  "title_ar": "مودال (نافذة منبثقة)",
+  "kind": "component",
+  "category": "ui",
+  "aliases": [
+   "مودال",
+   "بوب اب",
+   "modal",
+   "popup",
+   "نافذة"
+  ],
+  "tags": [
+   "modal",
+   "dialog",
+   "ui",
+   "javascript",
+   "js"
+  ],
+  "description": "مودال بفتح وإغلاق بـ Esc أو الضغط برّه، وقفل تمرير الصفحة.",
+  "use_when": "استخدمه لما الطلب يكون مودال (نافذة منبثقة) أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "toast.js": {
+  "title_ar": "توست (رسالة نجاح/خطأ)",
+  "kind": "snippet",
+  "category": "ui",
+  "aliases": [
+   "توست",
+   "رسالة",
+   "toast",
+   "notification",
+   "تنبيه"
+  ],
+  "tags": [
+   "toast",
+   "notification",
+   "ui",
+   "javascript",
+   "js"
+  ],
+  "description": "دالة yvToast('تم الحفظ','success') بتعرض رسالة بتختفي لوحدها.",
+  "use_when": "استخدمه لما الطلب يكون توست (رسالة نجاح/خطأ) أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "form-validation.js": {
+  "title_ar": "تحقق من الفورم (بريد/موبايل مصري)",
+  "kind": "snippet",
+  "category": "forms",
+  "aliases": [
+   "تحقق",
+   "فاليديشن",
+   "validation",
+   "form",
+   "موبايل"
+  ],
+  "tags": [
+   "form",
+   "validation",
+   "regex",
+   "javascript",
+   "js"
+  ],
+  "description": "تحقق بحسب data-rule (required/email/phone/min/max) مع رسايل عربي وتركيز على أول حقل غلط.",
+  "use_when": "استخدمه لما الطلب يكون تحقق من الفورم (بريد/موبايل مصري) أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "localstorage-crud.js": {
+  "title_ar": "CRUD بـ localStorage",
+  "kind": "snippet",
+  "category": "data",
+  "aliases": [
+   "crud",
+   "localstorage",
+   "تخزين محلي",
+   "قائمة مهام"
+  ],
+  "tags": [
+   "crud",
+   "localstorage",
+   "storage",
+   "javascript",
+   "js"
+  ],
+  "description": "إضافة/تبديل/حذف عناصر مع حفظ في المتصفح — نفس النمط لأي بيانات.",
+  "use_when": "استخدمه لما الطلب يكون CRUD بـ localStorage أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "fetch-api.js": {
+  "title_ar": "غلاف fetch بمهلة وإعادة محاولة",
+  "kind": "snippet",
+  "category": "network",
+  "aliases": [
+   "fetch",
+   "api",
+   "طلب",
+   "مهلة",
+   "retry"
+  ],
+  "tags": [
+   "fetch",
+   "api",
+   "async",
+   "javascript",
+   "js"
+  ],
+  "description": "yvApi(url,{timeout,tries}) بيرجع JSON ورسالة خطأ عربية، وبعيد عن إعادة المحاولة على 4xx.",
+  "use_when": "استخدمه لما الطلب يكون غلاف fetch بمهلة وإعادة محاولة أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "dark-mode.js": {
+  "title_ar": "دارك مود (تبديل + حفظ)",
+  "kind": "snippet",
+  "category": "ui",
+  "aliases": [
+   "دارك مود",
+   "وضع ليلي",
+   "dark mode",
+   "theme"
+  ],
+  "tags": [
+   "dark-mode",
+   "theme",
+   "storage",
+   "javascript",
+   "js"
+  ],
+  "description": "تبديل الوضع الداكن مع حفظ الاختيار واحترام إعداد الجهاز.",
+  "use_when": "استخدمه لما الطلب يكون دارك مود (تبديل + حفظ) أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "counter-up.js": {
+  "title_ar": "عدّاد أرقام يطلع عند التمرير",
+  "kind": "snippet",
+  "category": "ui",
+  "aliases": [
+   "عدّاد",
+   "ارقام",
+   "counter",
+   "countup"
+  ],
+  "tags": [
+   "counter",
+   "animation",
+   "intersection-observer",
+   "javascript",
+   "js"
+  ],
+  "description": "أرقام بتعدّ لحد القيمة اللي في data-count أول ما تبان في الشاشة.",
+  "use_when": "استخدمه لما الطلب يكون عدّاد أرقام يطلع عند التمرير أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "scroll-reveal.js": {
+  "title_ar": "ظهور العناصر عند التمرير",
+  "kind": "snippet",
+  "category": "animation",
+  "aliases": [
+   "ظهور",
+   "scroll",
+   "reveal",
+   "انيميشن"
+  ],
+  "tags": [
+   "scroll",
+   "reveal",
+   "animation",
+   "javascript",
+   "js"
+  ],
+  "description": "كل عنصر [data-reveal] بيظهر بنعومة أول ما يدخل الشاشة (IntersectionObserver).",
+  "use_when": "استخدمه لما الطلب يكون ظهور العناصر عند التمرير أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "countdown.js": {
+  "title_ar": "عدّاد تنازلي (عروض)",
+  "kind": "snippet",
+  "category": "ui",
+  "aliases": [
+   "عد تنازلي",
+   "countdown",
+   "عرض",
+   "مؤقت"
+  ],
+  "tags": [
+   "countdown",
+   "timer",
+   "offers",
+   "javascript",
+   "js"
+  ],
+  "description": "عدّاد تنازلي لتاريخ معين — مناسب لعروض المبيعات.",
+  "use_when": "استخدمه لما الطلب يكون عدّاد تنازلي (عروض) أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "autocomplete.js": {
+  "title_ar": "اقتراحات بحث فورية",
+  "kind": "component",
+  "category": "ui",
+  "aliases": [
+   "اقتراحات",
+   "autocomplete",
+   "بحث",
+   "suggest"
+  ],
+  "tags": [
+   "autocomplete",
+   "search",
+   "ui",
+   "javascript",
+   "js"
+  ],
+  "description": "اقتراحات أثناء الكتابة (من مصفوفة أو API) مع تنقل بالكيبورد.",
+  "use_when": "استخدمه لما الطلب يكون اقتراحات بحث فورية أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "table-sort-filter.js": {
+  "title_ar": "جدول بترتيب وبحث",
+  "kind": "component",
+  "category": "data",
+  "aliases": [
+   "جدول",
+   "ترتيب",
+   "sort",
+   "filter",
+   "بحث"
+  ],
+  "tags": [
+   "table",
+   "sort",
+   "filter",
+   "javascript",
+   "js"
+  ],
+  "description": "ترتيب أعمدة بالضغط على الهيدر + بحث فوري في كل خلايا الجدول.",
+  "use_when": "استخدمه لما الطلب يكون جدول بترتيب وبحث أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "whatsapp-order.js": {
+  "title_ar": "زرار طلب على واتساب",
+  "kind": "snippet",
+  "category": "business",
+  "aliases": [
+   "واتساب",
+   "طلب",
+   "whatsapp",
+   "wa.me",
+   "سلة"
+  ],
+  "tags": [
+   "whatsapp",
+   "order",
+   "egypt",
+   "javascript",
+   "js"
+  ],
+  "description": "بيجمع محتوى السلة في رسالة جاهزة ويفتح wa.me برقم المحل — شائع جدًا في السوق المصري.",
+  "use_when": "استخدمه لما الطلب يكون زرار طلب على واتساب أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "debounce.js": {
+  "title_ar": "debounce و throttle",
+  "kind": "snippet",
+  "category": "utility",
+  "aliases": [
+   "debounce",
+   "throttle",
+   "بحث",
+   "تأخير"
+  ],
+  "tags": [
+   "debounce",
+   "throttle",
+   "performance",
+   "javascript",
+   "js"
+  ],
+  "description": "تقليل نداءات البحث/التمرير — دالتين صغيرين جاهزين.",
+  "use_when": "استخدمه لما الطلب يكون debounce و throttle أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "copy-clipboard.js": {
+  "title_ar": "نسخ للنص بزرار",
+  "kind": "snippet",
+  "category": "ui",
+  "aliases": [
+   "نسخ",
+   "copy",
+   "clipboard"
+  ],
+  "tags": [
+   "copy",
+   "clipboard",
+   "ui",
+   "javascript",
+   "js"
+  ],
+  "description": "زر نسخ مع بديل للمتصفحات القديمة وتأكيد بصري.",
+  "use_when": "استخدمه لما الطلب يكون نسخ للنص بزرار أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "multi-step-form.js": {
+  "title_ar": "فورم متعدد الخطوات",
+  "kind": "component",
+  "category": "forms",
+  "aliases": [
+   "فورم",
+   "خطوات",
+   "multi-step",
+   "wizard"
+  ],
+  "tags": [
+   "form",
+   "wizard",
+   "steps",
+   "javascript",
+   "js"
+  ],
+  "description": "فورم مقسوم خطوات مع شريط تقدم وتحقق قبل الانتقال.",
+  "use_when": "استخدمه لما الطلب يكون فورم متعدد الخطوات أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "canvas-chart.js": {
+  "title_ar": "رسم بياني بـ canvas (بدون مكتبات)",
+  "kind": "snippet",
+  "category": "data",
+  "aliases": [
+   "رسم بياني",
+   "chart",
+   "canvas",
+   "احصائيات"
+  ],
+  "tags": [
+   "chart",
+   "canvas",
+   "data-viz",
+   "javascript",
+   "js"
+  ],
+  "description": "أعمدة أو خط على canvas — بديل خفيف لـ Chart.js.",
+  "use_when": "استخدمه لما الطلب يكون رسم بياني بـ canvas (بدون مكتبات) أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ },
+ "password-strength.js": {
+  "title_ar": "قوة كلمة السر + مطابقة التأكيد",
+  "kind": "snippet",
+  "category": "forms",
+  "aliases": [
+   "كلمة السر",
+   "قوة",
+   "password",
+   "strength"
+  ],
+  "tags": [
+   "password",
+   "strength",
+   "form",
+   "javascript",
+   "js"
+  ],
+  "description": "مؤشر قوة (ضعيفة/متوسطة/قوية) وتحقق من تطابق التأكيد.",
+  "use_when": "استخدمه لما الطلب يكون قوة كلمة السر + مطابقة التأكيد أو حاجة قريبة منه — الكود جاهز ومستقل.",
+  "lang": "javascript",
+  "framework": "",
+  "quality": 4
+ }
+}

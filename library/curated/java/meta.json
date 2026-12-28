@@ -1,0 +1,42 @@
+{
+ "ApiClient.java": {
+  "title_ar": "عميل HTTP لـ Java",
+  "kind": "snippet",
+  "category": "backend",
+  "aliases": [
+   "java",
+   "http",
+   "api"
+  ],
+  "tags": [
+   "java",
+   "java",
+   "http"
+  ],
+  "description": "GET JSON بمهلة وإعادة محاولة على Java 11+.",
+  "use_when": "استخدمه لما الطلب java: عميل HTTP لـ Java.",
+  "lang": "java",
+  "framework": "",
+  "quality": 4
+ },
+ "TaskManager.java": {
+  "title_ar": "إدارة مهام (Java)",
+  "kind": "snippet",
+  "category": "backend",
+  "aliases": [
+   "java",
+   "tasks",
+   "record"
+  ],
+  "tags": [
+   "java",
+   "java",
+   "tasks"
+  ],
+  "description": "إضافة/إكمال/فلترة مهام باستخدام records وstreams.",
+  "use_when": "استخدمه لما الطلب java: إدارة مهام (Java).",
+  "lang": "java",
+  "framework": "",
+  "quality": 4
+ }
+}

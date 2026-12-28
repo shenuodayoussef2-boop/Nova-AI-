@@ -1,0 +1,44 @@
+{
+ "api-client.ts": {
+  "title_ar": "عميل API بـ TypeScript",
+  "kind": "snippet",
+  "category": "frontend",
+  "aliases": [
+   "typescript",
+   "api",
+   "fetch",
+   "client"
+  ],
+  "tags": [
+   "typescript",
+   "typescript",
+   "api"
+  ],
+  "description": "GET/POST بأنواع وأخطاء واضحة ومهلة.",
+  "use_when": "استخدمه لما الطلب typescript: عميل API بـ TypeScript.",
+  "lang": "typescript",
+  "framework": "react",
+  "quality": 4
+ },
+ "use-local-store.ts": {
+  "title_ar": "React hook لحالة في localStorage",
+  "kind": "snippet",
+  "category": "frontend",
+  "aliases": [
+   "typescript",
+   "react",
+   "hook",
+   "localstorage"
+  ],
+  "tags": [
+   "typescript",
+   "typescript",
+   "react"
+  ],
+  "description": "useLocalStore<T> بحفظ تلقائي وإعادة ضبط.",
+  "use_when": "استخدمه لما الطلب typescript: React hook لحالة في localStorage.",
+  "lang": "typescript",
+  "framework": "react",
+  "quality": 4
+ }
+}

@@ -1,0 +1,65 @@
+{
+ "pdo_login.php": {
+  "title_ar": "تسجيل دخول آمن بـ PDO",
+  "kind": "snippet",
+  "category": "backend",
+  "aliases": [
+   "php",
+   "pdo",
+   "login",
+   "session"
+  ],
+  "tags": [
+   "php",
+   "php",
+   "pdo"
+  ],
+  "description": "prepared statements + password_verify + session regeneration.",
+  "use_when": "استخدمه لما الطلب php: تسجيل دخول آمن بـ PDO.",
+  "lang": "php",
+  "framework": "",
+  "quality": 4
+ },
+ "contact_mail.php": {
+  "title_ar": "فورم تواصل بإيميل (PHP)",
+  "kind": "snippet",
+  "category": "backend",
+  "aliases": [
+   "php",
+   "contact",
+   "mail",
+   "form"
+  ],
+  "tags": [
+   "php",
+   "php",
+   "contact"
+  ],
+  "description": "تحقق + هوني بوت + إرسال إيميل + رد JSON.",
+  "use_when": "استخدمه لما الطلب php: فورم تواصل بإيميل (PHP).",
+  "lang": "php",
+  "framework": "",
+  "quality": 4
+ },
+ "rest_endpoint.php": {
+  "title_ar": "نقطة REST (PHP)",
+  "kind": "snippet",
+  "category": "backend",
+  "aliases": [
+   "php",
+   "rest",
+   "api",
+   "endpoint"
+  ],
+  "tags": [
+   "php",
+   "php",
+   "rest"
+  ],
+  "description": "توجيه بالطريقة مع أكواد حالة صح ورد JSON.",
+  "use_when": "استخدمه لما الطلب php: نقطة REST (PHP).",
+  "lang": "php",
+  "framework": "",
+  "quality": 4
+ }
+}

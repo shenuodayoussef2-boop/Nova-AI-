@@ -1,0 +1,14 @@
+/* أنيميشن جاهز: ظهور، طفو، نبض، تحميل دوّار — مع احترام تقليل الحركة */
+@keyframes yv-fade-up { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes yv-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+@keyframes yv-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@keyframes yv-spin { to { transform: rotate(360deg); } }
+.yv-fade-up { animation: yv-fade-up .6s ease both; }
+.yv-float { animation: yv-float 4s ease-in-out infinite; }
+.yv-pulse { animation: yv-pulse 1.6s ease-in-out infinite; }
+.yv-spinner { width: 22px; height: 22px; border: 3px solid #e5e7eb; border-top-color: #111827; border-radius: 50%; animation: yv-spin .8s linear infinite; }
+[data-reveal] { opacity: 0; transform: translateY(16px); transition: opacity .5s ease, transform .5s ease; }
+[data-reveal].in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .yv-fade-up, .yv-float, .yv-pulse, .yv-spinner, [data-reveal] { animation: none !important; transition: none !important; opacity: 1 !important; transform: none !important; }
+}

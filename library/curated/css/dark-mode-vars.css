@@ -1,0 +1,10 @@
+/* دارك مود بمتغيرات CSS: بدّل data-theme على <html> */
+:root {
+  --bg: #ffffff; --surface: #ffffff; --text: #111827; --muted: #6b7280; --line: #e5e7eb; --brand: #111827;
+}
+[data-theme="dark"] {
+  --bg: #0b0b0d; --surface: #141418; --text: #f4f4f5; --muted: #a1a1aa; --line: #26262c; --brand: #f4f4f5;
+}
+body { background: var(--bg); color: var(--text); transition: background .2s, color .2s; }
+.yv-surface { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; }
+.yv-muted { color: var(--muted); }

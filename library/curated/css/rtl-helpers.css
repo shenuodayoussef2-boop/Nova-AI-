@@ -1,0 +1,12 @@
+/* أدوات RTL: لوجيكال بروبيرتيز + أرقام عربية + عزل اتجاه النصوص اللاتينية */
+:root { --gap: 16px; }
+.yv-row { display: flex; align-items: center; gap: var(--gap); }
+.yv-row.between { justify-content: space-between; }
+.yv-start { margin-inline-start: auto; }
+.yv-end { margin-inline-end: auto; }
+.yv-pad { padding-inline: 22px; padding-block: 18px; }
+.yv-border-start { border-inline-start: 3px solid #111827; padding-inline-start: 14px; }
+.yv-ltr { direction: ltr; unicode-bidi: isolate; display: inline-block; }
+.yv-num { font-variant-numeric: tabular-nums; }
+.yv-flip { transform: scaleX(-1); } /* للسهم اللي بيتقلب في RTL */
+[dir="rtl"] .yv-icon-back { transform: rotate(180deg); }

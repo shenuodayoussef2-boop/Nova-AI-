@@ -1,0 +1,16 @@
+/* شبكات جاهزة: كروت متجاوبة بدون media queries + شبكة ١٢ عمود + masonry خفيف */
+.yv-grid { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.yv-grid.tight { gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.yv-cols-12 { display: grid; grid-template-columns: repeat(12, 1fr); gap: 20px; }
+.yv-cols-12 > .span-4 { grid-column: span 4; }
+.yv-cols-12 > .span-6 { grid-column: span 6; }
+.yv-cols-12 > .span-8 { grid-column: span 8; }
+.yv-masonry { columns: 3 260px; column-gap: 20px; }
+.yv-masonry > * { break-inside: avoid; margin-bottom: 20px; }
+.yv-sidebar { display: grid; grid-template-columns: 260px 1fr; gap: 28px; }
+@media (max-width: 900px) {
+  .yv-cols-12 { grid-template-columns: 1fr; }
+  .yv-cols-12 > * { grid-column: auto !important; }
+  .yv-sidebar { grid-template-columns: 1fr; }
+  .yv-masonry { columns: 1; }
+}

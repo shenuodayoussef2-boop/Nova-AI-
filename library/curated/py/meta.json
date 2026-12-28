@@ -1,0 +1,86 @@
+{
+ "flask_api.py": {
+  "title_ar": "API CRUD بـ Flask",
+  "kind": "snippet",
+  "category": "backend",
+  "aliases": [
+   "flask",
+   "api",
+   "crud",
+   "python"
+  ],
+  "tags": [
+   "python",
+   "flask",
+   "api"
+  ],
+  "description": "نقطة API كاملة (GET/POST/PUT/DELETE) بتحقق وأخطاء JSON.",
+  "use_when": "استخدمه لما الطلب python: API CRUD بـ Flask.",
+  "lang": "python",
+  "framework": "",
+  "quality": 4
+ },
+ "fastapi_auth.py": {
+  "title_ar": "تسجيل ودخول بـ FastAPI + JWT",
+  "kind": "snippet",
+  "category": "backend",
+  "aliases": [
+   "fastapi",
+   "auth",
+   "jwt",
+   "login"
+  ],
+  "tags": [
+   "python",
+   "fastapi",
+   "auth"
+  ],
+  "description": "تسجيل ودخول بكلمة سر مشفرة وتوكن JWT وحماية مسار.",
+  "use_when": "استخدمه لما الطلب python: تسجيل ودخول بـ FastAPI + JWT.",
+  "lang": "python",
+  "framework": "",
+  "quality": 4
+ },
+ "excel_report.py": {
+  "title_ar": "تقرير Excel بـ openpyxl",
+  "kind": "snippet",
+  "category": "files",
+  "aliases": [
+   "excel",
+   "xlsx",
+   "تقرير",
+   "openpyxl"
+  ],
+  "tags": [
+   "python",
+   "excel",
+   "xlsx"
+  ],
+  "description": "بناء ملف Excel برأس منسق واتجاه من اليمين وتجميد صف.",
+  "use_when": "استخدمه لما الطلب python: تقرير Excel بـ openpyxl.",
+  "lang": "python",
+  "framework": "",
+  "quality": 4
+ },
+ "scraper.py": {
+  "title_ar": "سحب بيانات من صفحة (requests + BS4)",
+  "kind": "snippet",
+  "category": "scraping",
+  "aliases": [
+   "سكرابينج",
+   "scraper",
+   "requests",
+   "beautifulsoup"
+  ],
+  "tags": [
+   "python",
+   "سكرابينج",
+   "scraper"
+  ],
+  "description": "تحميل صفحة بمهلة وإعادة محاولة واستخراج عناصر بـ CSS selectors.",
+  "use_when": "استخدمه لما الطلب python: سحب بيانات من صفحة (requests + BS4).",
+  "lang": "python",
+  "framework": "",
+  "quality": 4
+ }
+}

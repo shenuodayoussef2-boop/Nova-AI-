@@ -196,5 +196,122 @@
   ],
   "quality": 3,
   "enabled": true
+ },
+ {
+  "key": "js",
+  "type": "snippets",
+  "dir": "library/curated/js",
+  "author": "Yovia",
+  "license": "كود يوفيا الداخلي (ملك يوسف)",
+  "tags": [
+   "code",
+   "snippet"
+  ],
+  "quality": 4,
+  "enabled": true
+ },
+ {
+  "key": "css",
+  "type": "snippets",
+  "dir": "library/curated/css",
+  "author": "Yovia",
+  "license": "كود يوفيا الداخلي (ملك يوسف)",
+  "tags": [
+   "code",
+   "snippet"
+  ],
+  "quality": 4,
+  "enabled": true
+ },
+ {
+  "key": "py",
+  "type": "snippets",
+  "dir": "library/curated/py",
+  "author": "Yovia",
+  "license": "كود يوفيا الداخلي (ملك يوسف)",
+  "tags": [
+   "code",
+   "snippet"
+  ],
+  "quality": 4,
+  "enabled": true
+ },
+ {
+  "key": "cs",
+  "type": "snippets",
+  "dir": "library/curated/cs",
+  "author": "Yovia",
+  "license": "كود يوفيا الداخلي (ملك يوسف)",
+  "tags": [
+   "code",
+   "snippet"
+  ],
+  "quality": 4,
+  "enabled": true
+ },
+ {
+  "key": "cpp",
+  "type": "snippets",
+  "dir": "library/curated/cpp",
+  "author": "Yovia",
+  "license": "كود يوفيا الداخلي (ملك يوسف)",
+  "tags": [
+   "code",
+   "snippet"
+  ],
+  "quality": 4,
+  "enabled": true
+ },
+ {
+  "key": "java",
+  "type": "snippets",
+  "dir": "library/curated/java",
+  "author": "Yovia",
+  "license": "كود يوفيا الداخلي (ملك يوسف)",
+  "tags": [
+   "code",
+   "snippet"
+  ],
+  "quality": 4,
+  "enabled": true
+ },
+ {
+  "key": "php",
+  "type": "snippets",
+  "dir": "library/curated/php",
+  "author": "Yovia",
+  "license": "كود يوفيا الداخلي (ملك يوسف)",
+  "tags": [
+   "code",
+   "snippet"
+  ],
+  "quality": 4,
+  "enabled": true
+ },
+ {
+  "key": "sql",
+  "type": "snippets",
+  "dir": "library/curated/sql",
+  "author": "Yovia",
+  "license": "كود يوفيا الداخلي (ملك يوسف)",
+  "tags": [
+   "code",
+   "snippet"
+  ],
+  "quality": 4,
+  "enabled": true
+ },
+ {
+  "key": "ts",
+  "type": "snippets",
+  "dir": "library/curated/ts",
+  "author": "Yovia",
+  "license": "كود يوفيا الداخلي (ملك يوسف)",
+  "tags": [
+   "code",
+   "snippet"
+  ],
+  "quality": 4,
+  "enabled": true
  }
 ]
