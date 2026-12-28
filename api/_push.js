@@ -245,9 +245,14 @@ module.exports = async function handler(req, res) {
     // للأدمن بس: يقول الاشتراكات الموجودة فعلاً ونتيجة الإرسال بكود الحالة
     if (!(await adminOk(req))) return json(res, 401, { ok: false, error: 'unauthorized' });
     const email = String(body.email || '').trim().toLowerCase();
-    if (!email) return json(res, 400, { ok: false, error: 'email مطلوب' });
+    const q = String(body.q || '').trim().toLowerCase();
     const ur = await fetch(SB_URL + '/auth/v1/admin/users?per_page=1000', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
     const uj = await ur.json().catch(() => ({}));
+    if (q && !email) {
+      const list = (uj.users || []).filter(u => String(u.email || '').toLowerCase().indexOf(q) !== -1).map(u => ({ email: u.email, id: u.id, at: u.created_at }));
+      return json(res, 200, { ok: true, matches: list.slice(0, 15), total: list.length });
+    }
+    if (!email) return json(res, 400, { ok: false, error: 'email مطلوب' });
     const target = (uj.users || []).filter(u => String(u.email || '').toLowerCase() === email)[0];
     if (!target) return json(res, 404, { ok: false, error: 'الحساب مش موجود' });
     try {
