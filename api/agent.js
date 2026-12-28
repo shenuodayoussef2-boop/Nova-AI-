@@ -1967,7 +1967,9 @@ function siteTidyHtml(html, brief, photos, keepIdentity) {
     const beforeRaw = String(whole).slice(Math.max(0, (offset || 0) - 320), offset || 0);
     const before = beforeRaw.replace(/<[^>]*>/g, ' ');
     const isHero = /hero|cover|banner|هيرو|الرئيسية|غلاف/i.test(beforeRaw.slice(-200)) || /hero/i.test(tag);
-    let cat = PHOTOS.classify(alt + ' ' + before);
+    // الاسم في alt هو الحكم الأول: لو alt فيه اسم طبق معروف نستخدمه، ومش بنخلط
+    // كلام الأطباق التانية اللي حواليه (كان بيخلي ملوخية تاخد صورة مقبلات).
+    let cat = String(alt).trim() ? PHOTOS.classify(alt) : PHOTOS.classify(before);
     if (!cat && isHero && PHOTOS.isFoodBrief(brief)) cat = 'grill';
     n++;
     if (verified[src]) return tag;
