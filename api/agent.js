@@ -1989,6 +1989,11 @@ function siteTidyHtml(html, brief, photos) {
   }
   // خلفية ناعمة تحت أي صورة: مفيش أيقونة مكسورة لو التحميل فشل
   if (/<\/style>/i.test(h)) h = h.replace(/<\/style>/i, 'img{background:linear-gradient(135deg,#eef2f7,#dde5ee);object-fit:cover}</style>');
+  // أي فورم في صفحة مبنية لازم يقول بصراحة إنه للعرض — بنضيف السطر بنفسنا
+  // عشان القوالب اللي بتيجي من المكتبة (وفيها فورم) ما تترفضش عند النشر.
+  if (/<form[\s>]/i.test(h) && !/(مش بيبعت طلبات فعليًا|للعرض فقط|نموذج تجريبي|demo only)/i.test(h)) {
+    h = h.replace(/<form([^>]*)>/i, '<form$1><p style="font-size:12px;color:#6b7280;margin:8px 0 0">الفورم ده للعرض بس ومش بيبعت طلبات فعليًا</p>');
+  }
   // عناوين مكررة: بنسيب أول واحد ونشيل الباقي
   const seen = {};
   h = h.replace(/<(h[1-4])\b([^>]*)>([\s\S]*?)<\/\1>/gi, function (all, tag, attrs, inner) {
