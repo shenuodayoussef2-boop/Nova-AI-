@@ -70,6 +70,18 @@ signupForm.addEventListener("submit", async function (event) {
             return;
         }
 
+        // إيميل ترحيب مرة واحدة (بيتبعت من السيرفر، ولو فشل التسجيل بيكمل عادي)
+        try {
+            const _t = data.session && data.session.access_token;
+            if (_t) {
+                fetch("/api/plan?action=welcome", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Authorization: "Bearer " + _t },
+                    body: JSON.stringify({ name: name })
+                }).catch(function () {});
+            }
+        } catch (e) {}
+
         showMessage(
             "تم إنشاء الحساب 🎉",
             "success"

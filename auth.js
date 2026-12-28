@@ -262,6 +262,18 @@ authForm.addEventListener("submit", async function (event) {
             throw new Error("تم الدخول لكن Session مش موجودة.");
         }
 
+        // ترحيب مرة واحدة بس لكل حساب (السيرفر بيرفض يبعت تاني لو اتبعت قبل كده)
+        try {
+            const _t = data.session && data.session.access_token;
+            if (_t) {
+                fetch("/api/plan?action=welcome", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", Authorization: "Bearer " + _t },
+                    body: JSON.stringify({})
+                }).catch(function () {});
+            }
+        } catch (e) {}
+
         showMessage(
             "تم تسجيل الدخول ✅",
             "success"

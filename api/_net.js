@@ -54,6 +54,47 @@ async function drop(userId, key) {
   return r.ok;
 }
 
+
+/* ---------------- إيميل الترحيب (مرة واحدة عند إنشاء الحساب) ---------------- */
+const WELCOME_KEY = 'sys_welcome_sent';
+function welcomeHtml(name) {
+  const hi = name ? ('مرحباً ' + name + '،') : 'مرحباً،';
+  return '<div dir="rtl" style="font-family:Tahoma,Arial,sans-serif;background:#f4f6fb;padding:28px 12px">' +
+    '<div style="max-width:520px;margin:auto;background:#fff;border-radius:18px;padding:28px 24px;color:#111827;line-height:1.9">' +
+    '<div style="font-weight:800;font-size:22px;color:#1f3a8a;margin-bottom:18px">يوفيا</div>' +
+    '<p style="font-size:15px;margin:0 0 14px">' + hi + '</p>' +
+    '<p style="font-size:15px;margin:0 0 18px">حسابك في يوفيا جاهز ✅</p>' +
+    '<p style="font-size:15px;margin:0 0 10px">يوفيا مساعدك المصري:</p>' +
+    '<div style="font-size:15px;margin:0 0 18px">' +
+    '💬 بيرد على أسئلتك<br>✍️ بيكتب معاك<br>📄 بيجهزلك ملفات<br>🚀 وبيساعدك تخلّص شغلك أسرع' +
+    '</div>' +
+    '<p style="font-size:15px;margin:0 0 22px">أول خطوة: افتح يوفيا واكتب اللي محتاجه، وهتلاقي حد معاك.</p>' +
+    '<p style="margin:0 0 26px"><a href="https://yovia-ai-one-cyan.vercel.app/" style="background:#1f3a8a;color:#fff;text-decoration:none;padding:13px 26px;border-radius:12px;font-size:15px;display:inline-block">ابدأ محادثة</a></p>' +
+    '<p style="font-size:15px;margin:0;color:#374151">يوفيا ✨</p>' +
+    '</div></div>';
+}
+async function sendWelcome(user, name) {
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/user_memory?user_id=eq.' + encodeURIComponent(user.id) + '&key=eq.' + WELCOME_KEY + '&select=key&limit=1', { headers: hdr() });
+    const rows = await r.json().catch(() => []);
+    if (Array.isArray(rows) && rows.length) return { ok: true, skipped: 'already' };
+  } catch (e) { }
+  if (!mailReady()) return { ok: false, error: 'SMTP مش مظبوط على السيرفر', ready: false };
+  const env = mailEnv();
+  const to = String(user.email || '').toLowerCase();
+  if (!to) return { ok: false, error: 'مفيش إيميل' };
+  const sent = await smtpSend(env, to, 'أهلاً بيك في يوفيا 👋', '', welcomeHtml(name));
+  if (!sent.ok) return { ok: false, error: 'فشل الإرسال', info: sent.info };
+  try {
+    await fetch(SB_URL + '/rest/v1/user_memory?on_conflict=user_id,key', {
+      method: 'POST',
+      headers: hdr({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify([{ user_id: user.id, key: WELCOME_KEY, value: new Date().toISOString(), updated_at: new Date().toISOString() }])
+    });
+  } catch (e) { }
+  return { ok: true, sent: true };
+}
+
 /* ---------- الحالة الكاملة للمستخدم ---------- */
 async function state(user) {
   let myPhone = '';
@@ -234,6 +275,19 @@ module.exports = async function handler(req, res) {
   const user = await userFromAuth(req.headers.authorization || '');
   if (!user) return json(res, 401, { ok: false, error: 'سجّل دخول الأول' });
   try {
+    if (action === 'welcome') {
+      let nm = '';
+      try {
+        nm = String((body && body.name) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+        if (!nm) {
+          const ur = await fetch(SB_URL + '/auth/v1/user', { headers: { apikey: PUB_KEY || SB_KEY, Authorization: String(req.headers.authorization || '') } });
+          const uj = await ur.json().catch(() => null);
+          const md = (uj && uj.user_metadata) || {};
+          nm = String(md.name || md.full_name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+        }
+      } catch (e) { nm = ''; }
+      return json(res, 200, await sendWelcome(user, nm));
+    }
     if (action === 'mailcheck') {
       const e = mailEnv();
       return json(res, 200, {
