@@ -78,7 +78,7 @@
       right = '<span class="ap-chip on">متصل ✓</span>' +
         '<button class="ap-dots" data-ap-menu="' + a.id + '" aria-label="خيارات">' +
         '<svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></svg></button>';
-    } else if (a.state === 'ready' || a.kind === 'oauth') {
+    } else if (a.state === 'ready') {
       right = '<button class="ap-btn gold" data-ap-connect="' + a.id + '">وصل</button>';
     } else if (a.state === 'blocked') {
       right = '<button class="ap-chip soon" data-ap-why="' + a.id + '" title="' + esc(a.reason || '') + '">' + esc(a.note || 'مش متاح') + '</button>';
@@ -101,7 +101,7 @@
     });
     var html = '';
     [{ k: 'connected', t: 'مربوط' }, { k: 'ready', t: 'متاح للربط' }, { k: 'soon', t: 'قريب' }].forEach(function (g) {
-      var items = list.filter(function (a) { return (a.kind === 'oauth' && a.state === 'soon' ? 'ready' : a.state) === g.k; });
+      var items = list.filter(function (a) { return a.state === g.k; });
       if (!items.length) return;
       html += '<div class="ap-sec">' + g.t + '</div><div class="ap-card">' + items.map(row).join('') + '</div>';
     });
@@ -540,6 +540,10 @@
           var label = '';
           if (d.code === 'not_configured') {
             label = /microsoft|outlook/i.test(String(d.error || '')) ? 'يحتاج موافقة مايكروسوفت' : 'يحتاج موافقة جوجل';
+          } else if (a.id === 'outlook') {
+            label = 'يحتاج موافقة مايكروسوفت';
+          } else if (a.id === 'gsheets' || a.id === 'gmail') {
+            label = 'يحتاج إعداد جوجل';
           } else label = 'مش متاح دلوقتي';
           a.state = 'blocked'; a.note = label; a.reason = d.error || d.code || '';
           render();

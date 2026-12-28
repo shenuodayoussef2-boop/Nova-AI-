@@ -2083,9 +2083,9 @@ const APPS_CATALOG = [
   { id: 'hubspot',     name: 'HubSpot',        desc: 'العملاء المحتملين والصفقات في الـCRM.',                         state: 'ready', kind: 'conn' },
   { id: 'odoo',        name: 'Odoo',           desc: 'المخزون والفواتير والمحاسبة (JSON-RPC).',                       state: 'ready', kind: 'conn' },
   { id: 'mcp',         name: 'MCP مخصص',       desc: 'اربط سيرفر MCP بعيد باسمه ورابطه وهيدرزه.',                     state: 'ready', kind: 'conn' },
-  { id: 'gsheets',     name: 'Google Sheets',  desc: 'تقرا الشيتات وتضيف صفوف وتحسب من غير ما تفتحها.',               state: 'soon', kind: 'oauth' },
-  { id: 'gmail',       name: 'Gmail',          desc: 'تلخص إيميلاتك وتقراها بعد موافقتك — قراءة بس، مفيش إرسال.',                      state: 'soon', kind: 'oauth' },
-  { id: 'outlook',     name: 'Outlook',        desc: 'إيميلات Outlook وتقويمك في نفس المكان.',                        state: 'soon', kind: 'oauth' },
+  { id: 'gsheets',     name: 'Google Sheets',  desc: 'تقرا الشيتات وتضيف صفوف وتحسب من غير ما تفتحها.',               state: 'ready', kind: 'oauth' },
+  { id: 'gmail',       name: 'Gmail',          desc: 'تلخص إيميلاتك وتقراها بعد موافقتك — قراءة بس، مفيش إرسال.',                      state: 'ready', kind: 'oauth' },
+  { id: 'outlook',     name: 'Outlook',        desc: 'إيميلات Outlook وتقويمك في نفس المكان.',                        state: 'soon', kind: 'oauth', note: 'يحتاج موافقة مايكروسوفت' },
   { id: 'stripe',      name: 'Stripe',         desc: 'المدفوعات والاشتراكات والعملاء.',                               state: 'ready', kind: 'conn' }
 ];
 function appById(id) { return APPS_CATALOG.filter(function (a) { return a.id === id; })[0] || null; }
