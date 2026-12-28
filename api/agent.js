@@ -2023,15 +2023,20 @@ async function buildSiteTwoPhase(intentText) {
         '\n```html\n' + _base.code + '\n```\nاستخدم نفس التركيب والأقسام والستايل كأساس، وبدّل كل النصوص بمحتوى النشاط المطلوب. ممنوع تسيب أي نص من القالب عن نشاط تاني، وممنوع تنقص أي قسم موجود فيه.';
     }
   } catch (e) { baseNote = ''; }
+  // صفحة تطبيق (لوجين/تسجيل/داشبورد/شات/حجز): قواعدها مش قواعد صفحة هبوط —
+  // مطلوب فورم شغال وسطر توضيحي، مش ٤ أقسام وصور منتجات.
+  const isAppPage = /(لوجين|تسجيل\s*دخول|تسجيل\s*الدخول|انشاء\s*حساب|إنشاء\s*حساب|داشبورد|لوحة\s*تحكم|لوحة\s*إدارة|شات|محادثات|حجز|مواعيد|سلة|منيو|login|sign\s*in|signup|register|dashboard|chat|booking)/i.test(brief);
+  const rulesApp = 'الهوية البصرية: خلفية فاتحة هادية ونص غامق ولمسة لون واحدة، زي هوية يوفيا المينيمال. قواعد إلزامية: (١) ملف HTML واحد كامل من <!DOCTYPE html> لـ</html>، dir="rtl" و lang="ar". (٢) <meta name="viewport" content="width=device-width, initial-scale=1"> في الهيد. (٣) هيدر بسيط فيه اسم الموقع/النشاط. (٤) المحتوى الأساسي هو الفورم/الواجهة المطلوبة نفسها (تسجيل دخول أو إنشاء حساب أو لوحة أو شات) بكل حقوله وزراره. (٥) <footer> قصير فيه اسم النشاط. (٦) CSS جوه <style> فيه @media للموبايل. (٧) <script> يخلي كل زرار يعمل حاجة فعلية: تحقق من الحقول، إظهار/إخفاء كلمة السر لو موجودة، ورسالة نجاح أو تنبيه عند الإرسال. (٨) أي فورم لازم جواه سطر ظاهر للمستخدم: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٩) محتوى حقيقي بالاسم اللي المستخدم قاله، ممنوع placeholders أو lorem ipsum أو أي كلام عن يوفيا.';
+  const rulesFinal = isAppPage ? rulesApp : rules;
   const p1Msg = await groq([
     { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
-    { role: 'user', content: facts + '\n\nاكتب الجزء الأول من الصفحة: <!DOCTYPE html> + <head> + <style> + الهيدر/الناڤ + الهيرو + أول قسمين، بمحتوى حقيقي عن النشاط ده بالظبط. ' + rules + baseNote + '\nاقفل الجزء بسطر <!--YV:MORE--> بالظبط، ومتكتبش أي قسم بعده.' }
+    { role: 'user', content: facts + '\n\nاكتب الجزء الأول من الصفحة: <!DOCTYPE html> + <head> + <style> + الهيدر/الناڤ + الهيرو + أول قسمين، بمحتوى حقيقي عن النشاط ده بالظبط. ' + rulesFinal + baseNote + '\nاقفل الجزء بسطر <!--YV:MORE--> بالظبط، ومتكتبش أي قسم بعده.' }
   ], false, null, 2400);
   const part1 = siteStripFences(p1Msg && p1Msg.content);
   if (!part1 || !/<\/style>/i.test(part1)) return '';
   const p2Msg = await groq([
     { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
-    { role: 'user', content: facts + '\n\nدي بداية صفحة HTML:\n' + part1.slice(-5000) + '\n\nكمّل باقي الصفحة: باقي الأقسام + الفوتر + <script> بالتفاعل، واقفل بـ</body></html>. ' + rules + '\nمتكررش اللي اتكتب فوق ومتكتبش <!DOCTYPE html> تاني.' }
+    { role: 'user', content: facts + '\n\nدي بداية صفحة HTML:\n' + part1.slice(-5000) + '\n\nكمّل باقي الصفحة: باقي الأقسام + الفوتر + <script> بالتفاعل، واقفل بـ</body></html>. ' + rulesFinal + '\nمتكررش اللي اتكتب فوق ومتكتبش <!DOCTYPE html> تاني.' }
   ], false, null, 2400);
   let part2 = siteStripFences(p2Msg && p2Msg.content);
   part2 = part2.replace(/^<!DOCTYPE[^>]*>/i, '').replace(/<html[^>]*>/i, '')
@@ -2070,7 +2075,7 @@ async function buildSiteTwoPhase(intentText) {
     try {
       const fix = await groq([
         { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح خارج الكود.' },
-        { role: 'user', content: 'الصفحة دي كانت عن نشاط غلط. اكتب من الأول صفحة HTML كاملة عن النشاط ده بالظبط: «' + brief + '». ' + rules }
+        { role: 'user', content: 'الصفحة دي كانت عن نشاط غلط. اكتب من الأول صفحة HTML كاملة عن النشاط ده بالظبط: «' + brief + '». ' + rulesFinal }
       ], false, null, 3000);
       const rebuilt = siteStripFences(fix && fix.content);
       if (rebuilt && /<footer[\s>]/i.test(rebuilt) && /<script[\s>]/i.test(rebuilt)) html = rebuilt;
@@ -2082,7 +2087,8 @@ async function buildSiteTwoPhase(intentText) {
   if (!/<footer[\s>]/i.test(html)) finalMissing.push('footer');
   if (!/<script[\s>]/i.test(html)) finalMissing.push('script');
   if (!/<header[\s>]|<nav[\s>]/i.test(html)) finalMissing.push('header');
-  if ((html.match(/<section[\s>]/gi) || []).length < 4) finalMissing.push('sections');
+  if (!/مش بيبعت طلبات فعليًا/i.test(html) && /<form[\s>]/i.test(html)) finalMissing.push('form note');
+  if (!isAppPage && (html.match(/<section[\s>]/gi) || []).length < 4) finalMissing.push('sections');
   if (/lorem ipsum|placeholder text|نص تجريبي/i.test(html)) finalMissing.push('placeholder');
   if (!/<meta[^>]+viewport/i.test(html)) finalMissing.push('viewport');
   if (finalMissing.length) {
