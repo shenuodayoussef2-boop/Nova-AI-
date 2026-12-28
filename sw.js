@@ -1,5 +1,6 @@
 
-const CACHE_NAME = "yovia-ai-pwa-v7";
+const CACHE_NAME = "yovia-ai-pwa-v8";
+const SW_VERSION = "yovia-sw-8";
 
 const APP_SHELL = [
   "/manifest.webmanifest"
@@ -123,22 +124,6 @@ self.addEventListener("notificationclick", (event) => {
   })());
 });
 
-// رد جاي من السيرفر (web push) لو التاب اتقفل: بنعرضه بنفس الشكل
-self.addEventListener("push", (event) => {
-  let data = {};
-  try { data = event.data ? event.data.json() : {}; } catch (e) { data = {}; }
-  const title = data.title || "يوفيا";
-  const body = data.body || "رد يوفيا جاهز";
-  event.waitUntil(self.registration.showNotification(title, {
-    body: String(body).slice(0, 140),
-    tag: "yovia-reply",
-    dir: "rtl",
-    lang: "ar",
-    icon: "/icons/icon-192.png",
-    data: { url: data.url || "/" }
-  }));
-});
-
 // ===== إشعارات الموبايل (Web Push) =====
 // الإشعار بيوصل هنا حتى لو الصفحة مقفولة، وبيتعرض بأعلى أهمية ممكنة:
 // requireInteraction بيسيبه ظاهر، وvibrate بيخلّي الموبايل يهز،
@@ -179,4 +164,11 @@ self.addEventListener("notificationclick", (event) => {
     }
     try { await self.clients.openWindow(url); } catch (e) { }
   })());
+});
+
+// الإصدار: الصفحة بتسأل عليه عشان نعرف الـservice worker اللي شغال فعلاً هو الجديد ولا قديم متخزن
+self.addEventListener("message", (event) => {
+  if (event && event.data && event.data.type === "VERSION" && event.source) {
+    try { event.source.postMessage({ type: "VERSION", version: SW_VERSION }); } catch (e) { }
+  }
 });
