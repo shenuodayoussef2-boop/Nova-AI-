@@ -249,11 +249,15 @@ module.exports = async function handler(req, res) {
     const uj = await ur.json().catch(() => ({}));
     const target = (uj.users || []).filter(u => String(u.email || '').toLowerCase() === email)[0];
     if (!target) return json(res, 404, { ok: false, error: 'الحساب مش موجود' });
-    const subs = await readSubs(target.id);
-    const out = subs.length
-      ? await sendToUser(target.id, { title: '🔔 اختبار إشعارات يوفيا', body: 'لو الإشعار ده وصلك، الإشعارات شغالة على الجهاز ده.', url: '/', tag: 'yovia-test', renotify: true })
-      : { sent: 0, total: 0, results: [] };
-    return json(res, 200, { ok: true, user_id: target.id, email: email, subs: subs.length, keys_ready: !!vapid(), sent: out.sent, results: out.results });
+    try {
+      const subs = await readSubs(target.id);
+      const out = subs.length
+        ? await sendToUser(target.id, { title: '🔔 اختبار إشعارات يوفيا', body: 'لو الإشعار ده وصلك، الإشعارات شغالة على الجهاز ده.', url: '/', tag: 'yovia-test', renotify: true })
+        : { sent: 0, total: 0, results: [] };
+      return json(res, 200, { ok: true, user_id: target.id, email: email, subs: subs.length, keys_ready: !!vapid(), sent: out.sent, results: out.results });
+    } catch (e) {
+      return json(res, 200, { ok: false, error: String((e && e.stack) || e).slice(0, 500), user_id: target.id, email: email });
+    }
   }
 
   if (req.method !== 'POST') return json(res, 405, { ok: false, error: 'POST only' });
