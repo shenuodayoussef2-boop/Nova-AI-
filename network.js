@@ -110,10 +110,15 @@
   /* ---------- الدعوات ---------- */
   function renderInvites() {
     if (!N.invites.length) return '<div class="ap-note info">مفيش دعوات. ابعت دعوة من تبويب «أصحاب».</div>';
-    return card('الدعوات', N.invites.map(function (iv, i) {
+    var focus = String(window.__nwFocusInvite || '');
+    var focusRow = N.invites.filter(function (x) { return String(x.id) === focus; })[0] || null;
+    var top = focusRow ? '<div class="nw-hl-banner">📩 وصلتك دعوة' + (focusRow.fromEmail ? ' من ' + esc(focusRow.fromEmail) : '') +
+      (focusRow.status === 'pending' ? ' — اضغط «قبول» تحت وهيتبقى متصل بيك في الشبكة.' : ' (اترد عليها قبل كده).') + '</div>' : '';
+    return top + card('الدعوات', N.invites.map(function (iv, i) {
       var st = { pending: ['معلّقة', 'warn'], accepted: ['اتقبلت', 'ok'], declined: ['اترفضت', 'bad'] }[iv.status] || ['—', ''];
       var incoming = iv.dir === 'in';
-      return '<div class="nw-row"><div class="nw-main"><b>' + esc(iv.who || iv.toEmail) + '</b><small>' +
+      var isFocus = String(iv.id) === focus;
+      return '<div class="nw-row' + (isFocus ? ' nw-hl' : '') + '" data-invite-id="' + esc(iv.id) + '"><div class="nw-main"><b>' + esc(iv.who || iv.toEmail) + '</b><small>' +
         esc(incoming ? ('دعوة جاتلك من ' + (iv.fromEmail || iv.fromName || 'حساب')) : ('دعوة بعتّها' + (iv.toEmail ? ' لـ ' + iv.toEmail : ''))) +
         (iv.at ? ' · ' + when(iv.at) : '') + '</small></div>' +
         '<div class="nw-acts">' + pill(st[0], st[1]) +
@@ -131,12 +136,19 @@
       note('الهوية محفوظة على السيرفر ومربوطة بحسابك' + (N.me.email ? ' (' + esc(N.me.email) + ')' : '') + '.'));
   }
 
+  function focusScroll() {
+    try {
+      var el = bodyEl.querySelector('.nw-row.nw-hl');
+      if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    } catch (e) { }
+  }
   function render() {
     Array.prototype.forEach.call(tabsEl.querySelectorAll('[data-nw-tab]'), function (b) { b.classList.toggle('on', b.dataset.nwTab === tab); });
     var map = { people: renderPeople, companies: renderCompanies, rfq: renderRfq, invites: renderInvites, me: renderMe };
     var banner = err ? '<div class="ap-note warn">' + esc(err) + '</div>' : '';
     bodyEl.innerHTML = banner + (map[tab] || renderPeople)();
     wire();
+    if (window.__nwFocusInvite) setTimeout(focusScroll, 120);
   }
 
   function wire() {
@@ -218,11 +230,34 @@
     if (s) s.textContent = 'جاهز للمساعدة';
   };
   var x = document.getElementById('nwClose'); if (x) x.addEventListener('click', function () { window.closeNet(); });
-  // لينك الدعوة في الإيميل بيفتح يوفيا على تبويب الدعوات
-  setTimeout(function () {
+  // لينك الدعوة في الإيميل (?invite=<id>) بيفتح يوفيا على تبويب الدعوات ويميّز الدعوة
+  function inviteIdFromUrl() {
+    try { return String(new URLSearchParams(location.search).get('invite') || ''); } catch (e) { return ''; }
+  }
+  async function hasSession() {
     try {
-      var q = new URLSearchParams(location.search);
-      if (q.get('invite') && typeof window.openNet === 'function') { tab = 'invites'; window.openNet(); }
+      if (typeof getYoviaAccessToken === 'function') { const t = await getYoviaAccessToken(); if (t) return true; }
     } catch (e) { }
-  }, 1600);
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf('-auth-token') === -1) continue;
+        var o = JSON.parse(localStorage.getItem(k) || '{}');
+        if (o && (o.access_token || (o.currentSession && o.currentSession.access_token))) return true;
+      }
+    } catch (e) { }
+    return false;
+  }
+  (async function openInviteFromUrl() {
+    var id = inviteIdFromUrl();
+    if (!id || typeof window.openNet !== 'function') return;
+    window.__nwFocusInvite = id;
+    tab = 'invites';
+    // بنستنى الجلسة تجهز (المستخدم ممكن يكون لسه بيسجل دخول)
+    for (var i = 0; i < 40; i++) {
+      if (await hasSession()) break;
+      await new Promise(function (r) { setTimeout(r, 500); });
+    }
+    window.openNet();
+  })();
 })();
