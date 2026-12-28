@@ -157,11 +157,13 @@ async function sendOne(sub, payload) {
       },
       body: body
     });
-    if (r.status === 201 || r.status === 200) return { ok: true, gone: false };
-    if (r.status === 404 || r.status === 410) return { ok: false, gone: true, reason: 'gone' };
-    return { ok: false, gone: false, reason: 'http-' + r.status };
+    let txt = '';
+    try { txt = (await r.text()).slice(0, 300); } catch (e) { }
+    if (r.status === 201 || r.status === 200) return { ok: true, gone: false, status: r.status };
+    if (r.status === 404 || r.status === 410) return { ok: false, gone: true, status: r.status, reason: 'gone', detail: txt };
+    return { ok: false, gone: false, status: r.status, reason: 'http-' + r.status, detail: txt };
   } catch (e) {
-    return { ok: false, gone: false, reason: 'network' };
+    return { ok: false, gone: false, reason: 'network', detail: String((e && e.message) || e).slice(0, 200) };
   }
 }
 
@@ -171,13 +173,15 @@ async function sendToUser(userId, payload) {
   if (!subs.length) return { sent: 0, total: 0 };
   let sent = 0;
   const keep = [];
+  const results = [];
   for (const s of subs) {
     const out = await sendOne(s, payload);
+    results.push({ endpoint: String(s.endpoint || '').slice(0, 90), ua: s.ua || '', at: s.at || '', ok: !!out.ok, status: out.status || 0, reason: out.reason || '', detail: out.detail || '' });
     if (out.ok) { sent++; keep.push(s); }
     else if (!out.gone) keep.push(s); // فشل مؤقت: بنسيب الاشتراك
   }
   if (keep.length !== subs.length) { try { await writeSubs(userId, keep); } catch (e) { } }
-  return { sent: sent, total: subs.length };
+  return { sent: sent, total: subs.length, results: results };
 }
 
 // تذكير/مهمة خلصت: إشعار واحد واضح لكل مستخدم
@@ -201,6 +205,21 @@ async function pushDue(userId, jobs) {
   });
 }
 
+async function adminOk(req) {
+  try {
+    const q = require('./_quota');
+    const key = String(req.headers['x-admin-key'] || '');
+    if (key) {
+      if (process.env.ADMIN_PASSWORD && key === process.env.ADMIN_PASSWORD) return true;
+      if (process.env.SITE_PASSWORD && key === process.env.SITE_PASSWORD) return true;
+      const stored = await q.gateStoredHash();
+      if (stored && q.gateCheckPassword(key, stored)) return true;
+      return false;
+    }
+    return await q.gateCookieOk(req);
+  } catch (e) { return false; }
+}
+
 /* ---------------- هوية المستخدم من التوكن ---------------- */
 async function userFromAuth(auth) {
   const token = String(auth || '').replace(/^Bearer\s+/i, '').trim();
@@ -221,6 +240,22 @@ module.exports = async function handler(req, res) {
     if (!v) return json(res, 200, { ok: false, key: '', error: 'الإشعارات مش متفعلة على السيرفر' });
     return json(res, 200, { ok: true, key: v.pubB64 });
   }
+  if (action === 'diag') {
+    // للأدمن بس: يقول الاشتراكات الموجودة فعلاً ونتيجة الإرسال بكود الحالة
+    if (!(await adminOk(req))) return json(res, 401, { ok: false, error: 'unauthorized' });
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!email) return json(res, 400, { ok: false, error: 'email مطلوب' });
+    const ur = await fetch(SB_URL + '/auth/v1/admin/users?per_page=1000', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
+    const uj = await ur.json().catch(() => ({}));
+    const target = (uj.users || []).filter(u => String(u.email || '').toLowerCase() === email)[0];
+    if (!target) return json(res, 404, { ok: false, error: 'الحساب مش موجود' });
+    const subs = await readSubs(target.id);
+    const out = subs.length
+      ? await sendToUser(target.id, { title: '🔔 اختبار إشعارات يوفيا', body: 'لو الإشعار ده وصلك، الإشعارات شغالة على الجهاز ده.', url: '/', tag: 'yovia-test', renotify: true })
+      : { sent: 0, total: 0, results: [] };
+    return json(res, 200, { ok: true, user_id: target.id, email: email, subs: subs.length, keys_ready: !!vapid(), sent: out.sent, results: out.results });
+  }
+
   if (req.method !== 'POST') return json(res, 405, { ok: false, error: 'POST only' });
   const body = req.body || {};
   const userId = await userFromAuth(req.headers.authorization || '');
