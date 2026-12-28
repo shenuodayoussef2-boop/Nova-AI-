@@ -1951,7 +1951,7 @@ async function sitePhotosFor(keywords) {
   }
   return out.slice(0, 8);
 }
-function siteTidyHtml(html, brief, photos) {
+function siteTidyHtml(html, brief, photos, keepIdentity) {
   let h = String(html || '');
   const pool = Array.isArray(photos) ? photos.filter(Boolean) : [];
   let n = 0;
@@ -1979,7 +1979,8 @@ function siteTidyHtml(html, brief, photos) {
   });
   // هوية يوفيا المينيمال افتراضيًا: لون واحد هادي — إلا لو المستخدم طلب لون
   const askedColor = /(أحمر|احمر|أزرق|ازرق|أخضر|اخضر|ذهبي|وردي|برتقالي|بنفسجي|أصفر|اصفر|تركواز|لون\s)/.test(String(brief || ''));
-  if (!askedColor && /<\/style>/i.test(h)) {
+  // لو الصفحة مبنية على قالب من المكتبة، بنسيب هويته (خطوطه وألوانه) بدل ما نلبّسها هوية يوفيا.
+  if (!askedColor && !keepIdentity && /<\/style>/i.test(h)) {
     h = h.replace(/<\/style>/i, 'header,nav{background:#ffffff!important;color:#111827!important;border-bottom:1px solid #e5e7eb!important}' +
       'header a,nav a{color:#111827!important}' +
       'h1,h2,h3{color:#111827!important}' +
@@ -2074,7 +2075,7 @@ async function buildSiteTwoPhase(intentText) {
   }
   let _photos = [];
   try { _photos = await sitePhotosFor(siteKeywordFor(brief)); } catch (e) {}
-  html = siteTidyHtml(html, brief, _photos);
+  html = siteTidyHtml(html, brief, _photos, !!baseNote);
   // تأكد إن الصفحة فعلًا عن اللي المستخدم طلبه، مش نشاط تاني
   const words = String(brief).replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)
     .filter(w => w.length >= 4 && !/^(اعمل|اعملي|موقع|صفحة|عايز|عاوز|محتاج|ممكن|فيه|فيها|اللي|عشان|يكون)$/.test(w)).slice(0, 12);
