@@ -4771,7 +4771,21 @@ async function quizFlow(text,files,ui){
     {role:'user',content:prompt}
   ],{onToken:d=>{out+=d;},onDone:()=>{},onError:e=>{err=e;}},{maxTokens:1800});
   if(!hadAbort)abortController=null;
-  const j=parseJsonLoose(out);
+  let j=parseJsonLoose(out);
+  try{ window.__yvQuizDebug={raw:out,err:err?String(err):null,at:Date.now()}; }catch(e){}
+  if(!j){
+    // محاولة تانية: نطلب JSON صريح من غير أي كلام
+    let out2='';let err2=null;
+    try{
+      await streamChat([
+        {role:'system',content:'ردّك JSON صالح فقط. ممنوع أي كلام قبله أو بعده وممنوع ```.'},
+        {role:'user',content:prompt+'\n\nمهم: JSON صالح بس.'}
+      ],{onToken:d=>{out2+=d;},onDone:()=>{},onError:e=>{err2=e;}},{maxTokens:1800});
+    }catch(e){ err2=e; }
+    j=parseJsonLoose(out2);
+    try{ window.__yvQuizDebug.raw2=out2; window.__yvQuizDebug.err2=err2?String(err2):null; }catch(e){}
+    if(!j&&!out)out=out2;
+  }
   if(!j){
     ui.say('مقدرتش أجهز الكويز دلوقتي'+(err?(': '+String(err).slice(0,100)):'')+'. جرّب تاني.');
     return true;
