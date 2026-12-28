@@ -2435,6 +2435,35 @@ async function yPushEnable(ask){
     return {ok:!!(j&&j.ok),reason:(j&&j.error)||''};
   }catch(e){return {ok:false,reason:String(e&&e.message||e)};}
 }
+async function yPushRefreshUi(){
+  const row=document.getElementById('stPushRow');
+  if(!row)return;
+  const btnHtml='<button type="button" class="ypush-on">🔔 فعّل الإشعارات والميكروفون</button>';
+  const soundNote='<small>لو مش سامع صوت: إعدادات الموبايل ← التطبيقات ← يوفيا ← الإشعارات ← فعّل الصوت.</small>';
+  if(!yPushSupported()){
+    row.innerHTML='<b>المتصفح ده مش بيدعم الإشعارات.</b><small>على الآيفون: ضيف يوفيا للشاشة الرئيسية الأول، وبعدين افتحها من الأيقونة.</small>';
+    return;
+  }
+  const perm=(typeof Notification!=='undefined')?Notification.permission:'denied';
+  if(perm==='granted'){
+    try{
+      const reg=await navigator.serviceWorker.ready;
+      const sub=await reg.pushManager.getSubscription();
+      if(sub){
+        row.innerHTML='<b>✅ الإشعارات مفعلة على الجهاز ده.</b>'+soundNote;
+        return;
+      }
+      row.innerHTML='<b>الإذن ممنوح بس التسجيل لسه ما كملش.</b><small>اضغط الزرار تحت تاني.</small>'+btnHtml+soundNote;
+      return;
+    }catch(e){}
+  }
+  if(perm==='denied'){
+    row.innerHTML='<b>الإشعارات مرفوضة من المتصفح.</b><small>افتح إعدادات الموقع في المتصفح ← الإشعارات ← اسمح، وبعدين اضغط الزرار تحت.</small>'+btnHtml+soundNote;
+    return;
+  }
+  row.innerHTML=btnHtml+soundNote;
+}
+try{ if(document.readyState!=='loading')setTimeout(yPushRefreshUi,900); else document.addEventListener('DOMContentLoaded',()=>setTimeout(yPushRefreshUi,900)); }catch(e){}
 async function yPermissionsAsk(){
   const out={notif:'no',mic:'no'};
   try{ const r=await yPushEnable(true); out.notif=r.ok?'ok':(r.reason||'no'); }catch(e){ out.notif='no'; }
@@ -6493,7 +6522,7 @@ function init(){
       const res=await yPermissionsAsk();
       pushBtn.disabled=false;
       if(res.notif==='ok'){
-        if(row)row.innerHTML='<b>✅ الإشعارات مفعلة على الجهاز ده'+(res.mic==='ok'?' والميكروفون جاهز':'')+'.</b><small>هيجيلك إشعار بصوت واهتزاز لما تذكير يستحق، حتى لو التطبيق مقفول. لو مش سامع صوت: إعدادات الموبايل ← التطبيقات ← يوفيا ← الإشعارات ← فعّل الصوت.</small>';
+        try{ await yPushRefreshUi(); }catch(e){}
       }else{
         pushBtn.textContent=old;
         const why=res.notif==='denied'?'الإشعارات مرفوضة من إعدادات المتصفح. افتح إعدادات الموقع ← الإشعارات ← اسمح.'

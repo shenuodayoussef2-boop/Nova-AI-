@@ -271,15 +271,25 @@ module.exports = async function handler(req, res) {
   if (!userId) return json(res, 401, { ok: false, error: 'unauthorized' });
 
   if (action === 'subscribe') {
+    const logFail = async (why) => {
+      try {
+        await fetch(SB_URL + '/rest/v1/yovia_server_logs', {
+          method: 'POST',
+          headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+          body: JSON.stringify({ source: 'push:subscribe_failed', message: String(why).slice(0, 300) + ' user=' + userId })
+        });
+      } catch (e) { }
+    };
     const sub = body.subscription || body;
     const endpoint = String((sub && sub.endpoint) || '');
     const keys = (sub && sub.keys) || {};
-    if (!/^https:\/\//.test(endpoint) || !keys.p256dh || !keys.auth) return json(res, 400, { ok: false, error: 'اشتراك غير صالح' });
+    if (!/^https:\/\//.test(endpoint) || !keys.p256dh || !keys.auth) { await logFail('invalid subscription'); return json(res, 400, { ok: false, error: 'اشتراك غير صالح' }); }
     const list = await readSubs(userId);
     const item = { endpoint: endpoint, p256dh: String(keys.p256dh), auth: String(keys.auth), ua: String(body.ua || '').slice(0, 160), at: new Date().toISOString() };
     const next = list.filter(x => x.endpoint !== endpoint);
     next.unshift(item);
     const ok = await writeSubs(userId, next);
+    if (!ok) await logFail('store failed');
     return json(res, ok ? 200 : 500, { ok: ok, count: Math.min(next.length, MAX_SUBS) });
   }
 
