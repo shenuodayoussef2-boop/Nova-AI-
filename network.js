@@ -218,4 +218,11 @@
     if (s) s.textContent = 'جاهز للمساعدة';
   };
   var x = document.getElementById('nwClose'); if (x) x.addEventListener('click', function () { window.closeNet(); });
+  // لينك الدعوة في الإيميل بيفتح يوفيا على تبويب الدعوات
+  setTimeout(function () {
+    try {
+      var q = new URLSearchParams(location.search);
+      if (q.get('invite') && typeof window.openNet === 'function') { tab = 'invites'; window.openNet(); }
+    } catch (e) { }
+  }, 1600);
 })();
