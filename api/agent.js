@@ -1969,8 +1969,12 @@ function siteTidyHtml(html, brief, photos, keepIdentity) {
     const isHero = /hero|cover|banner|هيرو|الرئيسية|غلاف/i.test(beforeRaw.slice(-200)) || /hero/i.test(tag);
     // الاسم في alt هو الحكم الأول: لو alt فيه اسم طبق معروف نستخدمه، ومش بنخلط
     // كلام الأطباق التانية اللي حواليه (كان بيخلي ملوخية تاخد صورة مقبلات).
+    // صور المكان نفسه (واجهة/ديكور/أجواء/داخلية) مالهاش صورة طبق مطابقة —
+    // بنحط بلوك مصمم بدل ما نحط أكل مكان المطعم.
+    const isPlaceShot = /(داخلي|داخلية|داخل|واجهة|واجهه|ديكور|أجواء|اجواء|جلسات|صالة|مدخل|interior|facade|storefront|dining room)/i.test(alt + ' ' + before.slice(-120));
     let cat = String(alt).trim() ? PHOTOS.classify(alt) : PHOTOS.classify(before);
-    if (!cat && isHero && PHOTOS.isFoodBrief(brief)) cat = 'grill';
+    if (isPlaceShot && !/طبق|وجبة|menu|dish/i.test(alt)) cat = null;
+    if (!cat && isHero && !isPlaceShot && PHOTOS.isFoodBrief(brief)) cat = 'grill';
     n++;
     if (verified[src]) return tag;
     // مش نشاط أكل (عيادة/متجر…): بنستخدم مجموعة النشاط لو موجودة، وإلا بلوك مصمم
