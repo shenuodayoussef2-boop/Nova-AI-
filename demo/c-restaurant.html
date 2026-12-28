@@ -1,0 +1,109 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@500;700;800;900&family=Cairo:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--teal:#0C3B36;--teal2:#11564C;--cream:#F7F2E7;--amber:#F2C14E;--ink:#0A2A26;--muted:#6B7C76}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--cream);color:var(--ink);font-family:Cairo,system-ui,sans-serif;line-height:1.75}
+  .nav{max-width:1180px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:20px 28px}
+  .brand{display:flex;align-items:center;gap:10px;font-family:Tajawal;font-weight:900;font-size:21px}
+  .brand .mark{width:32px;height:32px;border-radius:10px;background:var(--teal);color:var(--cream);display:grid;place-items:center;font-size:15px}
+  nav{display:flex;gap:28px;font-size:14px}
+  nav a{color:#3E544E;text-decoration:none}
+  .nav .btn{height:44px;padding:0 20px;border-radius:999px;background:var(--teal);color:var(--cream);text-decoration:none;font-size:13.5px;display:inline-flex;align-items:center;font-weight:600}
+  .hero{max-width:1180px;margin:8px auto 0;background:linear-gradient(150deg,var(--teal2),var(--teal) 70%);border-radius:34px;color:var(--cream);padding:54px 48px;display:grid;grid-template-columns:1.02fr .98fr;gap:40px;align-items:center;position:relative;overflow:hidden}
+  .hero::after{content:"";position:absolute;width:420px;height:420px;border-radius:50%;background:rgba(242,193,78,.10);top:-160px;inset-inline-start:-120px}
+  .kicker{display:inline-flex;align-items:center;gap:10px;font-size:11.5px;letter-spacing:.22em;color:var(--amber);margin-bottom:20px}
+  .kicker i{width:28px;height:1px;background:var(--amber);display:block}
+  h1{font-family:Tajawal;font-weight:900;font-size:52px;line-height:1.25;margin-bottom:16px}
+  .hero p{color:#CFE0DA;font-size:15.5px;max-width:400px;margin-bottom:28px}
+  .actions{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .b-amber{height:50px;padding:0 26px;border:0;border-radius:14px;background:var(--amber);color:#2A2003;font:inherit;font-family:Tajawal;font-weight:800;font-size:14.5px;cursor:pointer}
+  .b-line{height:50px;padding:0 24px;border-radius:14px;border:1px solid rgba(247,242,231,.35);background:transparent;color:var(--cream);font:inherit;font-size:13.5px;cursor:pointer}
+  .collage{position:relative}
+  .collage .big{width:100%;height:380px;object-fit:cover;border-radius:24px}
+  .collage .mini{position:absolute;inset-inline-start:-18px;bottom:-18px;width:190px;height:150px;object-fit:cover;border-radius:18px;border:5px solid var(--cream)}
+  .collage .rate{position:absolute;top:16px;inset-inline-end:16px;background:var(--cream);color:var(--ink);border-radius:999px;padding:8px 14px;font-size:12.5px;font-weight:600;display:flex;gap:8px;align-items:center}
+  .collage .rate b{font-family:Tajawal}
+  section{max-width:1180px;margin:auto;padding:56px 28px 0}
+  .head{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:24px}
+  h2{font-family:Tajawal;font-weight:900;font-size:34px}
+  .head p{color:var(--muted);font-size:13.5px;margin-top:6px}
+  .chips{display:flex;gap:9px;margin-bottom:24px;flex-wrap:wrap}
+  .chip{border:1px solid #E1D9C8;background:#FFFDF7;border-radius:999px;padding:8px 16px;font:inherit;font-size:13px;color:#3E544E;cursor:pointer}
+  .chip.on{background:var(--teal);color:var(--cream);border-color:var(--teal)}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+  .card{background:#FFFDF7;border:1px solid #EDE6D6;border-radius:20px;overflow:hidden}
+  .card img{width:100%;height:180px;object-fit:cover;display:block}
+  .card .b{padding:16px 18px 18px}
+  .card h3{font-family:Tajawal;font-size:17px;font-weight:800;margin-bottom:4px}
+  .card p{color:var(--muted);font-size:13px;margin-bottom:14px}
+  .card .row{display:flex;justify-content:space-between;align-items:center}
+  .price{font-family:Tajawal;font-weight:800;font-size:17px}
+  .add{height:36px;padding:0 16px;border:0;border-radius:10px;background:var(--teal);color:var(--cream);font:inherit;font-size:12.5px;cursor:pointer}
+  .stats{max-width:1180px;margin:56px auto 0;padding:0 28px}
+  .stats-in{background:var(--teal);border-radius:26px;color:var(--cream);padding:34px 40px;display:grid;grid-template-columns:repeat(4,1fr);gap:20px;text-align:center}
+  .stats-in b{display:block;font-family:Tajawal;font-size:26px;color:var(--amber)}
+  .stats-in span{font-size:12px;color:#CFE0DA}
+  .band{max-width:1180px;margin:40px auto 0;padding:0 28px}
+  .band-in{background:#FFFDF7;border:1px solid #EDE6D6;border-radius:24px;padding:32px 36px;display:flex;align-items:center;justify-content:space-between;gap:24px}
+  .band h2{font-size:26px}
+  .band p{color:var(--muted);font-size:13px;margin-top:4px}
+  footer{max-width:1180px;margin:36px auto 0;padding:24px 28px 34px;border-top:1px solid #E6DECE;display:flex;justify-content:space-between;color:#8A968F;font-size:12.5px}
+  @media (max-width:900px){
+    nav{display:none}
+    .hero{grid-template-columns:1fr;padding:32px 22px;border-radius:24px;margin:0 14px}
+    h1{font-size:32px}
+    .collage .big{height:240px}.collage .mini{width:120px;height:100px}
+    .cards{grid-template-columns:1fr}
+    .stats-in{grid-template-columns:1fr 1fr;padding:26px 22px}
+    .band-in{flex-direction:column;align-items:flex-start}
+    section,.stats,.band{padding-inline:18px}
+    footer{padding-inline:18px;flex-direction:column;gap:6px}
+  }
+</style></head>
+<body>
+<div class="nav">
+  <div class="brand"><span class="mark">ن</span> النخلة</div>
+  <nav><a href="#">المنيو</a><a href="#">عن المطعم</a><a href="#">الفروع</a><a href="#">تواصل</a></nav>
+  <a class="btn" href="#">احجز طاولة</a>
+</div>
+
+<div class="hero">
+  <div>
+    <div class="kicker"><i></i> مشويات مصرية · من ١٩٩٨</div>
+    <h1>طعم البلد،<br>بشكل جديد.</h1>
+    <p>لحوم بلدي على الفحم، أطباق بتتحضّر على الطلب، وتوصيل في ٣٥ دقيقة لكل القاهرة والجيزة.</p>
+    <div class="actions"><button class="b-amber">اطلب دلوقتي</button><button class="b-line">شوف المنيو</button></div>
+  </div>
+  <div class="collage">
+    <img class="big" src="https://images.unsplash.com/photo-1504674900247-0877df9cc836?w=1000&q=80" alt="">
+    <img class="mini" src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=500&q=80" alt="">
+    <div class="rate">★ <b>٤.٨</b> · ٣٤٠٠ تقييم</div>
+  </div>
+</div>
+
+<section>
+  <div class="head"><div><h2>الأكثر طلبًا</h2><p>من المنيو — كل الأطباق مع عيش بلدي طازة</p></div></div>
+  <div class="chips"><button class="chip on">الكل</button><button class="chip">مشويات</button><button class="chip">أطباق عائلية</button><button class="chip">مقبلات</button><button class="chip">حلويات</button></div>
+  <div class="cards">
+    <article class="card"><img src="https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=800&q=80" alt=""><div class="b"><h3>مشويات مشكّلة</h3><p>كباب وكفتة وريش مع أرز وسلطة بلدي</p><div class="row"><span class="price">٢٤٠ ج</span><button class="add">أضف للسلة</button></div></div></article>
+    <article class="card"><img src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?w=800&q=80" alt=""><div class="b"><h3>لمة العيلة</h3><p>طبق كبير يكفي ٤ أفراد مع مقبلات</p><div class="row"><span class="price">٦٩٠ ج</span><button class="add">أضف للسلة</button></div></div></article>
+    <article class="card"><img src="https://images.unsplash.com/photo-1544025162-d76694265947?w=800&q=80" alt=""><div class="b"><h3>طبق الشيف</h3><p>تشكيلة لحوم وصلصة الشيف الخاصة</p><div class="row"><span class="price">٣٢٠ ج</span><button class="add">أضف للسلة</button></div></div></article>
+  </div>
+</section>
+
+<div class="stats"><div class="stats-in">
+  <div><b>٢٧ سنة</b><span>خبرة في المطبخ</span></div>
+  <div><b>٣٥ دقيقة</b><span>متوسط التوصيل</span></div>
+  <div><b>٤.٨ / ٥</b><span>تقييم العملاء</span></div>
+  <div><b>٣ فروع</b><span>القاهرة والجيزة</span></div>
+</div></div>
+
+<div class="band"><div class="band-in">
+  <div><h2>عندك عزومة؟</h2><p>احجز طاولتك أو اطلب لمة العيلة — بنجهّزها في ساعة.</p></div>
+  <button class="b-amber">احجز من ١٩٨٤٥</button>
+</div></div>
+
+<footer><div>© ٢٠٢٦ مطعم النخلة — القاهرة</div><div>شارع الجيش · ١٩٨٤٥</div></footer>
+<div style="position:fixed;inset-block-end:14px;inset-inline-start:14px;z-index:9999;background:rgba(17,24,39,.88);color:#fff;font:600 12px/1 system-ui,Tahoma;padding:9px 14px;border-radius:999px;letter-spacing:.02em;box-shadow:0 8px 24px rgba(0,0,0,.22)">نسخة تجريبية — Yovia</div>
+</body></html>

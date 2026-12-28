@@ -1,0 +1,107 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#08080A;--gold:#C8A24A;--text:#F2EEE6;--muted:#938B7E;--line:#1E1E24}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:Cairo,system-ui,sans-serif;line-height:1.8}
+  .nav{position:absolute;top:0;inset-inline:0;z-index:5;display:flex;align-items:center;justify-content:space-between;padding:24px 48px}
+  .brand{display:flex;align-items:center;gap:12px;font-family:Almarai;font-weight:800;font-size:20px}
+  .brand .mark{width:34px;height:34px;border-radius:50%;border:1px solid rgba(200,162,74,.6);color:var(--gold);display:grid;place-items:center;font-size:15px}
+  nav{display:flex;gap:32px;font-size:13.5px;color:#CFC7B9}
+  nav a{color:inherit;text-decoration:none}
+  .nav .btn{height:42px;padding:0 22px;border-radius:999px;border:1px solid rgba(200,162,74,.6);color:var(--gold);background:transparent;font:inherit;font-size:13px;cursor:pointer}
+  .hero{position:relative;min-height:640px;display:flex;align-items:center;overflow:hidden}
+  .hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
+  .hero .veil{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,8,10,.96) 8%,rgba(8,8,10,.75) 48%,rgba(8,8,10,.35))}
+  .hero .inner{position:relative;z-index:2;max-width:1180px;margin:auto;padding:150px 48px 80px;width:100%}
+  .frame{position:absolute;inset:34px;border:1px solid rgba(200,162,74,.22);pointer-events:none;z-index:3}
+  .kicker{display:flex;align-items:center;gap:12px;color:var(--gold);font-size:12px;letter-spacing:.26em;margin-bottom:22px}
+  .kicker i{width:36px;height:1px;background:rgba(200,162,74,.6)}
+  h1{font-family:Almarai;font-weight:800;font-size:56px;line-height:1.35;max-width:620px;margin-bottom:18px}
+  .hero p{color:#C4BCAE;font-size:15.5px;max-width:440px;margin-bottom:34px}
+  .actions{display:flex;gap:14px;align-items:center}
+  .btn-gold{height:50px;padding:0 28px;border:0;border-radius:999px;background:linear-gradient(180deg,#D6B060,#B9903B);color:#161208;font-family:Almarai;font-weight:800;font-size:14px;cursor:pointer}
+  .btn-line{height:50px;padding:0 26px;border-radius:999px;border:1px solid #3A3630;background:transparent;color:#E6DFD2;font:inherit;font-size:13.5px;cursor:pointer}
+  .badges{display:flex;gap:28px;margin-top:44px;padding-top:26px;border-top:1px solid rgba(255,255,255,.09);max-width:520px}
+  .badges div b{display:block;font-family:Almarai;font-size:19px;color:var(--gold)}
+  .badges div span{font-size:11.5px;color:#8F877A}
+  section{max-width:1180px;margin:auto;padding:80px 48px 0}
+  .head{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:34px}
+  .head h2{font-family:Almarai;font-size:32px;font-weight:800}
+  .head p{color:var(--muted);font-size:13.5px;margin-top:8px}
+  .head a{color:var(--gold);text-decoration:none;font-size:13px}
+  .menu{display:grid;grid-template-columns:1fr 1fr;gap:6px 56px}
+  .item{display:flex;align-items:baseline;gap:14px;padding:16px 0;border-bottom:1px solid var(--line)}
+  .item h3{font-family:Almarai;font-size:15.5px;font-weight:700;white-space:nowrap}
+  .item .dots{flex:1;border-bottom:1px dotted #2E2E36;transform:translateY(-4px)}
+  .item .p{font-family:Almarai;color:var(--gold);font-size:14.5px;white-space:nowrap}
+  .item small{display:block;color:#7C7568;font-size:11.5px;font-family:Cairo;font-weight:300}
+  .quote{max-width:1180px;margin:80px auto 0;padding:0 48px}
+  .quote .box{border:1px solid var(--line);padding:44px 48px;display:grid;grid-template-columns:auto 1fr;gap:34px;align-items:center;background:linear-gradient(180deg,#101013,#0B0B0D)}
+  .quote img{width:110px;height:110px;border-radius:50%;object-fit:cover;border:1px solid rgba(200,162,74,.35)}
+  .quote p{font-family:Almarai;font-size:21px;line-height:1.9;color:#EDE7DB}
+  .quote span{display:block;margin-top:12px;font-size:12px;color:var(--gold);letter-spacing:.12em}
+  .band{max-width:1180px;margin:80px auto 0;padding:0 48px}
+  .band-in{background:linear-gradient(120deg,#121216,#0B0B0D);border:1px solid var(--line);padding:40px 44px;display:flex;align-items:center;justify-content:space-between;gap:30px}
+  .band h2{font-family:Almarai;font-size:26px}
+  .band p{color:var(--muted);font-size:13px;margin-top:6px}
+  footer{max-width:1180px;margin:60px auto 0;padding:26px 48px;border-top:1px solid var(--line);display:flex;justify-content:space-between;color:#6F6960;font-size:12px}
+  @media (max-width:900px){
+    nav{display:none}.nav{padding:18px 20px}
+    .hero{min-height:560px}.hero .inner{padding:110px 22px 50px}
+    h1{font-size:34px}.frame{inset:14px}
+    .menu{grid-template-columns:1fr;gap:0}
+    section,.quote,.band{padding-inline:22px}
+    .quote .box{grid-template-columns:1fr;padding:28px;text-align:center;justify-items:center}
+    .band-in{flex-direction:column;align-items:flex-start;padding:28px}
+    footer{padding-inline:22px;flex-direction:column;gap:6px}
+  }
+</style></head>
+<body>
+<div class="hero">
+  <img src="https://images.unsplash.com/photo-1552566626-52f8b828add9?w=1600&q=80" alt="">
+  <div class="veil"></div>
+  <div class="nav">
+    <div class="brand"><span class="mark">ن</span> النخلة</div>
+    <nav><a href="#">المنيو</a><a href="#">عن المطعم</a><a href="#">الفروع</a><a href="#">الخصوصية</a></nav>
+    <button class="btn">احجز طاولة</button>
+  </div>
+  <div class="frame"></div>
+  <div class="inner">
+    <div class="kicker"><i></i> من ١٩٩٨</div>
+    <h1>الفحم، والصبر، والوصفة الأصلية</h1>
+    <p>مشويات بلدي على الفحم، بتتحضّر على الطلب. صالة عائلية في وسط القاهرة، وتوصيل لكل الجيزة.</p>
+    <div class="actions"><button class="btn-gold">اطلب دلوقتي</button><button class="btn-line">شوف المنيو</button></div>
+    <div class="badges">
+      <div><b>٢٧ سنة</b><span>في المطبخ</span></div>
+      <div><b>٤.٨ / ٥</b><span>٣٤٠٠ تقييم</span></div>
+      <div><b>٣٥ دقيقة</b><span>متوسط التوصيل</span></div>
+    </div>
+  </div>
+</div>
+
+<section>
+  <div class="head"><div><h2>المنيو</h2><p>أسعار نهائية · كل الأطباق بتتقدم مع عيش بلدي</p></div><a href="#">المنيو كامل ←</a></div>
+  <div class="menu">
+    <div class="item"><div><h3>مشويات مشكّلة</h3><small>كباب، كفتة، ريش — مع أرز وسلطة</small></div><div class="dots"></div><div class="p">٢٤٠ ج</div></div>
+    <div class="item"><div><h3>طبق الشيف</h3><small>تشكيلة لحوم وصلصة الشيف</small></div><div class="dots"></div><div class="p">٣٢٠ ج</div></div>
+    <div class="item"><div><h3>كفتة مشوية</h3><small>لحمة بلدي مفرومة مع توابل البيت</small></div><div class="dots"></div><div class="p">١٨٠ ج</div></div>
+    <div class="item"><div><h3>لمة العيلة</h3><small>يكفي ٤ أفراد مع مقبلات</small></div><div class="dots"></div><div class="p">٦٩٠ ج</div></div>
+    <div class="item"><div><h3>حمام محشي</h3><small>بالأرز والكبد — يوم الخميس بس</small></div><div class="dots"></div><div class="p">٣٥٠ ج</div></div>
+    <div class="item"><div><h3>أرز بالشعرية</h3><small>طبق جانبي</small></div><div class="dots"></div><div class="p">٦٠ ج</div></div>
+  </div>
+</section>
+
+<div class="quote"><div class="box">
+  <img src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?w=400&q=80" alt="">
+  <div><p>«الشيف بيقف على الفحم بنفسه كل ليلة — عشان كده الطعم ما اتغيرش من ٢٧ سنة.»</p><span>عم رجب — الشيف التنفيذي</span></div>
+</div></div>
+
+<div class="band"><div class="band-in">
+  <div><h2>احجز طاولتك الليلة</h2><p>صالة عائلية · جلسة خارجية · موقف خاص</p></div>
+  <button class="btn-gold">احجز من ١٩٨٤٥</button>
+</div></div>
+
+<footer><div>© ٢٠٢٦ مطعم النخلة — القاهرة</div><div>شارع الجيش · ١٩٨٤٥</div></footer>
+<div style="position:fixed;inset-block-end:14px;inset-inline-start:14px;z-index:9999;background:rgba(17,24,39,.88);color:#fff;font:600 12px/1 system-ui,Tahoma;padding:9px 14px;border-radius:999px;letter-spacing:.02em;box-shadow:0 8px 24px rgba(0,0,0,.22)">نسخة تجريبية — Yovia</div>
+</body></html>

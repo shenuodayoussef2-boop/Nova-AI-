@@ -1,0 +1,57 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Almarai:wght@400;700;800&family=Cairo:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+  :root{--bg:#0A0A0B;--card:#111114;--line:#232329;--gold:#C8A24A;--text:#F2EEE6;--muted:#8F887C}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{background:var(--bg);color:var(--text);font-family:Cairo,system-ui,sans-serif;display:grid;place-items:center;position:relative;overflow:hidden}
+  body::before{content:"";position:absolute;width:900px;height:900px;border-radius:50%;top:-380px;left:50%;transform:translateX(-50%);background:radial-gradient(circle,rgba(200,162,74,.16),transparent 62%)}
+  body::after{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(255,255,255,.022) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.022) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(circle at 50% 30%,#000,transparent 72%)}
+  .card{position:relative;z-index:2;width:min(470px,92vw);background:var(--card);border:1px solid var(--line);border-radius:22px;padding:42px 40px 36px;box-shadow:0 40px 90px rgba(0,0,0,.55)}
+  .brand{display:flex;align-items:center;justify-content:center;gap:12px;margin-bottom:28px}
+  .brand .mark{width:38px;height:38px;border-radius:50%;border:1px solid rgba(200,162,74,.55);color:var(--gold);display:grid;place-items:center;font-family:Almarai;font-weight:800;font-size:17px}
+  .brand span{font-family:Almarai;font-weight:800;font-size:23px}
+  .rule{display:flex;align-items:center;gap:12px;justify-content:center;color:#5B554C;font-size:11px;letter-spacing:.22em;margin-bottom:26px}
+  .rule::before,.rule::after{content:"";width:38px;height:1px;background:#2C2C33}
+  h1{font-family:Almarai;font-weight:800;font-size:28px;text-align:center;margin-bottom:8px}
+  .sub{text-align:center;color:var(--muted);font-size:13.5px;line-height:1.9;margin-bottom:30px}
+  label{display:block;font-size:12px;color:#A79E90;margin-bottom:7px}
+  .field{margin-bottom:16px;position:relative}
+  input{width:100%;height:50px;padding:0 15px;border:1px solid var(--line);border-radius:10px;background:#0C0C0E;color:var(--text);font:inherit;font-size:14px}
+  input::placeholder{color:#565049}
+  input:focus{outline:none;border-color:rgba(200,162,74,.65);box-shadow:0 0 0 3px rgba(200,162,74,.10)}
+  .eye{position:absolute;inset-inline-end:14px;top:38px;background:none;border:0;color:#7C7568;font:inherit;font-size:11.5px;cursor:pointer}
+  .row{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--muted);margin:2px 0 24px}
+  .row a{color:var(--gold);text-decoration:none}
+  .check{display:flex;align-items:center;gap:8px}
+  .check input{width:14px;height:14px;accent-color:var(--gold)}
+  .btn{width:100%;height:50px;border:0;border-radius:10px;background:linear-gradient(180deg,#D4AE57,#B9903B);color:#161208;font:inherit;font-family:Almarai;font-size:15px;font-weight:800;cursor:pointer}
+  .sep{display:flex;align-items:center;gap:14px;color:#565049;font-size:11.5px;margin:22px 0}
+  .sep::before,.sep::after{content:"";flex:1;height:1px;background:#22222A}
+  .socials{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .socials button{height:46px;border:1px solid var(--line);border-radius:10px;background:transparent;color:#D8D2C7;font:inherit;font-size:13px;cursor:pointer}
+  .foot{text-align:center;margin-top:24px;font-size:13px;color:var(--muted)}
+  .foot a{color:var(--text);text-decoration:none;border-bottom:1px solid rgba(200,162,74,.5);padding-bottom:1px}
+  .lock{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:26px;padding-top:20px;border-top:1px solid #1C1C22;color:#6B655B;font-size:11.5px}
+  .corner{position:absolute;z-index:3;top:26px;inset-inline-start:30px;color:#6B655B;font-size:12px}
+  .corner a{color:#A79E90;text-decoration:none}
+  @media (max-width:560px){.card{padding:32px 22px 26px;border-radius:18px}.corner{display:none}}
+</style></head>
+<body>
+  <div class="corner">محتاج مساعدة؟ <a href="#">كلّمنا</a></div>
+  <div class="card">
+    <div class="brand"><span class="mark">ز</span><span>زين</span></div>
+    <div class="rule">عضو في مجموعة النخلة</div>
+    <h1>تسجيل الدخول</h1>
+    <p class="sub">حسابك بيحفظ مقاساتك، طلباتك، وعناوينك — دخول واحد وكل حاجة جاهزة.</p>
+    <div class="field"><label for="e">البريد الإلكتروني</label><input id="e" type="email" placeholder="name@example.com"></div>
+    <div class="field"><label for="p">كلمة السر</label><input id="p" type="password" placeholder="••••••••"><button class="eye">إظهار</button></div>
+    <div class="row"><label class="check"><input type="checkbox" checked> فاكرني على الجهاز ده</label><a href="#">نسيت كلمة السر؟</a></div>
+    <button class="btn">دخول</button>
+    <div class="sep">أو</div>
+    <div class="socials"><button>الدخول بجوجل</button><button>الدخول بآبل</button></div>
+    <p class="foot">عميل جديد؟ <a href="#">افتح حساب في دقيقة</a></p>
+    <div class="lock">🔒 محمي بتشفير ٢٥٦-بت · بياناتك مش بتتشارك</div>
+  </div>
+<div style="position:fixed;inset-block-end:14px;inset-inline-start:14px;z-index:9999;background:rgba(17,24,39,.88);color:#fff;font:600 12px/1 system-ui,Tahoma;padding:9px 14px;border-radius:999px;letter-spacing:.02em;box-shadow:0 8px 24px rgba(0,0,0,.22)">نسخة تجريبية — Yovia</div>
+</body></html>
