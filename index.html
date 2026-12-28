@@ -1746,7 +1746,6 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 .student-btn.on{border-color:var(--brand-a);background:rgba(108,140,255,.14)}
 .student-btn .st-tag{display:none;margin-inline-start:auto;font-size:10.5px;padding:2px 8px;border-radius:9px;background:rgba(77,158,122,.2);color:#7fd3ab}
 .student-btn.on .st-tag{display:inline-block}
-.student-btn.locked .st-tag{display:inline-block;background:rgba(224,179,65,.16);color:#e0b341}
 .student-banner{display:flex;align-items:center;gap:10px;margin:8px 16px 0;padding:9px 12px;border:1px solid rgba(108,140,255,.35);background:rgba(108,140,255,.1);border-radius:12px;font-size:13px;color:var(--text);line-height:1.6}
 .student-banner[hidden]{display:none}
 .student-banner .sb-txt{flex:1}
@@ -3739,8 +3738,6 @@ async function streamChat(messages, handlers, opts) {
         prefs: { persona: state.settings.persona, length: state.settings.length, thinking: state.settings.thinking },
         // 25 ديسمبر: وضع المكالمة — السيرفر بيقول للموديل إن الرد بيتقرأ بصوت
         voice_call: !!window.__yvInCall,
-        // وضع الطالب: السيرفر بيتأكد إن الحساب على باقة مدفوعة قبل ما يشتغل
-        student_mode: !!(opts&&opts.student),
         ui_lang: (state.settings&&state.settings.lang)||'ar'
       }),
       signal: abortController.signal
@@ -4557,14 +4554,6 @@ async function examCallOnce(messages){
 async function examFlow(text,files,ui){
   if(!files||!files.length)return false;
   if(!isExamRequest(text))return false;
-  if(!isPaidPlan()){
-    try{ await refreshCurrentPlan(); }catch(e){}
-    if(!isPaidPlan()){
-      ui.say(studentLockedMsg());
-      try{ openSubscriptions(); }catch(e){}
-      return true;
-    }
-  }
   // streamChat بيحتاج abortController؛ بنعمله لو مش موجود (النداء العادي بيجيبه من sendMessage)
   const hadAbort=!!abortController;
   if(!hadAbort)abortController=new AbortController();
@@ -4654,7 +4643,7 @@ async function examFlow(text,files,ui){
     onToken:d=>{out+=d;ui.token(d);},
     onDone:()=>{},
     onError:e=>{err=e;}
-  },{maxTokens:3000,student:true});
+  },{maxTokens:3000});
   try{ if(window.__yvExamDebug){ window.__yvExamDebug.raw=out; } }catch(e){}
   if(out){ out=pinExamNumbers(out,fmt); try{ if(window.__yvExamDebug){ window.__yvExamDebug.pinned=out; } }catch(e){} if(ui.set)ui.set(out); }
   if(!out){
@@ -4698,14 +4687,6 @@ function findExamInChat(){
 }
 async function gradeFlow(text,files,ui){
   if(!isGradeRequest(text))return false;
-  if(!isPaidPlan()){
-    try{ await refreshCurrentPlan(); }catch(e){}
-    if(!isPaidPlan()){
-      ui.say(studentLockedMsg());
-      try{ openSubscriptions(); }catch(e){}
-      return true;
-    }
-  }
   const hasFiles=!!(files&&files.length);
   const answers=String(text||'').trim();
   if(!hasFiles&&answers.replace(/\s/g,'').length<60)return false;
@@ -4774,7 +4755,7 @@ async function gradeFlow(text,files,ui){
     onToken:d=>{out+=d;ui.token(d);},
     onDone:()=>{},
     onError:e=>{err=e;}
-  },{maxTokens:2500,student:true});
+  },{maxTokens:2500});
   if(!out){
     ui.say('مقدرتش أصحح دلوقتي'+(err?(': '+String(err).slice(0,120)):'')+'. جرّب تاني.');
   }else if(unreadable.length){
@@ -4787,50 +4768,20 @@ window.__yvGradeFlow=function(text,files,ui){return gradeFlow(text,files,ui);};
 
 /* ---------- وضع الطالب: نفس الشات، نفس المسار، مدخل ظاهر واحد ---------- */
 function studentOn(){ const c=currentChat(); return !!(c&&c.student); }
-// وضع الطالب للباقات المدفوعة بس (GO / PRO / ULTRA) أو حساب VIP
-function isPaidPlan(){
-  const p=String(window.yoviaCurrentPlan||'FREE').toUpperCase();
-  if(window.yoviaVip===true)return true;
-  return p==='GO'||p==='PRO'||p==='ULTRA';
-}
-function studentLockedMsg(){
-  return 'وضع الطالب للباقات المدفوعة. اختار أي باقة GO أو أعلى وهيفتح معاك على طول.';
-}
-// وضع الطالب للباقات المدفوعة بس (GO / PRO / ULTRA) أو حساب VIP
-function isPaidPlan(){
-  const p=String(window.yoviaCurrentPlan||'FREE').toUpperCase();
-  if(window.yoviaVip===true)return true;
-  return p==='GO'||p==='PRO'||p==='ULTRA';
-}
-function studentLockedMsg(){
-  return 'وضع الطالب للباقات المدفوعة. اختار أي باقة GO أو أعلى وهيفتح معاك على طول.';
-}
 function renderStudentChrome(){
   const on=studentOn();
   const b=$('#studentBtn'); if(b)b.classList.toggle('on',on);
-  const locked=!isPaidPlan();
-  if(b)b.classList.toggle('locked',locked&&!on);
-  const tag=$('#studentTag');
-  if(tag)tag.textContent=on?'شغال':(locked?'بالباقة':'');
   const bn=$('#studentBanner'); if(bn)bn.hidden=!on;
 }
 function setStudentMode(on){
   let c=currentChat();
   if(!c)c=createChat();
-  // مقفول على FREE: اللي مش دافع ميشوفش وضع الطالب، بيشوف الباقات بدالها
-  if(on&&!isPaidPlan()){
-    try{ toast(studentLockedMsg(),true); }catch(e){}
-    try{ openSubscriptions(); }catch(e){}
-    try{ refreshCurrentPlan(); }catch(e){}
-    return false;
-  }
   c.student=!!on; save();
   renderStudentChrome();
   const inner=$('#chatInner');
   if(inner&&(!c.messages||!c.messages.length)){ inner.innerHTML=''; inner.appendChild(welcomeNode()); }
   const sub=$('#chatSubtitle');
   if(sub)sub.textContent=on?'وضع الطالب':((c.messages?c.messages.length:0)+' رسالة · '+modeLabel());
-  return true;
 }
 
 async function sendMessage(){
@@ -5823,15 +5774,14 @@ function init(){
   const _sbtn=$('#studentBtn');
   if(_sbtn)_sbtn.addEventListener('click',function(){
     const on=!studentOn();
-    const ok=setStudentMode(on);
+    setStudentMode(on);
     try{ if(window.innerWidth<=900)closeMobileSidebar(); }catch(e){}
-    if(ok&&on){ try{ toast('وضع الطالب شغال — ارفع الكتاب وامتحان الميد'); }catch(e){} $('#input').focus(); }
+    if(on){ try{ toast('وضع الطالب شغال — ارفع الكتاب وامتحان الميد'); }catch(e){} $('#input').focus(); }
   });
   // من اللانشر: نفس الوظيفة، بس بتغذية راجعة واضحة
   window.yvToggleStudent=function(){
     const on=!studentOn();
-    const ok=setStudentMode(on);
-    if(!ok)return false;
+    setStudentMode(on);
     try{ const sc=$('#chatScroll'); if(sc)sc.scrollTop=0; }catch(e){}
     try{ toast(on?'وضع الطالب شغال — ارفع الكتاب وامتحان الميد':'وضع الطالب اتقفل'); }catch(e){}
     if(on){ try{ $('#input').focus(); }catch(e){} }
