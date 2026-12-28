@@ -13,7 +13,7 @@ const CATS = {
     urls: ['https://thumb.wikimedia.org/wikipedia/commons/thumb/e/e9/Egyptian_food_Koshary.jpg/1280px-Egyptian_food_Koshary.jpg']
   },
   mezze: {
-    ar: ['مقبلات', 'محشي', 'ورق عنب', 'متبل', 'بابا غنوج', 'مزة', 'مازة', 'سلطة بلدي', 'فتة'],
+    ar: ['مقبلات', 'محشي', 'ورق عنب', 'متبل', 'بابا غنوج', 'مزة', 'مازة', 'سلطة بلدي'],
     en: ['mezze', 'meze', 'appetizer', 'starter'],
     urls: ['https://thumb.wikimedia.org/wikipedia/commons/thumb/8/82/Mezze%2C_Ehrenbach.jpg/1280px-Mezze%2C_Ehrenbach.jpg']
   },
