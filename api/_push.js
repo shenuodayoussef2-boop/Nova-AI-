@@ -235,6 +235,7 @@ async function userFromAuth(auth) {
 module.exports = async function handler(req, res) {
   let action = String((req.query && req.query.action) || '').trim();
   if (action.indexOf('push_') === 0) action = action.slice(5); // بينادى من /api/plan?action=push_*
+  const body = req.body || {};
   if (action === 'key') {
     const v = vapid();
     if (!v) return json(res, 200, { ok: false, key: '', error: 'الإشعارات مش متفعلة على السيرفر' });
@@ -261,7 +262,6 @@ module.exports = async function handler(req, res) {
   }
 
   if (req.method !== 'POST') return json(res, 405, { ok: false, error: 'POST only' });
-  const body = req.body || {};
   const userId = await userFromAuth(req.headers.authorization || '');
   if (!userId) return json(res, 401, { ok: false, error: 'unauthorized' });
 
