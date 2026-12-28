@@ -15,9 +15,28 @@
   function pill(txt, cls) { return '<span class="nw-pill ' + (cls || '') + '">' + esc(txt) + '</span>'; }
   function when(iso) { try { return new Date(iso).toLocaleString('ar-EG', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
 
+  function tokenFromStorage() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf('-auth-token') === -1) continue;
+        var raw = localStorage.getItem(k) || '';
+        var o = null;
+        try { o = JSON.parse(raw); } catch (e) { o = null; }
+        var cand = [];
+        if (Array.isArray(o)) cand = o;
+        if (o && o.access_token) cand.push(o.access_token);
+        if (o && o.currentSession && o.currentSession.access_token) cand.push(o.currentSession.access_token);
+        if (o && o.session && o.session.access_token) cand.push(o.session.access_token);
+        for (var j = 0; j < cand.length; j++) if (typeof cand[j] === 'string' && cand[j].length > 40) return cand[j];
+      }
+    } catch (e) { }
+    return '';
+  }
   async function token() {
-    try { if (typeof getYoviaAccessToken === 'function') return await getYoviaAccessToken(); } catch (e) { }
-    return null;
+    try { if (typeof getYoviaAccessToken === 'function') { var t = await getYoviaAccessToken(); if (t) return t; } } catch (e) { }
+    var s2 = tokenFromStorage();
+    return s2 || null;
   }
   async function api(action, body) {
     var t = await token();
@@ -234,20 +253,7 @@
   function inviteIdFromUrl() {
     try { return String(new URLSearchParams(location.search).get('invite') || ''); } catch (e) { return ''; }
   }
-  async function hasSession() {
-    try {
-      if (typeof getYoviaAccessToken === 'function') { const t = await getYoviaAccessToken(); if (t) return true; }
-    } catch (e) { }
-    try {
-      for (var i = 0; i < localStorage.length; i++) {
-        var k = localStorage.key(i);
-        if (!k || k.indexOf('-auth-token') === -1) continue;
-        var o = JSON.parse(localStorage.getItem(k) || '{}');
-        if (o && (o.access_token || (o.currentSession && o.currentSession.access_token))) return true;
-      }
-    } catch (e) { }
-    return false;
-  }
+  async function hasSession() { return !!(await token()); }
   (async function openInviteFromUrl() {
     var id = inviteIdFromUrl();
     if (!id || typeof window.openNet !== 'function') return;
