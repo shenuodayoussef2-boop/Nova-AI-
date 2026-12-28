@@ -261,6 +261,10 @@ module.exports = async function handler(req, res) {
       });
       return json(res, 200, { ok: true, rows: list, total: list.length });
     }
+    if (body.id) {
+      const u = (uj.users || []).filter(x => String(x.id) === String(body.id))[0];
+      return json(res, 200, { ok: true, found: u ? { email: u.email, id: u.id, at: u.created_at } : null });
+    }
     if (!email) return json(res, 400, { ok: false, error: 'email مطلوب' });
     const target = (uj.users || []).filter(u => String(u.email || '').toLowerCase() === email)[0];
     if (!target) return json(res, 404, { ok: false, error: 'الحساب مش موجود' });
