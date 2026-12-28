@@ -8,6 +8,7 @@
 const crypto = require('crypto');
 const SITES = require('./_quota'); // مواقع المستخدمين (مستضافة هنا عشان حد دوال api/ في الخطة المجانية)
 const LIB = require('./_library'); // مكتبة الأكواد والقوالب: يوفيا تدوّر فيها قبل ما تكتب أي كود
+const PHOTOS = require('./_photos'); // صور الأكل المختارة: صورة مطابقة للطبق، أو بلوك مصمم — مفيش صور عشوائية
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
@@ -1956,27 +1957,30 @@ function siteTidyHtml(html, brief, photos, keepIdentity) {
   let h = String(html || '');
   const pool = Array.isArray(photos) ? photos.filter(Boolean) : [];
   let n = 0;
-  // كل صورة بتتحول لصورة حقيقية من نفس نوع النشاط
-  h = h.replace(/<img\b[^>]*>/gi, function (tag) {
-    const m = tag.match(/\bsrc\s*=\s*["']?([^"'\s>]+)/i);
+  // كل صورة بتتحدد من اللي هي بتعرضه: اسم الطبق/القسم في alt والنص اللي حواليها.
+  // مفيش صور عشوائية: لو مفيش صورة مطابقة للفئة، بنحط بلوك مصمم بدلها.
+  const verified = {};
+  Object.keys(PHOTOS.CATS).forEach(function (c) { PHOTOS.CATS[c].urls.forEach(function (u) { verified[u] = 1; }); });
+  h = h.replace(/<img\b[^>]*>/gi, function (tag, offset, whole) {
+    const src = (tag.match(/\bsrc\s*=\s*["']?([^"'\s>]+)/i) || [])[1] || '';
     const alt = (tag.match(/\balt\s*=\s*["']([^"']*)["']/i) || [])[1] || '';
-    if (!pool.length) {
-      if (!m || !m[1] || /^#/.test(m[1])) return '';
-      n++;
-      const kw2 = String(siteKeywordFor(brief || '')).split(',')[0] || 'business';
-      return '<img src="https://picsum.photos/seed/' + encodeURIComponent(kw2 + n) + '/800/560" alt="' + String(alt).replace(/"/g, '') + '" loading="lazy" onerror="this.style.display=\'none\'">';
-    }
-    const src = pool[n % pool.length];
+    const beforeRaw = String(whole).slice(Math.max(0, (offset || 0) - 320), offset || 0);
+    const before = beforeRaw.replace(/<[^>]*>/g, ' ');
+    const isHero = /hero|cover|banner|هيرو|الرئيسية|غلاف/i.test(beforeRaw.slice(-200)) || /hero/i.test(tag);
+    let cat = PHOTOS.classify(alt + ' ' + before);
+    if (!cat && isHero && PHOTOS.isFoodBrief(brief)) cat = 'grill';
     n++;
-    return '<img src="' + src + '" alt="' + String(alt).replace(/"/g, '') + '" loading="lazy" onerror="this.style.display=\'none\'">';
+    if (verified[src]) return tag;
+    const url = cat ? PHOTOS.pick(cat, alt + '|' + n) : '';
+    if (!url) return PHOTOS.placeholder(alt || (isHero ? String(brief || '').slice(0, 40) : ''));
+    return '<img src="' + url + '" alt="' + String(alt).replace(/"/g, '') + '" loading="' + (isHero ? 'eager' : 'lazy') + '" onerror="this.style.display=\'none\'">';
   });
   // صور الخلفية في CSS (الهيرو) بتتحول هي كمان لصورة حقيقية
   h = h.replace(/url\((['"]?)(https?:\/\/[^)'"]+)\1\)/gi, function (all, q, u) {
-    if (!/picsum\.photos|loremflickr|source\.unsplash|placehold/i.test(u)) return all;
-    if (!pool.length) return all;
-    const src = pool[n % pool.length];
-    n++;
-    return 'url(' + src + ')';
+    if (!/picsum\.photos|loremflickr|source\.unsplash|placehold|unsplash\.com/i.test(u)) return all;
+    const cat = PHOTOS.isFoodBrief(brief) ? (PHOTOS.classify(String(u).replace(/[-_/]+/g, ' ')) || 'grill') : null;
+    const src = cat ? PHOTOS.pick(cat, 'hero' + (n++)) : '';
+    return src ? 'url(' + src + ')' : 'linear-gradient(135deg,#111827,#374151)';
   });
   // هوية يوفيا المينيمال افتراضيًا: لون واحد هادي — إلا لو المستخدم طلب لون
   const askedColor = /(أحمر|احمر|أزرق|ازرق|أخضر|اخضر|ذهبي|وردي|برتقالي|بنفسجي|أصفر|اصفر|تركواز|لون\s)/.test(String(brief || ''));
@@ -2019,7 +2023,7 @@ async function buildSiteTwoPhase(intentText) {
     (brand ? '\nاسم النشاط بالظبط: ' + String(brand).trim() : '') +
     (city ? '\nالمدينة: ' + String(city).trim().slice(0, 30) : '') +
     '\nممنوع تغيّر نوع النشاط أو الاسم أو المدينة، وممنوع تخترع نشاط تاني.';
-  const rules = 'الهوية البصرية الافتراضية: خلفية بيضاء (#ffffff) ونص غامق (#111827) ولمسة واحدة هادية (رمادي/أسود) زي هوية يوفيا المينيمال — ممنوع ألوان صارخة زي الأحمر الفاقع أو الأصفر، إلا لو المستخدم طلب لون معين بنفسه. الهيرو لازم يكون صورة عليها طبقة تعتيم غامقة عشان النص يبان. كل عنوان يظهر مرة واحدة بس وممنوع تكرار نفس العنوان في أكتر من قسم. ممنوع أي <img> من غير src حقيقي. قواعد إلزامية لازم كلها تتحقق: (١) ملف HTML واحد كامل من <!DOCTYPE html> لـ</html>، dir="rtl" و lang="ar". (٢) <meta name="viewport" content="width=device-width, initial-scale=1"> في الهيد. (٣) <header> أو <nav> فيه اسم النشاط ولينكات. (٤) ٤ أقسام على الأقل بوسم <section>. (٥) <footer> في الآخر فيه اسم النشاط وبيانات التواصل. (٦) CSS جوه <style> فيه @media للموبايل. (٧) <script> جوه الصفحة يخلي كل زرار وكل لينك يعمل حاجة فعلية: تمرير ناعم للأقسام (scrollIntoView أو روابط # مع scroll-behavior:smooth)، قائمة موبايل تفتح وتقفل، وفورم فيه preventDefault ورسالة نجاح. (٨) أي فورم لازم جواه سطر واضح: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٩) صورة لكل قسم/منتج من https://picsum.photos/seed/KEYWORD/600/400 مع onerror. (١٠) محتوى حقيقي عن النشاط المطلوب بالاسم والمدينة، ممنوع placeholders أو lorem ipsum، وممنوع أي كلام عن يوفيا أو عن حساب المستخدم.';
+  const rules = 'الهوية البصرية الافتراضية: خلفية بيضاء (#ffffff) ونص غامق (#111827) ولمسة واحدة هادية (رمادي/أسود) زي هوية يوفيا المينيمال — ممنوع ألوان صارخة زي الأحمر الفاقع أو الأصفر، إلا لو المستخدم طلب لون معين بنفسه. الهيرو لازم يكون صورة عليها طبقة تعتيم غامقة عشان النص يبان. كل عنوان يظهر مرة واحدة بس وممنوع تكرار نفس العنوان في أكتر من قسم. ممنوع أي <img> من غير src حقيقي. قواعد إلزامية لازم كلها تتحقق: (١) ملف HTML واحد كامل من <!DOCTYPE html> لـ</html>، dir="rtl" و lang="ar". (٢) <meta name="viewport" content="width=device-width, initial-scale=1"> في الهيد. (٣) <header> أو <nav> فيه اسم النشاط ولينكات. (٤) ٤ أقسام على الأقل بوسم <section>. (٥) <footer> في الآخر فيه اسم النشاط وبيانات التواصل. (٦) CSS جوه <style> فيه @media للموبايل. (٧) <script> جوه الصفحة يخلي كل زرار وكل لينك يعمل حاجة فعلية: تمرير ناعم للأقسام (scrollIntoView أو روابط # مع scroll-behavior:smooth)، قائمة موبايل تفتح وتقفل، وفورم فيه preventDefault ورسالة نجاح. (٨) أي فورم لازم جواه سطر واضح: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٩) صورة لكل قسم/منتج بالشكل ده بالظبط: <img src="" alt="اسم الطبق أو القسم زي ما هو مكتوب" loading="lazy"> — السيرفر بيحط الصورة المطابقة للاسم لوحده. ممنوع تحط أي رابط صورة من عندك (picsum أو loremflickr أو unsplash أو placehold)، وممنوع صورة عامة مش مطابقة للطبق. (١٠) محتوى حقيقي عن النشاط المطلوب بالاسم والمدينة، ممنوع placeholders أو lorem ipsum، وممنوع أي كلام عن يوفيا أو عن حساب المستخدم.';
   // مرجع من مكتبة يوفيا: أقرب قالب حقيقي يتيني عليه، عشان الصفحة تطلع كاملة مش نص صفحة
   let baseNote = '';
   let baseCss = '';
