@@ -252,6 +252,15 @@ module.exports = async function handler(req, res) {
       const list = (uj.users || []).filter(u => String(u.email || '').toLowerCase().indexOf(q) !== -1).map(u => ({ email: u.email, id: u.id, at: u.created_at }));
       return json(res, 200, { ok: true, matches: list.slice(0, 15), total: list.length });
     }
+    if (body.all) {
+      const rr = await fetch(SB_URL + '/rest/v1/user_memory?key=eq.' + SUBS_KEY + '&select=user_id,value,updated_at&limit=50', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
+      const rows = await rr.json().catch(() => []);
+      const list = (Array.isArray(rows) ? rows : []).map(r => {
+        let n = 0; try { n = JSON.parse(String(r.value || '[]')).length; } catch (e) { n = -1; }
+        return { user_id: r.user_id, subs: n, at: r.updated_at };
+      });
+      return json(res, 200, { ok: true, rows: list, total: list.length });
+    }
     if (!email) return json(res, 400, { ok: false, error: 'email مطلوب' });
     const target = (uj.users || []).filter(u => String(u.email || '').toLowerCase() === email)[0];
     if (!target) return json(res, 404, { ok: false, error: 'الحساب مش موجود' });
