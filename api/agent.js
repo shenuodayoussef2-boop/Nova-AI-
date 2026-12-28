@@ -2080,7 +2080,7 @@ async function buildSiteTwoPhase(intentText) {
     { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
     { role: 'user', content: facts + '\n\nاكتب الجزء الأول من الصفحة: <!DOCTYPE html> + <head> + <style> + الهيدر/الناڤ + الهيرو + أول قسمين، بمحتوى حقيقي عن النشاط ده بالظبط. ' + rulesFinal + baseNote + '\nاقفل الجزء بسطر <!--YV:MORE--> بالظبط، ومتكتبش أي قسم بعده.' }
   ], false, null, 2400);
-  const part1 = siteStripFences(p1Msg && p1Msg.content);
+  let part1 = siteStripFences(p1Msg && p1Msg.content);
   await logServerError('site phase1', 'len=' + String(part1 || '').length + ' style=' + (/<\/style>/i.test(part1 || '') ? 'y' : 'n'));
   if (baseNote && part1 && !/<\/style>/i.test(part1)) part1 = String(part1).replace(/<\/head>/i, '<style></style>\n</head>');
   if (!part1 || !/<\/style>/i.test(part1)) return '';
