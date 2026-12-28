@@ -2036,7 +2036,10 @@ async function buildSiteTwoPhase(intentText) {
   if (!part1 || !/<\/style>/i.test(part1)) return '';
   const p2Msg = await groq([
     { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
-    { role: 'user', content: facts + '\n\nدي بداية صفحة HTML:\n' + part1.slice(-5000) + '\n\nكمّل باقي الصفحة: باقي الأقسام + الفوتر + <script> بالتفاعل، واقفل بـ</body></html>. ' + rulesFinal + '\nمتكررش اللي اتكتب فوق ومتكتبش <!DOCTYPE html> تاني.' }
+    { role: 'user', content: 'كمّل الصفحة دي لآخرها. النشاط: «' + String(brief).slice(0, 220) + '».\n'
+      + 'آخر جزء اتكتب:\n' + part1.slice(-2600)
+      + '\n\nاكتب بس: باقي الأقسام + <footer> فيه اسم النشاط + <script> بالتفاعل، واقفل بـ</body></html>. ممنوع <!DOCTYPE> أو <head> أو إعادة أي حاجة اتكتبت فوق. '
+      + (isAppPage ? 'الفورم لازم جواه سطر ظاهر: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». ' : '') }
   ], false, null, 2400);
   let part2 = siteStripFences(p2Msg && p2Msg.content);
   part2 = part2.replace(/^<!DOCTYPE[^>]*>/i, '').replace(/<html[^>]*>/i, '')
