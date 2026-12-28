@@ -850,6 +850,18 @@ body.apps-open .chat-scroll,body.apps-open .composer-wrap,body.apps-open .studen
 .lc-foot{margin-top:12px;font-size:11px;color:var(--text-mute);text-align:center}
 .lc-tile.on{border-color:rgba(224,178,90,.55);background:rgba(224,178,90,.10)}
 .lc-soon.on{background:rgba(62,207,142,.16);color:#3ecf8e;border-color:rgba(62,207,142,.35)}
+.quiz-card{margin-top:12px;border:1px solid var(--border);border-radius:14px;padding:12px 14px;background:var(--surface-2)}
+.quiz-head{font-size:13px;font-weight:700;margin-bottom:6px}
+.quiz-q{margin:12px 0 2px}
+.quiz-stem{font-size:14px;line-height:1.85;margin-bottom:6px}
+.quiz-opt{display:block;width:100%;text-align:start;margin:5px 0;padding:9px 12px;border:1px solid var(--border-strong);border-radius:10px;background:transparent;color:var(--text);font-family:inherit;font-size:13.5px;cursor:pointer;line-height:1.6}
+.quiz-opt:hover:not([disabled]){border-color:var(--brand-a)}
+.quiz-opt.right{border-color:#3ecf8e;background:rgba(62,207,142,.14)}
+.quiz-opt.wrong{border-color:#e05252;background:rgba(224,82,82,.12)}
+.quiz-opt[disabled]{cursor:default}
+.quiz-why{font-size:12.5px;color:var(--text-dim);margin:4px 0 8px;line-height:1.7}
+.quiz-score{font-size:13px;font-weight:700;margin-top:10px;color:var(--brand-a)}
+
 #secView{display:none;flex:1;overflow-y:auto;padding:22px 18px 44px}
 body.sec-open #secView{display:block}
 body.sec-open .chat-scroll,body.sec-open .composer-wrap,body.sec-open .student-banner,body.sec-open .quota-lock{display:none!important}
@@ -3267,7 +3279,7 @@ function messageNode(msg){
   }
   const content=isUser?esc(msg.text):renderMarkdown(msg.text||'');
   const actions=`<div class="msg-actions"><button class="msg-act" data-act="copy" data-i18n-title="copy" title="نسخ">${ICON.copy}</button>${!isUser?`<button class="msg-act" data-act="regen" data-i18n-title="regenerate" title="إعادة">${ICON.refresh}</button><button class="msg-act" data-act="like" data-i18n-title="like" title="إعجاب">${ICON.thumbUp}</button><button class="msg-act" data-act="dislike" data-i18n-title="dislike" title="عدم إعجاب">${ICON.thumbDown}</button>`:''}</div>`;
-  el.innerHTML=`${avatar}<div class="msg-body"><div class="msg-head"><span class="msg-name">${isUser?'أنت':'Yovia'}</span><span class="msg-time">${time}</span></div><div class="msg-content" data-content>${content}</div>${filesHtml}${actions}</div>`;
+  el.innerHTML=`${avatar}<div class="msg-body"><div class="msg-head"><span class="msg-name">${isUser?'أنت':'Yovia'}</span><span class="msg-time">${time}</span></div><div class="msg-content" data-content>${content}${msg.quiz?quizCard(msg.quiz,msg.id):''}</div>${filesHtml}${actions}</div>`;
   setTimeout(()=>{try{ypostRenderAll(el);}catch(e){}try{if(window.yPromoRenderAll)yPromoRenderAll(el);}catch(e){}},0);
   return el;
 }
@@ -4664,6 +4676,130 @@ async function examFlow(text,files,ui){
   return true;
 }
 
+/* ---------- كويز وضع الطالب: الطالب بيختار الإجابة بدل ما يكتبها ---------- */
+const QUIZ_RE=/(كويز|كويزات|اختبار|اختبرني|امتحنّي|امتحني|quiz|mcq)/i;
+const QUIZ_EXAM_WORDS=/(فاينل|ميد|final|midterm)/i;
+function isQuizRequest(text){
+  const t=String(text||'');
+  if(!QUIZ_RE.test(t))return false;
+  if(QUIZ_EXAM_WORDS.test(t))return false;
+  return true;
+}
+function quizNumQuestions(text){
+  const m=String(text||'').match(/([0-9٠-٩]{1,2})\s*(?:أسئلة|اسئلة|سؤال|questions?)/i);
+  if(!m)return 5;
+  const n=arToNum(m[1]);
+  return (n&&n>=3&&n<=15)?n:5;
+}
+function quizPendingGet(){ const c=currentChat(); return (c&&c.quizPending)||null; }
+function quizPendingSet(v){
+  const c=currentChat(); if(!c)return;
+  if(v)c.quizPending=v; else delete c.quizPending;
+  try{ save(); }catch(e){}
+}
+function quizCard(quiz,msgId){
+  const qs=(quiz&&quiz.questions)||[];
+  const letters=['أ','ب','ج','د'];
+  let score=0,answered=0;
+  qs.forEach((q,i)=>{ const p=(quiz.picked||{})[i]; if(p!==undefined&&p!==null){answered++; if(Number(p)===Number(q.answer))score++;} });
+  const headParts=[];
+  if(quiz.subject)headParts.push('مادة: '+quiz.subject);
+  if(quiz.year)headParts.push('سنة: '+quiz.year);
+  const head=headParts.join(' — ')||'كويز';
+  const body=qs.map((q,i)=>{
+    const raw=(quiz.picked||{})[i];
+    const picked=(raw===undefined||raw===null)?null:Number(raw);
+    const done=picked!==null;
+    const opts=(q.options||[]).map((o,oi)=>{
+      let cls='quiz-opt';
+      if(done){ if(oi===Number(q.answer))cls+=' right'; else if(oi===picked)cls+=' wrong'; }
+      return '<button type="button" class="'+cls+'" data-quiz="'+esc(msgId)+'" data-q="'+i+'" data-o="'+oi+'"'+(done?' disabled':'')+'>'+esc(letters[oi]||'')+') '+esc(o)+'</button>';
+    }).join('');
+    let why='';
+    if(done){
+      const right=(picked===Number(q.answer));
+      why='<div class="quiz-why">'+(right?'صح ✅':'غلط ❌ — الصح: '+esc(letters[q.answer]||'')+') '+esc((q.options||[])[q.answer]||''))+(q.why?(' — '+esc(q.why)):'')+'</div>';
+    }
+    return '<div class="quiz-q"><div class="quiz-stem">'+(i+1)+') '+esc(q.q)+'</div>'+opts+why+'</div>';
+  }).join('');
+  const scoreTxt=answered?('نتيجتك: '+score+' من '+qs.length+(answered<qs.length?(' — جاوبت '+answered+' لحد دلوقتي'):'')):('جاوب على '+qs.length+' أسئلة');
+  return '<div class="quiz-card"><div class="quiz-head">'+esc(head)+'</div>'+body+'<div class="quiz-score">'+scoreTxt+'</div></div>';
+}
+async function quizFlow(text,files,ui){
+  if(!studentOn())return false;
+  const pend=quizPendingGet();
+  const ask=isQuizRequest(text);
+  if(!ask&&!pend)return false;
+  const hadAbort=!!abortController;
+  if(!hadAbort)abortController=new AbortController();
+  let bookText='';
+  if(files&&files.length){
+    try{
+      ui.progress('بقرا '+files[0].name+'…');
+      const d=await extractDocFull(files[0],(i,max)=>ui.progress('بقرا '+files[0].name+'… صفحة '+i+' من '+max));
+      if(d.empty){
+        ui.say('مقدرتش أقرا '+files[0].name+' — صفحاته صور ممسوحة، ومش هخترع أسئلة من غيره.');
+        if(!hadAbort)abortController=null;
+        return true;
+      }
+      bookText=String(d.text||'').slice(0,7000);
+    }catch(e){}
+  }
+  const n=quizNumQuestions(text);
+  const known=[];
+  if(pend&&pend.subject)known.push('المادة: '+pend.subject);
+  if(pend&&pend.year)known.push('السنة الدراسية: '+pend.year);
+  ui.progress('بجهز الكويز…');
+  const prompt=[
+    'المطلوب: كويز اختيار من متعدد للطالب.',
+    known.length?('معروف من قبل: '+known.join(' — ')):'',
+    'كلام الطالب دلوقتي: '+String(text||''),
+    bookText?('مقتطف من الكتاب المرفوع:\n'+bookText):'',
+    'عدد الأسئلة المطلوب: '+n,
+    '',
+    'لو المادة أو السنة الدراسية مش معروفة من كلام الطالب، ردّ بـ JSON واحد بس ومفيش أي كلام تاني:',
+    '{"need":["subject"]} أو {"need":["year"]} أو {"need":["subject","year"]}',
+    '',
+    'لو الاتنين معروفين، ردّ بـ JSON بس بالشكل ده:',
+    '{"subject":"...","year":"...","questions":[{"q":"نص السؤال","options":["...","...","...","..."],"answer":0,"why":"سبب قصير"}]}',
+    'قواعد: ٤ اختيارات لكل سؤال، إجابة واحدة صحيحة (answer رقم من 0 لـ 3)، الأسئلة على مستوى السنة الدراسية، بالعربي، ومفيش أي حرف بره الـ JSON.'
+  ].filter(Boolean).join('\n');
+  let out='';let err=null;
+  await streamChat([
+    {role:'system',content:'أنت مدرس بتحضّر كويز اختيار من متعدد، وترد بـ JSON فقط.'},
+    {role:'user',content:prompt}
+  ],{onToken:d=>{out+=d;},onDone:()=>{},onError:e=>{err=e;}},{maxTokens:1800});
+  if(!hadAbort)abortController=null;
+  const j=parseJsonLoose(out);
+  if(!j){
+    ui.say('مقدرتش أجهز الكويز دلوقتي'+(err?(': '+String(err).slice(0,100)):'')+'. جرّب تاني.');
+    return true;
+  }
+  if(j.need&&j.need.length){
+    quizPendingSet({subject:(pend&&pend.subject)||'',year:(pend&&pend.year)||'',askedAt:Date.now()});
+    const want=[];
+    if(j.need.indexOf('subject')!==-1)want.push('المادة');
+    if(j.need.indexOf('year')!==-1)want.push('السنة الدراسية');
+    ui.say('تمام، ناقصني بس: '+want.join(' و ')+'؟\n\nاكتبهم في سطر واحد، مثال: «أحياء — الصف الأول الثانوي».');
+    return true;
+  }
+  const qs=(j.questions||[]).filter(q=>q&&q.q&&Array.isArray(q.options)&&q.options.length>=2);
+  if(!qs.length){
+    ui.say('مقدرتش أطلع أسئلة الكويز. قولي المادة والسنة الدراسية تاني وأنا أعمله.');
+    return true;
+  }
+  quizPendingSet(null);
+  const quiz={
+    subject:String(j.subject||''),year:String(j.year||''),
+    questions:qs.slice(0,15).map(q=>({q:String(q.q),options:q.options.slice(0,4).map(String),answer:Math.max(0,Math.min(3,Number(q.answer)||0)),why:String(q.why||'')})),
+    picked:{}
+  };
+  window.__yvPendingQuiz=quiz;
+  const head=[quiz.subject?('المادة: '+quiz.subject):'',quiz.year?('السنة: '+quiz.year):''].filter(Boolean).join(' — ');
+  ui.say((head?('كويز — '+head):'كويز')+'\n\nاختار الإجابة الصح من الاختيارات تحت 👇');
+  return true;
+}
+window.__yvQuizFlow=function(t,f,u){return quizFlow(t,f,u);};
 /* ---------- تصحيح إجابات الطالب (نفس الشات، نفس المسار) ---------- */
 const GRADE_RE=/(صحح|صحّح|تصحيح|صححلي|صحح لي|درجاتي|درجتي|قيّم إجابات|قيم اجابات|correct my answers|grade my)/i;
 function isGradeRequest(text){
@@ -4849,12 +4985,13 @@ async function sendMessage(){
   }
 
   function finishSuccess(finalText){
-    chat.messages.push({id:botMsgId,role:'assistant',text:finalText,time:Date.now()});
+    const _qz=window.__yvPendingQuiz||null; window.__yvPendingQuiz=null;
+    chat.messages.push({id:botMsgId,role:'assistant',text:finalText,quiz:_qz||undefined,time:Date.now()});
     chat.updatedAt=Date.now();
     isGenerating=false;abortController=null;
     updateSendState();save();
     renderHistory($('#searchInput').value);
-    contentEl.innerHTML=renderMarkdown(finalText);
+    contentEl.innerHTML=renderMarkdown(finalText)+(_qz?quizCard(_qz,botMsgId):'');
     ypostRenderAll(contentEl);
     try{if(window.yPromoRenderAll)yPromoRenderAll(contentEl);}catch(e){}
     if(window.__yvSpeakThis){ window.__yvSpeakThis=false; try{ yvSpeak(finalText); }catch(e){} }
@@ -4874,6 +5011,21 @@ async function sendMessage(){
   }
 
   try{
+    // كويز وضع الطالب: الطالب بيختار الإجابة بدل ما يكتبها
+    {
+      let quizzed=false;
+      try{
+        abortController=new AbortController();
+        quizzed=await quizFlow(text,files,{
+          progress:m=>{ contentEl.innerHTML='<div class="msg-error" style="border-color:var(--line);color:var(--muted)">'+esc(m)+'</div>'; scrollBottom(false); },
+          say:m=>{ fullText=m; contentEl.innerHTML=renderMarkdown(m); },
+          token:d=>{},
+          set:m=>{ fullText=m; },
+          tail:t=>{ fullText+=t; }
+        });
+      }catch(e){ quizzed=false; }
+      if(quizzed){ finishSuccess(fullText); return; }
+    }
     // تصحيح إجابات الطالب الأول (لو الطلب تصحيح) قبل أي مسار تاني
     {
       let graded=false;
@@ -5789,6 +5941,20 @@ function init(){
   };
   window.yvStudentOn=function(){ try{ return studentOn(); }catch(e){ return false; } };
   $('#studentExit').addEventListener('click',function(){ setStudentMode(false); });
+  // اختيار إجابة في كويز وضع الطالب
+  document.addEventListener('click',function(e){
+    const b=e.target&&e.target.closest?e.target.closest('.quiz-opt'):null;
+    if(!b||b.disabled)return;
+    const msgId=b.dataset.quiz, qi=Number(b.dataset.q), oi=Number(b.dataset.o);
+    const chat=currentChat(); if(!chat)return;
+    const m=(chat.messages||[]).find(x=>x.id===msgId); if(!m||!m.quiz)return;
+    m.quiz.picked=m.quiz.picked||{};
+    if(m.quiz.picked[qi]!==undefined)return;
+    m.quiz.picked[qi]=oi;
+    try{ save(); }catch(err){}
+    const old=document.querySelector('.msg[data-id="'+msgId+'"]');
+    if(old){ try{ old.replaceWith(messageNode(m)); }catch(err){} }
+  });
   $('#searchInput').addEventListener('input',e=>renderHistory(e.target.value));
 
   /* Input */
