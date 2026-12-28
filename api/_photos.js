@@ -3,7 +3,7 @@
 // كل الروابط من ويكيميديا كومنز (ملفات حرة) ومتحقق إنها بترجع 200 image/*.
 const CATS = {
   grill: {
-    ar: ['مشويات', 'مشوي', 'مشوية', 'كباب', 'كفتة', 'شيش', 'ريش', 'ضاني', 'تكة', 'برجر', 'شاورما', 'فراخ مشوية', 'دجاج مشوي'],
+    ar: ['مشويات', 'مشاوي', 'مشاوى', 'مشوي', 'مشوية', 'كباب', 'كفتة', 'شيش', 'ريش', 'ضاني', 'تكة', 'برجر', 'شاورما', 'فراخ مشوية', 'دجاج مشوي'],
     en: ['grill', 'kebab', 'kofta', 'bbq', 'barbecue', 'shawarma', 'steak', 'mixed grill'],
     urls: ['https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8f/Doner_kebab_takeaway_focus_2.jpg/1280px-Doner_kebab_takeaway_focus_2.jpg']
   },
