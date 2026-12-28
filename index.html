@@ -4762,7 +4762,8 @@ async function quizFlow(text,files,ui){
     '',
     'لو الاتنين معروفين، ردّ بـ JSON بس بالشكل ده:',
     '{"subject":"...","year":"...","questions":[{"q":"نص السؤال","options":["...","...","...","..."],"answer":0,"why":"سبب قصير"}]}',
-    'قواعد: ٤ اختيارات لكل سؤال، إجابة واحدة صحيحة (answer رقم من 0 لـ 3)، الأسئلة على مستوى السنة الدراسية، بالعربي، ومفيش أي حرف بره الـ JSON.'
+    'قواعد: ٤ اختيارات لكل سؤال، إجابة واحدة صحيحة (answer رقم من 0 لـ 3)، الأسئلة على مستوى السنة الدراسية، بالعربي، ومفيش أي حرف بره الـ JSON.',
+    'اتأكد إن الإجابة اللي محدّدها هي الصح فعلًا، وإن «why» بيشرح نفس الإجابة الصحيحة مش حاجة تانية.'
   ].filter(Boolean).join('\n');
   let out='';let err=null;
   await streamChat([
@@ -4795,8 +4796,7 @@ async function quizFlow(text,files,ui){
     picked:{}
   };
   window.__yvPendingQuiz=quiz;
-  const head=[quiz.subject?('المادة: '+quiz.subject):'',quiz.year?('السنة: '+quiz.year):''].filter(Boolean).join(' — ');
-  ui.say((head?('كويز — '+head):'كويز')+'\n\nاختار الإجابة الصح من الاختيارات تحت 👇');
+  ui.say('اختار الإجابة الصح من الاختيارات تحت 👇');
   return true;
 }
 window.__yvQuizFlow=function(t,f,u){return quizFlow(t,f,u);};
