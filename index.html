@@ -337,6 +337,10 @@ a{color:var(--brand-a);text-decoration:none}
 .ypost-slot:empty{display:none}
 .ypost-prev{display:block;width:100%;max-width:330px;height:auto;border-radius:12px;margin:12px auto 2px;border:1px solid var(--border)}
 .ypost-note{font-size:12.5px;opacity:.7;margin:6px 0}
+.ypush-row{display:flex;flex-direction:column;gap:6px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.ypush-row small{font-size:11.5px;opacity:.62;line-height:1.7}
+.ypush-on{align-self:flex-start;padding:8px 14px;border-radius:10px;border:1px solid var(--border-strong);background:rgba(255,255,255,.06);color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.ypush-on[disabled]{opacity:.6}
 .ypromo-card{display:block}
 .ypromo-slot{margin-top:12px;display:flex;justify-content:center}
 .ypromo-canvas{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--border);background:#05060a}
@@ -2392,6 +2396,42 @@ async function getYoviaAccessToken(){
   }catch(e){return null;}
 }
 
+/* ===== إشعارات الموبايل (Web Push) — مجانية، من غير أي خدمة مدفوعة ===== */
+function yPushSupported(){ return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); }
+function yPushKeyBytes(k){
+  const pad='='.repeat((4-k.length%4)%4);
+  const raw=atob((k+pad).replace(/-/g,'+').replace(/_/g,'/'));
+  const out=new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i);
+  return out;
+}
+async function yPushEnable(ask){
+  if(!yPushSupported())return {ok:false,reason:'unsupported'};
+  let perm=Notification.permission;
+  try{ if(perm==='default'&&ask)perm=await Notification.requestPermission(); }catch(e){}
+  if(perm!=='granted')return {ok:false,reason:perm};
+  let key='';
+  try{ const r=await fetch('/api/push?action=key'); const j=await r.json(); key=(j&&j.key)||''; }catch(e){}
+  if(!key)return {ok:false,reason:'nokey'};
+  try{
+    const reg=await navigator.serviceWorker.ready;
+    let sub=await reg.pushManager.getSubscription();
+    if(!sub){
+      sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:yPushKeyBytes(key)});
+    }
+    const token=await getYoviaAccessToken();
+    if(!token)return {ok:false,reason:'auth'};
+    const body=JSON.stringify({subscription:(sub.toJSON?sub.toJSON():sub),ua:navigator.userAgent});
+    const r=await fetch('/api/push?action=subscribe',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+token},body:body});
+    const j=await r.json().catch(()=>({}));
+    return {ok:!!(j&&j.ok),reason:(j&&j.error)||''};
+  }catch(e){return {ok:false,reason:String(e&&e.message||e)};}
+}
+function yPushNoteHtml(){
+  return '<div class="ypush-row"><button type="button" class="ypush-on">🔔 فعّل الإشعارات على الموبايل</button>'+
+    '<small>الإشعار بيوصل حتى لو الصفحة مقفولة. لو مش سامع صوت: إعدادات الموبايل ← التطبيقات ← يوفيا ← الإشعارات ← فعّل الصوت.</small></div>';
+}
+
 /* ---------- Storage ---------- */
 // المحادثات بقت لكل حساب لوحده: مفتاح الإعدادات (لغة/ثيم/موديل) فضل على مستوى الجهاز،
 // ومفتاح تاني للمحادثات مربوط بمعرّف الحساب — عشان تسجيل الخروج والدخول بحساب تاني
@@ -3080,7 +3120,7 @@ function renderMarkdown(src){
             const paused=j.status==='paused'||j.status==='done';
             out+='<div class="yjobs-row" data-job="'+esc(j.id)+'" data-status="'+esc(j.status||'')+'"><div class="yjobs-main"><b>'+esc(j.text||'')+'</b><small>'+(j.kind==='reminder'?'تذكير':'مهمة')+' · الجاي: '+esc(when)+(j.status==='paused'?' · موقوفة':'')+(j.status==='done'?' · خلصت':'')+'</small>'+(j.last?'<em>آخر نتيجة: '+esc(String(j.last).slice(0,180))+'</em>':'')+'</div><div class="yjobs-btns">'+(paused?'<button type="button" data-job-resume>تشغيل</button>':'<button type="button" data-job-pause>إيقاف</button>')+'<button type="button" class="del" data-job-del>مسح</button></div></div>';
           });
-          out+='</div>';
+          out+='</div>'+yPushNoteHtml();
         }else out+='<p class="ypost-note">⚠️ تعذّر عرض المهام.</p>';
         continue;
       }
@@ -6426,7 +6466,27 @@ function init(){
   });
 
   /* Message actions */
-  $('#chatInner').addEventListener('click',e=>{
+  $('#chatInner').addEventListener('click',async e=>{
+    const pushBtn=e.target.closest('.ypush-on');
+    if(pushBtn){
+      const row=pushBtn.closest('.ypush-row');
+      const old=pushBtn.textContent;
+      pushBtn.disabled=true;pushBtn.textContent='بنجهّز الإشعارات…';
+      const res=await yPushEnable(true);
+      pushBtn.disabled=false;
+      if(res.ok){
+        if(row)row.innerHTML='<b>✅ الإشعارات مفعلة على الجهاز ده.</b><small>هيجيلك إشعار بصوت واهتزاز لما تذكير يستحق، حتى لو التطبيق مقفول. لو مش سامع صوت: إعدادات الموبايل ← التطبيقات ← يوفيا ← الإشعارات ← فعّل الصوت.</small>';
+      }else{
+        pushBtn.textContent=old;
+        const why=res.reason==='denied'?'الإشعارات مرفوضة من إعدادات المتصفح. افتح إعدادات الموقع ← الإشعارات ← اسمح.'
+          :res.reason==='unsupported'?'المتصفح ده مش بيدعم الإشعارات. على الآيفون لازم تضيف يوفيا للشاشة الرئيسية الأول.'
+          :res.reason==='auth'?'سجّل دخول الأول عشان الإشعارات تتعلق بحسابك.'
+          :'مقدرتش أفعّل الإشعارات دلوقتي. جرّب تاني.';
+        toast(why,true);
+      }
+      return;
+    }
+
     const openCode=e.target.closest('.open-code');
     if(openCode){
       let src=openCode.closest('.code-block').querySelector('code').textContent;

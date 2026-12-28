@@ -319,6 +319,10 @@ async function jobTick(userId) {
   }
   const ran = await run(userId || null, userId ? 5 : 20);
   if (userId) await logRuns(userId, ran);
+  // إشعار موبايل حقيقي لما تذكير أو مهمة تستحق (حتى لو الصفحة مقفولة)
+  if (userId && Array.isArray(ran) && ran.length) {
+    try { await require('./push').pushDue(userId, ran); } catch (e) { console.error('push due', e && e.message); }
+  }
   else {
     // رنر لكل المستخدمين: بنسجّل لكل مستخدم على حدة
     const jobs = await SITES.dueJobs(null, new Date().toISOString(), 50).catch(() => []);
@@ -328,6 +332,9 @@ async function jobTick(userId) {
       const list = await SITES.listJobs(uid);
       const justRan = list.filter(j => j.last_run && new Date(j.last_run).getTime() > Date.now() - 120000);
       await logRuns(uid, justRan.map(j => ({ id: j.id, text: j.title || j.text, result: j.last_result })));
+      if (justRan.length) {
+        try { await require('./push').pushDue(uid, justRan.map(j => ({ id: j.id, text: j.title || j.text, result: j.last_result }))); } catch (e) { console.error('push due', e && e.message); }
+      }
     }
   }
   return { ran: (ran || []).length, results: ran || [] };
