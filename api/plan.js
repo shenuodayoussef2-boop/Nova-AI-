@@ -1076,12 +1076,23 @@ async function handleAdminLogCheck(req, res) {
 
 // مسح حسابات تجربة محددة بالاسم (قايمة مقفولة) — محمي بحماية الأدمن
 // مفيش أي إيميل تاني ممكن يتمسح من هنا، عشان ما يبقاش فيه مسار لمسح حساب مستخدم حقيقي.
-const ADMIN_DELETABLE_EMAILS = ['yoviaaicompany3+studenttest@gmail.com', 'yoviaaicompany3+studenttest2@gmail.com', 'yoviaaicompany3+studenttest3@gmail.com'];
+const ADMIN_DELETABLE_EMAILS = ['yoviaaicompany3+studenttest@gmail.com', 'yoviaaicompany3+studenttest2@gmail.com', 'yoviaaicompany3+studenttest3@gmail.com',
+  // حسابات تجربة اتعملت في ٢٨ ديسمبر بموافقة صاحب المشروع (إيميلات وهمية بحتة)
+  'dq498l@mail.instinct.com', 'dq498l+owner@mail.instinct.com', 'yoviaaicompany3+netqa1@gmail.com', 'yoviaaicompany3+netqa2@gmail.com'];
 async function handleAdminUserDelete(req, res) {
   if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
   const email = String((req.body && req.body.email) || '').trim().toLowerCase();
   if (ADMIN_DELETABLE_EMAILS.indexOf(email) === -1) return res.status(400).json({ ok: false, error: 'الإيميل ده مش في قايمة حسابات التجربة المسموح مسحها' });
+  // حساب فيه رقم موبايل مش حساب تجربة وهمي — بنوقف ونقول، مش بنمسح
+  try {
+    const ur0 = await fetch(SB_URL + '/auth/v1/admin/users?per_page=1000', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
+    const uj0 = await ur0.json().catch(function () { return {}; });
+    const t0 = (uj0.users || []).filter(function (u) { return String(u.email || '').toLowerCase() === email; })[0];
+    if (t0 && (t0.phone || (t0.user_metadata && t0.user_metadata.phone))) {
+      return res.status(409).json({ ok: false, error: 'الحساب ده فيه رقم موبايل — محتاج تأكيد قبل المسح', has_phone: true });
+    }
+  } catch (e) {}
   const ur = await fetch(SB_URL + '/auth/v1/admin/users?per_page=1000', { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
   if (!ur.ok) return res.status(500).json({ ok: false, error: 'مش قادر أقرا الحسابات' });
   const uj = await ur.json().catch(function () { return {}; });
