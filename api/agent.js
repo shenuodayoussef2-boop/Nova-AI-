@@ -2030,6 +2030,7 @@ async function buildSiteTwoPhase(intentText) {
         '\n```html\n' + _base.code + '\n```\nاستخدم نفس التركيب والأقسام والستايل كأساس، وبدّل كل النصوص بمحتوى النشاط المطلوب. ممنوع تسيب أي نص من القالب عن نشاط تاني، وممنوع تنقص أي قسم موجود فيه.';
     }
   } catch (e) { baseNote = ''; }
+  await logServerError('site library base', 'base=' + (baseNote ? 'yes' : 'no') + ' len=' + baseNote.length + ' brief=' + String(brief).slice(0, 60));
   // صفحة تطبيق (لوجين/تسجيل/داشبورد/شات/حجز): قواعدها مش قواعد صفحة هبوط —
   // مطلوب فورم شغال وسطر توضيحي، مش ٤ أقسام وصور منتجات.
   const isAppPage = /(لوجين|تسجيل\s*دخول|تسجيل\s*الدخول|انشاء\s*حساب|إنشاء\s*حساب|داشبورد|لوحة\s*تحكم|لوحة\s*إدارة|شات|محادثات|حجز|مواعيد|سلة|منيو|login|sign\s*in|signup|register|dashboard|chat|booking)/i.test(brief);
@@ -2040,6 +2041,7 @@ async function buildSiteTwoPhase(intentText) {
     { role: 'user', content: facts + '\n\nاكتب الجزء الأول من الصفحة: <!DOCTYPE html> + <head> + <style> + الهيدر/الناڤ + الهيرو + أول قسمين، بمحتوى حقيقي عن النشاط ده بالظبط. ' + rulesFinal + baseNote + '\nاقفل الجزء بسطر <!--YV:MORE--> بالظبط، ومتكتبش أي قسم بعده.' }
   ], false, null, 2400);
   const part1 = siteStripFences(p1Msg && p1Msg.content);
+  await logServerError('site phase1', 'len=' + String(part1 || '').length + ' style=' + (/<\/style>/i.test(part1 || '') ? 'y' : 'n'));
   if (!part1 || !/<\/style>/i.test(part1)) return '';
   const p2Msg = await groq([
     { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
@@ -2101,7 +2103,7 @@ async function buildSiteTwoPhase(intentText) {
   if (/lorem ipsum|placeholder text|نص تجريبي/i.test(html)) finalMissing.push('placeholder');
   if (!/<meta[^>]+viewport/i.test(html)) finalMissing.push('viewport');
   if (finalMissing.length) {
-    await logServerError('site library build', 'incomplete page: ' + finalMissing.join(','));
+    await logServerError('site library build', 'incomplete: ' + finalMissing.join(',') + ' len=' + html.length + ' base=' + (baseNote ? 'y' : 'n'));
     return '';
   }
   return html;
