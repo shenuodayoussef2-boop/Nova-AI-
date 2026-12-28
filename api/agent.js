@@ -2023,11 +2023,11 @@ async function buildSiteTwoPhase(intentText) {
   // مرجع من مكتبة يوفيا: أقرب قالب حقيقي يتيني عليه، عشان الصفحة تطلع كاملة مش نص صفحة
   let baseNote = '';
   try {
-    const _base = await LIB.baseFor(brief, 2600, 'html');
+    const _base = await LIB.baseFor(brief, 9000, 'html');
     if (_base) {
       baseNote = '\n\nمرجع من مكتبة يوفيا (قالب حقيقي — اتبنى عليه وبدّل المحتوى): «' + _base.title + '»' +
         (_base.source ? ' — ' + _base.source : '') +
-        '\n```html\n' + _base.code + '\n```\nاستخدم نفس التركيب والأقسام والستايل كأساس، وبدّل كل النصوص بمحتوى النشاط المطلوب. ممنوع تسيب أي نص من القالب عن نشاط تاني، وممنوع تنقص أي قسم موجود فيه.';
+        '\n```html\n' + _base.code + '\n```\nده الملف الأساسي. انسخ منه <head> كامل (روابط الخطوط والميتا) و<style> بالحرف زي ما هما — ممنوع تكتب CSS جديد أو تحذف خط أو تغيّر الألوان. غيّر بس النصوص والصور والأسماء لمحتوى النشاط المطلوب، وحافظ على نفس الأقسام والكلاسات.';
     }
   } catch (e) { baseNote = ''; }
   await logServerError('site library base', 'base=' + (baseNote ? 'yes' : 'no') + ' len=' + baseNote.length + ' brief=' + String(brief).slice(0, 60));
@@ -2078,6 +2078,12 @@ async function buildSiteTwoPhase(intentText) {
   }
   let _photos = [];
   try { _photos = await sitePhotosFor(siteKeywordFor(brief)); } catch (e) {}
+  if (baseNote && /<\/head>/i.test(html)) {
+    const headLinks = (String(baseNote).match(/<link[^>]+fonts\.googleapis\.com[^>]*>/gi) || []);
+    headLinks.forEach(function (tag) {
+      if (!html.includes(tag)) html = html.replace(/<\/head>/i, tag + '\n</head>');
+    });
+  }
   html = siteTidyHtml(html, brief, _photos, !!baseNote);
   // تأكد إن الصفحة فعلًا عن اللي المستخدم طلبه، مش نشاط تاني
   const words = String(brief).replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/)
