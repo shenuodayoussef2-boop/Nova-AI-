@@ -2016,7 +2016,7 @@ async function buildSiteTwoPhase(intentText) {
   // مرجع من مكتبة يوفيا: أقرب قالب حقيقي يتيني عليه، عشان الصفحة تطلع كاملة مش نص صفحة
   let baseNote = '';
   try {
-    const _base = await LIB.baseFor(brief, 5000);
+    const _base = await LIB.baseFor(brief, 2600);
     if (_base) {
       baseNote = '\n\nمرجع من مكتبة يوفيا (قالب حقيقي — اتبنى عليه وبدّل المحتوى): «' + _base.title + '»' +
         (_base.source ? ' — ' + _base.source : '') +
