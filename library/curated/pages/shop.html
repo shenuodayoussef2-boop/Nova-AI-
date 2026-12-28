@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>متجر إلكتروني — منتجات مختارة</title>
+<style>
+  :root{--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--brand:#0f172a;--accent:#059669}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink);background:#fff}
+  header{position:sticky;top:0;background:#fff;border-bottom:1px solid var(--line);z-index:9}
+  .nav{max-width:1150px;margin:auto;display:flex;align-items:center;gap:18px;padding:14px 20px}
+  .brand{font-weight:800;font-size:19px}
+  .nav input{flex:1;padding:10px 14px;border:1px solid var(--line);border-radius:999px;font:inherit;min-width:120px}
+  .cart-btn{border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 16px;font:inherit;cursor:pointer}
+  .cart-btn b{color:var(--accent)}
+  .wrap{max-width:1150px;margin:auto;padding:24px 20px;display:grid;grid-template-columns:220px 1fr;gap:26px}
+  aside .f{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .filters{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .chip{padding:7px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;font:inherit;font-size:13px;cursor:pointer}
+  .chip.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+  .prod{border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
+  .prod img{width:100%;height:180px;object-fit:cover;background:#f3f4f6}
+  .prod .b{padding:14px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .prod h3{margin:0;font-size:15px}.prod .cat{color:var(--muted);font-size:12px}
+  .prod .row{margin-top:auto;display:flex;align-items:center;justify-content:space-between}
+  .prod .p{font-weight:800}
+  .prod button{border:0;background:var(--brand);color:#fff;border-radius:10px;padding:8px 12px;font:inherit;font-size:13px;cursor:pointer}
+  .drawer{position:fixed;inset-block:0;inset-inline-end:-380px;width:360px;max-width:92vw;background:#fff;border-inline-start:1px solid var(--line);box-shadow:-20px 0 40px rgba(15,23,42,.08);transition:inset-inline-end .22s;padding:20px;display:flex;flex-direction:column;gap:12px;z-index:20}
+  .drawer.open{inset-inline-end:0}
+  .drawer h3{margin:0 0 6px}
+  .item{display:flex;justify-content:space-between;gap:10px;font-size:14px;border-bottom:1px dashed var(--line);padding-bottom:8px}
+  .total{margin-top:auto;font-weight:800;display:flex;justify-content:space-between}
+  .checkout{background:var(--accent);color:#fff;border:0;border-radius:12px;padding:12px;font:inherit;font-weight:700;cursor:pointer}
+  @media (max-width:820px){.wrap{grid-template-columns:1fr}aside{display:none}}
+</style>
+</head>
+<body>
+<header><div class="nav"><div class="brand">متجرنا</div><input id="search" placeholder="ابحث عن منتج..."><button class="cart-btn" id="openCart">السلة (<b id="count">0</b>)</button></div></header>
+<div class="wrap">
+  <aside>
+    <div class="f"><span>الفئة</span><span>▾</span></div>
+    <label class="f"><span>إلكترونيات</span><input type="checkbox" class="cat" value="electronics"></label>
+    <label class="f"><span>ملابس</span><input type="checkbox" class="cat" value="clothes"></label>
+    <label class="f"><span>منزل</span><input type="checkbox" class="cat" value="home"></label>
+    <div class="f"><span>السعر</span><span>▾</span></div>
+    <input type="range" min="0" max="2000" value="2000" id="maxPrice" style="width:100%">
+    <div style="font-size:13px;color:#6b7280">لحد <span id="maxLabel">2000</span> جنيه</div>
+  </aside>
+  <main>
+    <div class="filters"><button class="chip on">الكل</button><button class="chip">الأحدث</button><button class="chip">الأرخص</button><button class="chip">الأعلى تقييمًا</button></div>
+    <div class="grid" id="grid"></div>
+  </main>
+</div>
+<div class="drawer" id="drawer">
+  <h3>سلة الشراء</h3>
+  <div id="items" style="display:flex;flex-direction:column;gap:10px"></div>
+  <div class="total"><span>الإجمالي</span><span id="total">0 ج</span></div>
+  <button class="checkout" onclick="alert('الدفع مش مربوط في النسخة دي')">إتمام الشراء</button>
+</div>
+<script>
+  const PRODUCTS = [
+    {id:1,name:'سماعة بلوتوث',cat:'electronics',price:850,img:'https://picsum.photos/seed/headphones/500/400'},
+    {id:2,name:'ساعة ذكية',cat:'electronics',price:1450,img:'https://picsum.photos/seed/watch/500/400'},
+    {id:3,name:'تيشيرت قطن',cat:'clothes',price:320,img:'https://picsum.photos/seed/tshirt/500/400'},
+    {id:4,name:'جاكيت شتوي',cat:'clothes',price:990,img:'https://picsum.photos/seed/jacket/500/400'},
+    {id:5,name:'طقم أكواب',cat:'home',price:180,img:'https://picsum.photos/seed/mugs/500/400'},
+    {id:6,name:'لمبة مكتب',cat:'home',price:260,img:'https://picsum.photos/seed/lamp/500/400'}
+  ];
+  const cart = new Map();
+  const grid = document.getElementById('grid');
+  function render(list) {
+    grid.innerHTML = list.map(p => `<article class="prod"><img src="${p.img}" alt="${p.name}" loading="lazy" onerror="this.style.display='none'">
+      <div class="b"><span class="cat">${p.cat}</span><h3>${p.name}</h3><div class="row"><span class="p">${p.price} ج</span><button data-add="${p.id}">أضف للسلة</button></div></div></article>`).join('');
+  }
+  function apply() {
+    const q = document.getElementById('search').value.trim();
+    const max = +document.getElementById('maxPrice').value;
+    const cats = Array.from(document.querySelectorAll('.cat:checked')).map(c => c.value);
+    render(PRODUCTS.filter(p => (!q || p.name.includes(q)) && p.price <= max && (!cats.length || cats.includes(p.cat))));
+  }
+  document.getElementById('maxPrice').addEventListener('input', function () { document.getElementById('maxLabel').textContent = this.value; apply(); });
+  document.getElementById('search').addEventListener('input', apply);
+  document.querySelectorAll('.cat').forEach(c => c.addEventListener('change', apply));
+  grid.addEventListener('click', e => {
+    const id = e.target.dataset && e.target.dataset.add;
+    if (!id) return;
+    cart.set(+id, (cart.get(+id) || 0) + 1);
+    paint();
+  });
+  function paint() {
+    const items = document.getElementById('items');
+    let total = 0, count = 0;
+    items.innerHTML = '';
+    cart.forEach((qty, id) => {
+      const p = PRODUCTS.find(x => x.id === id);
+      total += p.price * qty; count += qty;
+      items.insertAdjacentHTML('beforeend', `<div class="item"><span>${p.name} × ${qty}</span><span>${p.price * qty} ج</span></div>`);
+    });
+    document.getElementById('count').textContent = count;
+    document.getElementById('total').textContent = total + ' ج';
+  }
+  document.getElementById('openCart').addEventListener('click', () => document.getElementById('drawer').classList.toggle('open'));
+  render(PRODUCTS); paint();
+</script>
+</body>
+</html>

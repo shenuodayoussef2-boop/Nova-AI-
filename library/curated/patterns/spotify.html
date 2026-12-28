@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نمط Spotify — مكتبة صوت/وسائط</title>
+<!--
+  قاعدة النمط (زي Spotify):
+  - خلفية سوداء/رمادية داكنة (#121212)، سايدبار #000، محتوى #121212.
+  - كروت أغلفة مربعة بزوايا دائرية، تدرج داكن لكل كارت، وعناوين بيضاء صغيرة.
+  - شريط تشغيل ثابت تحت بخلفية #181818 وأزرار دائرية خضراء (#1db954).
+  - عند التحويم: زر تشغيل أخضر دائري يظهر فوق الغلاف.
+-->
+<style>
+  :root{--bg:#121212;--side:#000;--card:#181818;--fg:#fff;--muted:#b3b3b3;--green:#1db954}
+  *{box-sizing:border-box}body{margin:0;height:100vh;display:grid;grid-template-columns:230px 1fr;grid-template-rows:1fr 80px;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial}
+  aside{background:var(--side);padding:18px;display:flex;flex-direction:column;gap:6px}
+  aside a{color:var(--muted);text-decoration:none;font-size:14px;padding:6px 0}
+  aside a:hover{color:#fff}
+  main{padding:24px;overflow:auto}
+  h2{font-size:22px;margin:0 0 16px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:18px}
+  .card{background:var(--card);border-radius:10px;padding:14px;position:relative;transition:background .2s}
+  .card:hover{background:#282828}
+  .card img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;background:#333}
+  .card h3{font-size:14px;margin:12px 0 2px}.card p{font-size:12px;color:var(--muted);margin:0}
+  .play{position:absolute;inset-inline-end:22px;bottom:74px;width:40px;height:40px;border-radius:50%;background:var(--green);color:#000;border:0;font-size:16px;cursor:pointer;opacity:0;transform:translateY(6px);transition:.2s}
+  .card:hover .play{opacity:1;transform:none}
+  .bar{grid-column:1/-1;background:#181818;border-top:1px solid #282828;display:flex;align-items:center;gap:14px;padding:0 20px}
+  .bar .now{display:flex;gap:10px;align-items:center;min-width:220px}
+  .bar .now img{width:44px;height:44px;border-radius:4px;background:#333}
+  .bar .controls{margin:auto;display:flex;gap:14px;align-items:center}
+  .bar button{background:none;border:0;color:#fff;font-size:16px;cursor:pointer}
+  @media(max-width:760px){body{grid-template-columns:1fr}aside{display:none}}
+</style></head>
+<body>
+<aside><div style="font-weight:800;margin-bottom:14px">🎧 صوتلي</div>
+  <a href="#">الرئيسية</a><a href="#">بحث</a><a href="#">مكتبتك</a>
+  <div style="color:#b3b3b3;font-size:12px;margin-top:16px">قوائم التشغيل</div>
+  <a href="#">أغاني الصبح</a><a href="#">تركيز</a><a href="#">قديم وذهبي</a>
+</aside>
+<main><h2>مختارة ليك النهاردة</h2>
+  <div class="grid">
+    <div class="card"><img src="https://picsum.photos/seed/album1/400/400" alt="" loading="lazy" onerror="this.style.display='none'"><h3>ليلة هادية</h3><p>٣٦ أغنية</p><button class="play">▶</button></div>
+    <div class="card"><img src="https://picsum.photos/seed/album2/400/400" alt="" loading="lazy" onerror="this.style.display='none'"><h3>أحلى ما غنى</h3><p>٢٤ أغنية</p><button class="play">▶</button></div>
+    <div class="card"><img src="https://picsum.photos/seed/album3/400/400" alt="" loading="lazy" onerror="this.style.display='none'"><h3>شغل وتركيز</h3><p>٥٠ أغنية</p><button class="play">▶</button></div>
+  </div>
+</main>
+<div class="bar"><div class="now"><img src="https://picsum.photos/seed/now/100/100" alt=""><div><div style="font-size:13px">أغنية اليوم</div><div style="font-size:11px;color:#b3b3b3">فنان</div></div></div>
+  <div class="controls"><button>⏮</button><button>▶</button><button>⏭</button></div></div>
+</body></html>

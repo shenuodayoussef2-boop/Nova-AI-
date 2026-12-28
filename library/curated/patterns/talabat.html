@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نمط Talabat — توصيل أكل</title>
+<!--
+  قاعدة النمط (زي طلبات):
+  - هيدر برتقالي (#ff5a00) فيه العنوان الحالي + بحث + سلة.
+  - شريط تصنيفات دايري (أيقونة + اسم) أفقي.
+  - شبكة كروت مطاعم: صورة ١٦:٩، اسم، تقييم، وقت التوصيل، رسوم، وعرض خاص بادج.
+-->
+<style>
+  :root{--brand:#ff5a00;--ink:#1a1a1a;--muted:#6b6b6b;--line:#eee}
+  *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial;color:var(--ink);background:#fff}
+  header{background:var(--brand);color:#fff;padding:14px 20px}
+  .top{max-width:1080px;margin:auto;display:flex;align-items:center;gap:16px}
+  .loc{font-size:14px;opacity:.95}
+  .top input{flex:1;padding:10px 16px;border:0;border-radius:8px;font:inherit}
+  main{max-width:1080px;margin:auto;padding:20px}
+  .cats{display:flex;gap:18px;overflow:auto;padding-bottom:10px}
+  .cat{text-align:center;font-size:12px;color:var(--muted);min-width:72px;cursor:pointer}
+  .cat i{display:grid;place-items:center;width:56px;height:56px;margin:0 auto 6px;border-radius:50%;background:#fff4ec;font-size:24px;font-style:normal}
+  h2{font-size:20px;margin:22px 0 14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px}
+  .rest{border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .rest img{width:100%;aspect-ratio:16/9;object-fit:cover;background:#f5f5f5}
+  .rest .b{padding:12px}
+  .rest h3{margin:0 0 4px;font-size:16px}
+  .meta{display:flex;gap:12px;color:var(--muted);font-size:13px}
+  .offer{display:inline-block;background:#fff4ec;color:var(--brand);border-radius:6px;padding:2px 8px;font-size:12px;margin-top:8px}
+  @media(max-width:640px){.top{flex-wrap:wrap}}
+</style></head>
+<body>
+<header><div class="top"><div><div style="font-size:11px;opacity:.85">التوصيل إلى</div><div class="loc">المعادي، القاهرة ▾</div></div><input placeholder="ابحث عن مطعم أو طبق"><div>🛒</div></div></header>
+<main>
+  <div class="cats">
+    <div class="cat"><i>🍔</i>برجر</div><div class="cat"><i>🍕</i>بيتزا</div><div class="cat"><i>🍗</i>فراخ</div><div class="cat"><i>🍣</i>سوشي</div><div class="cat"><i>🍰</i>حلويات</div><div class="cat"><i>☕</i>قهوة</div>
+  </div>
+  <h2>مطاعم قريبة منك</h2>
+  <div class="grid">
+    <article class="rest"><img src="https://picsum.photos/seed/burger/600/340" alt="" loading="lazy" onerror="this.style.display='none'"><div class="b"><h3>برجر هاوس</h3><div class="meta"><span>★ 4.6</span><span>٢٥–٣٥ دقيقة</span><span>رسوم ١٥ ج</span></div><span class="offer">خصم ٢٠٪ على أول طلب</span></div></article>
+    <article class="rest"><img src="https://picsum.photos/seed/pizza/600/340" alt="" loading="lazy" onerror="this.style.display='none'"><div class="b"><h3>بيتزا روما</h3><div class="meta"><span>★ 4.4</span><span>٣٠–٤٠ دقيقة</span><span>توصيل مجاني</span></div><span class="offer">وجبة عائلية بـ ٢٩٩ ج</span></div></article>
+    <article class="rest"><img src="https://picsum.photos/seed/chicken/600/340" alt="" loading="lazy" onerror="this.style.display='none'"><div class="b"><h3>فراخ مشوية</h3><div class="meta"><span>★ 4.8</span><span>٢٠–٣٠ دقيقة</span><span>رسوم ١٠ ج</span></div></div></article>
+  </div>
+</main>
+</body></html>

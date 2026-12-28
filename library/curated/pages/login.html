@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>تسجيل الدخول</title>
+<style>
+  :root{--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--brand:#111827;--danger:#dc2626}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(1200px 600px at 80% -10%,#e8eef7,#f6f7f9 60%);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink)}
+  .wrap{width:min(920px,94vw);display:grid;grid-template-columns:1.05fr .95fr;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 24px 60px rgba(15,23,42,.12)}
+  .art{background:linear-gradient(160deg,#111827,#334155);color:#fff;padding:44px 36px;display:flex;flex-direction:column;justify-content:space-between}
+  .art h2{font-size:26px;margin:0 0 12px}.art p{color:#cbd5e1;line-height:1.8;margin:0}
+  form{padding:44px 36px}
+  h1{font-size:22px;margin:0 0 6px}.sub{color:var(--muted);font-size:14px;margin:0 0 26px}
+  label{display:block;font-size:13px;margin:0 0 6px;color:#374151}
+  .field{position:relative;margin-bottom:16px}
+  input{width:100%;padding:13px 14px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fbfbfc}
+  input:focus{outline:none;border-color:#111827;box-shadow:0 0 0 4px rgba(17,24,39,.08);background:#fff}
+  .eye{position:absolute;inset-inline-end:12px;top:36px;background:none;border:0;cursor:pointer;color:var(--muted);font-size:12px}
+  .row{display:flex;align-items:center;justify-content:space-between;font-size:13px;margin:4px 0 22px;color:var(--muted)}
+  .row a{color:#111827}
+  button.primary{width:100%;padding:13px;border:0;border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+  .err{display:none;background:#fef2f2;color:var(--danger);border:1px solid #fecaca;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:14px}
+  .sep{display:flex;align-items:center;gap:10px;color:#9ca3af;font-size:12px;margin:22px 0}
+  .sep::before,.sep::after{content:"";height:1px;background:var(--line);flex:1}
+  .alt{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .alt button{padding:11px;border:1px solid var(--line);background:#fff;border-radius:12px;font:inherit;cursor:pointer}
+  .foot{text-align:center;font-size:13px;color:var(--muted);margin-top:22px}
+  @media (max-width:760px){.wrap{grid-template-columns:1fr}.art{display:none}form{padding:32px 22px}}
+</style>
+</head>
+<body>
+  <main class="wrap">
+    <section class="art">
+      <div><h2>أهلاً بيك تاني</h2><p>سجّل دخولك عشان تكمل من المكان اللي وقفت فيه، وتلاقي كل حاجتك محفوظة.</p></div>
+    </section>
+    <form id="loginForm" novalidate>
+      <h1>تسجيل الدخول</h1>
+      <p class="sub">اكتب بريدك وكلمة السر بتوعك</p>
+      <div class="err" id="err"></div>
+      <div class="field"><label for="email">البريد الإلكتروني</label><input id="email" name="email" type="email" autocomplete="email" placeholder="name@example.com" required></div>
+      <div class="field"><label for="password">كلمة السر</label><input id="password" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required><button class="eye" type="button" data-eye>إظهار</button></div>
+      <div class="row"><label style="display:flex;gap:8px;align-items:center;margin:0"><input type="checkbox" style="width:auto" name="remember"> فاكرني</label><a href="#forgot">نسيت كلمة السر؟</a></div>
+      <button class="primary" type="submit">دخول</button>
+      <div class="sep">أو</div>
+      <div class="alt"><button type="button">الدخول بجوجل</button><button type="button">الدخول بآبل</button></div>
+      <p class="foot">لسه معندكش حساب؟ <a href="#signup">اعمل حساب جديد</a></p>
+    </form>
+  </main>
+<script>
+  const form = document.getElementById('loginForm'), err = document.getElementById('err'), pass = document.getElementById('password');
+  document.querySelector('[data-eye]').addEventListener('click', function () {
+    const show = pass.type === 'password';
+    pass.type = show ? 'text' : 'password';
+    this.textContent = show ? 'إخفاء' : 'إظهار';
+  });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const email = form.email.value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return show('اكتب بريد إلكتروني صح');
+    if (form.password.value.length < 6) return show('كلمة السر لازم ٦ حروف على الأقل');
+    show('الفورم ده للعرض بس ومش بيبعت طلبات فعليًا');
+  });
+  function show(msg) { err.textContent = msg; err.style.display = 'block'; }
+</script>
+</body>
+</html>

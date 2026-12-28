@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نمط Vercel — صفحة تقنية مينيمال</title>
+<!--
+  قاعدة النمط (زي Vercel):
+  - أبيض/أسود فقط، حدود ١px رمادية فاتحة، من غير ظلال تقيلة.
+  - عنوان ضخم بحرف صغير التتبع (letter-spacing -2px) وسطر فرعي رمادي.
+  - شريط أوامر (terminal) بحدود رمادية، وخط مونو.
+  - شبكة مميزات بحدود متلاصقة (زي جدول)، كل خانة فيها أيقونة صغيرة وعنوان.
+-->
+<style>
+  :root{--fg:#000;--muted:#666;--line:#eaeaea;--bg:#fff}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial}
+  header{border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;padding:14px 24px}
+  .logo{font-weight:700;letter-spacing:-.5px}
+  nav a{color:var(--muted);text-decoration:none;margin-inline-start:18px;font-size:14px}
+  .hero{max-width:900px;margin:auto;text-align:center;padding:90px 20px 40px}
+  .hero h1{font-size:clamp(34px,6vw,64px);letter-spacing:-2px;line-height:1.05;margin:0 0 16px}
+  .hero p{color:var(--muted);font-size:18px;margin:0 auto 26px;max-width:560px}
+  .cta{display:inline-flex;gap:10px}
+  .btn{background:#000;color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600}
+  .btn.ghost{background:#fff;color:#000;border:1px solid var(--line)}
+  .term{max-width:620px;margin:30px auto 0;border:1px solid var(--line);border-radius:10px;overflow:hidden;text-align:start}
+  .term div{padding:10px 14px;font-family:ui-monospace,Menlo,monospace;font-size:13px;direction:ltr;text-align:left}
+  .term div+div{border-top:1px solid var(--line);color:#555}
+  .grid{max-width:1000px;margin:60px auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .cell{padding:22px;border-inline-end:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .cell h3{margin:8px 0 4px;font-size:15px}.cell p{margin:0;color:var(--muted);font-size:14px}
+  @media(max-width:700px){nav{display:none}}
+</style></head>
+<body>
+<header><div class="logo">▲ منصتي</div><nav><a href="#">المميزات</a><a href="#">التوثيق</a><a href="#">الأسعار</a><a href="#">دخول</a></nav></header>
+<div class="hero"><h1>انشر موقعك في ثواني</h1><p>من git push للنشر التلقائي، مع دومين مجاني وSSL جاهز.</p>
+  <div class="cta"><a class="btn" href="#">ابدأ مجانًا</a><a class="btn ghost" href="#">شوف التوثيق</a></div>
+  <div class="term"><div>$ npx deploy</div><div>✔ بناء المشروع…</div><div>✔ تم النشر على https://your-app.vercel.app</div></div></div>
+<div class="grid">
+  <div class="cell"><div>⚡</div><h3>نشر فوري</h3><p>كل commit بيطلع نسخة معاينة جاهزة.</p></div>
+  <div class="cell"><div>🌍</div><h3>شبكة عالمية</h3><p>الموقع قريب من أي مستخدم في العالم.</p></div>
+  <div class="cell"><div>🔒</div><h3>SSL تلقائي</h3><p>شهادة أمان مجانية لكل دومين.</p></div>
+</div>
+</body></html>

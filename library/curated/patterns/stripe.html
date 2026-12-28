@@ -1,0 +1,43 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نمط Stripe — صفحة منتج تقني</title>
+<!--
+  قاعدة النمط (زي Stripe):
+  - هيرو نصي + بلوك كود على الجانب، تدرج لوني هادي في الخلفية.
+  - عنوان كبير جدًا بوزن ثقيل وتتبع حروف سالب، ونص فرعي رمادي قصير.
+  - زرار أساسي بنفسجي + زرار ثانوي بلينك.
+  - أقسام ببطاقات بيضاء بحدود ناعمة وظل خفيف.
+-->
+<style>
+  :root{--ink:#0a2540;--muted:#425466;--brand:#635bff;--line:#e6e9ee;--bg:#fff}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial;line-height:1.7}
+  .hero{max-width:1120px;margin:auto;padding:80px 24px;display:grid;grid-template-columns:1.05fr .95fr;gap:40px;align-items:center;background:radial-gradient(900px 400px at 90% 0%,#eef0ff,transparent 70%)}
+  .hero h1{font-size:clamp(32px,5vw,58px);line-height:1.08;letter-spacing:-1.5px;margin:0 0 18px}
+  .hero p{color:var(--muted);font-size:18px;max-width:520px;margin:0 0 26px}
+  .btns{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .btn{background:var(--brand);color:#fff;padding:12px 22px;border-radius:8px;text-decoration:none;font-weight:600}
+  .link{color:var(--brand);text-decoration:none;font-weight:600}
+  .code{background:#0a2540;color:#c7d2fe;border-radius:14px;padding:20px;font-family:ui-monospace,Menlo,monospace;font-size:13px;line-height:1.9;direction:ltr;text-align:left;box-shadow:0 24px 60px rgba(10,37,64,.18)}
+  .code .k{color:#a5b4fc}.code .s{color:#86efac}
+  section{max-width:1120px;margin:auto;padding:60px 24px;border-top:1px solid var(--line)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+  .card{border:1px solid var(--line);border-radius:14px;padding:22px;box-shadow:0 6px 20px rgba(10,37,64,.04)}
+  .card h3{margin:0 0 6px;font-size:17px}.card p{margin:0;color:var(--muted);font-size:15px}
+  @media(max-width:820px){.hero{grid-template-columns:1fr;padding:48px 20px}}
+</style></head>
+<body>
+<div class="hero">
+  <div><h1>بنية دفع للإنترنت الحديث</h1>
+    <p>استقبل مدفوعات، اربط اشتراكات، وحوّل أموال — بكود بسيط وتوثيق واضح.</p>
+    <div class="btns"><a class="btn" href="#">ابدأ الآن</a><a class="link" href="#">كلم فريق المبيعات ←</a></div></div>
+  <pre class="code"><span class="k">const</span> payment = <span class="k">await</span> stripe.payments.create({
+  amount: <span class="s">4999</span>,
+  currency: <span class="s">'egp'</span>,
+  customer: <span class="s">'cus_123'</span>
+});</pre>
+</div>
+<section><div class="cards">
+  <div class="card"><h3>مدفوعات فورية</h3><p>تحصيل من الكروت والمحافظ في نفس اللحظة.</p></div>
+  <div class="card"><h3>اشتراكات</h3><p>باقات شهرية وسنوية مع تجديد تلقائي.</p></div>
+  <div class="card"><h3>تقارير مالية</h3><p>كل عملية مسجلة وقابلة للتصدير.</p></div>
+</div></section>
+</body></html>

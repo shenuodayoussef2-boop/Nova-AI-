@@ -1,0 +1,45 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نمط Netflix — أفلام ومسلسلات</title>
+<!--
+  قاعدة النمط (زي نتفليكس):
+  - خلفية سوداء #000، هيرو صورة كبيرة بتدرج غامق من تحت، عنوان ضخم وزرار أحمر/أبيض.
+  - صفوف أفقية (carousel) لكل تصنيف، كروت ١٦:٩ بزوايا صغيرة، تكبير بسيط عند التحويم.
+  - نص رمادي فاتح، وكل المسافات واسعة أفقيًا.
+-->
+<style>
+  :root{--bg:#000;--fg:#fff;--muted:#b3b3b3;--red:#e50914}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial}
+  header{position:fixed;inset-inline:0;top:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:16px 28px;background:linear-gradient(#000,rgba(0,0,0,0))}
+  .logo{color:var(--red);font-weight:900;font-size:22px;letter-spacing:-1px}
+  nav a{color:#e5e5e5;text-decoration:none;margin-inline-start:18px;font-size:14px}
+  .hero{min-height:72vh;display:flex;align-items:flex-end;padding:60px 28px;background:linear-gradient(to top,#000 10%,rgba(0,0,0,.35) 60%,rgba(0,0,0,.6)),url('https://picsum.photos/seed/movie-hero/1600/900') center/cover}
+  .hero h1{font-size:clamp(30px,5vw,54px);margin:0 0 12px}
+  .hero p{max-width:520px;color:#ddd;margin:0 0 20px}
+  .btns{display:flex;gap:10px}
+  .btn{padding:11px 24px;border-radius:6px;border:0;font:inherit;font-weight:700;cursor:pointer}
+  .btn.play{background:#fff;color:#000}.btn.info{background:rgba(109,109,110,.6);color:#fff}
+  section{padding:10px 28px 34px}
+  h2{font-size:18px;margin:0 0 12px}
+  .row{display:flex;gap:8px;overflow:auto;padding-bottom:8px;scrollbar-width:none}
+  .row::-webkit-scrollbar{display:none}
+  .item{flex:0 0 220px;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#1a1a1a;transition:transform .18s}
+  .item img{width:100%;height:100%;object-fit:cover}
+  .item:hover{transform:scale(1.05)}
+  @media(max-width:700px){nav{display:none}.item{flex-basis:150px}}
+</style></head>
+<body>
+<header><div class="logo">شاشتي</div><nav><a href="#">الرئيسية</a><a href="#">مسلسلات</a><a href="#">أفلام</a><a href="#">قائمتي</a></nav></header>
+<div class="hero"><div><h1>الاسم الكبير</h1><p>قصة مشوّقة عن عيلة بتواجه أصعب قرار في حياتها، في ٨ حلقات.</p>
+  <div class="btns"><button class="btn play">▶ تشغيل</button><button class="btn info">ℹ معلومات</button></div></div></div>
+<section><h2>الأكثر مشاهدة</h2><div class="row">
+  <div class="item"><img src="https://picsum.photos/seed/m1/440/250" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+  <div class="item"><img src="https://picsum.photos/seed/m2/440/250" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+  <div class="item"><img src="https://picsum.photos/seed/m3/440/250" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+  <div class="item"><img src="https://picsum.photos/seed/m4/440/250" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+</div></section>
+<section><h2>أضيف حديثًا</h2><div class="row">
+  <div class="item"><img src="https://picsum.photos/seed/m5/440/250" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+  <div class="item"><img src="https://picsum.photos/seed/m6/440/250" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+  <div class="item"><img src="https://picsum.photos/seed/m7/440/250" alt="" loading="lazy" onerror="this.style.display='none'"></div>
+</div></section>
+</body></html>

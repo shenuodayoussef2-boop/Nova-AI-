@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>منصة إدارة المهام للفرق</title>
+<style>
+  :root{--ink:#0b1120;--muted:#5b6577;--line:#e6e8ec;--brand:#4f46e5;--bg:#ffffff}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.7}
+  header{position:sticky;top:0;background:rgba(255,255,255,.85);backdrop-filter:blur(10px);border-bottom:1px solid var(--line);z-index:9}
+  .nav{max-width:1120px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:14px 20px}
+  .brand{font-weight:800;display:flex;align-items:center;gap:8px}
+  .brand i{width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#4f46e5,#7c3aed);display:block}
+  nav a{color:#334155;text-decoration:none;margin-inline-start:20px;font-size:15px}
+  .cta{padding:10px 18px;border-radius:10px;background:var(--ink);color:#fff;text-decoration:none;font-weight:600;font-size:14px}
+  .hero{max-width:1120px;margin:auto;padding:80px 20px 40px;text-align:center}
+  .badge{display:inline-block;padding:5px 12px;border:1px solid var(--line);border-radius:999px;font-size:13px;color:var(--muted);margin-bottom:18px}
+  h1{font-size:clamp(32px,5.4vw,56px);line-height:1.15;margin:0 0 18px;letter-spacing:-.5px}
+  .hero p{max-width:620px;margin:0 auto 30px;color:var(--muted);font-size:18px}
+  .actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+  .btn{display:inline-block;padding:13px 24px;border-radius:12px;text-decoration:none;font-weight:600}
+  .btn.primary{background:var(--brand);color:#fff}
+  .btn.ghost{border:1px solid var(--line);color:var(--ink);background:#fff}
+  .shot{max-width:1000px;margin:40px auto 0;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 30px 60px rgba(15,23,42,.10)}
+  .shot img{width:100%;display:block;background:#f1f5f9}
+  .logos{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;padding:34px 20px;color:#94a3b8;font-weight:700;font-size:14px}
+  section{max-width:1120px;margin:auto;padding:60px 20px}
+  h2{font-size:clamp(24px,3.4vw,34px);text-align:center;margin:0 0 10px}
+  .sub{text-align:center;color:var(--muted);margin:0 0 40px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+  .feat{border:1px solid var(--line);border-radius:16px;padding:22px;background:#fff}
+  .feat .ic{width:40px;height:40px;border-radius:12px;background:#eef2ff;display:grid;place-items:center;font-size:20px;margin-bottom:12px}
+  .feat h3{margin:0 0 6px;font-size:17px}.feat p{margin:0;color:var(--muted);font-size:15px}
+  .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+  .plan{border:1px solid var(--line);border-radius:16px;padding:24px}
+  .plan.hot{border-color:#4f46e5;box-shadow:0 18px 40px rgba(79,70,229,.12)}
+  .plan .price{font-size:34px;font-weight:800;margin:10px 0}
+  .plan ul{padding-inline-start:18px;color:var(--muted);font-size:15px;margin:0 0 18px}
+  .faq details{border-bottom:1px solid var(--line);padding:16px 0}
+  .faq summary{cursor:pointer;font-weight:600}
+  footer{border-top:1px solid var(--line);padding:34px 20px;text-align:center;color:var(--muted);font-size:14px}
+  @media (max-width:720px){nav{display:none}}
+</style>
+</head>
+<body>
+<header><div class="nav"><div class="brand"><i></i> تاسكلي</div><nav><a href="#features">المميزات</a><a href="#pricing">الأسعار</a><a href="#faq">أسئلة</a></nav><a class="cta" href="#pricing">ابدأ مجانًا</a></div></header>
+<div class="hero">
+  <span class="badge">جديد: تكامل مع جوجل كالندر</span>
+  <h1>نظّم شغل فريقك في مكان واحد</h1>
+  <p>مهام، مواعيد، وملفات — كل حاجة واضحة، وكل واحد عارف شغله. من غير إيميلات ولا جداول متفرقة.</p>
+  <div class="actions"><a class="btn primary" href="#pricing">جرّب ١٤ يوم مجانًا</a><a class="btn ghost" href="#features">شوف إزاي بتشتغل</a></div>
+  <div class="shot"><img src="https://picsum.photos/seed/app-dashboard/1200/680" alt="شاشة التطبيق" loading="lazy" onerror="this.style.display='none'"></div>
+</div>
+<div class="logos"><span>شركة أ</span><span>شركة ب</span><span>استوديو ج</span><span>مؤسسة د</span></div>
+<section id="features">
+  <h2>كل اللي محتاجه عشان تشتغل</h2><p class="sub">أدوات بسيطة بس قوية، من غير تعقيد.</p>
+  <div class="grid">
+    <div class="feat"><div class="ic">✅</div><h3>مهام ومسؤوليات</h3><p>وزّع المهام وحدد المسؤول والموعد، وتابع التقدم لحظة بلحظة.</p></div>
+    <div class="feat"><div class="ic">📅</div><h3>تقويم مشترك</h3><p>كل المواعيد في تقويم واحد، مع تنبيهات قبل الموعد.</p></div>
+    <div class="feat"><div class="ic">📊</div><h3>تقارير فورية</h3><p>اعرف مين بيعمل إيه، وإيه اللي متأخر، من غير ما تسأل حد.</p></div>
+  </div>
+</section>
+<section id="pricing">
+  <h2>باقات تناسب كل فريق</h2><p class="sub">ابدأ مجانًا، وارتقِ لما تحتاج.</p>
+  <div class="plans">
+    <div class="plan"><h3>مجاني</h3><div class="price">٠ ج</div><ul><li>٣ مستخدمين</li><li>مشروع واحد</li></ul><a class="btn ghost" href="#">ابدأ</a></div>
+    <div class="plan hot"><h3>فريق</h3><div class="price">١٩٩ ج<span style="font-size:14px;font-weight:400">/شهر</span></div><ul><li>حتى ٢٠ مستخدم</li><li>مشاريع غير محدودة</li><li>تقارير متقدمة</li></ul><a class="btn primary" href="#">اشترك</a></div>
+    <div class="plan"><h3>شركة</h3><div class="price">تواصل معنا</div><ul><li>مستخدمين غير محدود</li><li>دعم مخصص</li></ul><a class="btn ghost" href="#">كلمنا</a></div>
+  </div>
+</section>
+<section id="faq" class="faq">
+  <h2>أسئلة شائعة</h2>
+  <details><summary>محتاج كارت عشان أبدأ؟</summary><p>لأ، الباقة المجانية مش محتاجة كارت.</p></details>
+  <details><summary>أقدر أنقل بياناتي من أداة تانية؟</summary><p>أيوه، فيه استيراد من Excel وCSV في الإعدادات.</p></details>
+</section>
+<footer>© ٢٠٢٦ تاسكلي — كل الحقوق محفوظة</footer>
+<script>
+  document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+    const t = document.querySelector(a.getAttribute('href'));
+    if (t) { e.preventDefault(); t.scrollIntoView({behavior:'smooth'}); }
+  }));
+</script>
+</body>
+</html>

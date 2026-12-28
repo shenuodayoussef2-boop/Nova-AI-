@@ -1,0 +1,262 @@
+{
+ "airbnb.html": {
+  "title_ar": "نمط Airbnb: بحث + كروت إيجار",
+  "title": "Airbnb-like rental marketplace pattern",
+  "kind": "pattern",
+  "category": "pattern",
+  "aliases": [
+   "airbnb",
+   "اير بي ان بي",
+   "زي اير بي ان بي",
+   "حجز شقق",
+   "ايجار شقق",
+   "rental",
+   "booking site"
+  ],
+  "tags": [
+   "pattern",
+   "airbnb",
+   "marketplace",
+   "rental",
+   "cards",
+   "search",
+   "نمط",
+   "حجز"
+  ],
+  "description": "نمط موقع Airbnb: شريط بحث أفقي (مكان/تاريخ/ضيوف)، شبكة كروت صور كبيرة ٤:٣ بزوايا دائرية، سعر لكل ليلة وتقييم بنجمة، وأحمر #FF385C للحركة.",
+  "use_when": "لما المستخدم يقول عايز حاجة زي Airbnb أو موقع حجز شقق/أماكن إيجار.",
+  "quality": 4
+ },
+ "stripe.html": {
+  "title_ar": "نمط Stripe: صفحة منتج تقني ببلوك كود",
+  "title": "Stripe-like developer product page",
+  "kind": "pattern",
+  "category": "pattern",
+  "aliases": [
+   "stripe",
+   "سترايب",
+   "زي سترايب",
+   "api site",
+   "developer landing",
+   "صفحة api"
+  ],
+  "tags": [
+   "pattern",
+   "stripe",
+   "developer",
+   "code block",
+   "gradient",
+   "نمط"
+  ],
+  "description": "نمط Stripe: هيرو نصي مع بلوك كود داكن على الجانب، تدرج بنفسجي خفيف، عنوان ثقيل بحروف متقاربة، زرار بنفسجي، وبطاقات بحدود ناعمة.",
+  "use_when": "لما الطلب موقع API أو منتج للمطورين أو صفحة شبيهة بـ Stripe.",
+  "quality": 4
+ },
+ "apple.html": {
+  "title_ar": "نمط Apple: صفحة منتج بمساحات بيضاء",
+  "title": "Apple-like product page",
+  "kind": "pattern",
+  "category": "pattern",
+  "aliases": [
+   "apple",
+   "ابل",
+   "زي ابل",
+   "product page",
+   "صفحة منتج",
+   "ايفون"
+  ],
+  "tags": [
+   "pattern",
+   "apple",
+   "product",
+   "minimal",
+   "big type",
+   "نمط"
+  ],
+  "description": "نمط Apple: مساحة بيضاء كبيرة، عنوان قصير جدًا بخط ثقيل، صورة المنتج في النص، قسم أرقام كبيرة، وألوان أبيض/أسود/رمادي فقط.",
+  "use_when": "لما الطلب صفحة منتج واحدة بشكل مينيمال أو حاجة زي موقع Apple.",
+  "quality": 4
+ },
+ "notion.html": {
+  "title_ar": "نمط Notion: مساحة عمل بملاحظات وسايدبار",
+  "title": "Notion-like workspace page",
+  "kind": "pattern",
+  "category": "pattern",
+  "aliases": [
+   "notion",
+   "نوشن",
+   "زي نوشن",
+   "workspace",
+   "notes app",
+   "ملاحظات",
+   "تاسكات"
+  ],
+  "tags": [
+   "pattern",
+   "notion",
+   "workspace",
+   "notes",
+   "sidebar",
+   "docs",
+   "نمط"
+  ],
+  "description": "نمط Notion: سايدبار تنقل + صفحة محتوى بيضاء، بلوكات بحدود خفيفة عند التحويم، مهام بمربعات اختيار، وجدول بسيط، وتحديد أصفر للنص المهم.",
+  "use_when": "لما الطلب تطبيق ملاحظات أو مساحة عمل أو تنظيم مهام زي Notion.",
+  "quality": 4
+ },
+ "whatsapp.html": {
+  "title_ar": "نمط واتساب: قايمة محادثات + شات",
+  "title": "WhatsApp-like messaging UI",
+  "kind": "pattern",
+  "category": "pattern",
+  "aliases": [
+   "whatsapp",
+   "واتساب",
+   "زي واتساب",
+   "messenger",
+   "شات",
+   "محادثات"
+  ],
+  "tags": [
+   "pattern",
+   "whatsapp",
+   "chat",
+   "messaging",
+   "green",
+   "نمط"
+  ],
+  "description": "نمط واتساب: قايمة محادثات ٣٤٠px + شات بخلفية #efeae2، رسائل صادرة #d9fdd3، هيدر أخضر #075e54، وبادج أخضر للغير مقروء.",
+  "use_when": "لما الطلب واجهة شات شبيهة بواتساب أو تطبيق رسايل.",
+  "quality": 4
+ },
+ "amazon.html": {
+  "title_ar": "نمط أمازون: متجر كبير بشبكة منتجات",
+  "title": "Amazon-like storefront",
+  "kind": "pattern",
+  "category": "pattern",
+  "aliases": [
+   "amazon",
+   "امازون",
+   "زي امازون",
+   "سوق",
+   "marketplace",
+   "متجر كبير",
+   "noon",
+   "نون"
+  ],
+  "tags": [
+   "pattern",
+   "amazon",
+   "ecommerce",
+   "marketplace",
+   "search bar",
+   "نمط"
+  ],
+  "description": "نمط أمازون: هيدر داكن #131921 ببحث أصفر عريض، شريط فئات، شبكة منتجات كثيفة بكروت بيضاء، نجوم تقييم، وأزرار إضافة للسلة صفراء.",
+  "use_when": "لما الطلب متجر إلكتروني كبير أو سوق منتجات زي أمازون/نون.",
+  "quality": 4
+ },
+ "spotify.html": {
+  "title_ar": "نمط Spotify: مكتبة صوت داكنة",
+  "title": "Spotify-like media library",
+  "kind": "pattern",
+  "category": "pattern",
+  "aliases": [
+   "spotify",
+   "سبوتيفاي",
+   "زي سبوتيفاي",
+   "music app",
+   "بودكاست",
+   "اغاني"
+  ],
+  "tags": [
+   "pattern",
+   "spotify",
+   "dark",
+   "music",
+   "media",
+   "نمط"
+  ],
+  "description": "نمط Spotify: خلفية #121212 وسايدبار أسود، كروت أغلفة مربعة بزوايا دائرية، زر تشغيل أخضر عند التحويم، وشريط تشغيل ثابت تحت.",
+  "use_when": "لما الطلب تطبيق أغاني أو بودكاست أو مكتبة وسائط داكنة.",
+  "quality": 4
+ },
+ "netflix.html": {
+  "title_ar": "نمط نتفليكس: أفلام وصفوف أفقية",
+  "title": "Netflix-like streaming UI",
+  "kind": "pattern",
+  "category": "pattern",
+  "aliases": [
+   "netflix",
+   "نتفليكس",
+   "زي نتفليكس",
+   "streaming",
+   "افلام",
+   "مسلسلات",
+   "شاهد"
+  ],
+  "tags": [
+   "pattern",
+   "netflix",
+   "streaming",
+   "dark",
+   "carousel",
+   "نمط"
+  ],
+  "description": "نمط نتفليكس: خلفية سوداء، هيرو صورة كبيرة بتدرج، عنوان ضخم وزرار أحمر/أبيض، وصفوف أفقية لكل تصنيف بكروت ١٦:٩.",
+  "use_when": "لما الطلب موقع أفلام أو مسلسلات أو منصة مشاهدة.",
+  "quality": 4
+ },
+ "vercel.html": {
+  "title_ar": "نمط Vercel: صفحة تقنية مينيمال",
+  "title": "Vercel-like minimal developer site",
+  "kind": "pattern",
+  "category": "pattern",
+  "aliases": [
+   "vercel",
+   "فيرسل",
+   "زي فيرسل",
+   "minimal",
+   "developer site",
+   "صفحة تقنية"
+  ],
+  "tags": [
+   "pattern",
+   "vercel",
+   "minimal",
+   "black white",
+   "developer",
+   "نمط"
+  ],
+  "description": "نمط Vercel: أبيض وأسود فقط، حدود ١px رمادية، عنوان ضخم بتتبع حروف سالب، شريط طرفية (terminal) بخط مونو، وشبكة مميزات بحدود متلاصقة.",
+  "use_when": "لما الطلب صفحة مينيمال سوداء/بيضاء أو موقع أداة للمطورين.",
+  "quality": 4
+ },
+ "talabat.html": {
+  "title_ar": "نمط طلبات: توصيل أكل وكروت مطاعم",
+  "title": "Talabat-like food delivery UI",
+  "kind": "pattern",
+  "category": "pattern",
+  "aliases": [
+   "talabat",
+   "طلبات",
+   "زي طلبات",
+   "توصيل اكل",
+   "food delivery",
+   "elmenus",
+   "اوبر ايتس",
+   "uber eats"
+  ],
+  "tags": [
+   "pattern",
+   "talabat",
+   "food delivery",
+   "restaurant cards",
+   "orange",
+   "نمط"
+  ],
+  "description": "نمط طلبات: هيدر برتقالي #ff5a00 فيه العنوان والبحث، شريط تصنيفات دايري، وكروت مطاعم ١٦:٩ فيها التقييم ووقت التوصيل والرسوم وبادج عرض.",
+  "use_when": "لما الطلب موقع توصيل أكل أو دليل مطاعم زي طلبات/أوبر إيتس.",
+  "quality": 4
+ }
+}

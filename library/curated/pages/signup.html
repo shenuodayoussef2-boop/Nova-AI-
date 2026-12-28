@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إنشاء حساب</title>
+<style>
+  :root{--ink:#0f172a;--muted:#64748b;--line:#e2e8f0;--brand:#111827;--ok:#059669;--bad:#dc2626;--mid:#d97706}
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:linear-gradient(180deg,#f8fafc,#eef2f7);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink)}
+  .card{width:min(460px,94vw);background:#fff;border-radius:18px;padding:30px;box-shadow:0 20px 50px rgba(15,23,42,.10)}
+  h1{font-size:22px;margin:0 0 6px}.sub{color:var(--muted);font-size:14px;margin:0 0 22px}
+  label{display:block;font-size:13px;margin:0 0 6px;color:#334155}
+  input{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:11px;font:inherit;margin-bottom:14px}
+  input:focus{outline:none;border-color:#111827;box-shadow:0 0 0 4px rgba(17,24,39,.07)}
+  .meter{height:6px;border-radius:999px;background:#eef2f7;overflow:hidden;margin:-8px 0 14px}
+  .meter i{display:block;height:100%;width:0;transition:width .2s,background .2s}
+  .hint{font-size:12px;color:var(--muted);margin:-8px 0 14px}
+  .check{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:var(--muted);margin-bottom:18px}
+  button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  .msg{display:none;font-size:13px;border-radius:10px;padding:10px 12px;margin-bottom:12px}
+  .msg.err{background:#fef2f2;color:var(--bad);border:1px solid #fecaca}
+  .msg.ok{background:#ecfdf5;color:var(--ok);border:1px solid #a7f3d0}
+  .foot{text-align:center;font-size:13px;color:var(--muted);margin-top:16px}
+</style>
+</head>
+<body>
+<form class="card" id="f" novalidate>
+  <h1>اعمل حساب جديد</h1><p class="sub">دقيقة واحدة وتبقى جاهز</p>
+  <div class="msg" id="msg"></div>
+  <label for="name">الاسم</label><input id="name" name="name" placeholder="اسمك الكامل" required>
+  <label for="email">البريد الإلكتروني</label><input id="email" name="email" type="email" placeholder="name@example.com" required>
+  <label for="pw">كلمة السر</label><input id="pw" name="password" type="password" placeholder="٨ حروف على الأقل" required>
+  <div class="meter"><i id="bar"></i></div>
+  <div class="hint" id="hint">قوة كلمة السر: —</div>
+  <label for="pw2">تأكيد كلمة السر</label><input id="pw2" name="password2" type="password" placeholder="اكتبها تاني" required>
+  <label class="check"><input type="checkbox" id="terms" style="width:auto"> أوافق على الشروط وسياسة الخصوصية</label>
+  <button type="submit">إنشاء الحساب</button>
+  <p class="foot">عندك حساب بالفعل؟ <a href="#login">سجّل دخول</a></p>
+</form>
+<script>
+  const pw = document.getElementById('pw'), bar = document.getElementById('bar'), hint = document.getElementById('hint');
+  pw.addEventListener('input', () => {
+    const v = pw.value; let score = 0;
+    if (v.length >= 8) score++;
+    if (/[A-Z]/.test(v)) score++;
+    if (/[0-9]/.test(v)) score++;
+    if (/[^A-Za-z0-9]/.test(v)) score++;
+    const colors = ['#e5e7eb', '#dc2626', '#d97706', '#059669', '#065f46'];
+    bar.style.width = (score / 4 * 100) + '%';
+    bar.style.background = colors[score];
+    hint.textContent = 'قوة كلمة السر: ' + (['—','ضعيفة','متوسطة','قوية','قوية جدًا'][score]);
+  });
+  document.getElementById('f').addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target, msg = document.getElementById('msg');
+    const show = (t, cls) => { msg.textContent = t; msg.className = 'msg ' + cls; msg.style.display = 'block'; };
+    if (!f.name.value.trim()) return show('اكتب اسمك', 'err');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.email.value)) return show('بريد إلكتروني غير صحيح', 'err');
+    if (f.password.value.length < 8) return show('كلمة السر لازم ٨ حروف على الأقل', 'err');
+    if (f.password.value !== f.password2.value) return show('كلمتا السر مش متطابقتين', 'err');
+    if (!document.getElementById('terms').checked) return show('لازم توافق على الشروط', 'err');
+    show('تم إنشاء الحساب ✅ (ده عرض بس، مفيش حساب اتعمل فعليًا)', 'ok');
+  });
+</script>
+</body>
+</html>

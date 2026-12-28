@@ -1,0 +1,257 @@
+{
+ "login.html": {
+  "title_ar": "صفحة تسجيل دخول (بريد + كلمة سر)",
+  "title": "Login page with email and password",
+  "kind": "login",
+  "category": "auth",
+  "aliases": [
+   "لوجين",
+   "تسجيل الدخول",
+   "صفحة دخول",
+   "login",
+   "sign in",
+   "signin",
+   "auth page",
+   "صفحة تسجيل"
+  ],
+  "tags": [
+   "login",
+   "auth",
+   "form",
+   "password",
+   "responsive",
+   "rtl",
+   "دخول",
+   "تسجيل دخول",
+   "فورم"
+  ],
+  "description": "صفحة تسجيل دخول كاملة: بريد وكلمة سر مع إظهار/إخفاء الباسورد، تحقق من المدخلات، رسالة خطأ، أزرار دخول اجتماعي، وتخطيط بعمودين (صورة + فورم) بيتحول لعمود واحد على الموبايل.",
+  "use_when": "أي طلب فيه تسجيل دخول، لوجين، صفحة دخول للوحة تحكم أو متجر أو تطبيق.",
+  "quality": 5
+ },
+ "signup.html": {
+  "title_ar": "صفحة إنشاء حساب (بكلمة سر وتأكيدها)",
+  "title": "Sign up page with password strength",
+  "kind": "signup",
+  "category": "auth",
+  "aliases": [
+   "انشاء حساب",
+   "تسجيل حساب",
+   "signup",
+   "register",
+   "create account",
+   "صفحة تسجيل"
+  ],
+  "tags": [
+   "signup",
+   "register",
+   "auth",
+   "form",
+   "password strength",
+   "rtl",
+   "انشاء حساب"
+  ],
+  "description": "فورم إنشاء حساب فيه الاسم والبريد وكلمة السر مع مؤشر قوة الكلمة (أحمر/برتقالي/أخضر)، تأكيد كلمة السر، موافقة على الشروط، ورسائل نجاح وخطأ.",
+  "use_when": "لما المستخدم يطلب صفحة تسجيل جديد أو إنشاء حساب أو register.",
+  "quality": 5
+ },
+ "restaurant.html": {
+  "title_ar": "صفحة موقع مطعم (هيرو + منيو + حجز)",
+  "title": "Restaurant landing page",
+  "kind": "template",
+  "category": "restaurant",
+  "aliases": [
+   "مطعم",
+   "موقع مطعم",
+   "restaurant",
+   "food site",
+   "كافيه",
+   "منيو",
+   "حجز طاولة"
+  ],
+  "tags": [
+   "restaurant",
+   "food",
+   "menu",
+   "booking",
+   "landing",
+   "rtl",
+   "responsive",
+   "مطعم",
+   "منيو",
+   "حجز"
+  ],
+  "description": "موقع مطعم كامل: هيدر ثابت بقائمة موبايل، هيرو بصورة وطبقة تعتيم، كروت أطباق بالأسعار، قسم عن المطعم، فورم حجز طاولة، وفوتر ببيانات التواصل.",
+  "use_when": "أي طلب موقع أو صفحة لمطعم أو كافيه أو محل أكل.",
+  "quality": 5
+ },
+ "saas.html": {
+  "title_ar": "صفحة منتج SaaS (هيرو + مميزات + أسعار + أسئلة)",
+  "title": "SaaS product landing page",
+  "kind": "template",
+  "category": "landing",
+  "aliases": [
+   "صفحة منتج",
+   "لاندنج",
+   "landing page",
+   "saas",
+   "startup",
+   "صفحة هبوط",
+   "تطبيق ويب"
+  ],
+  "tags": [
+   "landing",
+   "saas",
+   "pricing",
+   "features",
+   "faq",
+   "hero",
+   "responsive",
+   "لاندنج",
+   "صفحة هبوط"
+  ],
+  "description": "صفحة هبوط لمنتج رقمي: شارة، عنوان كبير، زرارين، صورة المنتج، شعارات عملاء، مميزات في كروت، باقات أسعار، وأسئلة شائعة.",
+  "use_when": "لما الطلب يكون صفحة هبوط أو صفحة تعريف بمنتج/خدمة/شركة ناشئة.",
+  "quality": 5
+ },
+ "dashboard.html": {
+  "title_ar": "لوحة تحكم (سايدبار + إحصائيات + جدول)",
+  "title": "Admin dashboard with sidebar and stats",
+  "kind": "template",
+  "category": "dashboard",
+  "aliases": [
+   "داشبورد",
+   "لوحة تحكم",
+   "لوحة إدارة",
+   "dashboard",
+   "admin panel",
+   "نظام إدارة"
+  ],
+  "tags": [
+   "dashboard",
+   "admin",
+   "sidebar",
+   "table",
+   "stats",
+   "responsive",
+   "rtl",
+   "لوحة تحكم",
+   "احصائيات"
+  ],
+  "description": "لوحة تحكم كاملة: سايدبار تنقل، كروت أرقام مع نسبة تغيير، رسم أعمدة بسيط بـ CSS، جدول أحدث الطلبات بحالات ملونة، وبحث فوري في الجدول.",
+  "use_when": "أي طلب لوحة تحكم أو داشبورد أو نظام إدارة أو صفحة متابعة أرقام.",
+  "quality": 5
+ },
+ "shop.html": {
+  "title_ar": "متجر إلكتروني (شبكة منتجات + سلة)",
+  "title": "E-commerce storefront with cart",
+  "kind": "template",
+  "category": "ecommerce",
+  "aliases": [
+   "متجر",
+   "موقع بيع",
+   "ecommerce",
+   "shop",
+   "store",
+   "سلة",
+   "عربة شراء",
+   "منتجات"
+  ],
+  "tags": [
+   "ecommerce",
+   "shop",
+   "products",
+   "cart",
+   "filters",
+   "responsive",
+   "rtl",
+   "متجر",
+   "سلة"
+  ],
+  "description": "واجهة متجر: هيدر ببحث وزر سلة، فلتر فئات ومدى سعر، شبكة منتجات بكروت صور وأسعار، وسلة جانبية منسدلة بجمع الإجمالي وحساب الكمية.",
+  "use_when": "لما الطلب متجر أو صفحة منتجات أو عرض منتجات بأسعار وسلة.",
+  "quality": 5
+ },
+ "portfolio.html": {
+  "title_ar": "صفحة بورتفوليو شخصية (داكنة)",
+  "title": "Personal portfolio page",
+  "kind": "template",
+  "category": "portfolio",
+  "aliases": [
+   "بورتفوليو",
+   "موقع شخصي",
+   "portfolio",
+   "personal site",
+   "cv site",
+   "اعمالي"
+  ],
+  "tags": [
+   "portfolio",
+   "personal",
+   "dark",
+   "grid",
+   "responsive",
+   "بورتفوليو",
+   "موقع شخصي"
+  ],
+  "description": "بورتفوليو شخصي بخلفية داكنة: عنوان كبير، أزرار تواصل، شبكة أعمال بصور، قسم عني وأدوات، وفوتر ببيانات التواصل.",
+  "use_when": "لما الطلب موقع شخصي أو بورتفوليو لمصمم أو مطور أو فريلانسر.",
+  "quality": 5
+ },
+ "booking.html": {
+  "title_ar": "صفحة حجز موعد (يوم + ساعة + بيانات)",
+  "title": "Appointment booking page",
+  "kind": "template",
+  "category": "booking",
+  "aliases": [
+   "حجز موعد",
+   "مواعيد",
+   "booking",
+   "appointment",
+   "schedule",
+   "عيادة",
+   "صالون"
+  ],
+  "tags": [
+   "booking",
+   "appointment",
+   "calendar",
+   "slots",
+   "form",
+   "responsive",
+   "حجز",
+   "مواعيد"
+  ],
+  "description": "صفحة حجز: اختيار اليوم من ٧ أيام، اختيار ساعة من شبكة مواعيد (مع تعطيل المحجوز)، فورم بيانات، ورسالة تأكيد فيها اليوم والساعة.",
+  "use_when": "أي طلب حجز موعد أو عيادة أو صالون أو جلسة.",
+  "quality": 5
+ },
+ "chat.html": {
+  "title_ar": "تطبيق محادثات (قائمة + شات)",
+  "title": "Chat app UI with conversation list",
+  "kind": "template",
+  "category": "chat",
+  "aliases": [
+   "شات",
+   "محادثات",
+   "chat",
+   "messaging",
+   "whatsapp clone",
+   "واتساب",
+   "رسايل"
+  ],
+  "tags": [
+   "chat",
+   "messaging",
+   "dark",
+   "list",
+   "responsive",
+   "rtl",
+   "شات",
+   "محادثات"
+  ],
+  "description": "واجهة محادثات بعمودين: قايمة محادثات ببحث وبادج غير مقروء، نافذة شات برسائل واردة وصادرة ووقت، ومربع كتابة بيضيف الرسالة فعليًا.",
+  "use_when": "لما الطلب تطبيق شات أو محادثات أو واجهة رسايل زي واتساب.",
+  "quality": 5
+ }
+}

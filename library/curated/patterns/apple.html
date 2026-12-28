@@ -1,0 +1,33 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نمط Apple — صفحة منتج</title>
+<!--
+  قاعدة النمط (زي Apple):
+  - مساحة بيضاء ضخمة، عنوان قصير جدًا بخط ثقيل، سطر واحد تحته رمادي.
+  - صورة المنتج في النص على خلفية فاتحة، من غير إطارات ولا ظلال.
+  - أرقام كبيرة في قسم مواصفات، وألوان أبيض/أسود/رمادي فقط.
+-->
+<style>
+  :root{--ink:#1d1d1f;--muted:#6e6e73;--bg:#fff;--soft:#f5f5f7;--accent:#0071e3}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial;line-height:1.5}
+  header{position:sticky;top:0;background:rgba(255,255,255,.8);backdrop-filter:blur(12px);border-bottom:1px solid #d2d2d7;font-size:13px}
+  .nav{max-width:1000px;margin:auto;display:flex;gap:26px;justify-content:center;padding:12px}
+  .nav a{color:var(--ink);text-decoration:none;opacity:.85}
+  .hero{text-align:center;padding:90px 20px 40px}
+  .hero h1{font-size:clamp(38px,7vw,76px);letter-spacing:-2px;margin:0 0 8px;font-weight:700}
+  .hero p{font-size:clamp(18px,2.4vw,26px);color:var(--muted);margin:0 0 24px}
+  .hero img{width:min(720px,92vw);margin:26px auto 0;display:block;border-radius:22px;background:var(--soft)}
+  .buy{display:inline-block;background:var(--accent);color:#fff;padding:12px 26px;border-radius:980px;text-decoration:none;font-size:16px}
+  .strip{background:var(--soft);padding:70px 20px;text-align:center}
+  .strip h2{font-size:clamp(26px,4vw,44px);letter-spacing:-1px;margin:0 0 10px}
+  .stats{display:flex;gap:50px;justify-content:center;flex-wrap:wrap;margin-top:34px}
+  .stat b{display:block;font-size:34px;letter-spacing:-1px}.stat span{color:var(--muted);font-size:14px}
+  footer{padding:34px;text-align:center;color:var(--muted);font-size:12px;border-top:1px solid #d2d2d7}
+</style></head>
+<body>
+<header><div class="nav"><a href="#">المتجر</a><a href="#">المنتجات</a><a href="#">الدعم</a><a href="#">حسابي</a></div></header>
+<div class="hero"><h1>خفيف. سريع. مختلف.</h1><p>كل حاجة بتحبها، في جهاز واحد.</p><a class="buy" href="#">اشتري من ٢٤٩٩٩ ج</a>
+  <img src="https://picsum.photos/seed/device/1400/800" alt="المنتج" loading="lazy" onerror="this.style.display='none'"></div>
+<div class="strip"><h2>أداء مش بتشوفه في مكان تاني</h2>
+  <div class="stats"><div class="stat"><b>٢٠ ساعة</b><span>بطارية</span></div><div class="stat"><b>٤٨ ميجا</b><span>كاميرا</span></div><div class="stat"><b>٥٢ جرام</b><span>وزن</span></div></div></div>
+<footer>© ٢٠٢٦ — كل الحقوق محفوظة</footer>
+</body></html>

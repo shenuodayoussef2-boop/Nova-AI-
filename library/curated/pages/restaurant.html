@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>مطعم النخلة — أكل بلدي أصيل</title>
+<style>
+  :root{--cream:#fbf7f0;--ink:#1c1917;--muted:#78716c;--gold:#b45309;--line:#e7e5e4}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--cream);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.7}
+  header{position:sticky;top:0;z-index:10;background:rgba(251,247,240,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+  .nav{max-width:1100px;margin:auto;display:flex;align-items:center;justify-content:space-between;padding:14px 20px}
+  .brand{font-weight:800;font-size:20px}.brand span{color:var(--gold)}
+  nav a{color:var(--ink);text-decoration:none;margin-inline-start:22px;font-size:15px}
+  nav a:hover{color:var(--gold)}
+  .burger{display:none;background:none;border:0;font-size:22px;cursor:pointer}
+  .hero{position:relative;min-height:78vh;display:grid;place-items:center;text-align:center;color:#fff;padding:60px 20px;background:linear-gradient(rgba(20,12,5,.62),rgba(20,12,5,.62)),url('https://picsum.photos/seed/restaurant-table/1600/900') center/cover}
+  .hero h1{font-size:clamp(32px,6vw,60px);margin:0 0 14px;line-height:1.2}
+  .hero p{max-width:560px;margin:0 auto 28px;color:#f5f5f4}
+  .btn{display:inline-block;padding:13px 26px;border-radius:999px;background:var(--gold);color:#fff;text-decoration:none;font-weight:600;border:0;cursor:pointer;font:inherit}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,.7)}
+  section{max-width:1100px;margin:auto;padding:70px 20px}
+  h2{font-size:clamp(24px,3.4vw,34px);margin:0 0 8px}
+  .lead{color:var(--muted);margin:0 0 34px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:22px}
+  .dish{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;transition:transform .18s,box-shadow .18s}
+  .dish:hover{transform:translateY(-4px);box-shadow:0 16px 34px rgba(28,25,23,.08)}
+  .dish img{width:100%;height:170px;object-fit:cover;display:block;background:#eee}
+  .dish .body{padding:16px}.dish h3{margin:0 0 6px;font-size:18px}.dish p{margin:0;color:var(--muted);font-size:14px}
+  .price{color:var(--gold);font-weight:700;margin-top:10px;display:block}
+  .about{display:grid;grid-template-columns:1.1fr .9fr;gap:36px;align-items:center}
+  .about img{width:100%;border-radius:18px;background:#eee}
+  form{display:grid;gap:14px;max-width:520px}
+  input,select,textarea{padding:12px 14px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff}
+  footer{background:#1c1917;color:#d6d3d1;padding:44px 20px;margin-top:40px}
+  .foot{max-width:1100px;margin:auto;display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between;font-size:14px}
+  @media (max-width:760px){nav{display:none;position:absolute;top:60px;inset-inline:0;background:var(--cream);flex-direction:column;padding:12px 20px;border-bottom:1px solid var(--line)}nav.open{display:flex}nav a{margin:8px 0}.burger{display:block}.about{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div class="nav">
+    <div class="brand">مطعم <span>النخلة</span></div>
+    <button class="burger" aria-label="القائمة">☰</button>
+    <nav id="menu"><a href="#dishes">أطباقنا</a><a href="#about">عن المطعم</a><a href="#book">احجز طاولة</a><a href="#contact">تواصل</a></nav>
+  </div>
+</header>
+<div class="hero"><div><h1>أكل بلدي بطعم البيت</h1><p>مشويات على الفحم، أطباق طازة كل يوم، ولمة حلوة في قلب المدينة.</p><a class="btn" href="#book">احجز طاولتك</a> <a class="btn ghost" href="#dishes">شوف المنيو</a></div></div>
+<section id="dishes">
+  <h2>أشهر أطباقنا</h2><p class="lead">أطباق بنجهزها كل يوم من مكونات طازة.</p>
+  <div class="grid">
+    <article class="dish"><img src="https://picsum.photos/seed/grill/600/400" alt="مشويات" loading="lazy" onerror="this.style.display='none'"><div class="body"><h3>مشويات مشكلة</h3><p>كباب وكفتة وريش على الفحم مع أرز بالشعرية.</p><span class="price">٢٤٠ جنيه</span></div></article>
+    <article class="dish"><img src="https://picsum.photos/seed/koshari/600/400" alt="كشري" loading="lazy" onerror="this.style.display='none'"><div class="body"><h3>كشري بلدي</h3><p>أرز ومكرونة وعدس بصلصة وشطة على الطريقة المصرية.</p><span class="price">٦٥ جنيه</span></div></article>
+    <article class="dish"><img src="https://picsum.photos/seed/mezza/600/400" alt="مقبلات" loading="lazy" onerror="this.style.display='none'"><div class="body"><h3>طبق مقبلات</h3><p>حمص، متبل، سلطة بلدي، وعيش بلدي طازة.</p><span class="price">٨٥ جنيه</span></div></article>
+  </div>
+</section>
+<section id="about" class="about"><div><h2>عن المطعم</h2><p>بدأنا سنة ٢٠١٢ بمطبخ صغير وحلم كبير: إن الأكل البلدي ياخد مكانه. النهاردة بنقدم نفس الوصفات الأصلية بنفس الحب.</p></div><img src="https://picsum.photos/seed/kitchen/700/500" alt="داخل المطعم" loading="lazy" onerror="this.style.display='none'"></section>
+<section id="book">
+  <h2>احجز طاولة</h2><p class="lead">سيب بياناتك وفريقنا هيتواصل معاك يأكد الحجز.</p>
+  <form id="bookForm">
+    <input name="name" placeholder="الاسم" required>
+    <input name="phone" placeholder="رقم الموبايل" inputmode="tel" required>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px"><input name="date" type="date" required><select name="people"><option>٢ أفراد</option><option>٤ أفراد</option><option>٦ أفراد</option><option>أكثر من ٦</option></select></div>
+    <textarea name="notes" rows="3" placeholder="ملاحظات (اختياري)"></textarea>
+    <button class="btn" type="submit">تأكيد الحجز</button>
+    <small style="color:#78716c">الفورم ده للعرض بس ومش بيبعت طلبات فعليًا</small>
+  </form>
+</section>
+<footer id="contact"><div class="foot"><div><strong>مطعم النخلة</strong><br>شارع الجيش، القاهرة</div><div>تليفون: [ضع رقم التواصل هنا]<br>يوميًا من ١٢ ظهرًا لـ ١ صباحًا</div></div></footer>
+<script>
+  document.querySelector('.burger').addEventListener('click', () => document.getElementById('menu').classList.toggle('open'));
+  document.querySelectorAll('a[href^="#"]').forEach(a => a.addEventListener('click', e => {
+    const t = document.querySelector(a.getAttribute('href'));
+    if (t) { e.preventDefault(); t.scrollIntoView({behavior:'smooth'}); }
+  }));
+  document.getElementById('bookForm').addEventListener('submit', e => { e.preventDefault(); alert('تم استلام طلب الحجز، هنكلمك لتأكيد الموعد.'); });
+</script>
+</body>
+</html>

@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نمط Airbnb — إيجار وحجز</title>
+<!--
+  قاعدة النمط (زي Airbnb):
+  - شريط بحث أفقي بارز فوق المحتوى: مكان + تاريخ + عدد الضيوف + زرار بحث.
+  - شبكة كروت صور كبيرة (٣ في الصف على الديسكتوب)، كل كارت: صورة ٤:٣ بزوايا دائرية، اسم، سعر/ليلة، تقييم بنجمة.
+  - مسافات واسعة، رمادي هادي للنص الثانوي، وأحمر (#FF385C) للحركة.
+-->
+<style>
+  :root{--ink:#222;--muted:#717171;--line:#ddd;--brand:#ff385c;--bg:#fff}
+  *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial}
+  header{border-bottom:1px solid var(--line);padding:14px 24px;display:flex;justify-content:space-between;align-items:center}
+  .logo{color:var(--brand);font-weight:800;font-size:20px}
+  .search{display:flex;align-items:center;border:1px solid var(--line);border-radius:999px;padding:6px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .search div{padding:8px 18px;border-inline-end:1px solid var(--line);font-size:13px}
+  .search div:last-of-type{border:0}
+  .search b{display:block;font-size:12px}
+  .search button{background:var(--brand);color:#fff;border:0;border-radius:999px;padding:10px 16px;font:inherit;cursor:pointer}
+  main{max-width:1180px;margin:auto;padding:28px 24px}
+  h2{font-size:20px;margin:0 0 18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:24px}
+  .card{text-decoration:none;color:inherit}
+  .card img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:#eee}
+  .card h3{margin:10px 0 2px;font-size:15px;font-weight:600}
+  .card p{margin:0;color:var(--muted);font-size:13px}
+  .card .rate{float:left;font-size:13px}
+  @media(max-width:720px){.search{display:none}}
+</style></head>
+<body>
+<header><div class="logo">سكنلي</div>
+  <div class="search"><div><b>المكان</b>القاهرة</div><div><b>الوصول</b>أي يوم</div><div><b>الضيوف</b>٢ ضيف</div><button>بحث</button></div>
+  <div style="font-size:14px">حسابي</div>
+</header>
+<main><h2>أماكن للإيجار قريبة منك</h2>
+<div class="grid">
+  <a class="card" href="#"><img src="https://picsum.photos/seed/apt1/600/450" alt="" loading="lazy" onerror="this.style.display='none'"><span class="rate">★ 4.92</span><h3>شقة بإطلالة على النيل</h3><p>المعادي · ١٢٠٠ ج / ليلة</p></a>
+  <a class="card" href="#"><img src="https://picsum.photos/seed/apt2/600/450" alt="" loading="lazy" onerror="this.style.display='none'"><span class="rate">★ 4.81</span><h3>استوديو هادي وسط البلد</h3><p>وسط البلد · ٨٥٠ ج / ليلة</p></a>
+  <a class="card" href="#"><img src="https://picsum.photos/seed/apt3/600/450" alt="" loading="lazy" onerror="this.style.display='none'"><span class="rate">★ 4.77</span><h3>فيلا بحديقة خاصة</h3><p>الشيخ زايد · ٣٢٠٠ ج / ليلة</p></a>
+</div></main>
+</body></html>

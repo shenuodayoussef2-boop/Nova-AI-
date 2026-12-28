@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أحمد خالد — مصمم واجهات</title>
+<style>
+  :root{--bg:#0a0a0a;--fg:#f5f5f5;--muted:#a3a3a3;--line:#262626;--accent:#d4d4d4}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.75}
+  .wrap{max-width:980px;margin:auto;padding:0 22px}
+  header{padding:34px 0 0;display:flex;justify-content:space-between;align-items:center}
+  .logo{font-weight:800;letter-spacing:.4px}
+  nav a{color:var(--muted);text-decoration:none;margin-inline-start:18px;font-size:14px}
+  nav a:hover{color:#fff}
+  .hero{padding:90px 0 60px}
+  .hero h1{font-size:clamp(34px,7vw,72px);line-height:1.05;margin:0 0 20px;letter-spacing:-1px}
+  .hero h1 span{color:var(--muted)}
+  .hero p{color:var(--muted);max-width:520px;font-size:17px;margin:0 0 28px}
+  .links{display:flex;gap:12px;flex-wrap:wrap}
+  .links a{padding:11px 20px;border:1px solid var(--line);border-radius:999px;color:var(--fg);text-decoration:none;font-size:14px}
+  .links a.solid{background:#fff;color:#000;border-color:#fff;font-weight:600}
+  section{padding:52px 0;border-top:1px solid var(--line)}
+  h2{font-size:13px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;margin:0 0 26px;font-weight:600}
+  .work{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:22px}
+  .card{display:block;text-decoration:none;color:inherit}
+  .card img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px;background:#171717;display:block}
+  .card h3{margin:12px 0 2px;font-size:17px}
+  .card p{margin:0;color:var(--muted);font-size:14px}
+  .skills{display:flex;flex-wrap:wrap;gap:8px}
+  .skills span{border:1px solid var(--line);padding:6px 12px;border-radius:999px;font-size:13px;color:var(--muted)}
+  .about{display:grid;grid-template-columns:1fr 1fr;gap:30px;color:var(--muted)}
+  footer{padding:40px 0;border-top:1px solid var(--line);color:#737373;font-size:14px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+  @media (max-width:720px){.about{grid-template-columns:1fr}nav{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><div class="logo">أحمد خالد</div><nav><a href="#work">أعمالي</a><a href="#about">عني</a><a href="#contact">تواصل</a></nav></header>
+  <section class="hero" style="border:0">
+    <h1>بصمّم واجهات <span>بتخلي المنتج يبان أحسن</span> ويسهل استخدامه.</h1>
+    <p>مصمم منتجات رقمية بخبرة ٦ سنين، بشتغل مع فرق المنتج من الفكرة لحد الإطلاق.</p>
+    <div class="links"><a class="solid" href="#contact">كلمني</a><a href="#work">شوف أعمالي</a></div>
+  </section>
+  <section id="work">
+    <h2>مشاريع مختارة</h2>
+    <div class="work">
+      <a class="card" href="#"><img src="https://picsum.photos/seed/work1/700/520" alt="مشروع ١" loading="lazy" onerror="this.style.display='none'"><h3>تطبيق بنكي</h3><p>تصميم تجربة تحويل الأموال</p></a>
+      <a class="card" href="#"><img src="https://picsum.photos/seed/work2/700/520" alt="مشروع ٢" loading="lazy" onerror="this.style.display='none'"><h3>متجر أزياء</h3><p>واجهة تسوق وصفحة منتج</p></a>
+      <a class="card" href="#"><img src="https://picsum.photos/seed/work3/700/520" alt="مشروع ٣" loading="lazy" onerror="this.style.display='none'"><h3>لوحة تحليلات</h3><p>عرض بيانات لفرق التشغيل</p></a>
+    </div>
+  </section>
+  <section id="about">
+    <div><h2>عني</h2><p>بشتغل على المشاريع من البحث لحد الـ prototype، وبحب البساطة والوضوح في التصميم.</p></div>
+    <div><h2>أدواتي</h2><div class="skills"><span>Figma</span><span>Design System</span><span>Prototyping</span><span>HTML/CSS</span><span>User Research</span></div></div>
+  </section>
+  <footer id="contact"><span>© ٢٠٢٦ أحمد خالد</span><span>ahmed@example.com</span></footer>
+</div>
+</body>
+</html>

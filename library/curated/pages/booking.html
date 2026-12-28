@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>حجز موعد</title>
+<style>
+  :root{--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--brand:#2563eb;--ok:#059669}
+  *{box-sizing:border-box}
+  body{margin:0;background:#f8fafc;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;color:var(--ink)}
+  .card{max-width:760px;margin:40px auto;background:#fff;border:1px solid var(--line);border-radius:18px;padding:26px}
+  h1{font-size:22px;margin:0 0 4px}.sub{color:var(--muted);font-size:14px;margin:0 0 22px}
+  .steps{display:flex;gap:10px;margin-bottom:22px;font-size:13px;color:var(--muted)}
+  .steps b{color:var(--brand)}
+  .days{display:flex;gap:8px;overflow:auto;padding-bottom:8px;margin-bottom:18px}
+  .day{min-width:74px;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center;cursor:pointer;background:#fff;font:inherit}
+  .day.on{border-color:var(--brand);background:#eff6ff}
+  .day small{display:block;color:var(--muted);font-size:11px}
+  .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-bottom:20px}
+  .slot{border:1px solid var(--line);border-radius:10px;padding:10px;background:#fff;font:inherit;cursor:pointer}
+  .slot.on{background:var(--brand);color:#fff;border-color:var(--brand)}
+  .slot:disabled{opacity:.4;cursor:not-allowed}
+  form{display:grid;gap:12px}
+  input{padding:12px 14px;border:1px solid var(--line);border-radius:10px;font:inherit}
+  button.go{padding:13px;border:0;border-radius:12px;background:var(--brand);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+  .ok{display:none;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:12px;padding:14px;margin-top:14px;font-size:14px}
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>احجز موعدك</h1><p class="sub">اختار اليوم والساعة اللي تناسبك</p>
+  <div class="steps"><span>١. الموعد</span><span>←</span><span><b>٢. بياناتك</b></span></div>
+  <div class="days" id="days"></div>
+  <div class="slots" id="slots"></div>
+  <form id="form">
+    <input name="name" placeholder="الاسم الكامل" required>
+    <input name="phone" placeholder="رقم الموبايل" inputmode="tel" required>
+    <input name="email" type="email" placeholder="البريد الإلكتروني (اختياري)">
+    <button class="go" type="submit">تأكيد الحجز</button>
+  </form>
+  <div class="ok" id="ok"></div>
+</div>
+<script>
+  const days = [], HOURS = ['١٠:٠٠','١١:٠٠','١٢:٠٠','١:٠٠','٢:٠٠','٣:٠٠','٤:٠٠'];
+  const today = new Date();
+  for (let i = 0; i < 7; i++) { const d = new Date(today); d.setDate(today.getDate() + i); days.push(d); }
+  const fmt = d => d.toLocaleDateString('ar-EG', { weekday: 'short', day: 'numeric' });
+  document.getElementById('days').innerHTML = days.map((d, i) =>
+    `<button class="day ${i === 0 ? 'on' : ''}" data-day="${i}">${fmt(d)}<small>${i === 0 ? 'النهاردة' : ''}</small></button>`).join('');
+  document.getElementById('slots').innerHTML = HOURS.map((h, i) =>
+    `<button class="slot" data-slot="${h}" ${i === 2 ? 'disabled' : ''}>${h}</button>`).join('');
+  let picked = {day: 0, slot: ''};
+  document.getElementById('days').addEventListener('click', e => {
+    const b = e.target.closest('.day'); if (!b) return;
+    document.querySelectorAll('.day').forEach(x => x.classList.remove('on')); b.classList.add('on'); picked.day = +b.dataset.day;
+  });
+  document.getElementById('slots').addEventListener('click', e => {
+    const b = e.target.closest('.slot'); if (!b || b.disabled) return;
+    document.querySelectorAll('.slot').forEach(x => x.classList.remove('on')); b.classList.add('on'); picked.slot = b.dataset.slot;
+  });
+  document.getElementById('form').addEventListener('submit', e => {
+    e.preventDefault();
+    if (!picked.slot) return alert('اختار الساعة الأول');
+    const ok = document.getElementById('ok');
+    ok.textContent = 'تم حجز موعدك يوم ' + fmt(days[picked.day]) + ' الساعة ' + picked.slot + '. هيوصلك تأكيد على الموبايل.';
+    ok.style.display = 'block';
+  });
+</script>
+</body>
+</html>
