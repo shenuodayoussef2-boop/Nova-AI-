@@ -2032,6 +2032,16 @@ async function buildSiteTwoPhase(intentText) {
         if (_full && _full.code) _code = String(_full.code);
       } catch (e) {}
       baseCss = ((_code.match(/<style[^>]*>[\s\S]*?<\/style>/i) || [])[0] || '');
+      // صف المكتبة ممكن يكون متقصّ فمفيش </style> — بناخد الباقي ونقفل آخر قاعدة سليمة
+      if (!baseCss) {
+        const _open = String(_code).match(/<style[^>]*>([\s\S]*)$/i);
+        if (_open) {
+          let _css = _open[1];
+          const _lastBrace = _css.lastIndexOf('}');
+          if (_lastBrace > 40) _css = _css.slice(0, _lastBrace + 1);
+          baseCss = '<style>' + _css + '\n</style>';
+        }
+      }
       // بنشيل الـCSS من اللي بيتبعت للموديل: بيتحط بعدين بالحرف من القالب (baseCss)،
       // فالموديل محتاج الهيكل والكلاسات بس — ده بيقلل التوكنز اللي بتخلي Groq يرفض الطلب.
       const _struct = String(_code).replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '<style></style>')
@@ -2092,8 +2102,9 @@ async function buildSiteTwoPhase(intentText) {
   }
   let _photos = [];
   try { _photos = await sitePhotosFor(siteKeywordFor(brief)); } catch (e) {}
+  await logServerError('site base css', 'css=' + baseCss.length + ' media=' + (/@media/i.test(baseCss) ? 'y' : 'n') + ' page_media=' + (/@media/i.test(html) ? 'y' : 'n') + ' len=' + html.length);
   if (baseCss) {
-    if (/<style[^>]*>[\s\S]*?<\/style>/i.test(html)) html = html.replace(/<style[^>]*>[\s\S]*?<\/style>/i, baseCss);
+    if (/<style[^>]*>[\s\S]*?<\/style>/i.test(html)) html = html.replace(/<style[^>]*>[\s\S]*?<\/style>/i, function () { return baseCss; });
     else html = html.replace(/<\/head>/i, baseCss + '\n</head>');
   }
   if (baseNote && /<\/head>/i.test(html)) {
