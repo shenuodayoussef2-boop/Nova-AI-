@@ -2032,9 +2032,15 @@ async function buildSiteTwoPhase(intentText) {
         if (_full && _full.code) _code = String(_full.code);
       } catch (e) {}
       baseCss = ((_code.match(/<style[^>]*>[\s\S]*?<\/style>/i) || [])[0] || '');
+      // بنشيل الـCSS من اللي بيتبعت للموديل: بيتحط بعدين بالحرف من القالب (baseCss)،
+      // فالموديل محتاج الهيكل والكلاسات بس — ده بيقلل التوكنز اللي بتخلي Groq يرفض الطلب.
+      const _struct = String(_code).replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '<style></style>')
+        .replace(/[ \t]+\n/g, '\n').replace(/\n{2,}/g, '\n').slice(0, 5200);
       baseNote = '\n\nمرجع من مكتبة يوفيا (قالب حقيقي — اتبنى عليه وبدّل المحتوى): «' + _base.title + '»' +
         (_base.source ? ' — ' + _base.source : '') +
-        '\n```html\n' + String(_code).slice(0, 12000) + '\n```\nده الملف الأساسي. انسخ منه <head> كامل (روابط الخطوط والميتا) و<style> بالحرف زي ما هما — ممنوع تكتب CSS جديد أو تحذف خط أو تغيّر الألوان. غيّر بس النصوص والصور والأسماء لمحتوى النشاط المطلوب، وحافظ على نفس الأقسام والكلاسات.';
+        '\n```html\n' + _struct + '\n```\nده هيكل القالب (الـCSS اتشال لأنه بيتحط لوحده بالحرف بعدين). ' +
+        'انسخ منه <head> كامل (روابط الخطوط والميتا) وكل الأقسام بنفس ترتيبها، واستخدم نفس أسماء الكلاسات (class) بالحرف. ' +
+        'اكتب <style></style> فاضي في الهيد — ممنوع تكتب CSS من عندك. غيّر بس النصوص والصور والأسماء والأسعار لمحتوى النشاط المطلوب.';
     }
   } catch (e) { baseNote = ''; }
   await logServerError('site library base', 'base=' + (baseNote ? 'yes' : 'no') + ' len=' + baseNote.length + ' brief=' + String(brief).slice(0, 60));
@@ -2049,6 +2055,7 @@ async function buildSiteTwoPhase(intentText) {
   ], false, null, 2400);
   const part1 = siteStripFences(p1Msg && p1Msg.content);
   await logServerError('site phase1', 'len=' + String(part1 || '').length + ' style=' + (/<\/style>/i.test(part1 || '') ? 'y' : 'n'));
+  if (baseNote && part1 && !/<\/style>/i.test(part1)) part1 = String(part1).replace(/<\/head>/i, '<style></style>\n</head>');
   if (!part1 || !/<\/style>/i.test(part1)) return '';
   const p2Msg = await groq([
     { role: 'system', content: 'انت تكتب HTML نظيف بس. ممنوع أي شرح أو كلام خارج الكود.' },
