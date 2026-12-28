@@ -65,16 +65,18 @@ function norm(s) {
 function classify(text) {
   const t = norm(text);
   if (!t) return null;
-  let best = null, bestScore = 0;
-  Object.keys(CATS).forEach(function (cat) {
+  // ترتيب بالأخص أولًا: الطبق المحدد (سمك/كشري/بيتزا…) بيكسب على «مشوي» العامة،
+  // والمشويات آخر واحد عشان «سمك مشوي» تبقى سمك مش مشويات.
+  const order = ['fish', 'koshari', 'pizza', 'dessert', 'drinks', 'cafe', 'salad', 'mezze', 'grill'];
+  for (const cat of order) {
     let score = 0;
     CATS[cat].ar.concat(CATS[cat].en).forEach(function (a) {
       const k = norm(a);
       if (k && t.indexOf(k) !== -1) score += k.length >= 5 ? 2 : 1;
     });
-    if (score > bestScore) { bestScore = score; best = cat; }
-  });
-  return bestScore >= 1 ? best : null;
+    if (score >= 1) return cat;
+  }
+  return null;
 }
 
 function hash(s) {
