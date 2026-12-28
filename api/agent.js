@@ -1971,6 +1971,13 @@ function siteTidyHtml(html, brief, photos, keepIdentity) {
     if (!cat && isHero && PHOTOS.isFoodBrief(brief)) cat = 'grill';
     n++;
     if (verified[src]) return tag;
+    // مش نشاط أكل (عيادة/متجر…): بنستخدم مجموعة النشاط لو موجودة، وإلا بلوك مصمم
+    if (!PHOTOS.isFoodBrief(brief) && !cat) {
+      const fb = /dentist|clinic|عيادة|اسنان|أسنان/i.test(String(brief || '')) ? SITE_PHOTO_FALLBACK.dentist
+        : (/fashion|clothing|ملابس|ازياء|أزياء/i.test(String(brief || '')) ? SITE_PHOTO_FALLBACK.fashion : null);
+      if (fb && fb.length) return '<img src="' + fb[n % fb.length] + '" alt="' + String(alt).replace(/"/g, '') + '" loading="lazy" onerror="this.style.display=\'none\'">';
+      if (pool.length) return '<img src="' + pool[n % pool.length] + '" alt="' + String(alt).replace(/"/g, '') + '" loading="lazy" onerror="this.style.display=\'none\'">';
+    }
     const url = cat ? PHOTOS.pick(cat, alt + '|' + n) : '';
     if (!url) return PHOTOS.placeholder(alt || (isHero ? String(brief || '').slice(0, 40) : ''));
     return '<img src="' + url + '" alt="' + String(alt).replace(/"/g, '') + '" loading="' + (isHero ? 'eager' : 'lazy') + '" onerror="this.style.display=\'none\'">';
