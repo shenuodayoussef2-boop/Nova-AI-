@@ -56,6 +56,15 @@ CODE_CAP = {
     "card": 1400,
 }
 DEFAULT_CAP = 1200
+# القوالب والأكواد اللي كتبناها بنفسنا بتتحفظ كاملة: الستايل والسكريبت بتاعها
+# لازم يوصلوا للبناء كاملين، مش متقصّين (طلب يوسف، ٢٨ ديسمبر).
+CURATED_CAP = 80000
+
+
+def cap_for(kind, author):
+    if str(author or '').strip().lower() in ('yovia', 'كود يوفيا الداخلي'):
+        return CURATED_CAP
+    return CODE_CAP.get(kind, DEFAULT_CAP)
 
 KIND_META = {
     "login":      ("صفحة/فورم تسجيل دخول", "auth", ["لوجين", "تسجيل دخول", "login", "sign in", "auth"]),
@@ -208,7 +217,7 @@ def extract_pieces(html, source_key, source_url, author, license_name, base_tags
             return
         k = kind if kind in KIND_META else classify(code, hint)
         label, category, aliases = KIND_META[k]
-        cap = CODE_CAP.get(k, DEFAULT_CAP)
+        cap = cap_for(k, author)
         full_len = len(code)
         code = code[:cap]
         tags = sorted(set(list(base_tags) + list(extra_tags or []) + feature_tags(code)))
@@ -531,7 +540,7 @@ def rows_from_source(src, batch):
                 "description": m.get("description", ""),
                 "use_when": m.get("use_when", ""),
                 "lang": m.get("lang", "html"),
-                "code": clip(html, CODE_CAP.get(m.get("kind", "template"), DEFAULT_CAP)),
+                "code": clip(html, cap_for(m.get("kind", "template"), m.get("author") or author)),
                 "code_preview": clip(html, 1200),
                 "summary": summarise(html, m.get("kind", "template")),
                 "source_url": m.get("source_url", "yovia://library/" + src["dir"] + "/" + name),

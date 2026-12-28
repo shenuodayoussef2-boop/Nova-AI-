@@ -1,0 +1,208 @@
+<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>اختبار معاينة الكود</title>
+<style>
+body{background:#0f1117;color:#e8eaf0;font-family:system-ui,Tahoma,sans-serif;margin:0;padding:24px}
+h1{font-size:18px;font-weight:700;margin:0 0 4px}p.sub{color:#9aa0b4;font-size:13px;margin:0 0 20px}
+.msg-content{max-width:980px}
+.code-block{margin:.9em 0;border-radius:var(--r-md);border:1px solid var(--border);overflow:hidden;background:#0a0b0f}
+[data-theme="light"] .code-block{background:#14161f}
+.code-head{display:flex;align-items:center;justify-content:space-between;padding:7px 12px;background:rgba(255,255,255,.04);border-bottom:1px solid var(--border)}
+.code-lang{font-family:'JetBrains Mono',monospace;font-size:11px;color:#8b8fa4}
+.copy-code{font-size:11.5px;font-weight:500;color:#8b8fa4;padding:4px 10px;border-radius:6px;transition:background .15s,color .15s}
+.code-btns{display:flex;gap:4px}
+.open-code{font-size:11.5px;font-weight:500;color:#8b8fa4;padding:4px 10px;border-radius:6px;transition:background .15s,color .15s}
+.open-code:hover{background:rgba(255,255,255,.09);color:#fff}
+.code-block.has-preview .code-split{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}
+.code-split>pre{margin:0;min-width:0}
+.code-preview{border-inline-start:1px solid rgba(255,255,255,.10);background:#fff;display:flex;flex-direction:column;min-width:0}
+.code-preview-bar{font-size:11px;font-weight:600;color:#64748b;background:#f1f5f9;border-bottom:1px solid #e2e8f0;padding:6px 10px}
+.code-preview iframe{flex:1;width:100%;height:320px;border:0;background:#fff;display:block}
+[data-theme="dark"] .code-preview{background:#fff}
+@media(max-width:820px){.code-block.has-preview .code-split{grid-template-columns:1fr}.code-preview{border-inline-start:0;border-top:1px solid #e2e8f0}}
+.ycode-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ycode-btns{display:flex;gap:8px;flex-wrap:wrap;margin-inline-start:auto}
+.ycode-btns button{padding:7px 12px;border-radius:8px;font-size:12.5px;font-weight:600;cursor:pointer;border:1px solid var(--border);background:rgba(255,255,255,.06);color:inherit}
+.ycode-btns button:hover{background:rgba(255,255,255,.12)}
+.ycode-btns .yfile-btn{background:var(--brand-a);color:#fff;border:0}
+.copy-code:hover{background:rgba(255,255,255,.09);color:#fff}
+.code-block pre{margin:0;padding:14px 16px;overflow-x:auto;direction:ltr;text-align:left}
+.code-block code{font-family:'JetBrains Mono',monospace;font-size:12.8px;line-height:1.7;color:#d8dade;white-space:pre}
+.code-block{background:var(--surface-2);border:1px solid var(--border);border-radius:16px;overflow:hidden;margin:14px 0}
+[data-theme="light"] .code-block{background:var(--surface-2)}
+.code-head{background:transparent;border-bottom:1px solid var(--border);padding:9px 14px}
+.code-lang{color:var(--text-dim);font-size:11.5px}
+.copy-code,.open-code{color:var(--text-dim);border-radius:8px}
+.copy-code:hover,.open-code:hover{background:var(--surface-3);color:var(--text)}
+.code-block pre{padding:14px 16px}
+.code-block code{color:var(--text);font-size:12.6px}
+.code-block{max-width:100%;overflow:hidden}
+.code-block pre{max-width:100%;overflow-x:auto;overflow-y:hidden;white-space:pre-wrap;word-break:break-word;direction:ltr;text-align:left}
+.code-block code{white-space:pre-wrap;word-break:break-word;display:block}
+.code-head{display:flex;align-items:center;justify-content:space-between;gap:10px;direction:ltr}
+.code-btns{display:flex;gap:6px;flex:0 0 auto}
+.code-block pre{direction:ltr;unicode-bidi:plaintext;text-align:start}
+.code-block code{direction:ltr;unicode-bidi:plaintext;display:block}
+      out+=`<div class="code-block${_pdoc?' has-preview':''}"><div class="code-head"><span class="code-lang">${esc(lang)||'كود'}</span><span class="code-btns">${/^(html?|svg|xhtml)$/i.test(lang)||/<(!doctype html|html|body|svg)[\s>]/i.test(_code.slice(0,2000))?'<button class="open-code" type="button" data-i18n="open">'+t('open')+'</button>':''}<button class="copy-code" type="button" data-i18n="copy">نسخ</button></span></div><div class="code-split"><pre><code>${esc(_code)}</code></pre>${_pdoc?'<div class="code-preview"><div class="code-preview-bar">معاينة مباشرة</div><iframe sandbox="allow-scripts" loading="lazy" title="معاينة الكود" srcdoc="'+yvAttr(_pdoc)+'"></iframe></div>':''}</div></div>`;
+</style></head><body>
+<h1>اختبار: كود + معاينة حية</h1>
+<p class="sub">نفس دوال index.html الحقيقية (renderMarkdown + yvCodePreviewDoc) — HTML/CSS/JS معاينة بتنفّذ، Python نسخ بس.</p>
+<div class="msg-content" id="out"></div>
+<script>
+function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+function t(k){return k==='open'?'فتح':(k==='copy'?'نسخ':k);}
+function quizCard(){return '';}function gateCard(){return '';}function ypostLabel(){return '';}
+function yvAttr(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+// معاينة حقيقية للكود اللي يوفيا بتبعته: HTML بيتعرض زي ما هو، CSS على عناصر تجريبية،
+// JS بيتنفّذ فعلاً وconsole.log بيطلع في المعاينة. باقي اللغات مالهاش معاينة (نسخ بس).
+function yvCodePreviewDoc(lang,code){
+  const l=String(lang||'').toLowerCase().trim();
+  const c=String(code||'');
+  const isHtml=l==='html'||l==='htm'||l==='xhtml'||l==='svg'||/<(!doctype html|html|body|svg)[\s>]/i.test(c.slice(0,2000));
+  if(isHtml) return c;
+  if(l==='css'){
+    return '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><style>'+c+'</style></head><body style="margin:16px;font-family:system-ui,Tahoma,sans-serif"><h2 style="margin:0 0 8px">عنوان تجريبي</h2><p style="margin:0 0 12px;color:#555">نص تجريبي للعرض — جرّب الزرار والكارت.</p><button>زرار</button><div class="card" style="border:1px solid #ddd;border-radius:12px;padding:12px;margin-top:12px">كارت تجريبي</div></body></html>';
+  }
+  if(l==='js'||l==='javascript'||l==='mjs'||l==='node'){
+    return '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><style>body{margin:12px;font-family:ui-monospace,monospace;font-size:12.5px}#__out{white-space:pre-wrap;color:#0f172a}</style></head><body><div id="__out"></div><script>var __o=document.getElementById("__out");var __log=console.log;console.log=function(){var a=[].slice.call(arguments).map(function(x){try{return typeof x==="object"?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(" ");__o.textContent+=a+"\\n";try{__log.apply(console,arguments)}catch(e){}};try{'+c+'\n}catch(e){__o.textContent+="\\u26a0\\ufe0f "+e.message}<\/script></body></html>';
+  }
+  return '';
+}
+function renderMarkdown(src){
+  const lines=String(src).split('\n');
+  let out='',i=0;
+  while(i<lines.length){
+    const line=lines[i];
+    if(/^```/.test(line)){
+      const lang=line.slice(3).trim();
+      const buf=[];i++;
+      while(i<lines.length&&!/^```/.test(lines[i])){buf.push(lines[i]);i++;}
+      i++;
+      if(lang==='yovia-file'){
+        let fo=null;try{fo=JSON.parse(buf.join('\n'));}catch(e){}
+        if(fo){
+          const kl={pdf:'PDF',docx:'Word',xlsx:'Excel'}[fo.kind]||'PDF';
+          out+='<div class="yfile-card" data-yfile="'+esc(encodeURIComponent(JSON.stringify(fo)))+'"><span class="yfile-ic">'+({pdf:'📕',docx:'📘',xlsx:'📗'}[fo.kind]||'📄')+'</span><span class="yfile-name">'+esc(fo.title||'file')+'<small>'+kl+'</small></span><button class="yfile-btn" type="button">⬇ تنزيل '+kl+'</button></div>';
+        }else out+='<p>⚠️ تعذّر إنشاء الملف، جرب تاني.</p>';
+        continue;
+      }
+      if(lang==='yovia-post-image'){
+        let po=null;try{po=JSON.parse(buf.join('\n'));}catch(e){}
+        if(po){
+          out+='<div class="yfile-card ypost-card" data-ypost="'+esc(encodeURIComponent(JSON.stringify(po)))+'"><div class="ypost-head"><span class="yfile-ic">🖼️</span><span class="yfile-name">'+esc(po.title||'صورة البوست')+'<small>'+esc(ypostLabel(po))+'</small></span><button class="yfile-btn ypost-btn" type="button">⬇ تنزيل PNG</button></div><div class="ypost-slot"></div></div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز الصورة، جرّب تاني.</p>';
+        continue;
+      }
+      if(lang==='yovia-promo-video'){
+        let pv=null;try{pv=JSON.parse(buf.join('\n'));}catch(e){}
+        if(pv&&window.yPromoCardHTML){
+          try{out+=window.yPromoCardHTML(pv);}catch(e){out+='<p class="ypost-note">⚠️ تعذّر تجهيز الفيديو، جرّب تاني.</p>';}
+        }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز الفيديو، جرّب تاني.</p>';
+        continue;
+      }
+      if(lang==='yovia-draft'){
+        let dr=null;try{dr=JSON.parse(buf.join('\n'));}catch(e){}
+        if(dr){
+          out+='<div class="ydraft-card" data-ydraft="'+esc(encodeURIComponent(JSON.stringify(dr)))+'"><div class="ydraft-head"><span class="ydraft-ic">📝</span><span class="ydraft-title">مسودة'+(dr.to?' لـ '+esc(String(dr.to)):'')+'<small>لسه ما اتبعتتش — راجعها الأول</small></span></div><pre class="ydraft-body">'+esc(String(dr.text||''))+'</pre><div class="ydraft-btns"><button class="btn" type="button" data-draft-copy data-i18n="copyText">نسخ النص</button><button class="btn primary" type="button" data-draft-ok>موافق على النص</button></div><p class="ydraft-note" data-draft-note></p>'+(dr.styleWarning?'<p class="ydraft-warn">⚠️ المسودة دي مش بأسلوبك بالظبط (أطول أو أفصح من كلامك) — راجعها أو قولي أعيدها بأسلوبك.</p>':'')+'</div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز المسودة، جرّب تاني.</p>';
+        continue;
+      }
+      if(lang==='yovia-jobs'){
+        let jl=null;try{jl=JSON.parse(buf.join('\n'));}catch(e){}
+        if(Array.isArray(jl)){
+          if(!jl.length){ out+='<p class="ypost-note">مفيش مهام مجدولة دلوقتي.</p>'; continue; }
+          out+='<div class="yjobs-card"><div class="yjobs-head">🗓️ المهام المجدولة والتذكيرات</div>';
+          jl.forEach(function(j){
+            let when='';
+            try{ when=new Date(j.next).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'short',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}); }catch(e){ when=j.next||''; }
+            const paused=j.status==='paused'||j.status==='done';
+            out+='<div class="yjobs-row" data-job="'+esc(j.id)+'" data-status="'+esc(j.status||'')+'"><div class="yjobs-main"><b>'+esc(j.text||'')+'</b><small>'+(j.kind==='reminder'?'تذكير':'مهمة')+' · الجاي: '+esc(when)+(j.status==='paused'?' · موقوفة':'')+(j.status==='done'?' · خلصت':'')+'</small>'+(j.last?'<em>آخر نتيجة: '+esc(String(j.last).slice(0,180))+'</em>':'')+'</div><div class="yjobs-btns">'+(paused?'<button type="button" data-job-resume>تشغيل</button>':'<button type="button" data-job-pause>إيقاف</button>')+'<button type="button" class="del" data-job-del>مسح</button></div></div>';
+          });
+          out+='</div>'+yPushNoteHtml();
+        }else out+='<p class="ypost-note">⚠️ تعذّر عرض المهام.</p>';
+        continue;
+      }
+      if(lang==='yovia-docs'){
+        let da=null;try{da=JSON.parse(buf.join('\n'));}catch(e){}
+        if(Array.isArray(da)&&da.length){
+          const ttl=(da[0]&&da[0].title)||'ملف';
+          out+='<div class="yfile-card ydocs-card"><span class="yfile-ic">📄</span><span class="yfile-name">'+esc(ttl)+'<small>نفس المستند بـ PDF وWord وExcel</small></span><span class="ydocs-btns">'+da.map(function(f){return '<button class="ydoc-btn" type="button" data-ydoc="'+esc(encodeURIComponent(JSON.stringify(f)))+'">'+({pdf:'PDF',docx:'Word',xlsx:'Excel'}[f.kind]||'ملف')+' ⬇</button>';}).join('')+'</span></div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز الملف.</p>';
+        continue;
+      }
+      if(lang==='yovia-site'){
+        let so=null;try{so=JSON.parse(buf.join('\n'));}catch(e){}
+        if(so&&so.url){
+          const u=esc(so.url);
+          out+='<div class="ysite-card"><div class="ysite-head"><span class="ysite-ic">🌐</span><span class="ysite-name">'+esc(so.title||'موقع')+'<small>موقع منشور — أي حد معاه اللينك يقدر يفتحه</small></span></div><div class="ysite-link-row"><a class="ysite-url" href="'+u+'" target="_blank" rel="noopener">'+u+'</a><button class="ysite-fs-btn" type="button" data-fs="'+u+'">⛶ ملء الشاشة</button><button class="ysite-copy" type="button" data-i18n="copyLink">نسخ اللينك</button><a class="ysite-open" href="'+u+'" target="_blank" rel="noopener" data-i18n="openSite">افتح الموقع</a><a class="ysite-dl" href="'+u+'/download" download data-i18n="downloadHtml">تحميل HTML ⬇</a></div><div class="ysite-prev"><div class="ysite-phone"><div class="ysite-bar"><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-dot"></span><span class="ysite-addr">'+u.replace(/^https?:\/\//,'')+'</span></div><iframe src="'+u+'" loading="lazy" title="معاينة الموقع"></iframe></div></div></div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر نشر الموقع، جرّب تاني.</p>';
+        continue;
+      }
+      if(lang==='yovia-code'){
+        let co=null;try{co=JSON.parse(buf.join('\n'));}catch(e){}
+        if(co&&co.code){
+          const cLang=String(co.lang||'').toLowerCase();
+          const cIc={html:'🌐',css:'🎨',js:'⚡',ts:'⚡',py:'🐍',php:'🐘',json:'🧾',sql:'🗄️',svg:'🖼️',md:'📝'}[cLang]||'📄';
+          const cLines=String(co.code).split('\n').length;
+          const cName=esc(co.name||('file.'+(cLang||'txt')));
+          const canOpen=/^(html|svg)$/.test(cLang);
+          out+='<div class="ycode-card" data-ycode="'+esc(encodeURIComponent(JSON.stringify(co)))+'"><div class="ycode-head"><span class="yfile-ic">'+cIc+'</span><span class="yfile-name">'+cName+'<small>'+(cLang?cLang.toUpperCase()+' · ':'')+cLines+' سطر · ملف كامل'+(co.warn?' · فيه ملاحظة':'')+'</small></span><span class="ycode-btns">'+(canOpen?'<button class="ycode-open" type="button" data-i18n="open">'+t('open')+'</button>':'')+'<button class="ycode-copy" type="button" data-i18n="copyCode">نسخ الكود</button><button class="yfile-btn ycode-dl" type="button" data-i18n="downloadFile">⬇ تنزيل الملف</button></span></div>'+(co.warn?'<div class="ycode-warn">⚠️ '+esc(co.warn)+'</div>':'')+'<details class="ycode-body"><summary data-i18n="showCode">'+t('showCode')+'</summary><pre><code>'+esc(co.code)+'</code></pre></details></div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز الملف، جرّب تاني.</p>';
+        continue;
+      }
+      if(lang==='yovia-tone'){
+        let to=null;try{to=JSON.parse(buf.join('\n'));}catch(e){}
+        out+='<p class="ypost-note">🎙️ حفظت أسلوبك'+(to&&to.tone?' ('+esc(String(to.tone).slice(0,120))+')':'')+' وهطبّقه على الردود الجاية.</p>';
+        continue;
+      }
+      const _code=buf.join('\n');
+      const _pdoc=yvCodePreviewDoc(lang,_code);
+      out+=`<div class="code-block${_pdoc?' has-preview':''}"><div class="code-head"><span class="code-lang">${esc(lang)||'كود'}</span><span class="code-btns">${/^(html?|svg|xhtml)$/i.test(lang)||/<(!doctype html|html|body|svg)[\s>]/i.test(_code.slice(0,2000))?'<button class="open-code" type="button" data-i18n="open">'+t('open')+'</button>':''}<button class="copy-code" type="button" data-i18n="copy">نسخ</button></span></div><div class="code-split"><pre><code>${esc(_code)}</code></pre>${_pdoc?'<div class="code-preview"><div class="code-preview-bar">معاينة مباشرة</div><iframe sandbox="allow-scripts" loading="lazy" title="معاينة الكود" srcdoc="'+yvAttr(_pdoc)+'"></iframe></div>':''}</div></div>`;
+      continue;
+    }
+    if(GOV_CHK.test(line)){
+      const items=[];let nd=0;
+      while(i<lines.length&&GOV_CHK.test(lines[i])){
+        const t=lines[i].replace(GOV_CHK,'').trim();
+        const done=govGet(t);if(done)nd++;
+        items.push(`<div class="gov-item${done?' done':''}" data-gov="${esc(t)}"><span class="gov-box"></span><span class="gov-txt">${inlineFmt(t)}</span></div>`);i++;
+      }
+      out+='<div class="gov-list">'+items.join('')+'<div class="gov-prog">'+nd+' / '+items.length+'</div></div>';continue;
+    }
+    if(/^\s*[-*+]\s+/.test(line)){
+      const items=[];
+      while(i<lines.length&&/^\s*[-*+]\s+/.test(lines[i])&&!GOV_CHK.test(lines[i])){
+        items.push('<li>'+inlineFmt(lines[i].replace(/^\s*[-*+]\s+/,''))+'</li>');i++;
+      }
+      out+='<ul>'+items.join('')+'</ul>';continue;
+    }
+    if(/^\s*\d+[.)]\s+/.test(line)){
+      const items=[];
+      while(i<lines.length&&/^\s*\d+[.)]\s+/.test(lines[i])){
+        items.push('<li>'+inlineFmt(lines[i].replace(/^\s*\d+[.)]\s+/,''))+'</li>');i++;
+      }
+      out+='<ol>'+items.join('')+'</ol>';continue;
+    }
+    if(/^#{1,3}\s/.test(line)){
+      const lvl=line.match(/^#+/)[0].length;
+      const tag='h'+Math.min(lvl+2,5);
+      out+=`<${tag}>${inlineFmt(line.replace(/^#+\s+/,''))}</${tag}>`;i++;continue;
+    }
+    if(/^>\s?/.test(line)){
+      const buf=[];
+      while(i<lines.length&&/^>\s?/.test(lines[i])){
+        buf.push(inlineFmt(lines[i].replace(/^>\s?/,'')));i++;
+      }
+      out+='<blockquote>'+buf.join('<br>')+'</blockquote>';continue;
+    }
+    if(line.trim()===''){i++;continue;}
+    const buf=[];
+    while(i<lines.length&&lines[i].trim()!==''&&!/^```/.test(lines[i])&&!/^\s*[-*+]\s+/.test(lines[i])&&!/^\s*\d+[.)]\s+/.test(lines[i])&&!/^#{1,3}\s/.test(lines[i])&&!/^>\s?/.test(lines[i])){
+      buf.push(inlineFmt(lines[i]));i++;
+    }
+    out+='<p>'+buf.join('<br>')+'</p>';
+  }
+  return out;
+}
+
+/* ---------- Toast ---------- */
+document.getElementById('out').innerHTML=renderMarkdown("```html\\n<!DOCTYPE html>\n<html dir=\"rtl\"><head><meta charset=\"utf-8\"><style>body{font-family:system-ui;margin:0;background:#0b1220;color:#fff}h1{color:#f59e0b}</style></head><body><h1>بيت الكشري</h1><p>كشري على أصوله — توصيل في القاهرة.</p></body></html>\\n```\\n\\n```css\\n.card{border:1px solid #e2e8f0;border-radius:14px;padding:16px;box-shadow:0 6px 18px -12px rgba(0,0,0,.4)}\nbutton{background:#b45309;color:#fff;border:0;padding:10px 16px;border-radius:10px}\\n```\\n\\n```js\\nconst prices=[120,80,60];\nlet total=0;\nfor(const p of prices){total+=p;console.log('الصنف:',p)}\nconsole.log('الإجمالي:',total)\\n```\\n\\n```py\\ndef total(items):\n    return sum(items)\n\nprint(total([120, 80, 60]))\\n```\\n\\n");
+</script></body></html>
