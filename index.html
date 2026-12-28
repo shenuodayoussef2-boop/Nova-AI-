@@ -4691,6 +4691,20 @@ function quizNumQuestions(text){
   const n=arToNum(m[1]);
   return (n&&n>=3&&n<=15)?n:5;
 }
+// كويز سليم: عدد كفاية، و٤ اختيارات مختلفة لكل سؤال، وإجابة في مكانها
+function quizValid(j,n){
+  const qs=(j&&j.questions)||[];
+  const want=Math.min(3,n||3);
+  if(qs.length<want)return false;
+  return qs.every(function(q){
+    const o=((q&&q.options)||[]).map(function(x){return String(x==null?'':x).trim();});
+    if(o.length<4)return false;
+    if(o.some(function(x){return !x;}))return false;
+    if(new Set(o).size<4)return false;
+    const a=Number(q.answer);
+    return a>=0&&a<=3;
+  });
+}
 function quizPendingGet(){ const c=currentChat(); return (c&&c.quizPending)||null; }
 function quizPendingSet(v){
   const c=currentChat(); if(!c)return;
@@ -4773,17 +4787,19 @@ async function quizFlow(text,files,ui){
   if(!hadAbort)abortController=null;
   let j=parseJsonLoose(out);
   try{ window.__yvQuizDebug={raw:out,err:err?String(err):null,at:Date.now()}; }catch(e){}
-  if(!j){
-    // محاولة تانية: نطلب JSON صريح من غير أي كلام
+  const needish=!!(j&&j.need&&j.need.length);
+  if(!j||(!needish&&!quizValid(j,n))){
+    // محاولة تانية: JSON صريح + شروط واضحة
     let out2='';let err2=null;
     try{
       await streamChat([
         {role:'system',content:'ردّك JSON صالح فقط. ممنوع أي كلام قبله أو بعده وممنوع ```.'},
-        {role:'user',content:prompt+'\n\nمهم: JSON صالح بس.'}
+        {role:'user',content:prompt+'\n\nمهم: JSON صالح بس، وكل سؤال لازم ٤ اختيارات مختلفة فعلًا (مش نفس الاختيار مكرر)، وعدد الأسئلة '+n+'.'}
       ],{onToken:d=>{out2+=d;},onDone:()=>{},onError:e=>{err2=e;}},{maxTokens:1800});
     }catch(e){ err2=e; }
-    j=parseJsonLoose(out2);
+    const j2=parseJsonLoose(out2);
     try{ window.__yvQuizDebug.raw2=out2; window.__yvQuizDebug.err2=err2?String(err2):null; }catch(e){}
+    if(j2&&(j2.need&&j2.need.length?true:quizValid(j2,n)))j=j2;
     if(!j&&!out)out=out2;
   }
   if(!j){
@@ -4796,6 +4812,10 @@ async function quizFlow(text,files,ui){
     if(j.need.indexOf('subject')!==-1)want.push('المادة');
     if(j.need.indexOf('year')!==-1)want.push('السنة الدراسية');
     ui.say('تمام، ناقصني بس: '+want.join(' و ')+'؟\n\nاكتبهم في سطر واحد، مثال: «أحياء — الصف الأول الثانوي».');
+    return true;
+  }
+  if(!quizValid(j,n)){
+    ui.say('مقدرتش أطلع كويز سليم بالشكل المطلوب. جرّب تاني، أو قولي عدد أسئلة أقل.');
     return true;
   }
   const qs=(j.questions||[]).filter(q=>q&&q.q&&Array.isArray(q.options)&&q.options.length>=2);
