@@ -2427,8 +2427,18 @@ async function yPushEnable(ask){
     return {ok:!!(j&&j.ok),reason:(j&&j.error)||''};
   }catch(e){return {ok:false,reason:String(e&&e.message||e)};}
 }
+async function yPermissionsAsk(){
+  const out={notif:'no',mic:'no'};
+  try{ const r=await yPushEnable(true); out.notif=r.ok?'ok':(r.reason||'no'); }catch(e){ out.notif='no'; }
+  try{
+    const st=await navigator.mediaDevices.getUserMedia({audio:true});
+    st.getTracks().forEach(t=>t.stop());
+    out.mic='ok';
+  }catch(e){ out.mic=(e&&e.name==='NotAllowedError')?'denied':'no'; }
+  return out;
+}
 function yPushNoteHtml(){
-  return '<div class="ypush-row"><button type="button" class="ypush-on">🔔 فعّل الإشعارات على الموبايل</button>'+
+  return '<div class="ypush-row"><button type="button" class="ypush-on">🔔 فعّل الإشعارات والميكروفون</button>'+
     '<small>الإشعار بيوصل حتى لو الصفحة مقفولة. لو مش سامع صوت: إعدادات الموبايل ← التطبيقات ← يوفيا ← الإشعارات ← فعّل الصوت.</small></div>';
 }
 
@@ -6472,15 +6482,15 @@ function init(){
       const row=pushBtn.closest('.ypush-row');
       const old=pushBtn.textContent;
       pushBtn.disabled=true;pushBtn.textContent='بنجهّز الإشعارات…';
-      const res=await yPushEnable(true);
+      const res=await yPermissionsAsk();
       pushBtn.disabled=false;
-      if(res.ok){
-        if(row)row.innerHTML='<b>✅ الإشعارات مفعلة على الجهاز ده.</b><small>هيجيلك إشعار بصوت واهتزاز لما تذكير يستحق، حتى لو التطبيق مقفول. لو مش سامع صوت: إعدادات الموبايل ← التطبيقات ← يوفيا ← الإشعارات ← فعّل الصوت.</small>';
+      if(res.notif==='ok'){
+        if(row)row.innerHTML='<b>✅ الإشعارات مفعلة على الجهاز ده'+(res.mic==='ok'?' والميكروفون جاهز':'')+'.</b><small>هيجيلك إشعار بصوت واهتزاز لما تذكير يستحق، حتى لو التطبيق مقفول. لو مش سامع صوت: إعدادات الموبايل ← التطبيقات ← يوفيا ← الإشعارات ← فعّل الصوت.</small>';
       }else{
         pushBtn.textContent=old;
-        const why=res.reason==='denied'?'الإشعارات مرفوضة من إعدادات المتصفح. افتح إعدادات الموقع ← الإشعارات ← اسمح.'
-          :res.reason==='unsupported'?'المتصفح ده مش بيدعم الإشعارات. على الآيفون لازم تضيف يوفيا للشاشة الرئيسية الأول.'
-          :res.reason==='auth'?'سجّل دخول الأول عشان الإشعارات تتعلق بحسابك.'
+        const why=res.notif==='denied'?'الإشعارات مرفوضة من إعدادات المتصفح. افتح إعدادات الموقع ← الإشعارات ← اسمح.'
+          :res.notif==='unsupported'?'المتصفح ده مش بيدعم الإشعارات. على الآيفون لازم تضيف يوفيا للشاشة الرئيسية الأول.'
+          :res.notif==='auth'?'سجّل دخول الأول عشان الإشعارات تتعلق بحسابك.'
           :'مقدرتش أفعّل الإشعارات دلوقتي. جرّب تاني.';
         toast(why,true);
       }
