@@ -4771,6 +4771,45 @@ function quizNumQuestions(text){
   const n=arToNum(m[1]);
   return (n&&n>=3&&n<=15)?n:5;
 }
+// تنظيف رد الموديل من الحاجات اللي بتكسر الـJSON (```، اقتباس زيادة، فاصلة زيادة)
+function quizSalvage(txt){
+  let t=String(txt||'').replace(/```[a-z]*/gi,'').replace(/```/g,'');
+  const a=t.indexOf('{'),b=t.lastIndexOf('}');
+  if(a!==-1&&b>a)t=t.slice(a,b+1);
+  t=t.replace(/,\s*"(?=\{)/g,',').replace(/,\s*([}\]])/g,'$1');
+  let j=null;
+  try{ j=JSON.parse(t); }catch(e){}
+  if(j&&j.questions&&j.questions.length)return j;
+  const subj=(t.match(/"subject"\s*:\s*"([^"]*)"/)||[])[1]||'';
+  const year=(t.match(/"year"\s*:\s*"([^"]*)"/)||[])[1]||'';
+  const qs=[];
+  t.split(/\}\s*,?\s*"?\s*(?=\{)/).forEach(function(p){
+    let x=p.trim();
+    const k=x.indexOf('{"q"');
+    if(k===-1)return;
+    x=x.slice(k);
+    if(!/\}\s*$/.test(x))x+='}';
+    try{ const o=JSON.parse(x); if(o&&o.q)qs.push(o); }catch(e){}
+  });
+  if(qs.length)return {subject:subj,year:year,questions:qs};
+  try{ const n2=JSON.parse(t); if(n2&&n2.need)return n2; }catch(e){}
+  return null;
+}
+// المحاولة التانية: سطر JSON لكل سؤال (أسهل بكتير على الموديل)
+function quizSalvageJsonl(txt){
+  const t=String(txt||'').replace(/```[a-z]*/gi,'').replace(/```/g,'');
+  const qs=[];let subject='',year='';
+  t.split(/\r?\n/).forEach(function(line){
+    const k=line.indexOf('{');
+    if(k===-1)return;
+    const x=line.slice(k).trim().replace(/,\s*$/,'');
+    let o=null;
+    try{ o=JSON.parse(x); }catch(e){ return; }
+    if(o&&o.q&&o.options)qs.push(o);
+    else if(o&&o.subject&&!o.q){ subject=o.subject||''; year=o.year||''; }
+  });
+  return qs.length?{subject:subject,year:year,questions:qs}:null;
+}
 // كويز سليم: عدد كفاية، و٤ اختيارات مختلفة لكل سؤال، وإجابة في مكانها
 function quizValid(j,n){
   const qs=(j&&j.questions)||[];
@@ -4880,7 +4919,7 @@ async function quizFlow(text,files,ui){
     {role:'user',content:prompt}
   ],{onToken:d=>{out+=d;},onDone:()=>{},onError:e=>{err=e;}},{maxTokens:2600});
   if(!hadAbort)abortController=null;
-  let j=parseJsonLoose(out);
+  let j=parseJsonLoose(out)||quizSalvage(out);
   try{ window.__yvQuizDebug={raw:out,err:err?String(err):null,at:Date.now()}; }catch(e){}
   const needish=!!(j&&j.need&&j.need.length);
   if(!j||(!needish&&!quizValid(j,n))){
@@ -4888,11 +4927,14 @@ async function quizFlow(text,files,ui){
     let out2='';let err2=null;
     try{
       await streamChat([
-        {role:'system',content:'ردّك JSON صالح فقط. ممنوع أي كلام قبله أو بعده وممنوع ```.'},
-        {role:'user',content:prompt+'\n\nمهم: المادة والسنة الدراسية مذكورين فوق — متسألش عنهم تاني. ردّ بالكويز JSON بس، وكل سؤال ٤ اختيارات مختلفة فعلًا (مش نفس الاختيار مكرر)، وعدد الأسئلة '+Math.min(n,5)+'.'}
+        {role:'system',content:'ردّك سطور JSON صالحة بس، كل سؤال في سطر، من غير أي كلام تاني ومن غير ```.'},
+        {role:'user',content:'اعمل كويز '+Math.min(n,5)+' أسئلة اختيار من متعدد.\n'+(known.length?('معروف: '+known.join(' — ')+'\n'):'')+'كلام الطالب: '+String(text||'')+'\n\n'+
+          'كل سؤال في سطر JSON لوحده بالشكل ده بالظبط:\n{"q":"نص السؤال","options":["أ","ب","ج","د"],"answer":0,"why":"سبب قصير"}\n'+
+          'وفي آخر سطر: {"subject":"المادة","year":"السنة الدراسية"}\n'+
+          'ممنوع أي كلام تاني، وممنوع ```، وممنوع علامات تنصيص زيادة، والمادة والسنة مذكورين فوق متسألش عنهم.'}
       ],{onToken:d=>{out2+=d;},onDone:()=>{},onError:e=>{err2=e;}},{maxTokens:2600});
     }catch(e){ err2=e; }
-    const j2=parseJsonLoose(out2);
+    const j2=quizSalvageJsonl(out2)||quizSalvage(out2);
     try{ window.__yvQuizDebug.raw2=out2; window.__yvQuizDebug.err2=err2?String(err2):null; }catch(e){}
     // من المحاولة التانية بنقبل كويز سليم بس — مش بنقبل «ناقصني المادة» تاني
     if(j2&&quizValid(j2,n))j=j2;
