@@ -2104,8 +2104,15 @@ async function buildSiteTwoPhase(intentText) {
   try { _photos = await sitePhotosFor(siteKeywordFor(brief)); } catch (e) {}
   await logServerError('site base css', 'css=' + baseCss.length + ' media=' + (/@media/i.test(baseCss) ? 'y' : 'n') + ' page_media=' + (/@media/i.test(html) ? 'y' : 'n') + ' len=' + html.length);
   if (baseCss) {
-    if (/<style[^>]*>[\s\S]*?<\/style>/i.test(html)) html = html.replace(/<style[^>]*>[\s\S]*?<\/style>/i, function () { return baseCss; });
-    else html = html.replace(/<\/head>/i, baseCss + '\n</head>');
+    // بنضيف ستايل القالب جنب ستايل الموديل (مش بنستبدله) عشان مفيش حاجة تتكسر،
+    // وستايل القالب بييجي في الآخر فيكسب في نفس الأولوية.
+    const _cssOnly = String(baseCss).replace(/^<style[^>]*>/i, '').replace(/<\/style>\s*$/i, '');
+    if (/<\/style>/i.test(html)) html = html.replace(/<\/style>/i, function () { return '\n' + _cssOnly + '\n</style>'; });
+    else html = html.replace(/<\/head>/i, '<style>' + _cssOnly + '</style>\n</head>');
+  }
+  // لو لسه مفيش @media (صف القالب ممكن يكون متقصّ)، بنضيف قواعد متجاوبة أساسية
+  if (!/@media/i.test(html)) {
+    html = html.replace(/<\/style>/i, '@media (max-width:820px){header nav,header .nav{display:none}header .menu-btn,header .burger{display:inline-flex}.hero{padding:64px 18px}section{padding:56px 18px}.grid,.cards,.dishes,.menu-grid{grid-template-columns:1fr !important}h1{font-size:30px !important}h2{font-size:24px !important}footer{padding:28px 18px}}\n</style>');
   }
   if (baseNote && /<\/head>/i.test(html)) {
     const headLinks = (String(baseNote).match(/<link[^>]+fonts\.googleapis\.com[^>]*>/gi) || []);
