@@ -44,15 +44,15 @@ h1{font-size:18px;font-weight:700;margin:0 0 4px}p.sub{color:#9aa0b4;font-size:1
       out+=`<div class="code-block${_pdoc?' has-preview':''}"><div class="code-head"><span class="code-lang">${esc(lang)||'كود'}</span><span class="code-btns">${/^(html?|svg|xhtml)$/i.test(lang)||/<(!doctype html|html|body|svg)[\s>]/i.test(_code.slice(0,2000))?'<button class="open-code" type="button" data-i18n="open">'+t('open')+'</button>':''}<button class="copy-code" type="button" data-i18n="copy">نسخ</button></span></div><div class="code-split"><pre><code>${esc(_code)}</code></pre>${_pdoc?'<div class="code-preview"><div class="code-preview-bar">معاينة مباشرة</div><iframe sandbox="allow-scripts" loading="lazy" title="معاينة الكود" srcdoc="'+yvAttr(_pdoc)+'"></iframe></div>':''}</div></div>`;
 </style></head><body>
 <h1>اختبار: كود + معاينة حية</h1>
-<p class="sub">نفس دوال index.html الحقيقية (renderMarkdown + yvCodePreviewDoc) — HTML/CSS/JS معاينة بتنفّذ، Python نسخ بس.</p>
+<p class="sub">نفس دوال index.html الحقيقية (renderMarkdown + yvCodePreviewDoc). HTML/CSS/JS معاهم معاينة بتنفّذ، Python نسخ بس.</p>
 <div class="msg-content" id="out"></div>
 <script>
 function esc(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
 function t(k){return k==='open'?'فتح':(k==='copy'?'نسخ':k);}
 function quizCard(){return '';}function gateCard(){return '';}function ypostLabel(){return '';}
+var GOV_CHK=/جواز|بطاقة|رقم قومي/;
 function yvAttr(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
-// معاينة حقيقية للكود اللي يوفيا بتبعته: HTML بيتعرض زي ما هو، CSS على عناصر تجريبية،
-// JS بيتنفّذ فعلاً وconsole.log بيطلع في المعاينة. باقي اللغات مالهاش معاينة (نسخ بس).
+
 function yvCodePreviewDoc(lang,code){
   const l=String(lang||'').toLowerCase().trim();
   const c=String(code||'');
@@ -66,6 +66,7 @@ function yvCodePreviewDoc(lang,code){
   }
   return '';
 }
+
 function renderMarkdown(src){
   const lines=String(src).split('\n');
   let out='',i=0;
@@ -202,7 +203,5 @@ function renderMarkdown(src){
   }
   return out;
 }
-
-/* ---------- Toast ---------- */
-document.getElementById('out').innerHTML=renderMarkdown("```html\n<!DOCTYPE html>\n<html dir=\"rtl\"><head><meta charset=\"utf-8\"><style>body{font-family:system-ui;margin:0;background:#0b1220;color:#fff}h1{color:#f59e0b}</style></head><body><h1>بيت الكشري</h1><p>كشري على أصوله — توصيل في القاهرة.</p></body></html>\n```\n\n```css\n.card{border:1px solid #e2e8f0;border-radius:14px;padding:16px;box-shadow:0 6px 18px -12px rgba(0,0,0,.4)}\nbutton{background:#b45309;color:#fff;border:0;padding:10px 16px;border-radius:10px}\n```\n\n```js\nconst prices=[120,80,60];\nlet total=0;\nfor(const p of prices){total+=p;console.log('الصنف:',p)}\nconsole.log('الإجمالي:',total)\n```\n\n```py\ndef total(items):\n    return sum(items)\n\nprint(total([120, 80, 60]))\n```\n\n");
+document.getElementById('out').innerHTML=renderMarkdown("```html\n<!DOCTYPE html>\n<html dir=\"rtl\"><head><meta charset=\"utf-8\"><style>body{font-family:system-ui;margin:0;background:#0b1220;color:#fff;padding:18px}h1{color:#f59e0b}</style></head><body><h1>بيت الكشري</h1><p>كشري على أصوله — توصيل في القاهرة.</p></body></html>\n```\n\n```css\n.card{border:1px solid #e2e8f0;border-radius:14px;padding:16px;box-shadow:0 6px 18px -12px rgba(0,0,0,.4)}\nbutton{background:#b45309;color:#fff;border:0;padding:10px 16px;border-radius:10px}\n```\n\n```js\nconst prices=[120,80,60];\nlet total=0;\nfor(const p of prices){total+=p;console.log('الصنف:',p)}\nconsole.log('الإجمالي:',total)\n```\n\n```python\ndef total(items):\n    return sum(items)\n\nprint(total([120, 80, 60]))\n```\n\n");
 </script></body></html>
