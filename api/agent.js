@@ -2022,12 +2022,19 @@ async function buildSiteTwoPhase(intentText) {
   const rules = 'الهوية البصرية الافتراضية: خلفية بيضاء (#ffffff) ونص غامق (#111827) ولمسة واحدة هادية (رمادي/أسود) زي هوية يوفيا المينيمال — ممنوع ألوان صارخة زي الأحمر الفاقع أو الأصفر، إلا لو المستخدم طلب لون معين بنفسه. الهيرو لازم يكون صورة عليها طبقة تعتيم غامقة عشان النص يبان. كل عنوان يظهر مرة واحدة بس وممنوع تكرار نفس العنوان في أكتر من قسم. ممنوع أي <img> من غير src حقيقي. قواعد إلزامية لازم كلها تتحقق: (١) ملف HTML واحد كامل من <!DOCTYPE html> لـ</html>، dir="rtl" و lang="ar". (٢) <meta name="viewport" content="width=device-width, initial-scale=1"> في الهيد. (٣) <header> أو <nav> فيه اسم النشاط ولينكات. (٤) ٤ أقسام على الأقل بوسم <section>. (٥) <footer> في الآخر فيه اسم النشاط وبيانات التواصل. (٦) CSS جوه <style> فيه @media للموبايل. (٧) <script> جوه الصفحة يخلي كل زرار وكل لينك يعمل حاجة فعلية: تمرير ناعم للأقسام (scrollIntoView أو روابط # مع scroll-behavior:smooth)، قائمة موبايل تفتح وتقفل، وفورم فيه preventDefault ورسالة نجاح. (٨) أي فورم لازم جواه سطر واضح: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٩) صورة لكل قسم/منتج من https://picsum.photos/seed/KEYWORD/600/400 مع onerror. (١٠) محتوى حقيقي عن النشاط المطلوب بالاسم والمدينة، ممنوع placeholders أو lorem ipsum، وممنوع أي كلام عن يوفيا أو عن حساب المستخدم.';
   // مرجع من مكتبة يوفيا: أقرب قالب حقيقي يتيني عليه، عشان الصفحة تطلع كاملة مش نص صفحة
   let baseNote = '';
+  let baseCss = '';
   try {
     const _base = await LIB.baseFor(brief, 9000, 'html');
     if (_base) {
+      let _code = _base.code;
+      try {
+        const _full = await LIB.read(_base.slug);
+        if (_full && _full.code) _code = String(_full.code);
+      } catch (e) {}
+      baseCss = ((_code.match(/<style[^>]*>[\s\S]*?<\/style>/i) || [])[0] || '');
       baseNote = '\n\nمرجع من مكتبة يوفيا (قالب حقيقي — اتبنى عليه وبدّل المحتوى): «' + _base.title + '»' +
         (_base.source ? ' — ' + _base.source : '') +
-        '\n```html\n' + _base.code + '\n```\nده الملف الأساسي. انسخ منه <head> كامل (روابط الخطوط والميتا) و<style> بالحرف زي ما هما — ممنوع تكتب CSS جديد أو تحذف خط أو تغيّر الألوان. غيّر بس النصوص والصور والأسماء لمحتوى النشاط المطلوب، وحافظ على نفس الأقسام والكلاسات.';
+        '\n```html\n' + String(_code).slice(0, 12000) + '\n```\nده الملف الأساسي. انسخ منه <head> كامل (روابط الخطوط والميتا) و<style> بالحرف زي ما هما — ممنوع تكتب CSS جديد أو تحذف خط أو تغيّر الألوان. غيّر بس النصوص والصور والأسماء لمحتوى النشاط المطلوب، وحافظ على نفس الأقسام والكلاسات.';
     }
   } catch (e) { baseNote = ''; }
   await logServerError('site library base', 'base=' + (baseNote ? 'yes' : 'no') + ' len=' + baseNote.length + ' brief=' + String(brief).slice(0, 60));
@@ -2078,6 +2085,10 @@ async function buildSiteTwoPhase(intentText) {
   }
   let _photos = [];
   try { _photos = await sitePhotosFor(siteKeywordFor(brief)); } catch (e) {}
+  if (baseCss) {
+    if (/<style[^>]*>[\s\S]*?<\/style>/i.test(html)) html = html.replace(/<style[^>]*>[\s\S]*?<\/style>/i, baseCss);
+    else html = html.replace(/<\/head>/i, baseCss + '\n</head>');
+  }
   if (baseNote && /<\/head>/i.test(html)) {
     const headLinks = (String(baseNote).match(/<link[^>]+fonts\.googleapis\.com[^>]*>/gi) || []);
     headLinks.forEach(function (tag) {
