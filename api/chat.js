@@ -525,6 +525,21 @@ module.exports = async function handler(req, res) {
 
     }
 
+    // ========================================================
+    // وضع الطالب: للباقات المدفوعة فقط (GO / PRO / ULTRA)
+    // الفحص هنا في السيرفر، مش في الصفحة بس، عشان محدش يعدي الحد بنداء مباشر
+    // ========================================================
+    if (body.student_mode) {
+      const planGate = String((quota && quota.plan) || (isUnlimited ? 'ULTRA' : 'FREE')).toUpperCase();
+      const paidPlan = ['GO', 'PRO', 'ULTRA'].indexOf(planGate) !== -1;
+      if (!paidPlan) {
+        return sseChatReply(
+          res,
+          'وضع الطالب للباقات المدفوعة. اختار أي باقة GO أو أعلى من نافذة «الاشتراكات والباقات» وهيفتح معاك على طول. 📚'
+        );
+      }
+    }
+
     // لو الطلب فشل بعد الخصم، بنرجّع الرسالة للرصيد (مش منطقي تتحسب على المستخدم)
     const quotaCharged = !isGuest && !isUnlimited;
 
