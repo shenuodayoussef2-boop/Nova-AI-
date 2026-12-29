@@ -1346,7 +1346,7 @@ async function runTool(name, args, artifacts, userId, ctx) {
     if (name === 'generate_image') {
       const p = String(args.prompt || '').slice(0, 500);
       // المكتبة الأول: نفس الطلب اللي اتعمل قبل كده بيترد فورًا من غير توليد جديد
-      const g = await IMGCACHE.generate(p, userId);
+      const g = await IMGCACHE.generate(p, userId, String((ctx && ctx.userText) || ''));
       if (g && g.url) {
         artifacts.push({ type: 'image', url: g.url, title: '', cached: !!g.cached });
         return g.cached ? 'same image already saved in the library — returned instantly without generating again' : 'image created and shown to the user';

@@ -58,12 +58,15 @@ function keyFor(prompt) {
   return KEY_PREFIX + crypto.createHash('sha1').update(norm(prompt)).digest('hex').slice(0, 20);
 }
 
-// البحث في المكتبة: مفتاح مطابق بالظبط، أو أعلى تطابق فوق الحد
-async function find(prompt) {
+// البحث في المكتبة: مفتاح مطابق بالظبط، أو أعلى تطابق فوق الحد.
+// بنطابق على كلام المستخدم نفسه (الطلب) لأن الموديل بيكتب وصف إنجليزي مختلف كل مرة،
+// وبنطابق كمان على وصف التوليد لو الوصف نفسه اتكرر.
+async function find(prompt, requestText) {
   if (!SB_URL || !SB_KEY) return null;
-  const n = norm(prompt);
+  const req = String(requestText || '').trim() || String(prompt || '');
+  const n = norm(req);
   if (!n) return null;
-  const exact = keyFor(prompt);
+  const exact = KEY_PREFIX + crypto.createHash('sha1').update(n).digest('hex').slice(0, 20);
   try {
     const r = await fetch(SB_URL + '/rest/v1/user_memory?key=like.' + KEY_PREFIX + '*&select=key,value&limit=500', {
       headers: H(), signal: sig(6000)
@@ -76,7 +79,11 @@ async function find(prompt) {
       let v = null;
       try { v = JSON.parse(String(row.value || '{}')); } catch (e) { continue; }
       if (!v || !v.u) continue;
-      const s = (row.key === exact) ? 1 : score(prompt, v.p);
+      let s = 0;
+      if (row.key === exact) s = 1;
+      else {
+        s = Math.max(score(req, v.q || v.p), score(prompt, v.p) * 0.95);
+      }
       if (s > bestScore) { bestScore = s; best = { url: String(v.u), prompt: String(v.p || ''), key: row.key }; }
     }
     if (best && bestScore >= MATCH_AT) return best;
@@ -117,11 +124,13 @@ async function upload(name, buf, mime) {
   } catch (e) { return ''; }
 }
 
-async function save(userId, prompt, url) {
+async function save(userId, prompt, url, requestText) {
   if (!SB_URL || !SB_KEY || !userId || !url) return false;
+  const req = String(requestText || '').trim() || String(prompt || '');
   const value = JSON.stringify({
     p: String(prompt || '').slice(0, 500),
-    kw: tokens(prompt).slice(0, 24),
+    q: String(req).slice(0, 500),
+    kw: tokens(req).slice(0, 24),
     u: String(url).slice(0, 600),
     at: new Date().toISOString()
   });
@@ -129,7 +138,7 @@ async function save(userId, prompt, url) {
     const r = await fetch(SB_URL + '/rest/v1/user_memory?on_conflict=user_id,key', {
       method: 'POST',
       headers: H({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
-      body: JSON.stringify({ user_id: userId, key: keyFor(prompt), value: value }),
+      body: JSON.stringify({ user_id: userId, key: keyFor(req), value: value }),
       signal: sig(6000)
     });
     return r.ok;
@@ -139,11 +148,11 @@ async function save(userId, prompt, url) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // التوليد: المكتبة الأول، وبعدها Pollinations (مع إعادة محاولة واحدة لو اتزنقنا على حد ٤٥ ثانية)
-async function generate(prompt, userId) {
+async function generate(prompt, userId, requestText) {
   const p = String(prompt || '').slice(0, 500);
   if (!p.trim()) return { url: '', error: 'empty' };
 
-  const hit = await find(p);
+  const hit = await find(p, requestText);
   if (hit) return { url: hit.url, cached: true };
 
   const seed = Math.floor(Math.random() * 1e6);
@@ -159,7 +168,7 @@ async function generate(prompt, userId) {
       const name = crypto.createHash('sha1').update(norm(p) + '|' + seed).digest('hex').slice(0, 20) + '.jpg';
       const hosted = await upload(name, buf, r.headers.get('content-type') || 'image/jpeg');
       const url = hosted || src; // لو التخزين وقع، بنستخدم لينك Pollinations زي الأول
-      await save(userId, p, url);
+      await save(userId, p, url, requestText);
       return { url: url, cached: false, stored: !!hosted };
     }
     if (r && r.status === 402) {
