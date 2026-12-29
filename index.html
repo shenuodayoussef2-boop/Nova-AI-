@@ -809,9 +809,6 @@ button.ap-chip.soon{cursor:pointer;font-family:inherit}button.ap-chip.soon:hover
 .ap-logo-prev{width:46px;height:46px;border-radius:12px;border:1px dashed var(--border-strong);background:var(--surface-2);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:0 0 auto}
 .ap-logo-prev.has{border-style:solid}
 .ap-logo-prev img{width:100%;height:100%;object-fit:cover}
-.ap-logo-hint{font-size:11.5px;color:var(--text-mute);margin-top:5px;min-height:15px}
-.ap-logo-hint.bad{color:var(--danger)}
-.ap-logo-hint.ok{color:#3ecf8e}
 .ap-ico img{width:100%;height:100%;object-fit:cover;border-radius:12px}
 .ap-chip.pend{background:rgba(224,178,90,.14);color:#c9a14a;border:1px solid rgba(224,178,90,.3)}
 .ap-chip.rej{background:rgba(232,115,106,.12);color:#e8736a;border:1px solid rgba(232,115,106,.3)}
@@ -1642,8 +1639,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
               <button class="ap-btn sm" id="apLogoPick" type="button">اختار صورة</button>
               <input type="file" id="apLogoFile" accept="image/png,image/jpeg,image/webp" hidden>
             </div>
-            <input class="f" id="apLogoUrl" type="url" dir="ltr" placeholder="أو الصق لينك الصورة — https://..." autocomplete="off" maxlength="500">
-            <div class="ap-logo-hint" id="apLogoHint"></div>
+
             <label class="f" for="apAddDesc">وصف التطبيق</label>
             <textarea class="f" id="apAddDesc" rows="3" maxlength="300" placeholder="التطبيق بيعمل إيه؟"></textarea>
             <label class="f" for="apAddKind">طريقة الاتصال</label>
@@ -9171,8 +9167,6 @@ document.addEventListener("DOMContentLoaded",function(){
   var mine = [];
   var uid = null;
   var logoData = '';
-  var logoUrl = '';
-  var logoCheck = null;
   var painting = false;
 
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
@@ -9331,16 +9325,11 @@ document.addEventListener("DOMContentLoaded",function(){
   function resetForm() {
     ['apAddName', 'apAddDesc', 'apAddSecret', 'apAddDomain'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
     logoData = '';
-    logoUrl = '';
     var prev = document.getElementById('apLogoPrev');
     if (prev) { prev.innerHTML = ''; prev.classList.remove('has'); }
     var fi = document.getElementById('apLogoFile');
     if (fi) fi.value = '';
-    var lu = document.getElementById('apLogoUrl');
-    if (lu) lu.value = '';
-    var lh = document.getElementById('apLogoHint');
-    if (lh) { lh.textContent = ''; lh.className = 'ap-logo-hint'; }
-    if (logoCheck) { clearTimeout(logoCheck); logoCheck = null; }
+
     var kind = document.getElementById('apAddKind');
     if (kind) { kind.value = 'token'; syncKind(); }
     msg.innerHTML = '';
@@ -9409,44 +9398,11 @@ document.addEventListener("DOMContentLoaded",function(){
       var d = await shrink(f);
       if (!d) { msg.innerHTML = '<div class="ap-note err">الصورة لازم تكون PNG أو JPG أو WebP.</div>'; return; }
       logoData = d;
-      logoUrl = '';
-      var lu = document.getElementById('apLogoUrl');
-      if (lu) lu.value = '';
-      var lh = document.getElementById('apLogoHint');
-      if (lh) { lh.textContent = ''; lh.className = 'ap-logo-hint'; }
       var prev = document.getElementById('apLogoPrev');
       if (prev) { prev.innerHTML = '<img src="' + d + '" alt="">'; prev.classList.add('has'); }
       msg.innerHTML = '';
     });
   }
-
-  /* اللوجو من لينك: بنعرضه في المعاينة على طول، والسيرفر بيتأكد منه قبل الحفظ */
-  function showLogoUrl(u) {
-    var prev = document.getElementById('apLogoPrev');
-    var hint = document.getElementById('apLogoHint');
-    if (!prev) return;
-    if (!u) { prev.innerHTML = ''; prev.classList.remove('has'); if (hint) { hint.textContent = ''; hint.className = 'ap-logo-hint'; } return; }
-    var img = new Image();
-    img.onload = function () {
-      prev.innerHTML = '<img src="' + esc(u) + '" alt="">';
-      prev.classList.add('has');
-      if (hint) { hint.textContent = 'اللوجو هيظهر من اللينك ده.'; hint.className = 'ap-logo-hint ok'; }
-    };
-    img.onerror = function () {
-      prev.innerHTML = '';
-      prev.classList.remove('has');
-      if (hint) { hint.textContent = 'اللينك مش صورة ظاهرة — اتأكد إنه رابط صورة مباشر.'; hint.className = 'ap-logo-hint bad'; }
-    };
-    img.src = u;
-  }
-  var urlEl2 = document.getElementById('apLogoUrl');
-  if (urlEl2) urlEl2.addEventListener('input', function () {
-    var v = (urlEl2.value || '').trim();
-    if (logoCheck) { clearTimeout(logoCheck); logoCheck = null; }
-    if (!v) { logoUrl = ''; showLogoUrl(''); return; }
-    if (logoData) { logoData = ''; }
-    logoCheck = setTimeout(function () { logoUrl = v; showLogoUrl(v); }, 500);
-  });
 
   var saveBtn = document.getElementById('apAddSave');
   if (saveBtn) saveBtn.addEventListener('click', async function () {
@@ -9462,16 +9418,13 @@ document.addEventListener("DOMContentLoaded",function(){
     var kind = (kindEl && kindEl.value) === 'password' ? 'password' : 'token';
     msg.innerHTML = '';
     if (!name) { msg.innerHTML = '<div class="ap-note err">اكتب اسم المنتج.</div>'; nameEl.focus(); return; }
-    var urlField = document.getElementById('apLogoUrl');
-    var typedUrl = (urlField && urlField.value || '').trim();
-    if (typedUrl && typedUrl !== logoUrl) { logoUrl = typedUrl; }
-    if (!logoData && !logoUrl) { msg.innerHTML = '<div class="ap-note err">اختار لوجو المنتج — صورة من جهازك أو لينك صورة.</div>'; var pb = document.getElementById('apLogoPick'); if (pb) pb.focus(); return; }
+    if (!logoData) { msg.innerHTML = '<div class="ap-note err">اختار لوجو المنتج.</div>'; var pb = document.getElementById('apLogoPick'); if (pb) pb.focus(); return; }
     if (!secret) { msg.innerHTML = '<div class="ap-note err">' + (kind === 'password' ? 'اكتب الباسورد.' : 'اكتب التوكن.') + '</div>'; secEl.focus(); return; }
     var tk = await authToken();
     if (!tk) { gate.hidden = false; fields.hidden = true; msg.innerHTML = ''; return; }
     saveBtn.disabled = true;
     saveBtn.textContent = 'بيحفظ...';
-    var d = await api('myapps_add', { name: name, desc: desc, domain: domain, kind: kind, secret: secret, logo: logoData, logo_url: logoUrl });
+    var d = await api('myapps_add', { name: name, desc: desc, domain: domain, kind: kind, secret: secret, logo: logoData });
     saveBtn.disabled = false;
     saveBtn.textContent = 'أضف المنتج';
     if (!d || !d.ok) {
