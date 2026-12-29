@@ -4542,6 +4542,29 @@ module.exports = async function handler(req, res) {
         await logServerError('site two-phase', String((e && e.message) || e).slice(0, 200));
       }
     }
+    // تعديل صورة رفعها المستخدم (لبّسني بدلة / غيّر الخلفية): مسار مباشر مش أداة،
+    // لأن الموديل النصي بيدّعي أحيانًا إنه مش قادر يعدل صور. بنترجم الطلب لإنجليزي
+    // وبعدها موديل التعديل بيغيّر اللي اتطلب بس ويسيب الوش زي ما هو.
+    if (!reply && userImages.length && editIntent && !videoIntent && !fileIntent) {
+      let enPrompt = '';
+      try {
+        const tr = await groq([
+          { role: 'system', content: 'Translate the user photo-edit request into ONE short English instruction for an image editing model. Describe ONLY what to change (clothes, background, object, pose, style). Never describe or change the face. Output the instruction only: no quotes, no explanation, max 25 words.' },
+          { role: 'user', content: String(intentText || '').slice(0, 300) }
+        ], false, null, 120);
+        enPrompt = String((tr && tr.content) || '').trim().replace(/^["'\s]+|["'\s]+$/g, '').split('\n')[0].slice(0, 240);
+      } catch (e) {}
+      if (!enPrompt) enPrompt = String(intentText || '').slice(0, 200);
+      try {
+        IMG_DEBUG.tried = true;
+        const ed = await IMGCACHE.edit(enPrompt, userImages[0]);
+        IMG_DEBUG.err = (ed && ed.error) || (ed && ed.url ? 'ok' : 'none');
+        if (ed && ed.url) {
+          artifacts.push({ type: 'image', url: ed.url, title: '' });
+          reply = 'تم، دي الصورة بعد التعديل — وشك زي ما هو.';
+        }
+      } catch (e) { await logServerError('image edit', String((e && e.message) || e).slice(0, 200)); }
+    }
     let modelError = null;
     try {
     for (let step = 0; step < MAX_STEPS && !reply; step++) {
