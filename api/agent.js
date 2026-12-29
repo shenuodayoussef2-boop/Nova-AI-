@@ -43,6 +43,7 @@ function filesGate(plan, key) {
   return { ok: true, note: '' };
 }
 const MAX_STEPS = 4;
+const IMG_DEBUG = { tried: false, err: '' }; // تشخيص مؤقت لتعديل الصور
 
 const KB_KEY = process.env.SUPABASE_SERVICE_KEY || '';
 // تسجيل أخطاء السيرفر في جدول yovia_server_logs (بيظهر في لوحة الأدمن)
@@ -1350,7 +1351,9 @@ async function runTool(name, args, artifacts, userId, ctx) {
       const p = String(args.prompt || '').slice(0, 400) || String((ctx && ctx.userText) || '').slice(0, 400);
       const src = (ctx && Array.isArray(ctx.images) && ctx.images[0]) || '';
       if (!src) return 'مفيش صورة مرفقة في الرسالة. قول للمستخدم يرفع الصورة تاني ويطلب التعديل.';
+      IMG_DEBUG.tried = true;
       const e = await IMGCACHE.edit(p, src);
+      IMG_DEBUG.err = (e && e.error) || (e && e.url ? 'ok' : 'none');
       if (e && e.url) {
         artifacts.push({ type: 'image', url: e.url, title: '', edited: true });
         return 'photo edited and shown to the user (face kept)';
@@ -4878,6 +4881,7 @@ module.exports = async function handler(req, res) {
     let savedKeys = [];
     if (userId && memoryOn) savedKeys = await memExtract(userId, history, facts); // مفيش حفظ تلقائي على باقة مفيهاش ذاكرة
     const out = { reply, artifacts, provider: providerUsed };
+    if (body.debug_edit) out.edit_debug = { imgs: userImages.length, editIntent: !!editIntent, tools: (finalTools || []).map(function (t) { return t.function.name; }), editErr: IMG_DEBUG.err || '', editTried: !!IMG_DEBUG.tried };
     if (userId && body.debug_memory) out.memory_debug = { user: userId.slice(0, 8), loaded: facts.length, saved: savedKeys, scope: MEM_DEBUG.scope || null, errors: MEM_DEBUG.errors };
     return res.status(200).json(out);
   } catch (e) {
