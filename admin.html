@@ -399,7 +399,6 @@ function openForm(app) {
   $('pfLogo').placeholder = app && app.logo ? 'سيبها فاضية عشان تفضل زي ما هي' : 'https://example.com/logo.png';
   $('pfPrev').innerHTML = app && app.logo ? '<img src="' + app.logo + '" alt="">' : '';
   $('pfMsg').innerHTML = '';
-  syncKindLabel();
   $('prodForm').hidden = false;
   $('pfName').focus();
 }
