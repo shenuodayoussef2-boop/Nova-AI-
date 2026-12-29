@@ -176,6 +176,59 @@ const GEN_URL = 'https://gen.pollinations.ai/image/';
 const CLASSIC_URL = 'https://image.pollinations.ai/prompt/';
 const GEN_MODEL = 'z-image-turbo'; // موديل مجاني (مش مدفوع) على Pollinations
 
+// Cloudflare Workers AI: بديل مجاني (١٠ آلاف neuron في اليوم، من غير كارت).
+// بيتفعّل لما يبقى فيه CLOUDFLARE_ACCOUNT_ID + CLOUDFLARE_API_TOKEN في البيئة.
+const CF_ACCOUNT = process.env.CLOUDFLARE_ACCOUNT_ID || '';
+const CF_TOKEN = process.env.CLOUDFLARE_API_TOKEN || '';
+const CF_BASE = 'https://api.cloudflare.com/client/v4/accounts/' + CF_ACCOUNT + '/ai/run/';
+const CF_ON = !!(CF_ACCOUNT && CF_TOKEN);
+
+async function cfRun(model, body, form) {
+  if (!CF_ON) return null;
+  try {
+    const opts = { method: 'POST', headers: { Authorization: 'Bearer ' + CF_TOKEN }, signal: sig(50000) };
+    if (form) opts.body = body;
+    else { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    const r = await fetch(CF_BASE + model, opts);
+    if (!r.ok) { const t = await r.text(); return { error: r.status + ' ' + String(t).slice(0, 160) }; }
+    const j = await r.json();
+    if (!j || j.success === false) return { error: 'cf fail ' + String((j && j.errors && j.errors[0] && j.errors[0].message) || '').slice(0, 120) };
+    return j;
+  } catch (e) { return { error: String((e && e.message) || e).slice(0, 120) }; }
+}
+
+function b64Of(dataUrl) { return String(dataUrl || '').replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, ''); }
+
+// تعديل صورة على Cloudflare: flux-2-klein-4b (تعديل) وبعده SD1.5 img2img كاحتياطي
+async function cfEdit(prompt, imageDataUrl) {
+  if (!CF_ON) return '';
+  const b64 = b64Of(imageDataUrl);
+  if (!b64) return '';
+  // ١) klein: multipart بصورة مدخلة
+  try {
+    const fd = new FormData();
+    fd.append('prompt', prompt);
+    fd.append('input_image', new Blob([Buffer.from(b64, 'base64')], { type: 'image/jpeg' }), 'photo.jpg');
+    const j = await cfRun('@cf/black-forest-labs/flux-2-klein-4b', fd, true);
+    if (j && j.result && j.result.image) return Buffer.from(j.result.image, 'base64');
+  } catch (e) {}
+  // ٢) SD1.5 img2img
+  try {
+    const j = await cfRun('@cf/runwayml/stable-diffusion-v1-5-img2img', { prompt: prompt, image_b64: b64, strength: 0.72, num_steps: 20, guidance: 7 });
+    if (j && j.result && j.result.image) return Buffer.from(j.result.image, 'base64');
+  } catch (e) {}
+  return '';
+}
+
+// توليد صورة على Cloudflare (flux-1-schnell) — نضيفة من غير علامة مائية
+async function cfGenerate(prompt, seed) {
+  if (!CF_ON) return '';
+  const j = await cfRun('@cf/black-forest-labs/flux-1-schnell', { prompt: prompt, steps: 4, seed: (seed % 1000000) });
+  if (j && j.result && j.result.image) return Buffer.from(j.result.image, 'base64');
+  return '';
+}
+
+
 async function fetchImage(url, key) {
   const opts = { signal: sig(25000) };
   if (key) opts.headers = { Authorization: 'Bearer ' + key };
@@ -197,6 +250,16 @@ async function generate(prompt, userId, requestText) {
   let retryAfter = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
     let r = null, usedKey = false;
+    if (attempt === 0 && CF_ON) {
+      try {
+        const cfBuf = await cfGenerate(p, seed);
+        if (cfBuf && cfBuf.length) {
+          const cfName = crypto.createHash('sha1').update(norm(p) + '|cf|' + seed).digest('hex').slice(0, 20) + '.jpg';
+          const cfHosted = await upload(cfName, cfBuf, 'image/jpeg');
+          if (cfHosted) { await save(userId, p, cfHosted, requestText); return { url: cfHosted, cached: false, stored: true, via: 'cloudflare' }; }
+        }
+      } catch (e) {}
+    }
     if (keyed && attempt === 0) {
       r = await fetchImage(keyed, POLL_KEY);
       usedKey = !!(r && r.ok);
@@ -250,6 +313,15 @@ async function edit(prompt, imageDataUrl) {
       if (hosted) return { url: hosted, model: model, edited: true };
     } catch (e) {}
   }
+  // ٣) Cloudflare (مجاني) لو Pollinations رفض أو الرصيد خلص
+  try {
+    const cfBuf = await cfEdit(p, img);
+    if (cfBuf && cfBuf.length) {
+      const cfName = 'edit_' + crypto.createHash('sha1').update(cfBuf.slice(0, 200) + Date.now()).digest('hex').slice(0, 20) + '.jpg';
+      const cfHosted = await upload(cfName, cfBuf, 'image/jpeg');
+      if (cfHosted) return { url: cfHosted, model: 'cloudflare/flux-2-klein-4b', edited: true };
+    }
+  } catch (e) {}
   return { url: '', error: 'failed' };
 }
 
