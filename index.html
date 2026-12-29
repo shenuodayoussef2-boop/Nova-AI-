@@ -1640,8 +1640,6 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
               <input type="file" id="apLogoFile" accept="image/png,image/jpeg,image/webp" hidden>
             </div>
 
-            <label class="f" for="apAddDesc">وصف التطبيق</label>
-            <textarea class="f" id="apAddDesc" rows="3" maxlength="300" placeholder="التطبيق بيعمل إيه؟"></textarea>
             <label class="f" for="apAddKind">طريقة الاتصال</label>
             <select class="f" id="apAddKind">
               <option value="token">توكن (API Token)</option>
@@ -9123,7 +9121,7 @@ document.addEventListener("DOMContentLoaded",function(){
     <p class="lc-foot">اللي مكتوب عليه «قريب» لسه بيتعمل — مفيش زرار بيفتح شاشة فاضية.</p>
   </div>
 </div>
-<script src="/apps-panel.js?v=3"></script>
+<script src="/apps-panel.js?v=4"></script>
 <script src="/launcher.js"></script>
 <script src="/security.js"></script>
 <script src="/studio.js"></script>
@@ -9231,8 +9229,7 @@ document.addEventListener("DOMContentLoaded",function(){
   }
   function subLine(a) {
     if (a.status === 'rejected' && a.reason) return 'السبب: ' + a.reason;
-    if (a.desc) return a.desc;
-    return a.domain || 'منتج من عندك';
+    return a.domain || '';
   }
 
   function matches(a, term) {
@@ -9247,7 +9244,7 @@ document.addEventListener("DOMContentLoaded",function(){
   function myRow(a) {
     return '<div class="ap-row">' + icoFor(a) +
       '<div class="ap-meta"><div class="ap-name">' + esc(a.name) + '</div>' +
-      '<div class="ap-desc' + (a.status === 'rejected' ? ' rej' : '') + '" title="' + esc(subLine(a)) + '">' + esc(subLine(a)) + '</div></div>' +
+      (subLine(a) ? '<div class="ap-desc' + (a.status === 'rejected' ? ' rej' : '') + '" title="' + esc(subLine(a)) + '">' + esc(subLine(a)) + '</div>' : '') + '</div>' +
       '<div class="ap-act">' + chip(a) +
       (a.domain ? '<a class="ap-btn sm" href="https://' + esc(a.domain) + '" target="_blank" rel="noopener">افتح</a>' : '') +
       '<button class="ap-dots" data-myapp-del="' + esc(a.id) + '" title="حذف من قايمتي" aria-label="حذف">✕</button>' +
@@ -9323,7 +9320,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if (on) { setTimeout(function () { if (fields.hidden) return; var n = document.getElementById('apAddName'); if (n) n.focus(); }, 40); }
   }
   function resetForm() {
-    ['apAddName', 'apAddDesc', 'apAddSecret', 'apAddDomain'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
+    ['apAddName', 'apAddSecret', 'apAddDomain'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
     logoData = '';
     var prev = document.getElementById('apLogoPrev');
     if (prev) { prev.innerHTML = ''; prev.classList.remove('has'); }
@@ -9407,12 +9404,11 @@ document.addEventListener("DOMContentLoaded",function(){
   var saveBtn = document.getElementById('apAddSave');
   if (saveBtn) saveBtn.addEventListener('click', async function () {
     var nameEl = document.getElementById('apAddName');
-    var descEl = document.getElementById('apAddDesc');
     var secEl = document.getElementById('apAddSecret');
     var domEl = document.getElementById('apAddDomain');
     var kindEl = document.getElementById('apAddKind');
     var name = (nameEl.value || '').trim();
-    var desc = (descEl.value || '').trim();
+    var desc = '';
     var secret = (secEl.value || '').trim();
     var domain = (domEl.value || '').trim();
     var kind = (kindEl && kindEl.value) === 'password' ? 'password' : 'token';

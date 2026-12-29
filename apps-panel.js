@@ -89,7 +89,8 @@
     if (a.state === 'connected' && a.info && (a.info.detail || a.info.user)) sub = [a.info.detail, a.info.user].filter(Boolean).join(' · ');
     return '<div class="ap-row" data-id="' + a.id + '">' +
       '<div class="ap-ico">' + (a.logo ? '<img src="' + esc(a.logo) + '" alt="">' : icon(a.id)) + '</div>' +
-      '<div class="ap-meta"><div class="ap-name">' + esc(a.name) + '</div><div class="ap-desc" title="' + esc(a.desc) + '">' + esc(sub) + '</div></div>' +
+      '<div class="ap-meta"><div class="ap-name">' + esc(a.name) + '</div>' +
+      (sub ? '<div class="ap-desc" title="' + esc(sub) + '">' + esc(sub) + '</div>' : '') + '</div>' +
       '<div class="ap-act">' + right + '</div></div>';
   }
 

@@ -2412,7 +2412,7 @@ async function myappCatalogFor(userId) {
       const connected = !!connIds[pid];
       const owner = isAdmin ? (rec.owner_label || 'يوفيا') : (names[String(row.user_id || '')] || '');
       out.push({
-        id: pid, name: rec.name || '', desc: rec.desc || rec.domain || 'منتج معتمد',
+        id: pid, name: rec.name || '', desc: rec.desc || '',
         kind: 'myapp', state: connected ? 'connected' : 'ready', note: null, logo: rec.logo || '',
         info: connected ? { detail: rec.domain || null, user: owner || null } : null,
         owner: owner || null

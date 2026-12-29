@@ -172,28 +172,20 @@ body.light .s-pend{background:#fff4e0;color:#b07800}
       <label class="fl" for="pfLogo">لينك الصورة</label>
       <input class="fi" id="pfLogo" dir="ltr" placeholder="https://example.com/logo.png" autocomplete="off">
       <div class="pform-prev" id="pfPrev"></div>
-      <label class="fl" for="pfDesc">وصف</label>
-      <input class="fi" id="pfDesc" maxlength="300" placeholder="بيتعمل بيه إيه؟">
-      <label class="fl" for="pfKind">طريقة الاتصال</label>
-      <select class="fi" id="pfKind"><option value="token">توكن (API Token)</option><option value="password">باسورد</option></select>
-      <label class="fl" for="pfSecret" id="pfSecretLabel">التوكن (API Token)</label>
-      <input class="fi" id="pfSecret" type="password" dir="ltr" autocomplete="new-password" placeholder="لو سبتها فاضية، الربط بيتم من غير سر">
-      <label class="fl" for="pfDomain">دومين الموقع</label>
-      <input class="fi" id="pfDomain" dir="ltr" placeholder="example.com" autocomplete="off">
       <div id="pfMsg"></div>
       <div class="pform-foot"><button class="act ok" id="pfSave" type="button">حفظ</button><button class="act" id="pfCancel" type="button">إلغاء</button></div>
     </div>
     <div class="sub-h">تطبيقات يوفيا (مضافة من الأدمن)</div>
     <div class="empty" id="adminAppsEmpty">لسه مفيش تطبيقات مضافة</div>
     <table id="adminAppsTable" style="display:none">
-      <thead><tr><th>التطبيق</th><th>الدومين</th><th>الوصف</th><th>الاتصال</th><th>قرار</th></tr></thead>
+      <thead><tr><th>التطبيق</th><th>قرار</th></tr></thead>
       <tbody id="adminAppsBody"></tbody>
     </table>
     <div class="sub-h">طلبات المستخدمين</div>
     <p class="note" id="prodNote" style="display:none"></p>
     <div class="empty" id="prodEmpty">مفيش طلبات منتجات لسه</div>
     <table id="prodTable" style="display:none">
-      <thead><tr><th>المنتج</th><th>صاحب الحساب</th><th>الدومين</th><th>الوصف</th><th>الاتصال</th><th>وقت الإرسال</th><th>الحالة</th><th>قرار</th></tr></thead>
+      <thead><tr><th>المنتج</th><th>صاحب الحساب</th><th>الدومين</th><th>وقت الإرسال</th><th>الحالة</th><th>قرار</th></tr></thead>
       <tbody id="prodBody"></tbody>
     </table>
   </div>
@@ -302,11 +294,7 @@ function renderApps(pending){
   $('adminAppsTable').style.display = adminOnes.length ? 'table' : 'none';
   $('adminAppsBody').innerHTML = adminOnes.map(a => {
     const logo = a.logo ? '<img class="thumb" src="' + a.logo + '" alt="">' : '<span class="ph">▦</span>';
-    const dom = a.domain ? '<a href="https://' + esc(a.domain) + '" target="_blank" rel="noopener" style="color:var(--accent)">' + esc(a.domain) + '</a>' : '-';
     return '<tr><td><div class="pname">' + logo + '<span>' + esc(a.name) + '</span></div></td>' +
-      '<td>' + dom + '</td>' +
-      '<td><div class="pdesc" title="' + esc(a.desc) + '">' + esc(a.desc || '-') + '</div></td>' +
-      '<td>' + kindLabel(a.kind) + (a.has_secret ? ' ✓' : '') + '</td>' +
       '<td><button class="act" data-app-edit="' + esc(a.id) + '">تعديل</button>' +
       '<button class="act bad" data-app-del="' + esc(a.id) + '">حذف</button></td></tr>';
   }).join('');
@@ -325,8 +313,6 @@ function renderApps(pending){
     return '<tr><td><div class="pname">' + logo + '<span>' + esc(a.name) + '</span></div></td>' +
       '<td>' + esc(a.user_email || '-') + '</td>' +
       '<td>' + dom + '</td>' +
-      '<td><div class="pdesc" title="' + esc(a.desc) + '">' + esc(a.desc || '-') + '</div></td>' +
-      '<td>' + kindLabel(a.kind) + (a.has_secret ? ' ✓' : '') + '</td>' +
       '<td>' + esc(when) + '</td>' +
       '<td>' + prodPill(a.status) + reason + '</td>' +
       '<td>' + dec + '</td></tr>';
@@ -384,11 +370,7 @@ function fillPreset(id) {
   const p = PRESETS.filter(function (x) { return x.id === id; })[0];
   if (!p) return;
   $('pfName').value = p.name;
-  $('pfDesc').value = p.desc;
-  $('pfDomain').value = p.domain;
-  $('pfKind').value = p.kind;
   $('pfLogo').value = p.logo;
-  syncKindLabel();
   $('pfPrev').innerHTML = '';
   const img = new Image();
   img.onload = function () { $('pfPrev').innerHTML = '<img src="' + p.logo + '" alt="">'; };
@@ -413,11 +395,6 @@ function openForm(app) {
   const pre = $('pfPreset'); if (pre) pre.value = '';
   $('prodFormTitle').textContent = app ? 'تعديل تطبيق' : 'إضافة تطبيق';
   $('pfName').value = app ? (app.name || '') : '';
-  $('pfDesc').value = app ? (app.desc || '') : '';
-  $('pfDomain').value = app ? (app.domain || '') : '';
-  $('pfKind').value = app && app.kind === 'password' ? 'password' : 'token';
-  $('pfSecret').value = '';
-  $('pfSecret').placeholder = app ? 'سيبها فاضية عشان تفضل زي ما هي' : 'لو سبتها فاضية، الربط بيتم من غير سر';
   $('pfLogo').value = '';
   $('pfLogo').placeholder = app && app.logo ? 'سيبها فاضية عشان تفضل زي ما هي' : 'https://example.com/logo.png';
   $('pfPrev').innerHTML = app && app.logo ? '<img src="' + app.logo + '" alt="">' : '';
@@ -427,11 +404,6 @@ function openForm(app) {
   $('pfName').focus();
 }
 function closeForm() { $('prodForm').hidden = true; editingId = ''; }
-function syncKindLabel() {
-  const k = $('pfKind').value === 'password';
-  $('pfSecretLabel').textContent = k ? 'الباسورد' : 'التوكن (API Token)';
-}
-$('pfKind').addEventListener('change', syncKindLabel);
 $('prodAdd').addEventListener('click', () => openForm(null));
 $('prodFormX').addEventListener('click', closeForm);
 $('pfCancel').addEventListener('click', closeForm);
@@ -446,10 +418,6 @@ $('pfLogo').addEventListener('input', () => {
 $('pfSave').addEventListener('click', async () => {
   const body = {
     name: $('pfName').value.trim(),
-    desc: $('pfDesc').value.trim(),
-    domain: $('pfDomain').value.trim(),
-    kind: $('pfKind').value,
-    secret: $('pfSecret').value,
     logo_url: $('pfLogo').value.trim()
   };
   if (editingId) body.id = editingId;
