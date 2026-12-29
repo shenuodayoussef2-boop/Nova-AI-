@@ -2361,6 +2361,25 @@ async function myAppsHandle(req, res, action) {
       return res.status(200).json({ ok: true, apps: list });
     }
 
+    // المنتجات المعتمدة بتظهر لكل المستخدمين (قيد المراجعة والمرفوضة بتفضل لصاحبها بس)
+    if (action === 'myapps_public') {
+      const rows = await myappAllRows();
+      const names = await myappUserNames();
+      const out = [];
+      for (const row of rows) {
+        let rec = null;
+        try { rec = JSON.parse(row.value); } catch (e) {}
+        if (!rec || !rec.id) continue;
+        const p = myappPublic(rec);
+        if (p.status !== 'approved') continue;
+        p.owner = names[String(row.user_id || '')] || '';
+        p.mine = String(row.user_id || '') === String(u.id);
+        out.push(p);
+      }
+      out.sort(function (a, b) { return String(b.decided_at || b.created_at || '').localeCompare(String(a.decided_at || a.created_at || '')); });
+      return res.status(200).json({ ok: true, apps: out.slice(0, 100) });
+    }
+
     if (action === 'myapps_add') {
       const name = myappText(body.name, 60);
       if (name.length < 2) return res.status(400).json({ ok: false, error: 'اكتب اسم المنتج', code: 'bad_name' });
@@ -2421,6 +2440,20 @@ async function myappUserEmails() {
 function adminAppsLimited(req, res) {
   const rl = require('./_ratelimit');
   return rl.limit(req, res, { name: 'admin_apps', limit: 60, windowMs: 10 * 60 * 1000 });
+}
+// أسماء أصحاب المنتجات (من غير إيميلات) — الاسم اللي المستخدم كتبه وقت التسجيل
+async function myappUserNames() {
+  const map = {};
+  try {
+    const r = await fetch(SB_URL + '/auth/v1/admin/users?per_page=1000', { headers: MYAPP_SB() });
+    const j = await r.json().catch(function () { return {}; });
+    for (const u of (j.users || [])) {
+      const md = u.user_metadata || {};
+      const nm = String(md.name || md.full_name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+      map[String(u.id)] = nm;
+    }
+  } catch (e) {}
+  return map;
 }
 async function handleAdminMyApps(req, res) {
   if (!adminAppsLimited(req, res)) return;
