@@ -87,6 +87,16 @@ body.light .s-pend{background:#fff4e0;color:#b07800}
 .act.bad{color:var(--bad);border-color:rgba(248,113,113,.35)}
 .pdesc{color:var(--muted2);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .preason{color:var(--bad);font-size:11px;margin-top:3px}
+.phead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.phead h2{margin:0}
+.pform{background:var(--panel2);border:1px solid var(--border);border-radius:12px;padding:14px;margin-bottom:14px}
+.pform-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}
+.fl{display:block;font-size:11.5px;color:var(--muted);margin:10px 0 5px}
+.fi{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:9px;color:var(--text);font-family:inherit;font-size:13px;padding:9px 11px;outline:none}
+.fi:focus{border-color:var(--accent)}
+.pform-prev img{width:44px;height:44px;border-radius:10px;object-fit:cover;border:1px solid var(--border);margin-top:6px}
+.pform-foot{display:flex;gap:8px;margin-top:12px}
+.sub-h{font-size:12.5px;color:var(--muted2);margin:18px 0 8px;font-weight:600}
 @media(max-width:900px){.sidebar{display:none}.cards{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -149,7 +159,35 @@ body.light .s-pend{background:#fff4e0;color:#b07800}
   </div>
 
   <div class="panel" id="products">
-    <h2>طلبات المنتجات</h2>
+    <div class="phead">
+      <h2>التطبيقات والمنتجات</h2>
+      <button class="act ok" id="prodAdd" type="button">+ إضافة تطبيق</button>
+    </div>
+    <div class="pform" id="prodForm" hidden>
+      <div class="pform-head"><b id="prodFormTitle">إضافة تطبيق</b><button class="act" id="prodFormX" type="button" aria-label="إغلاق">✕</button></div>
+      <label class="fl" for="pfName">اسم التطبيق</label>
+      <input class="fi" id="pfName" maxlength="60" placeholder="مثال: تليجرام">
+      <label class="fl" for="pfLogo">لينك الصورة</label>
+      <input class="fi" id="pfLogo" dir="ltr" placeholder="https://example.com/logo.png" autocomplete="off">
+      <div class="pform-prev" id="pfPrev"></div>
+      <label class="fl" for="pfDesc">وصف</label>
+      <input class="fi" id="pfDesc" maxlength="300" placeholder="بيتعمل بيه إيه؟">
+      <label class="fl" for="pfKind">طريقة الاتصال</label>
+      <select class="fi" id="pfKind"><option value="token">توكن (API Token)</option><option value="password">باسورد</option></select>
+      <label class="fl" for="pfSecret" id="pfSecretLabel">التوكن (API Token)</label>
+      <input class="fi" id="pfSecret" type="password" dir="ltr" autocomplete="new-password" placeholder="لو سبتها فاضية، الربط بيتم من غير سر">
+      <label class="fl" for="pfDomain">دومين الموقع</label>
+      <input class="fi" id="pfDomain" dir="ltr" placeholder="example.com" autocomplete="off">
+      <div id="pfMsg"></div>
+      <div class="pform-foot"><button class="act ok" id="pfSave" type="button">حفظ</button><button class="act" id="pfCancel" type="button">إلغاء</button></div>
+    </div>
+    <div class="sub-h">تطبيقات يوفيا (مضافة من الأدمن)</div>
+    <div class="empty" id="adminAppsEmpty">لسه مفيش تطبيقات مضافة</div>
+    <table id="adminAppsTable" style="display:none">
+      <thead><tr><th>التطبيق</th><th>الدومين</th><th>الوصف</th><th>الاتصال</th><th>قرار</th></tr></thead>
+      <tbody id="adminAppsBody"></tbody>
+    </table>
+    <div class="sub-h">طلبات المستخدمين</div>
     <p class="note" id="prodNote" style="display:none"></p>
     <div class="empty" id="prodEmpty">مفيش طلبات منتجات لسه</div>
     <table id="prodTable" style="display:none">
@@ -252,15 +290,29 @@ async function loadApps(){
 
 function renderApps(pending){
   const list = adminApps || [];
-  const n = (pending === undefined) ? list.filter(a => a.status === 'pending').length : pending;
+  const adminOnes = list.filter(a => a.source === 'admin');
+  const userOnes = list.filter(a => a.source !== 'admin');
+  const n = userOnes.filter(a => a.status === 'pending').length;
   const nav = $('navProdCount');
   if (nav) { nav.style.display = n ? 'inline-block' : 'none'; nav.textContent = n ? n + ' جديد' : ''; }
-  $('prodEmpty').style.display = list.length ? 'none' : 'block';
-  $('prodTable').style.display = list.length ? 'table' : 'none';
-  const rows = list.map(a => {
-    const logo = a.logo
-      ? '<img class="thumb" src="' + a.logo + '" alt="">'
-      : '<span class="ph">▦</span>';
+
+  $('adminAppsEmpty').style.display = adminOnes.length ? 'none' : 'block';
+  $('adminAppsTable').style.display = adminOnes.length ? 'table' : 'none';
+  $('adminAppsBody').innerHTML = adminOnes.map(a => {
+    const logo = a.logo ? '<img class="thumb" src="' + a.logo + '" alt="">' : '<span class="ph">▦</span>';
+    const dom = a.domain ? '<a href="https://' + esc(a.domain) + '" target="_blank" rel="noopener" style="color:var(--accent)">' + esc(a.domain) + '</a>' : '-';
+    return '<tr><td><div class="pname">' + logo + '<span>' + esc(a.name) + '</span></div></td>' +
+      '<td>' + dom + '</td>' +
+      '<td><div class="pdesc" title="' + esc(a.desc) + '">' + esc(a.desc || '-') + '</div></td>' +
+      '<td>' + kindLabel(a.kind) + (a.has_secret ? ' ✓' : '') + '</td>' +
+      '<td><button class="act" data-app-edit="' + esc(a.id) + '">تعديل</button>' +
+      '<button class="act bad" data-app-del="' + esc(a.id) + '">حذف</button></td></tr>';
+  }).join('');
+
+  $('prodEmpty').style.display = userOnes.length ? 'none' : 'block';
+  $('prodTable').style.display = userOnes.length ? 'table' : 'none';
+  $('prodBody').innerHTML = userOnes.map(a => {
+    const logo = a.logo ? '<img class="thumb" src="' + a.logo + '" alt="">' : '<span class="ph">▦</span>';
     const dom = a.domain ? '<a href="https://' + esc(a.domain) + '" target="_blank" rel="noopener" style="color:var(--accent)">' + esc(a.domain) + '</a>' : '-';
     const when = a.created_at ? fmtTime(a.created_at) : '-';
     const dec = a.status === 'pending'
@@ -277,8 +329,73 @@ function renderApps(pending){
       '<td>' + prodPill(a.status) + reason + '</td>' +
       '<td>' + dec + '</td></tr>';
   }).join('');
-  $('prodBody').innerHTML = rows;
 }
+
+/* ---------- إضافة/تعديل تطبيق من الأدمن ---------- */
+let editingId = '';
+function openForm(app) {
+  editingId = app ? app.id : '';
+  $('prodFormTitle').textContent = app ? 'تعديل تطبيق' : 'إضافة تطبيق';
+  $('pfName').value = app ? (app.name || '') : '';
+  $('pfDesc').value = app ? (app.desc || '') : '';
+  $('pfDomain').value = app ? (app.domain || '') : '';
+  $('pfKind').value = app && app.kind === 'password' ? 'password' : 'token';
+  $('pfSecret').value = '';
+  $('pfSecret').placeholder = app ? 'سيبها فاضية عشان تفضل زي ما هي' : 'لو سبتها فاضية، الربط بيتم من غير سر';
+  $('pfLogo').value = '';
+  $('pfLogo').placeholder = app && app.logo ? 'سيبها فاضية عشان تفضل زي ما هي' : 'https://example.com/logo.png';
+  $('pfPrev').innerHTML = app && app.logo ? '<img src="' + app.logo + '" alt="">' : '';
+  $('pfMsg').innerHTML = '';
+  syncKindLabel();
+  $('prodForm').hidden = false;
+  $('pfName').focus();
+}
+function closeForm() { $('prodForm').hidden = true; editingId = ''; }
+function syncKindLabel() {
+  const k = $('pfKind').value === 'password';
+  $('pfSecretLabel').textContent = k ? 'الباسورد' : 'التوكن (API Token)';
+}
+$('pfKind').addEventListener('change', syncKindLabel);
+$('prodAdd').addEventListener('click', () => openForm(null));
+$('prodFormX').addEventListener('click', closeForm);
+$('pfCancel').addEventListener('click', closeForm);
+$('pfLogo').addEventListener('input', () => {
+  const v = $('pfLogo').value.trim();
+  if (!v) { $('pfPrev').innerHTML = ''; return; }
+  const img = new Image();
+  img.onload = () => { $('pfPrev').innerHTML = '<img src="' + v + '" alt="">'; };
+  img.onerror = () => { $('pfPrev').innerHTML = '<div class="preason">اللينك مش صورة ظاهرة</div>'; };
+  img.src = v;
+});
+$('pfSave').addEventListener('click', async () => {
+  const body = {
+    name: $('pfName').value.trim(),
+    desc: $('pfDesc').value.trim(),
+    domain: $('pfDomain').value.trim(),
+    kind: $('pfKind').value,
+    secret: $('pfSecret').value,
+    logo_url: $('pfLogo').value.trim()
+  };
+  if (editingId) body.id = editingId;
+  $('pfMsg').innerHTML = '';
+  if (!body.name) { $('pfMsg').innerHTML = '<div class="preason">اكتب اسم التطبيق.</div>'; return; }
+  $('pfSave').disabled = true;
+  $('pfSave').textContent = 'بيحفظ...';
+  try {
+    const res = await fetch('/api/plan?action=admin_app_save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+      body: JSON.stringify(body)
+    });
+    const d = await res.json().catch(() => null);
+    if (!res.ok || !d || !d.ok) { $('pfMsg').innerHTML = '<div class="preason">' + esc((d && d.error) || 'مقدرتش أحفظ') + '</div>'; return; }
+    closeForm();
+    loadApps();
+  } finally {
+    $('pfSave').disabled = false;
+    $('pfSave').textContent = 'حفظ';
+  }
+});
 
 async function decideApp(id, userId, decision, reason){
   const res = await fetch('/api/plan?action=admin_app_decide', {
@@ -295,6 +412,30 @@ document.addEventListener('click', async e => {
   const ok = e.target.closest('[data-app-ok]');
   const no = e.target.closest('[data-app-no]');
   const re = e.target.closest('[data-app-re]');
+  const ed = e.target.closest('[data-app-edit]');
+  const dl = e.target.closest('[data-app-del]');
+  if (ed) {
+    const app = (adminApps || []).filter(a => a.id === ed.dataset.appEdit)[0];
+    if (app) openForm(app);
+    return;
+  }
+  if (dl) {
+    const app = (adminApps || []).filter(a => a.id === dl.dataset.appDel)[0];
+    if (!app) return;
+    if (!confirm('أحذف «' + app.name + '» من التطبيقات؟ مش هيبان لحد تاني.')) return;
+    dl.disabled = true;
+    try {
+      const res = await fetch('/api/plan?action=admin_app_del', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': adminKey },
+        body: JSON.stringify({ id: app.id })
+      });
+      const d = await res.json().catch(() => null);
+      if (!res.ok || !d || !d.ok) { alert((d && d.error) || 'مقدرتش أحذف'); dl.disabled = false; return; }
+      loadApps();
+    } catch (err) { alert('مقدرتش أحذف'); dl.disabled = false; }
+    return;
+  }
   if (ok) {
     if (!confirm('تعتمد المنتج ده؟')) return;
     ok.disabled = true;

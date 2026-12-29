@@ -2340,7 +2340,8 @@ async function myappLogoFromUrl(raw) {
 }
 // اللي بيرجع للمتصفح: مفيش أي سر، بس «فيه سر محفوظ» ونوعه
 function myappPublic(rec) {
-  return { id: rec.id, name: rec.name || '', desc: rec.desc || '', domain: rec.domain || '', logo: rec.logo || '',
+  return { id: rec.id, source: rec.source === 'admin' ? 'admin' : 'user', owner_label: rec.owner_label || '',
+    name: rec.name || '', desc: rec.desc || '', domain: rec.domain || '', logo: rec.logo || '',
     kind: rec.kind === 'password' ? 'password' : 'token', has_secret: !!rec.secret_enc,
     status: (rec.status === 'approved' || rec.status === 'rejected') ? rec.status : 'pending',
     reason: rec.reason || '', created_at: rec.created_at || null, decided_at: rec.decided_at || null };
@@ -2405,10 +2406,11 @@ async function myappCatalogFor(userId) {
       try { rec = JSON.parse(row.value); } catch (e) {}
       if (!rec || !rec.id) continue;
       if ((rec.status || 'pending') !== 'approved') continue;
-      if (ownIds[rec.id]) continue;                 // منتجه هو — بيبان في «منتجاتي»
+      const isAdmin = rec.source === 'admin';
+      if (!isAdmin && ownIds[rec.id]) continue;     // منتجه هو — بيبان في «منتجاتي»
       const pid = 'myapp:' + rec.id;
       const connected = !!connIds[pid];
-      const owner = names[String(row.user_id || '')] || '';
+      const owner = isAdmin ? (rec.owner_label || 'يوفيا') : (names[String(row.user_id || '')] || '');
       out.push({
         id: pid, name: rec.name || '', desc: rec.desc || rec.domain || 'منتج معتمد',
         kind: 'myapp', state: connected ? 'connected' : 'ready', note: null, logo: rec.logo || '',
@@ -2431,7 +2433,7 @@ async function myAppsHandle(req, res, action) {
       for (const row of rows) {
         let rec = null;
         try { rec = JSON.parse(row.value); } catch (e) {}
-        if (rec && rec.id) list.push(myappPublic(rec));
+        if (rec && rec.id && rec.source !== 'admin') list.push(myappPublic(rec));
       }
       list.sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
       return res.status(200).json({ ok: true, apps: list });
@@ -2539,6 +2541,83 @@ async function myappUserNames() {
   } catch (e) {}
   return map;
 }
+// تطبيقات يوفيا اللي بيضيفها الأدمن بنفسه: بتتخزن على حساب صاحب المشروع،
+// وبتتعلّم source:'admin' عشان متختلطش بطلبات المستخدمين.
+const MYAPP_ADMIN_LABEL = 'يوفيا';
+async function myappAdminUserId() {
+  const map = await myappUserEmails();
+  for (const email of VIP_EMAILS) {
+    for (const id in map) { if (map[id] === email) return id; }
+  }
+  return null;
+}
+async function handleAdminAppSave(req, res) {
+  if (!adminAppsLimited(req, res)) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const body = cnBody(req);
+  const editId = String(body.id || '').replace(/[^a-z0-9]/gi, '');
+  let rec = null;
+  if (editId) {
+    rec = await myappById(editId);
+    if (!rec) return res.status(404).json({ ok: false, error: 'التطبيق مش موجود', code: 'not_found' });
+    if (rec.source !== 'admin') return res.status(400).json({ ok: false, error: 'ده طلب مستخدم — بيتقرر من قسم الطلبات', code: 'not_admin' });
+  }
+  const name = myappText(body.name, 60);
+  if (name.length < 2) return res.status(400).json({ ok: false, error: 'اكتب اسم التطبيق', code: 'bad_name' });
+  const desc = myappText(body.desc, 300);
+  const rawDomain = String(body.domain == null ? '' : body.domain).trim();
+  const domain = rawDomain ? myappDomain(rawDomain) : '';
+  if (rawDomain && !domain) return res.status(400).json({ ok: false, error: 'الدومين مش مفهوم — اكتبه زي example.com', code: 'bad_domain' });
+  const kind = body.kind === 'password' ? 'password' : 'token';
+  let logo = myappLogo(body.logo);
+  if (!logo) {
+    const rawUrl = String(body.logo_url == null ? '' : body.logo_url).trim();
+    if (rawUrl) {
+      const got = await myappLogoFromUrl(rawUrl);
+      if (!got.ok) return res.status(400).json({ ok: false, error: got.error, code: 'bad_logo_url' });
+      logo = got.url;
+    }
+  }
+  if (!logo && !rec) return res.status(400).json({ ok: false, error: 'حط لوجو للتطبيق — صورة أو لينك', code: 'bad_logo' });
+  const secret = String(body.secret == null ? '' : body.secret).trim();
+  if (secret && (secret.length < 4 || secret.length > 500)) return res.status(400).json({ ok: false, error: 'التوكن أو الباسورد طوله مش مناسب', code: 'bad_secret' });
+
+  if (!rec) {
+    const owner = await myappAdminUserId();
+    if (!owner) return res.status(500).json({ ok: false, error: 'مش لاقي حساب صاحب المشروع', code: 'no_owner' });
+    rec = {
+      id: myappNewId(), source: 'admin', owner_label: MYAPP_ADMIN_LABEL,
+      name: name, desc: desc, domain: domain, logo: logo, kind: kind,
+      secret_enc: secret ? myappEnc(JSON.stringify({ kind: kind, secret: secret })) : '',
+      status: 'approved', reason: '', created_at: new Date().toISOString(), decided_at: new Date().toISOString()
+    };
+    if (!(await myappPut(owner, rec))) return res.status(500).json({ ok: false, error: 'مقدرتش أحفظ التطبيق، جرب تاني', code: 'save_failed' });
+    return res.status(200).json({ ok: true, app: myappPublic(rec) });
+  }
+
+  rec.name = name;
+  rec.desc = desc;
+  rec.domain = domain;
+  if (logo) rec.logo = logo;
+  rec.kind = kind;
+  if (secret) rec.secret_enc = myappEnc(JSON.stringify({ kind: kind, secret: secret }));
+  rec.status = 'approved';
+  rec.updated_at = new Date().toISOString();
+  if (!(await myappPut(rec.owner_id, rec))) return res.status(500).json({ ok: false, error: 'مقدرتش أحفظ التعديل', code: 'save_failed' });
+  return res.status(200).json({ ok: true, app: myappPublic(rec) });
+}
+async function handleAdminAppDel(req, res) {
+  if (!adminAppsLimited(req, res)) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const body = cnBody(req);
+  const id = String(body.id || '').replace(/[^a-z0-9]/gi, '');
+  const rec = await myappById(id);
+  if (!rec) return res.status(404).json({ ok: false, error: 'التطبيق مش موجود', code: 'not_found' });
+  if (rec.source !== 'admin') return res.status(400).json({ ok: false, error: 'ده طلب مستخدم — بيتشال من قسم الطلبات', code: 'not_admin' });
+  const ok = await myappDelete(rec.owner_id, rec.id);
+  return res.status(200).json({ ok: ok });
+}
+
 async function handleAdminMyApps(req, res) {
   if (!adminAppsLimited(req, res)) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
@@ -2650,7 +2729,7 @@ async function appsHandle(req, res, action) {
         const p = await myappById(id);
         if (!p) return res.status(404).json({ ok: false, error: 'المنتج مش موجود', code: 'not_found' });
         if ((p.status || 'pending') !== 'approved') return res.status(400).json({ ok: false, error: 'المنتج لسه تحت المراجعة', code: 'not_approved' });
-        if (String(p.owner_id) === String(u.id)) return res.status(400).json({ ok: false, error: 'المنتج ده بتاعك — بيبان في «منتجاتي»', code: 'own' });
+        if (p.source !== 'admin' && String(p.owner_id) === String(u.id)) return res.status(400).json({ ok: false, error: 'المنتج ده بتاعك — بيبان في «منتجاتي»', code: 'own' });
         return res.status(200).json({ ok: true, mode: 'myapp', provider: id, name: p.name || '', detail: p.domain || '' });
       }
       const a = appById(id);
@@ -2770,7 +2849,7 @@ async function appsHandle(req, res, action) {
       const p = await myappById(pid);
       if (!p) return res.status(404).json({ ok: false, error: 'المنتج مش موجود', code: 'not_found' });
       if ((p.status || 'pending') !== 'approved') return res.status(400).json({ ok: false, error: 'المنتج لسه تحت المراجعة', code: 'not_approved' });
-      if (String(p.owner_id) === String(u.id)) return res.status(400).json({ ok: false, error: 'المنتج ده بتاعك', code: 'own' });
+      if (p.source !== 'admin' && String(p.owner_id) === String(u.id)) return res.status(400).json({ ok: false, error: 'المنتج ده بتاعك', code: 'own' });
       const payload = JSON.stringify({ myapp: p.id, kind: p.kind === 'password' ? 'password' : 'token', owner: p.owner_id, at: new Date().toISOString() });
       const ok = await appUpsert({ user_id: u.id, site: 'app:myapp:' + p.id, label: 'myapp:' + p.id,
         base_url: p.domain ? ('https://' + p.domain) : null, header_name: null, username: null,
@@ -3565,6 +3644,8 @@ module.exports = async function handler(req, res) {
     if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('myapps_') === 0) return await myAppsHandle(req, res, req.query.action);
     if (req.query && req.query.action === 'admin_apps') return await handleAdminMyApps(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_app_decide') return await handleAdminAppDecide(req, res);
+    if (req.method === 'POST' && req.query && req.query.action === 'admin_app_save') return await handleAdminAppSave(req, res);
+    if (req.method === 'POST' && req.query && req.query.action === 'admin_app_del') return await handleAdminAppDel(req, res);
     // الربط الآمن: connect_* (لينك/حفظ/قائمة/حذف) وأدوات الشات user_tool
     if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('connect_') === 0) return await cnHandle(req, res, req.query.action);
     if (req.method === 'POST' && req.query && req.query.action === 'user_tool') return await cnUserTool(req, res);
