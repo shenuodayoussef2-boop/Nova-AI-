@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.yovia.ai",
+        "sha256_cert_fingerprints": ["16:72:7A:2C:AE:4F:EC:D6:4C:66:3B:24:1D:A1:2B:5D:B9:61:E2:E2:95:D1:36:0B:BA:B4:86:24:1F:BD:54:55"]
+      }
+    }]
