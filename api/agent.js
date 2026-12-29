@@ -4433,13 +4433,8 @@ module.exports = async function handler(req, res) {
     // نية الطلب بتتحدد من كلام المستخدم بس، مش من محتوى الملف المرفق:
     // اسم ملف .xlsx كان بيخلي النظام يفكر إنه طالب ملف، فيرد بملف بدل ما يحلل.
     const intentText = String(lq || '').replace(/--- محتوى [\s\S]*$/, '').replace(/\[\[img:[\s\S]*?\]\]/g, ' ').trim();
-    // صورة رفعها المستخدم في الرسالة الأخيرة (data URL) — بتتفك من النص وبتتبعت لموديل التعديل
-    const userImages = (function () {
-      const out = []; const re = /\[\[img:(data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)\]\]/g;
-      let m; const src = String(lq || '');
-      while ((m = re.exec(src)) && out.length < 2) { if (m[1].length < 7000000) out.push(m[1]); }
-      return out;
-    })();
+    // صورة رفعها المستخدم: pullImages شالتها من النص وحطتها في images (data URLs)
+    const userImages = (Array.isArray(images) ? images : []).filter(function (u) { return typeof u === 'string' && u.indexOf('data:image/') === 0; }).slice(0, 2);
     if (userImages.length) {
       messages.push({ role: 'system', content: 'المستخدم رفع صورة مع الرسالة دي (متاحة لأداة edit_image). لو طلب أي تعديل عليها — هدوم، خلفية، ستايل، يشيل حاجة — استخدم أداة edit_image فورًا. ممنوع تمامًا تقول إنك مش قادر تعدل صور أو إنك مساعد نصي بس.' });
     }
