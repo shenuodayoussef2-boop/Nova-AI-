@@ -199,24 +199,23 @@ async function cfRun(model, body, form) {
 
 function b64Of(dataUrl) { return String(dataUrl || '').replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, ''); }
 
-// تعديل صورة على Cloudflare: flux-2-klein-4b (تعديل) وبعده SD1.5 img2img كاحتياطي
+// تعديل صورة على Cloudflare: flux-2-klein-4b (بياخد multipart بصورة + وصف).
+// بنجرب اسم الحقل input_image وبعده image لأن التوثيق مش بيحدد الاسم صريح.
 async function cfEdit(prompt, imageDataUrl) {
   if (!CF_ON) return '';
   const b64 = b64Of(imageDataUrl);
   if (!b64) return '';
-  // ١) klein: multipart بصورة مدخلة
-  try {
-    const fd = new FormData();
-    fd.append('prompt', prompt);
-    fd.append('input_image', new Blob([Buffer.from(b64, 'base64')], { type: 'image/jpeg' }), 'photo.jpg');
-    const j = await cfRun('@cf/black-forest-labs/flux-2-klein-4b', fd, true);
-    if (j && j.result && j.result.image) return Buffer.from(j.result.image, 'base64');
-  } catch (e) {}
-  // ٢) SD1.5 img2img
-  try {
-    const j = await cfRun('@cf/runwayml/stable-diffusion-v1-5-img2img', { prompt: prompt, image_b64: b64, strength: 0.72, num_steps: 20, guidance: 7 });
-    if (j && j.result && j.result.image) return Buffer.from(j.result.image, 'base64');
-  } catch (e) {}
+  const buf = Buffer.from(b64, 'base64');
+  const names = ['input_image', 'image'];
+  for (let i = 0; i < names.length; i++) {
+    try {
+      const fd = new FormData();
+      fd.append('prompt', prompt);
+      fd.append(names[i], new Blob([buf], { type: 'image/jpeg' }), 'photo.jpg');
+      const j = await cfRun('@cf/black-forest-labs/flux-2-klein-4b', fd, true);
+      if (j && j.result && j.result.image) return Buffer.from(j.result.image, 'base64');
+    } catch (e) {}
+  }
   return '';
 }
 
