@@ -4973,6 +4973,8 @@ window.yvRedirectChat=function(text,toStudent){
 // في وضع الطالب: أي حاجة مش دراسة تتوجه للشات العادي
 async function studyGateFlow(text,ui){
   if(!studentOn())return false;
+  // صورة مرفقة: مينفعش نحبسها في بوابة وضع الطالب — ممكن يكون عايز يعدّلها
+  try{ if(typeof pendingFiles!=='undefined'&&pendingFiles.some(f=>/^image\//.test(String(f.type||'')))) return false; }catch(e){}
   if(isSmallTalk(text))return false;
   if(isStudyRequest(text))return false;
   if(!clearlyNonStudy(text))return false;    // مش واضحة إنها مش دراسة → سيبها للموديل (دراسة)
@@ -4984,6 +4986,7 @@ async function studyGateFlow(text,ui){
 // في الشات العادي: أي حاجة مدرسية تتوجه لوضع الطالب
 async function normalGateFlow(text,ui){
   if(studentOn())return false;
+  try{ if(typeof pendingFiles!=='undefined'&&pendingFiles.some(f=>/^image\//.test(String(f.type||'')))) return false; }catch(e){}
   if(isSmallTalk(text))return false;
   if(!isSchoolRequest(text))return false;
   if(midStudyInChat())return false;          // كمّل في نفس المحادثة بدل ما نرميه لوضع الطالب في النص
