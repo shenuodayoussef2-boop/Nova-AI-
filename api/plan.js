@@ -1184,8 +1184,8 @@ async function adminOk(req) {
   if (!key) return q.gateCookieOk(req);
   if (process.env.ADMIN_PASSWORD && safeEq(key, process.env.ADMIN_PASSWORD)) return true;
   if (process.env.SITE_PASSWORD && safeEq(key, process.env.SITE_PASSWORD)) return true;
-  const stored = await q.gateStoredHash();
-  if (stored && q.gateCheckPassword(key, stored)) return true;
+  // باسورد بوابة الموقع مش باسورد الأدمن: كان بيعدّي هنا كمان، فأي تغيير لباسورد الأدمن
+  // ما كانش بيلغي القديم طالما هو نفسه باسورد البوابة. دلوقتي الأدمن ليه باسورده هو بس.
   return false;
 }
 function adminLimited(req, res) {
