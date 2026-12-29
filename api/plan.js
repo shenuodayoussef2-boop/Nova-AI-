@@ -2310,6 +2310,34 @@ function myappLogo(s) {
   if (v.length > 140000) return '';
   return v;
 }
+// اللوجو من لينك: http/https بس، ولازم يرد بمحتوى صورة (أو data image)
+async function myappLogoFromUrl(raw) {
+  const v = String(raw || '').trim();
+  if (!v || v.length > 500) return { ok: false, error: 'اكتب لينك صورة صحيح' };
+  if (/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) return { ok: true, url: v };
+  let u;
+  try { u = new URL(v); } catch (e) { return { ok: false, error: 'اكتب لينك صورة صحيح — زي https://example.com/logo.png' }; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, error: 'اللينك لازم يبدأ بـ http أو https' };
+  if (u.username || u.password) return { ok: false, error: 'اللينك مش صالح' };
+  const port = u.port ? Number(u.port) : (u.protocol === 'https:' ? 443 : 80);
+  if (port !== 80 && port !== 443) return { ok: false, error: 'اللينك مش صالح' };
+  try { await cnCheckHost(u.hostname); } catch (e) { return { ok: false, error: 'اللينك ده مش مسموح' }; }
+  let ct = '';
+  try {
+    const r = await fetch(u.toString(), { method: 'HEAD', redirect: 'follow', signal: AbortSignal.timeout(7000) });
+    ct = String(r.headers.get('content-type') || '').toLowerCase();
+  } catch (e) { ct = ''; }
+  if (!ct) {
+    try {
+      const r2 = await fetch(u.toString(), { method: 'GET', headers: { Range: 'bytes=0-2047' }, redirect: 'follow', signal: AbortSignal.timeout(7000) });
+      ct = String(r2.headers.get('content-type') || '').toLowerCase();
+    } catch (e) { ct = ''; }
+  }
+  const imgExt = /\.(png|jpe?g|webp|gif|svg)(\?|#|$)/i.test(u.pathname);
+  const okImg = /^image\//.test(ct) || (!ct && imgExt);
+  if (!okImg) return { ok: false, error: 'اللينك ده مش صورة — لازم رابط صورة (png أو jpg أو webp)' };
+  return { ok: true, url: u.toString().slice(0, 500) };
+}
 // اللي بيرجع للمتصفح: مفيش أي سر، بس «فيه سر محفوظ» ونوعه
 function myappPublic(rec) {
   return { id: rec.id, name: rec.name || '', desc: rec.desc || '', domain: rec.domain || '', logo: rec.logo || '',
@@ -2439,8 +2467,16 @@ async function myAppsHandle(req, res, action) {
       const secret = String(body.secret == null ? '' : body.secret).trim();
       if (secret.length < 4) return res.status(400).json({ ok: false, error: kind === 'password' ? 'اكتب الباسورد' : 'اكتب التوكن', code: 'bad_secret' });
       if (secret.length > 500) return res.status(400).json({ ok: false, error: 'التوكن أو الباسورد طويل أوي', code: 'bad_secret' });
-      const logo = myappLogo(body.logo);
-      if (!logo) return res.status(400).json({ ok: false, error: 'اختار لوجو المنتج', code: 'bad_logo' });
+      let logo = myappLogo(body.logo);
+      if (!logo) {
+        const rawUrl = String(body.logo_url == null ? '' : body.logo_url).trim();
+        if (rawUrl) {
+          const got = await myappLogoFromUrl(rawUrl);
+          if (!got.ok) return res.status(400).json({ ok: false, error: got.error, code: 'bad_logo_url' });
+          logo = got.url;
+        }
+      }
+      if (!logo) return res.status(400).json({ ok: false, error: 'اختار لوجو المنتج — صورة من جهازك أو لينك صورة', code: 'bad_logo' });
       const existing = await myappRowsOf(u.id);
       if (existing.length >= 50) return res.status(400).json({ ok: false, error: 'وصلت لحد ٥٠ منتج في حسابك', code: 'limit' });
       const rec = {
