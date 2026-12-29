@@ -1,0 +1,176 @@
+'use strict';
+
+// مكتبة الصور بتاعة يوفيا — ملف مساعد (مش دالة سيرفرلس، عشان حد الدوال في الخطة المجانية).
+// الفكرة: كل صورة يوفيا بتولّدها بتتحفظ (الوصف + الكلمات المفتاحية + الصورة نفسها) في Supabase،
+// والطلب اللي بيطابق صورة محفوظة بيرجعها فورًا من غير توليد جديد.
+// ده بيحل حد Pollinations المجاني (صورة كل ٤٥ ثانية لكل شبكة) لأن التكرار مبقاش بيولّد تاني.
+//
+// التخزين: صفوف في user_memory بمفتاح img_<sha1 للوصف المنظّف> (زي ما share_ و xpert_ شغالين)،
+// والصورة نفسها في bucket عام اسمه yovia-images على Supabase Storage عشان تتحمّل من عندنا
+// ومتحسبش على حد Pollinations خالص.
+
+const crypto = require('crypto');
+const SB_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
+const SB_KEY = process.env.SUPABASE_SERVICE_KEY || '';
+const BUCKET = 'yovia-images';
+const KEY_PREFIX = 'img_';
+const MATCH_AT = 0.8; // نسبة تطابق الوصف (تقاطع/اتحاد الكلمات) اللي بعدها نعتبرها نفس الطلب
+
+// مهلة للنداءات: AbortSignal.timeout مش مضمون في كل نسخة Node على فيرشل
+function sig(ms) {
+  try { return (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') ? AbortSignal.timeout(ms) : undefined; }
+  catch (e) { return undefined; }
+}
+
+function H(extra) {
+  return Object.assign({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY }, extra || {});
+}
+
+// تنظيف الوصف: توحيد الحروف العربية + شيل التشكيل والعلامات
+function norm(s) {
+  return String(s || '').toLowerCase()
+    .replace(/[\u0610-\u061A\u064B-\u0652\u0670\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/ؤ/g, 'و').replace(/ئ/g, 'ي')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .replace(/\s+/g, ' ').trim();
+}
+
+// كلمات بتتكرر في كل طلب صورة ومش بتفرق بين صورة وصورة
+const STOP = new Set(('a an the of in on at with and or for to from by is are be ' +
+  'image images picture pictures photo photos pic draw make create generate render art ' +
+  'صورة صوره صور ارسم اعمل اعملي لي من في على علي مع او و اللي ال اللي عايز عاوز').split(/\s+/));
+
+function tokens(s) {
+  return Array.from(new Set(norm(s).split(' ').filter(w => w && w.length > 1 && !STOP.has(w))));
+}
+
+function score(a, b) {
+  const A = tokens(a), B = tokens(b);
+  if (!A.length || !B.length) return 0;
+  const bs = new Set(B);
+  let inter = 0;
+  A.forEach(w => { if (bs.has(w)) inter++; });
+  const uni = new Set(A.concat(B)).size;
+  return uni ? inter / uni : 0;
+}
+
+function keyFor(prompt) {
+  return KEY_PREFIX + crypto.createHash('sha1').update(norm(prompt)).digest('hex').slice(0, 20);
+}
+
+// البحث في المكتبة: مفتاح مطابق بالظبط، أو أعلى تطابق فوق الحد
+async function find(prompt) {
+  if (!SB_URL || !SB_KEY) return null;
+  const n = norm(prompt);
+  if (!n) return null;
+  const exact = keyFor(prompt);
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/user_memory?key=like.' + KEY_PREFIX + '*&select=key,value&limit=500', {
+      headers: H(), signal: sig(6000)
+    });
+    if (!r.ok) return null;
+    const rows = await r.json();
+    if (!Array.isArray(rows) || !rows.length) return null;
+    let best = null, bestScore = 0;
+    for (const row of rows) {
+      let v = null;
+      try { v = JSON.parse(String(row.value || '{}')); } catch (e) { continue; }
+      if (!v || !v.u) continue;
+      const s = (row.key === exact) ? 1 : score(prompt, v.p);
+      if (s > bestScore) { bestScore = s; best = { url: String(v.u), prompt: String(v.p || ''), key: row.key }; }
+    }
+    if (best && bestScore >= MATCH_AT) return best;
+    return null;
+  } catch (e) { return null; }
+}
+
+let bucketReady = false;
+async function ensureBucket() {
+  if (bucketReady) return true;
+  if (!SB_URL || !SB_KEY) return false;
+  try {
+    const r = await fetch(SB_URL + '/storage/v1/bucket', {
+      method: 'POST', headers: H({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ id: BUCKET, name: BUCKET, public: true }), signal: sig(6000)
+    });
+    // 400/409 = موجود بالفعل
+    bucketReady = r.ok || r.status === 400 || r.status === 409;
+    return bucketReady;
+  } catch (e) { return false; }
+}
+
+async function upload(name, buf, mime) {
+  if (!(await ensureBucket())) return '';
+  try {
+    const r = await fetch(SB_URL + '/storage/v1/object/' + BUCKET + '/' + name, {
+      method: 'POST',
+      headers: H({ 'Content-Type': mime || 'image/jpeg', 'x-upsert': 'true', 'cache-control': '31536000' }),
+      body: buf, signal: sig(12000)
+    });
+    if (!r.ok) return '';
+    const pub = SB_URL + '/storage/v1/object/public/' + BUCKET + '/' + name;
+    try {
+      const chk = await fetch(pub, { method: 'HEAD', signal: sig(5000) });
+      if (!chk.ok) return '';
+    } catch (e) { return ''; }
+    return pub;
+  } catch (e) { return ''; }
+}
+
+async function save(userId, prompt, url) {
+  if (!SB_URL || !SB_KEY || !userId || !url) return false;
+  const value = JSON.stringify({
+    p: String(prompt || '').slice(0, 500),
+    kw: tokens(prompt).slice(0, 24),
+    u: String(url).slice(0, 600),
+    at: new Date().toISOString()
+  });
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/user_memory?on_conflict=user_id,key', {
+      method: 'POST',
+      headers: H({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify({ user_id: userId, key: keyFor(prompt), value: value }),
+      signal: sig(6000)
+    });
+    return r.ok;
+  } catch (e) { return false; }
+}
+
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// التوليد: المكتبة الأول، وبعدها Pollinations (مع إعادة محاولة واحدة لو اتزنقنا على حد ٤٥ ثانية)
+async function generate(prompt, userId) {
+  const p = String(prompt || '').slice(0, 500);
+  if (!p.trim()) return { url: '', error: 'empty' };
+
+  const hit = await find(p);
+  if (hit) return { url: hit.url, cached: true };
+
+  const seed = Math.floor(Math.random() * 1e6);
+  const src = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(p) +
+    '?width=1024&height=1024&nologo=true&seed=' + seed;
+
+  let retryAfter = 0;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let r = null;
+    try { r = await fetch(src, { signal: sig(25000) }); } catch (e) { r = null; }
+    if (r && r.ok) {
+      const buf = Buffer.from(await r.arrayBuffer());
+      const name = crypto.createHash('sha1').update(norm(p) + '|' + seed).digest('hex').slice(0, 20) + '.jpg';
+      const hosted = await upload(name, buf, r.headers.get('content-type') || 'image/jpeg');
+      const url = hosted || src; // لو التخزين وقع، بنستخدم لينك Pollinations زي الأول
+      await save(userId, p, url);
+      return { url: url, cached: false, stored: !!hosted };
+    }
+    if (r && r.status === 402) {
+      retryAfter = Number(r.headers.get('retry-after')) || 45;
+      if (attempt === 0 && retryAfter <= 20) { await sleep((retryAfter + 1) * 1000); continue; }
+      return { url: '', error: 'limit', retryAfter: retryAfter };
+    }
+    if (attempt === 0) { await sleep(1500); continue; }
+    return { url: '', error: 'failed' };
+  }
+  return { url: '', error: 'failed' };
+}
+
+module.exports = { generate: generate, find: find, save: save, norm: norm, tokens: tokens, score: score };

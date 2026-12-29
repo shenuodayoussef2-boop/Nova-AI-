@@ -341,6 +341,10 @@ a{color:var(--brand-a);text-decoration:none}
 .ycode-body pre{margin:8px 0 0;max-height:420px;overflow:auto;background:rgba(0,0,0,.35);border-radius:10px;padding:12px;direction:ltr;text-align:left}
 .ycode-body code{font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.55;white-space:pre;direction:ltr;text-align:left}
 .ypost-card{display:block}
+.yimg-card{display:block;margin:.7em 0}
+.yimg{display:block;width:100%;max-width:420px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
+.yimg-open{display:inline-block;margin-top:6px;font-size:12px;color:var(--muted);text-decoration:none}
+.yimg-open:hover{text-decoration:underline}
 .ypost-head{display:flex;align-items:center;gap:12px}
 .ypost-slot:empty{display:none}
 .ypost-prev{display:block;width:100%;max-width:330px;height:auto;border-radius:12px;margin:12px auto 2px;border:1px solid var(--border)}
@@ -3242,6 +3246,13 @@ function renderMarkdown(src){
       const buf=[];i++;
       while(i<lines.length&&!/^```/.test(lines[i])){buf.push(lines[i]);i++;}
       i++;
+      if(lang==='yovia-image'){
+        let io=null;try{io=JSON.parse(buf.join('\n'));}catch(e){}
+        if(io&&io.url){
+          out+='<div class="yimg-card"><img class="yimg" src="'+esc(io.url)+'" alt="'+esc(io.title||'صورة')+'" loading="lazy"><a class="yimg-open" href="'+esc(io.url)+'" target="_blank" rel="noopener">فتح الصورة</a></div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر عرض الصورة، جرّب تاني.</p>';
+        continue;
+      }
       if(lang==='yovia-file'){
         let fo=null;try{fo=JSON.parse(buf.join('\n'));}catch(e){}
         if(fo){
@@ -4384,7 +4395,7 @@ async function agentChat(messages,handlers){
     out='معلش، الرد مش رجع كامل دلوقتي. ابعت الرسالة تاني بعد لحظة وأنا أرد عليك على طول.';
   }
   (data.artifacts||[]).forEach(a=>{
-    if(a.type==='image')out+='\n\n[🖼️ افتح الصورة]('+a.url+')';
+    if(a.type==='image')out+='\n\n```yovia-image\n'+JSON.stringify({url:a.url,title:a.title||''})+'\n```';
     if(a.type==='html'&&!a.url)out+='\n\n```html\n'+a.html+'\n```'; // المنشور بياخد كارته من السيرفر جوه الرد
     /* الملفات بتتجمّع تحت بعضها تحت كارطة واحدة (نفس المستند بـ PDF وWord وExcel) */
     if(a.type==='draft')out+='\n\n```yovia-draft\n'+JSON.stringify({to:a.to,text:a.text})+'\n```';

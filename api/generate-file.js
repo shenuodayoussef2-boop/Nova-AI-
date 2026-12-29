@@ -5,6 +5,7 @@
 // Optional env: TAVILY_API_KEY (free at tavily.com) for real web search
 // Needs: GROQ_API_KEY, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY (same as chat.js)
 
+const IMGCACHE = require('./_imgcache'); // مكتبة الصور: الطلب المتكرر بيترد من صورة محفوظة بدل توليد جديد
 const SUPABASE_URL = (process.env.SUPABASE_URL || '').replace(/\/$/, '');
 const SUPABASE_KEY = process.env.SUPABASE_PUBLISHABLE_KEY || '';
 const GROQ_API_KEY = process.env.GROQ_API_KEY || '';
@@ -377,9 +378,13 @@ async function runTool(name, args, artifacts, userId) {
     if (name === 'calculate') return calc(args.expression);
     if (name === 'generate_image') {
       const p = String(args.prompt || '').slice(0, 500);
-      const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(p) + '?width=1024&height=1024&nologo=true&seed=' + Math.floor(Math.random() * 1e6);
-      artifacts.push({ type: 'image', url });
-      return 'image created and shown to the user';
+      const g = await IMGCACHE.generate(p, userId);
+      if (g && g.url) {
+        artifacts.push({ type: 'image', url: g.url, title: '', cached: !!g.cached });
+        return g.cached ? 'same image already saved in the library — returned instantly without generating again' : 'image created and shown to the user';
+      }
+      if (g && g.error === 'limit') return 'التوليد اتزنق على الحد المجاني (صورة كل ٤٥ ثانية). قول للمستخدم يستنى حوالي ' + Math.ceil(g.retryAfter || 45) + ' ثانية ويطلب تاني.';
+      return 'توليد الصورة فشل دلوقتي. قول للمستخدم يحاول تاني بعد لحظة.';
     }
     if (name === 'build_website') {
       artifacts.push({ type: 'html', title: String(args.title || 'موقع'), html: String(args.html || '') });
