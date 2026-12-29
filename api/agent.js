@@ -4566,6 +4566,9 @@ module.exports = async function handler(req, res) {
         if (ed && ed.url) {
           artifacts.push({ type: 'image', url: ed.url, title: '' });
           reply = 'تم، دي الصورة بعد التعديل.';
+        } else {
+          // ممنوع وعد كاذب: لو التعديل فشل بنقولها صريحة بدل ما الموديل يقول «هعدّلها دلوقتي»
+          reply = 'مقدرتش أعدّل الصورة دلوقتي — خدمة التعديل رفضت الطلب. جرّب تاني بعد شوية، ولو فضلت ترفض قولي وأنا أشوف البديل.';
         }
       } catch (e) { await logServerError('image edit', String((e && e.message) || e).slice(0, 200)); }
     }
