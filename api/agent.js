@@ -4562,7 +4562,7 @@ module.exports = async function handler(req, res) {
         IMG_DEBUG.err = (ed && ed.error) || (ed && ed.url ? 'ok' : 'none');
         if (ed && ed.url) {
           artifacts.push({ type: 'image', url: ed.url, title: '' });
-          reply = 'تم، دي الصورة بعد التعديل — وشك زي ما هو.';
+          reply = 'تم، دي الصورة بعد التعديل.';
         }
       } catch (e) { await logServerError('image edit', String((e && e.message) || e).slice(0, 200)); }
     }
