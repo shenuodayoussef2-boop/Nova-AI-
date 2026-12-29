@@ -145,6 +145,28 @@ async function save(userId, prompt, url, requestText) {
   } catch (e) { return false; }
 }
 
+// العلامة المائية: Pollinations بتحرق شعارها في الشريط اللي تحت الصورة،
+// وبنقص الشريط ده قبل الحفظ عشان المكتبة تفضل نضيفة. لو المكتبة مش موجودة، بنحفظ زي ما هو.
+function loadJpeg() { try { return require('jpeg-js'); } catch (e) { return null; } }
+function stripWatermark(buf) {
+  const J = loadJpeg();
+  if (!J) return buf;
+  try {
+    const d = J.decode(buf, { useTArray: true });
+    if (!d || !d.width || !d.height) return buf;
+    const cut = Math.round(d.height * 0.045); // حوالي 34 بكسل في صورة 768
+    const nh = d.height - cut;
+    if (nh < 32) return buf;
+    const rowBytes = d.width * 4;
+    const src = Buffer.from(d.data.buffer, d.data.byteOffset, d.data.length);
+    const outData = Buffer.alloc(rowBytes * nh);
+    src.copy(outData, 0, 0, rowBytes * nh);
+    const enc = J.encode({ data: outData, width: d.width, height: nh }, 92);
+    if (!enc || !enc.data) return buf;
+    return Buffer.from(enc.data);
+  } catch (e) { return buf; }
+}
+
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // التوليد: المكتبة الأول، وبعدها Pollinations (مع إعادة محاولة واحدة لو اتزنقنا على حد ٤٥ ثانية)
@@ -164,7 +186,7 @@ async function generate(prompt, userId, requestText) {
     let r = null;
     try { r = await fetch(src, { signal: sig(25000) }); } catch (e) { r = null; }
     if (r && r.ok) {
-      const buf = Buffer.from(await r.arrayBuffer());
+      const buf = stripWatermark(Buffer.from(await r.arrayBuffer()));
       const name = crypto.createHash('sha1').update(norm(p) + '|' + seed).digest('hex').slice(0, 20) + '.jpg';
       const hosted = await upload(name, buf, r.headers.get('content-type') || 'image/jpeg');
       const url = hosted || src; // لو التخزين وقع، بنستخدم لينك Pollinations زي الأول
@@ -182,4 +204,4 @@ async function generate(prompt, userId, requestText) {
   return { url: '', error: 'failed' };
 }
 
-module.exports = { generate: generate, find: find, save: save, norm: norm, tokens: tokens, score: score };
+module.exports = { generate: generate, find: find, save: save, norm: norm, tokens: tokens, score: score, stripWatermark: stripWatermark };
