@@ -165,6 +165,8 @@ body.light .s-pend{background:#fff4e0;color:#b07800}
     </div>
     <div class="pform" id="prodForm" hidden>
       <div class="pform-head"><b id="prodFormTitle">إضافة تطبيق</b><button class="act" id="prodFormX" type="button" aria-label="إغلاق">✕</button></div>
+      <label class="fl" for="pfPreset">تطبيق جاهز</label>
+      <select class="fi" id="pfPreset"><option value="">— اختار تطبيق من القائمة، أو املأ البيانات بنفسك —</option></select>
       <label class="fl" for="pfName">اسم التطبيق</label>
       <input class="fi" id="pfName" maxlength="60" placeholder="مثال: تليجرام">
       <label class="fl" for="pfLogo">لينك الصورة</label>
@@ -332,9 +334,83 @@ function renderApps(pending){
 }
 
 /* ---------- إضافة/تعديل تطبيق من الأدمن ---------- */
+const PRESETS = [
+  { id: 'github', name: 'GitHub', logo: 'https://cdn.simpleicons.org/github/181717', domain: 'github.com', kind: 'token',
+    desc: 'مستودعاتك والكوميتس والمشاكل في مكان واحد.' },
+  { id: 'tiktok', name: 'TikTok', logo: 'https://cdn.simpleicons.org/tiktok/000000', domain: 'tiktok.com', kind: 'token',
+    desc: 'فيديوهاتك القصيرة وأرقام حسابك.' },
+  { id: 'facebook', name: 'Facebook', logo: 'https://cdn.simpleicons.org/facebook/0866FF', domain: 'facebook.com', kind: 'password',
+    desc: 'صفحتك وإعلاناتك ورسايل العملاء.' },
+  { id: 'instagram', name: 'Instagram', logo: 'https://cdn.simpleicons.org/instagram/E4405F', domain: 'instagram.com', kind: 'password',
+    desc: 'بوستاتك وستوريز الحساب التجاري.' },
+  { id: 'gmail', name: 'Gmail', logo: 'https://cdn.simpleicons.org/gmail/EA4335', domain: 'mail.google.com', kind: 'password',
+    desc: 'تلخيص إيميلاتك وقراءتها بعد موافقتك.' },
+  { id: 'gsheets', name: 'Google Sheets', logo: 'https://cdn.simpleicons.org/googlesheets/34A853', domain: 'sheets.google.com', kind: 'password',
+    desc: 'تقرا الشيتات وتضيف صفوف وتحسب من غير ما تفتحها.' },
+  { id: 'gdrive', name: 'Google Drive', logo: 'https://cdn.simpleicons.org/googledrive/4285F4', domain: 'drive.google.com', kind: 'password',
+    desc: 'ملفاتك ومجلداتك في مكان واحد.' },
+  { id: 'notion', name: 'Notion', logo: 'https://cdn.simpleicons.org/notion/000000', domain: 'notion.so', kind: 'token',
+    desc: 'صفحاتك وقواعد بياناتك في نوتيون.' },
+  { id: 'slack', name: 'Slack', logo: 'https://cdn.jsdelivr.net/npm/simple-icons@13/icons/slack.svg', domain: 'slack.com', kind: 'token',
+    desc: 'رسايل فريقك وقنواته.' },
+  { id: 'x', name: 'X (Twitter)', logo: 'https://cdn.simpleicons.org/x/000000', domain: 'x.com', kind: 'password',
+    desc: 'تغريداتك ومتابعينك.' },
+  { id: 'youtube', name: 'YouTube', logo: 'https://cdn.simpleicons.org/youtube/FF0000', domain: 'youtube.com', kind: 'password',
+    desc: 'قناتك وفيديوهاتك ومشاهداتها.' },
+  { id: 'whatsapp', name: 'WhatsApp', logo: 'https://cdn.simpleicons.org/whatsapp/25D366', domain: 'whatsapp.com', kind: 'password',
+    desc: 'رسايل واتساب بزنس مع عملائك.' },
+  { id: 'stripe', name: 'Stripe', logo: 'https://cdn.simpleicons.org/stripe/635BFF', domain: 'stripe.com', kind: 'token',
+    desc: 'المدفوعات والاشتراكات والعملاء.' },
+  { id: 'shopify', name: 'Shopify', logo: 'https://cdn.simpleicons.org/shopify/7AB55C', domain: 'shopify.com', kind: 'token',
+    desc: 'أوردرات المتجر والمخزون بتاعه.' },
+  { id: 'linkedin', name: 'LinkedIn', logo: 'https://cdn.jsdelivr.net/npm/simple-icons@13/icons/linkedin.svg', domain: 'linkedin.com', kind: 'password',
+    desc: 'صفحتك الشخصية وصفحة شركتك.' },
+  { id: 'telegram', name: 'Telegram', logo: 'https://cdn.simpleicons.org/telegram/26A5E4', domain: 'telegram.org', kind: 'token',
+    desc: 'رسايل وإشعارات على تليجرام.' },
+  { id: 'dropbox', name: 'Dropbox', logo: 'https://cdn.simpleicons.org/dropbox/0061FF', domain: 'dropbox.com', kind: 'token',
+    desc: 'ملفاتك ومجلداتك على دروببوكس.' },
+  { id: 'figma', name: 'Figma', logo: 'https://cdn.simpleicons.org/figma/F24E1E', domain: 'figma.com', kind: 'token',
+    desc: 'ملفات التصميم والمشاريع.' },
+  { id: 'trello', name: 'Trello', logo: 'https://cdn.simpleicons.org/trello/0052CC', domain: 'trello.com', kind: 'token',
+    desc: 'بورداتك وكروتك.' },
+  { id: 'airtable', name: 'Airtable', logo: 'https://cdn.simpleicons.org/airtable/18BFFF', domain: 'airtable.com', kind: 'token',
+    desc: 'قواعد بياناتك في إيرتيبل.' },
+  { id: 'jira', name: 'Jira', logo: 'https://cdn.simpleicons.org/jira/0052CC', domain: 'atlassian.com', kind: 'token',
+    desc: 'المهام والاسبرنتس في جيرا.' },
+  { id: 'discord', name: 'Discord', logo: 'https://cdn.simpleicons.org/discord/5865F2', domain: 'discord.com', kind: 'token',
+    desc: 'سيرفراتك وقنواتك على ديسكورد.' }
+];
+function fillPreset(id) {
+  const p = PRESETS.filter(function (x) { return x.id === id; })[0];
+  if (!p) return;
+  $('pfName').value = p.name;
+  $('pfDesc').value = p.desc;
+  $('pfDomain').value = p.domain;
+  $('pfKind').value = p.kind;
+  $('pfLogo').value = p.logo;
+  syncKindLabel();
+  $('pfPrev').innerHTML = '';
+  const img = new Image();
+  img.onload = function () { $('pfPrev').innerHTML = '<img src="' + p.logo + '" alt="">'; };
+  img.onerror = function () { $('pfPrev').innerHTML = '<div class="preason">اللوجو مش ظاهر — غيّره من «لينك الصورة»</div>'; };
+  img.src = p.logo;
+}
+(function buildPresets() {
+  const sel = $('pfPreset');
+  if (!sel) return;
+  PRESETS.forEach(function (p) {
+    const o = document.createElement('option');
+    o.value = p.id;
+    o.textContent = p.name;
+    sel.appendChild(o);
+  });
+  sel.addEventListener('change', function () { if (sel.value) fillPreset(sel.value); });
+})();
+
 let editingId = '';
 function openForm(app) {
   editingId = app ? app.id : '';
+  const pre = $('pfPreset'); if (pre) pre.value = '';
   $('prodFormTitle').textContent = app ? 'تعديل تطبيق' : 'إضافة تطبيق';
   $('pfName').value = app ? (app.name || '') : '';
   $('pfDesc').value = app ? (app.desc || '') : '';
