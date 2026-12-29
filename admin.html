@@ -74,6 +74,19 @@ body.light .p-ultra{background:#fff4e0;color:#b07800}
 .gate-box input:focus{border-color:var(--accent)}
 .gate-box button{width:100%;margin-top:12px;background:var(--accent);color:#fff;border:none;font-family:inherit;font-size:14px;font-weight:700;padding:11px;border-radius:10px;cursor:pointer}
 .gate-err{color:var(--bad);font-size:12px;margin-top:10px;min-height:16px}
+.thumb{width:30px;height:30px;border-radius:8px;object-fit:cover;vertical-align:middle;border:1px solid var(--border);background:var(--panel2)}
+.pname{display:flex;align-items:center;gap:8px;font-weight:600}
+.pname .ph{width:30px;height:30px;border-radius:8px;background:var(--accent-dark);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--accent)}
+.s-pend{background:#3d2a10;color:#ffcf70}
+body.light .s-pend{background:#fff4e0;color:#b07800}
+.s-ok{background:var(--good-bg);color:var(--good)}
+.s-rej{background:rgba(248,113,113,.12);color:var(--bad)}
+.act{background:var(--panel2);border:1px solid var(--border);color:var(--muted2);font-family:inherit;font-size:11.5px;padding:5px 10px;border-radius:9px;cursor:pointer;margin:0 2px}
+.act:hover{color:var(--text);border-color:var(--accent)}
+.act.ok{color:var(--good);border-color:var(--good-border)}
+.act.bad{color:var(--bad);border-color:rgba(248,113,113,.35)}
+.pdesc{color:var(--muted2);max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.preason{color:var(--bad);font-size:11px;margin-top:3px}
 @media(max-width:900px){.sidebar{display:none}.cards{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -96,6 +109,7 @@ body.light .p-ultra{background:#fff4e0;color:#b07800}
     <a href="#overview" class="active"><span class="dot"></span>نظرة عامة</a>
     <a href="#subs"><span class="dot"></span>المشتركون</a>
     <a href="#activity"><span class="dot"></span>النشاط اليومي</a>
+    <a href="#products"><span class="dot"></span>طلبات المنتجات <span class="tag" id="navProdCount" style="display:none"></span></a>
     <a href="#feedback"><span class="dot"></span>ملاحظات المستخدمين</a>
     <a href="#errors"><span class="dot"></span>أخطاء السيرفر</a>
   </div>
@@ -132,6 +146,16 @@ body.light .p-ultra{background:#fff4e0;color:#b07800}
       <h2>آخر النشاط</h2>
       <ul class="activity" id="activityList"><li class="empty">بيحمل...</li></ul>
     </div>
+  </div>
+
+  <div class="panel" id="products">
+    <h2>طلبات المنتجات</h2>
+    <p class="note" id="prodNote" style="display:none"></p>
+    <div class="empty" id="prodEmpty">مفيش طلبات منتجات لسه</div>
+    <table id="prodTable" style="display:none">
+      <thead><tr><th>المنتج</th><th>صاحب الحساب</th><th>الدومين</th><th>الوصف</th><th>الاتصال</th><th>وقت الإرسال</th><th>الحالة</th><th>قرار</th></tr></thead>
+      <tbody id="prodBody"></tbody>
+    </table>
   </div>
 
   <div class="panel" id="feedback">
@@ -194,6 +218,7 @@ async function loadData(){
     const d = await res.json();
     render(d);
     $('gate').style.display = 'none';
+    loadApps();
   } catch (e) {
     $('setupNote').style.display = 'block';
     $('setupNote').textContent = 'مش قادر أوصل /api/plan?action=admin. اتأكد إن ملف api/plan.js الجديد اترفع وإن ADMIN_PASSWORD متضاف في متغيرات البيئة على Vercel.';
@@ -201,6 +226,103 @@ async function loadData(){
     $('refreshBtn').textContent = 'تحديث';
   }
 }
+
+let adminApps = [];
+
+function prodPill(st){
+  if (st === 'approved') return '<span class="pill s-ok">معتمد</span>';
+  if (st === 'rejected') return '<span class="pill s-rej">مرفوض</span>';
+  return '<span class="pill s-pend">قيد المراجعة</span>';
+}
+function kindLabel(k){ return k === 'password' ? 'باسورد' : 'توكن'; }
+
+async function loadApps(){
+  try {
+    const res = await fetch('/api/plan?action=admin_apps', {headers: {'x-admin-key': adminKey}});
+    if (res.status === 401) return;
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const d = await res.json();
+    adminApps = (d && d.apps) || [];
+    renderApps(d && d.pending);
+  } catch (e) {
+    $('prodNote').style.display = 'block';
+    $('prodNote').textContent = 'مش قادر أجيب طلبات المنتجات: ' + (e.message || 'خطأ');
+  }
+}
+
+function renderApps(pending){
+  const list = adminApps || [];
+  const n = (pending === undefined) ? list.filter(a => a.status === 'pending').length : pending;
+  const nav = $('navProdCount');
+  if (nav) { nav.style.display = n ? 'inline-block' : 'none'; nav.textContent = n ? n + ' جديد' : ''; }
+  $('prodEmpty').style.display = list.length ? 'none' : 'block';
+  $('prodTable').style.display = list.length ? 'table' : 'none';
+  const rows = list.map(a => {
+    const logo = a.logo
+      ? '<img class="thumb" src="' + a.logo + '" alt="">'
+      : '<span class="ph">▦</span>';
+    const dom = a.domain ? '<a href="https://' + esc(a.domain) + '" target="_blank" rel="noopener" style="color:var(--accent)">' + esc(a.domain) + '</a>' : '-';
+    const when = a.created_at ? fmtTime(a.created_at) : '-';
+    const dec = a.status === 'pending'
+      ? '<button class="act ok" data-app-ok="' + esc(a.id) + '" data-app-user="' + esc(a.user_id) + '">اعتماد</button>' +
+        '<button class="act bad" data-app-no="' + esc(a.id) + '" data-app-user="' + esc(a.user_id) + '">رفض</button>'
+      : '<button class="act" data-app-re="' + esc(a.id) + '" data-app-user="' + esc(a.user_id) + '" data-app-status="' + esc(a.status) + '">تغيير</button>';
+    const reason = (a.status === 'rejected' && a.reason) ? '<div class="preason">' + esc(a.reason) + '</div>' : '';
+    return '<tr><td><div class="pname">' + logo + '<span>' + esc(a.name) + '</span></div></td>' +
+      '<td>' + esc(a.user_email || '-') + '</td>' +
+      '<td>' + dom + '</td>' +
+      '<td><div class="pdesc" title="' + esc(a.desc) + '">' + esc(a.desc || '-') + '</div></td>' +
+      '<td>' + kindLabel(a.kind) + (a.has_secret ? ' ✓' : '') + '</td>' +
+      '<td>' + esc(when) + '</td>' +
+      '<td>' + prodPill(a.status) + reason + '</td>' +
+      '<td>' + dec + '</td></tr>';
+  }).join('');
+  $('prodBody').innerHTML = rows;
+}
+
+async function decideApp(id, userId, decision, reason){
+  const res = await fetch('/api/plan?action=admin_app_decide', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json', 'x-admin-key': adminKey},
+    body: JSON.stringify({id: id, user_id: userId, decision: decision, reason: reason || ''})
+  });
+  const d = await res.json().catch(() => null);
+  if (!res.ok || !d || !d.ok) { alert((d && d.error) || 'مقدرتش أسجل القرار'); return false; }
+  return true;
+}
+
+document.addEventListener('click', async e => {
+  const ok = e.target.closest('[data-app-ok]');
+  const no = e.target.closest('[data-app-no]');
+  const re = e.target.closest('[data-app-re]');
+  if (ok) {
+    if (!confirm('تعتمد المنتج ده؟')) return;
+    ok.disabled = true;
+    if (await decideApp(ok.dataset.appOk, ok.dataset.appUser, 'approved', '')) loadApps();
+    else ok.disabled = false;
+    return;
+  }
+  if (no) {
+    const why = prompt('سبب الرفض (بيوصل لصاحب المنتج):', '');
+    if (why === null) return;
+    if (why.trim().length < 3) { alert('اكتب سبب واضح للرفض.'); return; }
+    no.disabled = true;
+    if (await decideApp(no.dataset.appNo, no.dataset.appUser, 'rejected', why.trim())) loadApps();
+    else no.disabled = false;
+    return;
+  }
+  if (re) {
+    const to = re.dataset.appStatus === 'approved' ? 'rejected' : 'approved';
+    if (to === 'rejected') {
+      const why = prompt('سبب الرفض (بيوصل لصاحب المنتج):', '');
+      if (why === null) return;
+      if (why.trim().length < 3) { alert('اكتب سبب واضح للرفض.'); return; }
+      if (await decideApp(re.dataset.appRe, re.dataset.appUser, 'rejected', why.trim())) loadApps();
+    } else {
+      if (await decideApp(re.dataset.appRe, re.dataset.appUser, 'approved', '')) loadApps();
+    }
+  }
+});
 
 function render(d){
   $('nUsers').textContent = fmtNum(d.totals?.users);

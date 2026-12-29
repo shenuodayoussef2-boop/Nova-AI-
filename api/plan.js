@@ -2263,6 +2263,207 @@ async function appTgLink(chatId, code, from) {
   return ok ? 'ok' : 'error';
 }
 
+/* ============================================================
+   منتجات المستخدم: تطبيق يضيفه بنفسه (اسم + لوجو + وصف + طريقة
+   الاتصال + دومين الموقع)، بيتحفظ على السيرفر ومفتاحه/باسورده
+   مشفّر (AES-256-GCM) ومش بيرجع للمتصفح تاني، والطلب بيوصل
+   لوحة الأدمن يراجعه: قيد المراجعة → معتمد أو مرفوض بسبب.
+   التخزين: user_memory بمفتاح myapp:<id> — من غير جدول جديد.
+   ============================================================ */
+const MYAPP_PREFIX = 'myapp:';
+const MYAPP_SB = () => ({ apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY });
+let _myappKeyCache = null;
+function myappKey() {
+  if (_myappKeyCache) return _myappKeyCache;
+  _myappKeyCache = crypto.scryptSync(String(SB_KEY || 'yovia-myapp'), 'yovia-myapp-v1', 32);
+  return _myappKeyCache;
+}
+function myappEnc(text) {
+  const iv = crypto.randomBytes(12);
+  const c = crypto.createCipheriv('aes-256-gcm', myappKey(), iv);
+  const d = Buffer.concat([c.update(String(text), 'utf8'), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), d]).toString('base64');
+}
+function myappDec(b64) {
+  const b = Buffer.from(String(b64 || ''), 'base64');
+  const d = crypto.createDecipheriv('aes-256-gcm', myappKey(), b.subarray(0, 12));
+  d.setAuthTag(b.subarray(12, 28));
+  return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8');
+}
+function myappNewId() { return 'ma' + crypto.randomBytes(8).toString('hex'); }
+function myappText(s, n) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n || 200); }
+// الدومين: بنقبل أي شكل المستخدم لزقه — رابط كامل، لينك فيه مسار، أو دومين لوحده — وبنطلّع الدومين بس
+function myappDomain(raw) {
+  let s = String(raw == null ? '' : raw).trim().toLowerCase();
+  if (!s) return '';
+  s = s.replace(/^[a-z][a-z0-9+.-]*:\/\//, '').replace(/^\/\//, '');
+  s = s.split(/[/?#]/)[0];
+  s = s.replace(/^[^@]*@/, '').replace(/:\d+$/, '').replace(/^www\./, '').replace(/\.+$/, '');
+  if (!s || s.length > 120 || s.indexOf('.') === -1) return '';
+  if (!/^[a-z0-9\u0600-\u06FF-]+(\.[a-z0-9\u0600-\u06FF-]+)+$/.test(s)) return '';
+  return s;
+}
+function myappLogo(s) {
+  const v = String(s || '');
+  if (!v) return '';
+  if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(v)) return '';
+  if (v.length > 140000) return '';
+  return v;
+}
+// اللي بيرجع للمتصفح: مفيش أي سر، بس «فيه سر محفوظ» ونوعه
+function myappPublic(rec) {
+  return { id: rec.id, name: rec.name || '', desc: rec.desc || '', domain: rec.domain || '', logo: rec.logo || '',
+    kind: rec.kind === 'password' ? 'password' : 'token', has_secret: !!rec.secret_enc,
+    status: (rec.status === 'approved' || rec.status === 'rejected') ? rec.status : 'pending',
+    reason: rec.reason || '', created_at: rec.created_at || null, decided_at: rec.decided_at || null };
+}
+async function myappRowsOf(userId) {
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/user_memory?user_id=eq.' + encodeURIComponent(userId) +
+      '&key=like.' + encodeURIComponent(MYAPP_PREFIX + '*') + '&select=key,value&limit=200', { headers: MYAPP_SB() });
+    const rows = await r.json().catch(function () { return []; });
+    return Array.isArray(rows) ? rows : [];
+  } catch (e) { return []; }
+}
+async function myappPut(userId, rec) {
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/user_memory?on_conflict=user_id,key', {
+      method: 'POST',
+      headers: Object.assign({}, MYAPP_SB(), { 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify([{ user_id: userId, key: MYAPP_PREFIX + rec.id, value: JSON.stringify(rec), updated_at: new Date().toISOString() }])
+    });
+    return r.ok;
+  } catch (e) { return false; }
+}
+async function myappDelete(userId, id) {
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/user_memory?user_id=eq.' + encodeURIComponent(userId) +
+      '&key=eq.' + encodeURIComponent(MYAPP_PREFIX + id), { method: 'DELETE', headers: Object.assign({}, MYAPP_SB(), { Prefer: 'return=minimal' }) });
+    return r.ok;
+  } catch (e) { return false; }
+}
+
+async function myAppsHandle(req, res, action) {
+  try {
+    const body = cnBody(req);
+    const u = await cnGetUser(req);
+    if (!u) return res.status(401).json({ ok: false, error: 'سجّل دخولك الأول', code: 'auth' });
+
+    if (action === 'myapps_list') {
+      const rows = await myappRowsOf(u.id);
+      const list = [];
+      for (const row of rows) {
+        let rec = null;
+        try { rec = JSON.parse(row.value); } catch (e) {}
+        if (rec && rec.id) list.push(myappPublic(rec));
+      }
+      list.sort(function (a, b) { return String(b.created_at || '').localeCompare(String(a.created_at || '')); });
+      return res.status(200).json({ ok: true, apps: list });
+    }
+
+    if (action === 'myapps_add') {
+      const name = myappText(body.name, 60);
+      if (name.length < 2) return res.status(400).json({ ok: false, error: 'اكتب اسم المنتج', code: 'bad_name' });
+      const desc = myappText(body.desc, 300);
+      const rawDomain = String(body.domain == null ? '' : body.domain).trim();
+      const domain = rawDomain ? myappDomain(rawDomain) : '';
+      if (rawDomain && !domain) return res.status(400).json({ ok: false, error: 'الدومين مش مفهوم — اكتبه زي example.com', code: 'bad_domain' });
+      const kind = body.kind === 'password' ? 'password' : 'token';
+      const secret = String(body.secret == null ? '' : body.secret).trim();
+      if (secret.length < 4) return res.status(400).json({ ok: false, error: kind === 'password' ? 'اكتب الباسورد' : 'اكتب التوكن', code: 'bad_secret' });
+      if (secret.length > 500) return res.status(400).json({ ok: false, error: 'التوكن أو الباسورد طويل أوي', code: 'bad_secret' });
+      const existing = await myappRowsOf(u.id);
+      if (existing.length >= 50) return res.status(400).json({ ok: false, error: 'وصلت لحد ٥٠ منتج في حسابك', code: 'limit' });
+      const rec = {
+        id: myappNewId(), name: name, desc: desc, domain: domain, logo: myappLogo(body.logo), kind: kind,
+        secret_enc: myappEnc(JSON.stringify({ kind: kind, secret: secret })),
+        status: 'pending', reason: '', created_at: new Date().toISOString(), decided_at: null
+      };
+      if (!(await myappPut(u.id, rec))) return res.status(500).json({ ok: false, error: 'مقدرتش أحفظ المنتج، جرب تاني', code: 'save_failed' });
+      return res.status(200).json({ ok: true, app: myappPublic(rec) });
+    }
+
+    if (action === 'myapps_del') {
+      const id = String(body.id || '').replace(/[^a-z0-9]/gi, '');
+      if (!id) return res.status(400).json({ ok: false, error: 'المنتج مش موجود', code: 'bad_id' });
+      const ok = await myappDelete(u.id, id);
+      return res.status(200).json({ ok: ok });
+    }
+
+    return res.status(400).json({ ok: false, error: 'action غير معروف', code: 'bad_action' });
+  } catch (e) {
+    await cnLog('myapps', e);
+    return res.status(500).json({ ok: false, error: 'حصل خطأ، جرب تاني', code: 'error' });
+  }
+}
+
+// كل طلبات المنتجات (كل الحسابات) — للأدمن بس
+async function myappAllRows() {
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/user_memory?key=like.' + encodeURIComponent(MYAPP_PREFIX + '*') +
+      '&select=user_id,key,value&limit=1000', { headers: MYAPP_SB() });
+    const rows = await r.json().catch(function () { return []; });
+    return Array.isArray(rows) ? rows : [];
+  } catch (e) { return []; }
+}
+async function myappUserEmails() {
+  const map = {};
+  try {
+    const r = await fetch(SB_URL + '/auth/v1/admin/users?per_page=1000', { headers: MYAPP_SB() });
+    const j = await r.json().catch(function () { return {}; });
+    for (const u of (j.users || [])) map[String(u.id)] = String(u.email || '').toLowerCase();
+  } catch (e) {}
+  return map;
+}
+async function handleAdminMyApps(req, res) {
+  if (!adminLimited(req, res)) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const rows = await myappAllRows();
+  const emails = await myappUserEmails();
+  const out = [];
+  for (const row of rows) {
+    let rec = null;
+    try { rec = JSON.parse(row.value); } catch (e) {}
+    if (!rec || !rec.id) continue;
+    const p = myappPublic(rec);
+    p.user_id = String(row.user_id || '');
+    p.user_email = emails[String(row.user_id || '')] || '';
+    out.push(p);
+  }
+  out.sort(function (a, b) {
+    const sa = a.status === 'pending' ? 0 : 1, sb = b.status === 'pending' ? 0 : 1;
+    if (sa !== sb) return sa - sb;
+    return String(b.created_at || '').localeCompare(String(a.created_at || ''));
+  });
+  return res.status(200).json({ ok: true, apps: out, pending: out.filter(function (a) { return a.status === 'pending'; }).length });
+}
+async function handleAdminAppDecide(req, res) {
+  if (!adminLimited(req, res)) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const body = cnBody(req);
+  const id = String(body.id || '').replace(/[^a-z0-9]/gi, '');
+  const userId = String(body.user_id || '').trim();
+  const decision = body.decision === 'rejected' ? 'rejected' : (body.decision === 'approved' ? 'approved' : '');
+  const reason = myappText(body.reason, 200);
+  if (!id || !userId || !decision) return res.status(400).json({ ok: false, error: 'بيانات ناقصة', code: 'bad_input' });
+  if (decision === 'rejected' && reason.length < 3) return res.status(400).json({ ok: false, error: 'اكتب سبب الرفض عشان يوصله', code: 'no_reason' });
+  let rows = [];
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/user_memory?user_id=eq.' + encodeURIComponent(userId) +
+      '&key=eq.' + encodeURIComponent(MYAPP_PREFIX + id) + '&select=value', { headers: MYAPP_SB() });
+    rows = await r.json().catch(function () { return []; });
+  } catch (e) { rows = []; }
+  if (!Array.isArray(rows) || !rows.length) return res.status(404).json({ ok: false, error: 'الطلب مش موجود', code: 'not_found' });
+  let rec = null;
+  try { rec = JSON.parse(rows[0].value); } catch (e) {}
+  if (!rec || !rec.id) return res.status(400).json({ ok: false, error: 'الطلب مش مقروء', code: 'bad_record' });
+  rec.status = decision;
+  rec.reason = decision === 'rejected' ? reason : '';
+  rec.decided_at = new Date().toISOString();
+  if (!(await myappPut(userId, rec))) return res.status(500).json({ ok: false, error: 'مقدرتش أحدّث الطلب', code: 'save_failed' });
+  return res.status(200).json({ ok: true, app: myappPublic(rec) });
+}
+
 async function appsHandle(req, res, action) {
   try {
     const body = cnBody(req);
@@ -3195,6 +3396,10 @@ module.exports = async function handler(req, res) {
 
     // التطبيقات (Integrations): apps_* — نفس مخزن yovia_connections المشفر
     if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('apps_') === 0) return await appsHandle(req, res, req.query.action);
+    // منتجات المستخدم (تطبيق يضيفه بنفسه) — بتتحفظ مشفّرة وبتوصل للأدمن يراجعها
+    if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('myapps_') === 0) return await myAppsHandle(req, res, req.query.action);
+    if (req.query && req.query.action === 'admin_apps') return await handleAdminMyApps(req, res);
+    if (req.method === 'POST' && req.query && req.query.action === 'admin_app_decide') return await handleAdminAppDecide(req, res);
     // الربط الآمن: connect_* (لينك/حفظ/قائمة/حذف) وأدوات الشات user_tool
     if (req.query && typeof req.query.action === 'string' && req.query.action.indexOf('connect_') === 0) return await cnHandle(req, res, req.query.action);
     if (req.method === 'POST' && req.query && req.query.action === 'user_tool') return await cnUserTool(req, res);

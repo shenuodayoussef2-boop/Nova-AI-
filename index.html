@@ -801,6 +801,18 @@ button.ap-chip.soon{cursor:pointer;font-family:inherit}button.ap-chip.soon:hover
 .ap-x:hover{color:var(--text);background:var(--surface-3)}
 .ap-addform .ap-foot-row{margin-top:14px}
 .ap-addform .ap-note{margin-top:4px}
+.ap-addform textarea.f{width:100%;padding:11px 12px;border-radius:11px;background:var(--surface-2);border:1px solid var(--border);color:var(--text);font-size:13.5px;outline:none;font-family:inherit;resize:vertical;min-height:74px;line-height:1.7}
+.ap-addform textarea.f:focus{border-color:#e0b25a;box-shadow:0 0 0 3px rgba(224,178,90,.14)}
+.ap-addform select.f{width:100%;padding:11px 12px;border-radius:11px;background:var(--surface-2);border:1px solid var(--border);color:var(--text);font-size:13.5px;outline:none;font-family:inherit}
+.ap-addform select.f:focus{border-color:#e0b25a;box-shadow:0 0 0 3px rgba(224,178,90,.14)}
+.ap-logo-row{display:flex;align-items:center;gap:10px;margin-top:2px}
+.ap-logo-prev{width:46px;height:46px;border-radius:12px;border:1px dashed var(--border-strong);background:var(--surface-2);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:0 0 auto}
+.ap-logo-prev.has{border-style:solid}
+.ap-logo-prev img{width:100%;height:100%;object-fit:cover}
+.ap-ico img{width:100%;height:100%;object-fit:cover;border-radius:12px}
+.ap-chip.pend{background:rgba(224,178,90,.14);color:#c9a14a;border:1px solid rgba(224,178,90,.3)}
+.ap-chip.rej{background:rgba(232,115,106,.12);color:#e8736a;border:1px solid rgba(232,115,106,.3)}
+.ap-desc.rej{color:#e8736a}
 .ap-dots.xs{font-size:12px;font-weight:700}
 .ap-skel{height:68px;border-radius:var(--r-md);background:linear-gradient(90deg,var(--surface),var(--surface-2),var(--surface));background-size:200% 100%;animation:apsk 1.2s infinite}
 @keyframes apsk{0%{background-position:0 0}100%{background-position:-200% 0}}
@@ -1621,10 +1633,23 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
           <div id="apAddFields">
             <label class="f" for="apAddName">اسم المنتج</label>
             <input class="f" id="apAddName" type="text" placeholder="مثال: متجر النور" autocomplete="off" maxlength="60">
-            <label class="f" for="apAddUrl">رابط المنتج — اختياري</label>
-            <input class="f" id="apAddUrl" type="text" dir="ltr" placeholder="https://..." autocomplete="off" maxlength="300">
-            <label class="f" for="apAddDesc">وصف قصير — اختياري</label>
-            <input class="f" id="apAddDesc" type="text" placeholder="بيعمل إيه؟" autocomplete="off" maxlength="90">
+            <label class="f" for="apLogoPick">لوجو المنتج — اختياري</label>
+            <div class="ap-logo-row">
+              <div class="ap-logo-prev" id="apLogoPrev"></div>
+              <button class="ap-btn sm" id="apLogoPick" type="button">اختار صورة</button>
+              <input type="file" id="apLogoFile" accept="image/png,image/jpeg,image/webp" hidden>
+            </div>
+            <label class="f" for="apAddDesc">وصف التطبيق</label>
+            <textarea class="f" id="apAddDesc" rows="3" maxlength="300" placeholder="التطبيق بيعمل إيه؟"></textarea>
+            <label class="f" for="apAddKind">طريقة الاتصال</label>
+            <select class="f" id="apAddKind">
+              <option value="token">توكن (API Token)</option>
+              <option value="password">باسورد</option>
+            </select>
+            <label class="f" for="apAddSecret" id="apSecretLabel">التوكن (API Token)</label>
+            <input class="f" id="apAddSecret" type="password" dir="ltr" autocomplete="new-password" placeholder="الصق التوكن هنا" maxlength="500">
+            <label class="f" for="apAddDomain">دومين الموقع</label>
+            <input class="f" id="apAddDomain" type="text" dir="ltr" placeholder="example.com" autocomplete="off" maxlength="300">
             <div id="apAddMsg"></div>
             <div class="ap-foot-row"><button class="ap-btn gold" id="apAddSave" type="button">أضف المنتج</button><button class="ap-btn" id="apAddClose" type="button">إلغاء</button></div>
           </div>
@@ -2449,6 +2474,9 @@ async function getYoviaAccessToken(){
     return s.access_token||null;
   }catch(e){return null;}
 }
+// التوكن لازم يبقى متاح لأي سكريبت بره البلوك ده (لوحة التطبيقات وإضافة منتج):
+// الدوال هنا جوه IIFE، فمن غير السطرين دول أي حاجة بره مش شايفاهم وبتفتكر المستخدم مش مسجل.
+try{window.getYoviaAccessToken=getYoviaAccessToken;window.getSupabaseClient=getSupabaseClient;}catch(e){}
 
 /* ===== إشعارات الموبايل (Web Push) — مجانية، من غير أي خدمة مدفوعة ===== */
 function yPushSupported(){ return ('serviceWorker' in navigator) && ('PushManager' in window) && ('Notification' in window); }
@@ -9119,7 +9147,9 @@ document.addEventListener("DOMContentLoaded",function(){
 <script src="snow.js" defer></script>
 <script src="/promo-video.js?v=1"></script>
 <script>
-/* ---------- إضافة منتج: المستخدم يضيف تطبيق من عمله ويبان في قايمة التطبيقات ---------- */
+/* ---------- إضافة منتج: المستخدم يضيف تطبيقه (اسم + لوجو + وصف + طريقة الاتصال + الدومين)
+   الحفظ على السيرفر: المفتاح/الباسورد بيتشفّر ومش بيرجع للمتصفح، والطلب بيتبعت للأدمن
+   يراجعه (قيد المراجعة → معتمد أو مرفوض بسبب). القايمة بتتقرا من الحساب نفسه. ---------- */
 (function () {
   'use strict';
   var view = document.getElementById('appsView');
@@ -9133,18 +9163,12 @@ document.addEventListener("DOMContentLoaded",function(){
   var search = document.getElementById('apSearch');
   if (!btn || !form || !fields || !secs) return;
 
-  var KEY = 'yovia_my_products_v1';
   var mine = [];
   var uid = null;
+  var logoData = '';
   var painting = false;
 
   function esc(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
-  function storeKey() { return KEY + ':' + (uid || 'local'); }
-  function read() {
-    mine = [];
-    try { var raw = localStorage.getItem(storeKey()); var arr = raw ? JSON.parse(raw) : []; if (Array.isArray(arr)) mine = arr; } catch (e) { mine = []; }
-  }
-  function save() { try { localStorage.setItem(storeKey(), JSON.stringify(mine)); } catch (e) {} }
   function toast(m) {
     if (window.toast) { try { window.toast(m); return; } catch (e) {} }
     var el = document.createElement('div'); el.className = 'ap-toast'; el.textContent = m;
@@ -9152,40 +9176,80 @@ document.addEventListener("DOMContentLoaded",function(){
     setTimeout(function () { el.classList.add('out'); }, 2200);
     setTimeout(function () { el.remove(); }, 2700);
   }
-  function hostOf(u) { try { return new URL(u).host.replace(/^www\./, ''); } catch (e) { return ''; } }
-  function goodUrl(u) { return /^https?:\/\/[^\s]+\.[^\s]+/i.test(String(u || '').trim()); }
+
+  /* التوكن: من دالة التطبيق لو موجودة، وإلا من الجلسة المحفوظة (نفس طريقة لوحة التطبيقات) */
+  async function authToken() {
+    try { if (window.getYoviaAccessToken) { var t = await window.getYoviaAccessToken(); if (t) return t; } } catch (e) {}
+    try {
+      if (window.novaGetAuthHeaders) { var a = await window.novaGetAuthHeaders(); if (a && a.Authorization) return String(a.Authorization).replace(/^Bearer\s+/i, ''); }
+    } catch (e) {}
+    try {
+      var keys = [], i;
+      for (i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+      for (i = 0; i < sessionStorage.length; i++) keys.push(sessionStorage.key(i));
+      for (i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (!k || k.indexOf('sb-') !== 0 || k.indexOf('-auth-token') === -1) continue;
+        var raw = null;
+        try { raw = localStorage.getItem(k) || sessionStorage.getItem(k); } catch (e) {}
+        if (!raw) continue;
+        var o = JSON.parse(raw);
+        var s = o && (o.currentSession || o.session || o);
+        var tk = s && (s.access_token || (s.session && s.session.access_token));
+        if (tk) return tk;
+      }
+    } catch (e) {}
+    return null;
+  }
+  function uidFromToken(t) {
+    try {
+      var raw = String(t).split('.')[1] || '';
+      var pad = raw + '==='.slice(0, (4 - raw.length % 4) % 4);
+      var p = JSON.parse(atob(pad.replace(/-/g, '+').replace(/_/g, '/')));
+      if (p && p.sub) return String(p.sub);
+    } catch (e) {}
+    return null;
+  }
+  async function api(action, body) {
+    var tk = await authToken();
+    var h = { 'Content-Type': 'application/json' };
+    if (tk) h.Authorization = 'Bearer ' + tk;
+    var r = await fetch('/api/plan?action=' + action, { method: 'POST', headers: h, body: JSON.stringify(body || {}) });
+    var d = null;
+    try { d = await r.json(); } catch (e) {}
+    if (!d) d = { ok: false, error: 'مفيش رد من السيرفر (' + r.status + ')', code: 'http_' + r.status };
+    return d;
+  }
 
   var ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="#e0b25a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16v12H4z"/><path d="M4 8l2-4h12l2 4"/><path d="M12 11v5"/><path d="M9.6 13.4 12 11l2.4 2.4"/></svg>';
 
-  async function whoAmI() {
-    try {
-      if (typeof getYoviaAccessToken !== 'function') return null;
-      var t = await getYoviaAccessToken();
-      if (!t) return null;
-      try {
-        var raw = String(t).split('.')[1] || '';
-        var pad = raw + '==='.slice(0, (4 - raw.length % 4) % 4);
-        var p = JSON.parse(atob(pad.replace(/-/g, '+').replace(/_/g, '/')));
-        if (p && p.sub) return String(p.sub);
-      } catch (e) {}
-      return 'signed';
-    } catch (e) { return null; }
+  function chip(a) {
+    if (a.status === 'approved') return '<span class="ap-chip on">معتمد ✓</span>';
+    if (a.status === 'rejected') return '<span class="ap-chip rej">مرفوض</span>';
+    return '<span class="ap-chip pend">تحت المراجعة</span>';
+  }
+  function subLine(a) {
+    if (a.status === 'rejected' && a.reason) return 'السبب: ' + a.reason;
+    if (a.desc) return a.desc;
+    return a.domain || 'منتج من عندك';
   }
 
   function sectionHtml() {
     var term = (search && search.value || '').trim().toLowerCase();
     var list = mine.filter(function (a) {
       if (!term) return true;
-      return ((a.name || '') + ' ' + (a.desc || '') + ' ' + (a.url || '')).toLowerCase().indexOf(term) !== -1;
+      return ((a.name || '') + ' ' + (a.desc || '') + ' ' + (a.domain || '')).toLowerCase().indexOf(term) !== -1;
     });
     if (!list.length) return '';
     var rows = list.map(function (a) {
-      var sub = a.desc || hostOf(a.url) || 'منتج من عندك';
-      return '<div class="ap-row">' +
-        '<div class="ap-ico">' + ICON + '</div>' +
-        '<div class="ap-meta"><div class="ap-name">' + esc(a.name) + '</div><div class="ap-desc" title="' + esc(a.url || sub) + '">' + esc(sub) + '</div></div>' +
-        '<div class="ap-act">' +
-        (a.url ? '<a class="ap-btn sm" href="' + esc(a.url) + '" target="_blank" rel="noopener">افتح</a>' : '') +
+      var ico = a.logo
+        ? '<div class="ap-ico"><img src="' + esc(a.logo) + '" alt="" loading="lazy"></div>'
+        : '<div class="ap-ico">' + ICON + '</div>';
+      return '<div class="ap-row">' + ico +
+        '<div class="ap-meta"><div class="ap-name">' + esc(a.name) + '</div>' +
+        '<div class="ap-desc' + (a.status === 'rejected' ? ' rej' : '') + '" title="' + esc(subLine(a)) + '">' + esc(subLine(a)) + '</div></div>' +
+        '<div class="ap-act">' + chip(a) +
+        (a.domain ? '<a class="ap-btn sm" href="https://' + esc(a.domain) + '" target="_blank" rel="noopener">افتح</a>' : '') +
         '<button class="ap-dots" data-myapp-del="' + esc(a.id) + '" title="حذف من قايمتي" aria-label="حذف">✕</button>' +
         '</div></div>';
     }).join('');
@@ -9193,7 +9257,6 @@ document.addEventListener("DOMContentLoaded",function(){
   }
 
   function paint() {
-    if (!secs) return;
     var html = sectionHtml();
     var present = !!secs.querySelector('[data-mysec]');
     if (!html) {
@@ -9217,13 +9280,25 @@ document.addEventListener("DOMContentLoaded",function(){
     painting = false;
   }
 
-  /* اللوحة بتعيد رسم القايمة لوحدها (تحميل/بحث)، فبنرجّع قسم «منتجاتي» بعد كل رسمة */
   try {
     new MutationObserver(function () { if (!painting) setTimeout(paint, 0); }).observe(secs, { childList: true });
   } catch (e) {}
   if (search) search.addEventListener('input', function () { paint(); });
 
-  secs.addEventListener('click', function (ev) {
+  async function loadMine() {
+    var d = await api('myapps_list', {});
+    if (d && d.ok && Array.isArray(d.apps)) {
+      mine = d.apps;
+      if (mine.length) {
+        var tk = await authToken();
+        uid = uidFromToken(tk) || uid;
+      }
+      paint();
+    }
+    return d;
+  }
+
+  secs.addEventListener('click', async function (ev) {
     var del = ev.target.closest ? ev.target.closest('[data-myapp-del]') : null;
     if (!del) return;
     ev.preventDefault();
@@ -9231,14 +9306,33 @@ document.addEventListener("DOMContentLoaded",function(){
     var it = mine.filter(function (a) { return a.id === id; })[0];
     if (!it) return;
     if (!confirm('أحذف «' + it.name + '» من قايمتك؟')) return;
+    del.disabled = true;
+    var d = await api('myapps_del', { id: id });
+    if (!d || !d.ok) { del.disabled = false; toast((d && d.error) || 'مقدرتش أحذف'); return; }
     mine = mine.filter(function (a) { return a.id !== id; });
-    save(); paint(); toast('اتحذف من قايمتك');
+    paint();
+    toast('اتحذف من قايمتك');
   });
 
   function showForm(on) {
     form.hidden = !on;
     if (on) { setTimeout(function () { if (fields.hidden) return; var n = document.getElementById('apAddName'); if (n) n.focus(); }, 40); }
   }
+  function resetForm() {
+    ['apAddName', 'apAddDesc', 'apAddSecret', 'apAddDomain'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
+    logoData = '';
+    var prev = document.getElementById('apLogoPrev');
+    if (prev) { prev.innerHTML = ''; prev.classList.remove('has'); }
+    var fi = document.getElementById('apLogoFile');
+    if (fi) fi.value = '';
+    var kind = document.getElementById('apAddKind');
+    if (kind) { kind.value = 'token'; syncKind(); }
+    msg.innerHTML = '';
+  }
+  function closeForm() { showForm(false); msg.innerHTML = ''; }
+  var cancel = document.getElementById('apAddCancel'), closeBtn = document.getElementById('apAddClose');
+  if (cancel) cancel.addEventListener('click', function () { closeForm(); resetForm(); });
+  if (closeBtn) closeBtn.addEventListener('click', function () { closeForm(); resetForm(); });
 
   btn.addEventListener('click', async function () {
     if (!form.hidden) { showForm(false); return; }
@@ -9246,52 +9340,111 @@ document.addEventListener("DOMContentLoaded",function(){
     gate.hidden = true;
     fields.hidden = false;
     showForm(true);
-    var signed = await whoAmI();
-    uid = signed || null;
-    read();
-    if (!signed) { gate.hidden = false; fields.hidden = true; }
+    var tk = await authToken();
+    uid = uidFromToken(tk);
+    if (!tk) { gate.hidden = false; fields.hidden = true; return; }
+    loadMine();
   });
 
-  function closeForm() { showForm(false); msg.innerHTML = ''; }
-  var cancel = document.getElementById('apAddCancel'), closeBtn = document.getElementById('apAddClose');
-  if (cancel) cancel.addEventListener('click', closeForm);
-  if (closeBtn) closeBtn.addEventListener('click', closeForm);
+  /* طريقة الاتصال: توكن ولا باسورد — اللابل والـplaceholder بيتبعوا الاختيار */
+  function syncKind() {
+    var kindEl = document.getElementById('apAddKind');
+    var lab = document.getElementById('apSecretLabel');
+    var inp = document.getElementById('apAddSecret');
+    if (!kindEl || !lab || !inp) return;
+    var pw = kindEl.value === 'password';
+    lab.textContent = pw ? 'الباسورد' : 'التوكن (API Token)';
+    inp.setAttribute('placeholder', pw ? 'اكتب الباسورد هنا' : 'الصق التوكن هنا');
+  }
+  var kindSel = document.getElementById('apAddKind');
+  if (kindSel) kindSel.addEventListener('change', syncKind);
+  syncKind();
+
+  /* اللوجو: المستخدم يختار صورة، بنصغّرها 96×96 في المتصفح عشان تتحفظ صغيرة */
+  function shrink(file) {
+    return new Promise(function (resolve) {
+      if (!file || !/^image\/(png|jpeg|webp)$/.test(file.type)) return resolve('');
+      var fr = new FileReader();
+      fr.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          try {
+            var S = 96, c = document.createElement('canvas');
+            c.width = S; c.height = S;
+            var ctx = c.getContext('2d');
+            var r = Math.min(img.width, img.height) || 1;
+            ctx.drawImage(img, (img.width - r) / 2, (img.height - r) / 2, r, r, 0, 0, S, S);
+            resolve(c.toDataURL('image/png'));
+          } catch (e) { resolve(''); }
+        };
+        img.onerror = function () { resolve(''); };
+        img.src = fr.result;
+      };
+      fr.onerror = function () { resolve(''); };
+      fr.readAsDataURL(file);
+    });
+  }
+  var pickBtn = document.getElementById('apLogoPick'), fileEl = document.getElementById('apLogoFile');
+  if (pickBtn && fileEl) {
+    pickBtn.addEventListener('click', function () { fileEl.click(); });
+    fileEl.addEventListener('change', async function () {
+      var f = (fileEl.files || [])[0];
+      if (!f) return;
+      var d = await shrink(f);
+      if (!d) { msg.innerHTML = '<div class="ap-note err">الصورة لازم تكون PNG أو JPG أو WebP.</div>'; return; }
+      logoData = d;
+      var prev = document.getElementById('apLogoPrev');
+      if (prev) { prev.innerHTML = '<img src="' + d + '" alt="">'; prev.classList.add('has'); }
+      msg.innerHTML = '';
+    });
+  }
 
   var saveBtn = document.getElementById('apAddSave');
   if (saveBtn) saveBtn.addEventListener('click', async function () {
     var nameEl = document.getElementById('apAddName');
-    var urlEl = document.getElementById('apAddUrl');
     var descEl = document.getElementById('apAddDesc');
+    var secEl = document.getElementById('apAddSecret');
+    var domEl = document.getElementById('apAddDomain');
+    var kindEl = document.getElementById('apAddKind');
     var name = (nameEl.value || '').trim();
-    var url = (urlEl.value || '').trim();
     var desc = (descEl.value || '').trim();
+    var secret = (secEl.value || '').trim();
+    var domain = (domEl.value || '').trim();
+    var kind = (kindEl && kindEl.value) === 'password' ? 'password' : 'token';
     msg.innerHTML = '';
     if (!name) { msg.innerHTML = '<div class="ap-note err">اكتب اسم المنتج.</div>'; nameEl.focus(); return; }
-    if (url && !goodUrl(url)) { msg.innerHTML = '<div class="ap-note err">الرابط لازم يبدأ بـ http:// أو https://</div>'; urlEl.focus(); return; }
-    if (!uid) { var again = await whoAmI(); uid = again || null; if (!uid) { gate.hidden = false; fields.hidden = true; return; } read(); }
+    if (!secret) { msg.innerHTML = '<div class="ap-note err">' + (kind === 'password' ? 'اكتب الباسورد.' : 'اكتب التوكن.') + '</div>'; secEl.focus(); return; }
+    var tk = await authToken();
+    if (!tk) { gate.hidden = false; fields.hidden = true; msg.innerHTML = ''; return; }
     saveBtn.disabled = true;
-    mine.push({ id: 'my' + Date.now().toString(36), name: name.slice(0, 60), url: url.slice(0, 300), desc: desc.slice(0, 90), at: new Date().toISOString() });
-    save();
+    saveBtn.textContent = 'بيحفظ...';
+    var d = await api('myapps_add', { name: name, desc: desc, domain: domain, kind: kind, secret: secret, logo: logoData });
     saveBtn.disabled = false;
-    nameEl.value = ''; urlEl.value = ''; descEl.value = '';
+    saveBtn.textContent = 'أضف المنتج';
+    if (!d || !d.ok) {
+      msg.innerHTML = '<div class="ap-note err">' + esc((d && d.error) || 'مقدرتش أحفظ، جرب تاني') + '</div>';
+      return;
+    }
+    if (d.app) mine.unshift(d.app);
+    var savedName = name;
+    resetForm();
     closeForm();
     paint();
-    toast('تمت إضافة «' + name.slice(0, 60) + '» ✓');
+    toast('تمت إضافة «' + savedName + '» — تحت المراجعة ✓');
   });
 
-  /* أول ما اللوحة تتفتح: نعرف المستخدم ونقرا منتجاته */
   async function boot() {
-    var signed = await whoAmI();
-    uid = signed || null;
-    read();
-    paint();
+    var tk = await authToken();
+    uid = uidFromToken(tk);
+    if (!tk) { mine = []; paint(); return; }
+    await loadMine();
   }
   if (typeof window.openAppsView === 'function') {
     var orig = window.openAppsView;
-    window.openAppsView = function () { var r = orig.apply(this, arguments); setTimeout(boot, 60); return r; };
+    window.openAppsView = function () { var r = orig.apply(this, arguments); setTimeout(boot, 80); return r; };
   }
   var topBtn = document.getElementById('appsTopBtn');
-  if (topBtn) topBtn.addEventListener('click', function () { setTimeout(boot, 60); });
+  if (topBtn) topBtn.addEventListener('click', function () { setTimeout(boot, 80); });
   window.addEventListener('load', function () { setTimeout(boot, 900); });
 })();
 </script>
