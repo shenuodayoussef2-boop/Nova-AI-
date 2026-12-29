@@ -2343,6 +2343,54 @@ async function myappDelete(userId, id) {
   } catch (e) { return false; }
 }
 
+async function myappById(pid) {
+  const id = String(pid || '').replace(/^myapp:/, '');
+  if (!/^[a-z0-9]{4,40}$/i.test(id)) return null;
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/user_memory?key=eq.' + encodeURIComponent(MYAPP_PREFIX + id) + '&select=user_id,value&limit=1', { headers: MYAPP_SB() });
+    const rows = await r.json().catch(function () { return []; });
+    if (!Array.isArray(rows) || !rows.length) return null;
+    let rec = null;
+    try { rec = JSON.parse(rows[0].value); } catch (e) {}
+    if (!rec || !rec.id) return null;
+    rec.owner_id = String(rows[0].user_id || '');
+    return rec;
+  } catch (e) { return null; }
+}
+// منتجات المستخدمين المعتمدة بتدخل قايمة «متاح للربط» بنفس شكل التطبيقات التانية
+async function myappCatalogFor(userId) {
+  try {
+    const own = await myappRowsOf(userId);
+    const ownIds = {};
+    for (const r of own) ownIds[String(r.key || '').replace(MYAPP_PREFIX, '')] = 1;
+    let connIds = {};
+    try {
+      const c = await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(userId) + '&label=like.myapp:*&select=label');
+      for (const x of (c || [])) connIds[String(x.label || '')] = 1;
+    } catch (e) {}
+    const rows = await myappAllRows();
+    const names = await myappUserNames();
+    const out = [];
+    for (const row of rows) {
+      if (out.length >= 60) break;
+      let rec = null;
+      try { rec = JSON.parse(row.value); } catch (e) {}
+      if (!rec || !rec.id) continue;
+      if ((rec.status || 'pending') !== 'approved') continue;
+      if (ownIds[rec.id]) continue;                 // منتجه هو — بيبان في «منتجاتي»
+      const pid = 'myapp:' + rec.id;
+      const connected = !!connIds[pid];
+      const owner = names[String(row.user_id || '')] || '';
+      out.push({
+        id: pid, name: rec.name || '', desc: rec.desc || rec.domain || 'منتج معتمد',
+        kind: 'myapp', state: connected ? 'connected' : 'ready', note: null, logo: rec.logo || '',
+        info: connected ? { detail: rec.domain || null, user: owner || null } : null,
+        owner: owner || null
+      });
+    }
+    return out;
+  } catch (e) { return []; }
+}
 async function myAppsHandle(req, res, action) {
   try {
     const body = cnBody(req);
@@ -2531,6 +2579,8 @@ async function appsHandle(req, res, action) {
         return { id: a.id, name: a.name, desc: a.desc, kind: a.kind || null, state: state, note: a.note || null,
           defPort: a.defPort || null, ssl: a.ssl === undefined ? null : a.ssl, info: appPublic(row) };
       });
+      const extra = await myappCatalogFor(u.id);
+      for (const a of extra) out.push(a);
       return res.status(200).json({ ok: true, apps: out, bot_ready: !!(TG_TOKEN || TGA_TOKEN), bot_via: TGA_TOKEN ? 'assistant' : 'plans' });
     }
 
@@ -2559,6 +2609,14 @@ async function appsHandle(req, res, action) {
     }
     if (action === 'apps_connect_start') {
       const id = String(body.provider || '');
+      // منتج مستخدم معتمد: بيتصل بنفس زرار «وصل» بتاع التطبيقات
+      if (id.indexOf('myapp:') === 0) {
+        const p = await myappById(id);
+        if (!p) return res.status(404).json({ ok: false, error: 'المنتج مش موجود', code: 'not_found' });
+        if ((p.status || 'pending') !== 'approved') return res.status(400).json({ ok: false, error: 'المنتج لسه تحت المراجعة', code: 'not_approved' });
+        if (String(p.owner_id) === String(u.id)) return res.status(400).json({ ok: false, error: 'المنتج ده بتاعك — بيبان في «منتجاتي»', code: 'own' });
+        return res.status(200).json({ ok: true, mode: 'myapp', provider: id, name: p.name || '', detail: p.domain || '' });
+      }
       const a = appById(id);
       if (!a) return res.status(400).json({ ok: false, error: 'تطبيق غير معروف', code: 'bad_provider' });
       // موصلات OAuth بتتفتح حتى وهي «قريب»: لو السيرفر متظبط بترجّع رابط الموافقة،
@@ -2599,6 +2657,18 @@ async function appsHandle(req, res, action) {
 
     if (action === 'apps_test') {
       const id = String(body.provider || '');
+      if (id.indexOf('myapp:') === 0) {
+        const p = await myappById(id);
+        if (!p || (p.status || '') !== 'approved') return res.status(200).json({ ok: false, error: 'المنتج مش متاح', code: 'not_approved' });
+        let reach = 'المنتج معتمد ومربوط';
+        if (p.domain) {
+          try {
+            const rr = await fetch('https://' + p.domain, { method: 'HEAD', signal: AbortSignal.timeout(6000) });
+            reach = 'المنتج معتمد — الدومين بيرد (' + rr.status + ')';
+          } catch (e) { reach = 'المنتج معتمد — الدومين مش بيرد دلوقتي'; }
+        }
+        return res.status(200).json({ ok: true, provider: id, version: reach, note: p.domain || '' });
+      }
       const a = appById(id);
       if (!a) return res.status(400).json({ ok: false, error: 'تطبيق غير معروف', code: 'bad_provider' });
       const row = await appRow(u.id, id);
@@ -2658,8 +2728,27 @@ async function appsHandle(req, res, action) {
     if (action === 'apps_conn_test') return await appsConnTest(req, res, u, body);
     if (action === 'apps_brain') return await appsBrain(req, res, u, body);
 
+    // ربط منتج مستخدم معتمد بحساب المستخدم الحالي (بيتخزن مرجع للمنتج، مش سر صاحبه)
+    if (action === 'apps_myapp_connect') {
+      const pid = String(body.provider || '');
+      const p = await myappById(pid);
+      if (!p) return res.status(404).json({ ok: false, error: 'المنتج مش موجود', code: 'not_found' });
+      if ((p.status || 'pending') !== 'approved') return res.status(400).json({ ok: false, error: 'المنتج لسه تحت المراجعة', code: 'not_approved' });
+      if (String(p.owner_id) === String(u.id)) return res.status(400).json({ ok: false, error: 'المنتج ده بتاعك', code: 'own' });
+      const payload = JSON.stringify({ myapp: p.id, kind: p.kind === 'password' ? 'password' : 'token', owner: p.owner_id, at: new Date().toISOString() });
+      const ok = await appUpsert({ user_id: u.id, site: 'app:myapp:' + p.id, label: 'myapp:' + p.id,
+        base_url: p.domain ? ('https://' + p.domain) : null, header_name: null, username: null,
+        secret_enc: myappEnc(payload), saved_at: new Date().toISOString(), notified: true });
+      if (!ok) return res.status(500).json({ ok: false, error: 'مقدرتش أربط المنتج، جرب تاني', code: 'save_failed' });
+      return res.status(200).json({ ok: true, provider: 'myapp:' + p.id, name: p.name || '', detail: p.domain || '' });
+    }
+
     if (action === 'apps_delete') {
       const id = String(body.provider || '');
+      if (id.indexOf('myapp:') === 0) {
+        await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(u.id) + '&label=eq.' + encodeURIComponent(id), { method: 'DELETE' });
+        return res.status(200).json({ ok: true });
+      }
       if (!appById(id)) return res.status(400).json({ ok: false, error: 'تطبيق غير معروف', code: 'bad_provider' });
       await cnSb('yovia_connections?user_id=eq.' + encodeURIComponent(u.id) + '&label=eq.' + encodeURIComponent(id) + '&site=like.app:*', { method: 'DELETE' });
       return res.status(200).json({ ok: true });

@@ -9122,7 +9122,7 @@ document.addEventListener("DOMContentLoaded",function(){
     <p class="lc-foot">اللي مكتوب عليه «قريب» لسه بيتعمل — مفيش زرار بيفتح شاشة فاضية.</p>
   </div>
 </div>
-<script src="/apps-panel.js?v=2"></script>
+<script src="/apps-panel.js?v=3"></script>
 <script src="/launcher.js"></script>
 <script src="/security.js"></script>
 <script src="/studio.js"></script>
@@ -9164,7 +9164,6 @@ document.addEventListener("DOMContentLoaded",function(){
   if (!btn || !form || !fields || !secs) return;
 
   var mine = [];
-  var publicApps = [];
   var uid = null;
   var logoData = '';
   var painting = false;
@@ -9253,30 +9252,11 @@ document.addEventListener("DOMContentLoaded",function(){
       '<button class="ap-dots" data-myapp-del="' + esc(a.id) + '" title="حذف من قايمتي" aria-label="حذف">✕</button>' +
       '</div></div>';
   }
-  function pubRow(a) {
-    var sub = a.desc || a.domain || 'منتج معتمد';
-    return '<div class="ap-row">' + icoFor(a) +
-      '<div class="ap-meta"><div class="ap-name">' + esc(a.name) + '</div>' +
-      '<div class="ap-desc" title="' + esc(sub) + '">' + esc(sub) + '</div></div>' +
-      '<div class="ap-act">' +
-      (a.owner ? '<span class="ap-chip soon" title="صاحب المنتج">' + esc(a.owner) + '</span>' : '') +
-      (a.domain ? '<a class="ap-btn sm" href="https://' + esc(a.domain) + '" target="_blank" rel="noopener">افتح</a>' : '') +
-      '</div></div>';
-  }
   function sectionHtml() {
     var term = (search && search.value || '').trim().toLowerCase();
-    var mineIds = {};
-    mine.forEach(function (a) { mineIds[a.id] = 1; });
     var myList = mine.filter(function (a) { return matches(a, term); });
-    var pubList = publicApps.filter(function (a) { return !mineIds[a.id] && matches(a, term); });
-    var html = '';
-    if (myList.length) {
-      html += '<div class="ap-sec" data-mysec="1">منتجاتي</div><div class="ap-card" data-mysec="1">' + myList.map(myRow).join('') + '</div>';
-    }
-    if (pubList.length) {
-      html += '<div class="ap-sec" data-mysec="1">منتجات معتمدة من مستخدمين يوفيا</div><div class="ap-card" data-mysec="1">' + pubList.map(pubRow).join('') + '</div>';
-    }
-    return html;
+    if (!myList.length) return '';
+    return '<div class="ap-sec" data-mysec="1">منتجاتي</div><div class="ap-card" data-mysec="1">' + myList.map(myRow).join('') + '</div>';
   }
 
   function paint() {
@@ -9317,8 +9297,6 @@ document.addEventListener("DOMContentLoaded",function(){
         uid = uidFromToken(tk) || uid;
       }
     }
-    var pub = await api('myapps_public', {});
-    if (pub && pub.ok && Array.isArray(pub.apps)) publicApps = pub.apps;
     paint();
     return d;
   }

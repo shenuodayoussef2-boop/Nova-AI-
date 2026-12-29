@@ -88,7 +88,7 @@
     var sub = a.desc;
     if (a.state === 'connected' && a.info && (a.info.detail || a.info.user)) sub = [a.info.detail, a.info.user].filter(Boolean).join(' · ');
     return '<div class="ap-row" data-id="' + a.id + '">' +
-      '<div class="ap-ico">' + icon(a.id) + '</div>' +
+      '<div class="ap-ico">' + (a.logo ? '<img src="' + esc(a.logo) + '" alt="">' : icon(a.id)) + '</div>' +
       '<div class="ap-meta"><div class="ap-name">' + esc(a.name) + '</div><div class="ap-desc" title="' + esc(a.desc) + '">' + esc(sub) + '</div></div>' +
       '<div class="ap-act">' + right + '</div></div>';
   }
@@ -549,6 +549,12 @@
           render();
         }
         toast(d.error || 'حصل خطأ');
+        return;
+      }
+      if (d.mode === 'myapp') {
+        var mc = await api('apps_myapp_connect', { provider: t.dataset.apConnect });
+        if (mc.ok) { toast('تم ربط ' + (mc.name || 'المنتج') + ' ✓'); load(true); }
+        else toast(mc.error || 'مقدرتش أربط المنتج');
         return;
       }
       if (d.mode === 'telegram_code') openTelegram(d);
