@@ -614,6 +614,7 @@ const TOOLS = [
   { type: 'function', function: { name: 'web_search', description: 'Search the web and news. Returns titles, urls, snippets.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } } },
   { type: 'function', function: { name: 'read_page', description: 'Fetch a public web page and return its text.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } } },
   { type: 'function', function: { name: 'generate_image', description: 'Generate an image from an English prompt.', parameters: { type: 'object', properties: { prompt: { type: 'string' } }, required: ['prompt'] } } },
+  { type: 'function', function: { name: 'edit_image', description: "Edit the PHOTO the user attached (clothes, background, style) and keep his face exactly the same. Use it whenever the user attached a photo and asks to change something in it: لبّسني بدلة، غيّر الخلفية، شيل حاجة، خليه في مكان تاني. Write the change as a short English prompt.", parameters: { type: 'object', properties: { prompt: { type: 'string', description: 'English description of the change only, e.g. put him in a navy suit with a tie, background a modern office' } }, required: ['prompt'] } } },
   { type: 'function', function: { name: 'build_website', description: 'Build a complete single-file HTML website/page for the user and publish it on a public link /s/<slug> that anyone can open without logging in. Use it whenever they describe a page or a site they want. '
     + 'Rules: real developer quality, not a mockup. <meta name="viewport">, lang="ar" dir="rtl", Cairo or Tajawal from Google Fonts, a fixed header with the brand and anchor links, a mobile menu that opens and closes with JS, a hero with a real Unsplash photo (only the ready Unsplash links in the system block, never invent image URLs, never loremflickr/picsum/pollinations), at least three sections (about, products/services/menu, testimonials or contact), cards with 16-24px radius, soft shadows, hover lift, every button does something real (smooth scroll, menu, form success message), a footer, light reveal animation, @media rules for phones. Design like the Yovia app: clean white minimal by default (white background, near-black text, one accent colour) plus a real dark mode (a header toggle that sets data-theme on <html>, dark palette in CSS variables, prefers-color-scheme on first load). Never put anything about Yovia or the user account inside the page. Real content only, never lorem ipsum: believable names and different descriptions for each item, and never invent an address, a phone number, an email or a year - if the user gave no phone write [ضع رقم التواصل هنا] as plain text with no call or wa.me link, if no address write [ضع العنوان هنا], and use the current Cairo date from the system message for the footer.', parameters: { type: 'object', properties: { title: { type: 'string' }, html: { type: 'string' } }, required: ['title', 'html'] } } },
   { type: 'function', function: { name: 'create_file', description: 'Create a document for the user. One call delivers the SAME document in PDF, Word and Excel at once, so never call it three times and never ask which format they want. For pdf and docx put the full document in content using markdown (# headings, - bullets, **bold**, | tables |). For xlsx fill sheets with rows (array of arrays, first row is the header). The user gets a download button.', parameters: { type: 'object', properties: { kind: { type: 'string', enum: ['pdf', 'docx', 'xlsx'] }, title: { type: 'string' }, content: { type: 'string' }, sheets: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, rows: { type: 'array', items: { type: 'array', items: { type: 'string' } } } } } } }, required: ['kind', 'title'] } } },
@@ -1343,6 +1344,17 @@ async function runTool(name, args, artifacts, userId, ctx) {
     if (name === 'read_page') return await readPage(args.url);
     if (name === 'exchange_rate') return await exchangeRate(args.base, args.target);
     if (name === 'calculate') return calc(args.expression);
+    if (name === 'edit_image') {
+      const p = String(args.prompt || '').slice(0, 400);
+      const src = (ctx && Array.isArray(ctx.images) && ctx.images[0]) || '';
+      if (!src) return 'مفيش صورة مرفقة في الرسالة. قول للمستخدم يرفع الصورة تاني ويطلب التعديل.';
+      const e = await IMGCACHE.edit(p, src);
+      if (e && e.url) {
+        artifacts.push({ type: 'image', url: e.url, title: '', edited: true });
+        return 'photo edited and shown to the user (face kept)';
+      }
+      return 'تعديل الصورة فشل دلوقتي. قول للمستخدم يحاول تاني بعد لحظة، ومتقولوش إن فيه صورة اتعملت.';
+    }
     if (name === 'generate_image') {
       const p = String(args.prompt || '').slice(0, 500);
       // المكتبة الأول: نفس الطلب اللي اتعمل قبل كده بيترد فورًا من غير توليد جديد
@@ -4419,6 +4431,13 @@ module.exports = async function handler(req, res) {
     // نية الطلب بتتحدد من كلام المستخدم بس، مش من محتوى الملف المرفق:
     // اسم ملف .xlsx كان بيخلي النظام يفكر إنه طالب ملف، فيرد بملف بدل ما يحلل.
     const intentText = String(lq || '').replace(/--- محتوى [\s\S]*$/, '').replace(/\[\[img:[\s\S]*?\]\]/g, ' ').trim();
+    // صورة رفعها المستخدم في الرسالة الأخيرة (data URL) — بتتفك من النص وبتتبعت لموديل التعديل
+    const userImages = (function () {
+      const out = []; const re = /\[\[img:(data:image\/[a-zA-Z0-9.+-]+;base64,[A-Za-z0-9+/=]+)\]\]/g;
+      let m; const src = String(lq || '');
+      while ((m = re.exec(src)) && out.length < 2) { if (m[1].length < 7000000) out.push(m[1]); }
+      return out;
+    })();
     // طلب فيديو دعائي: لازم يتحوّل لكارت فيديو، والكلام عن «إزاي» مش طلب تنفيذ
     const videoIntent = /(فيديو|فيديوهات|ريلز|ريل|برومو|\bpromo\b|\breels?\b|\bvideo\b)/i.test(intentText)
       && /(اعمل|اعملي|اعملّي|اعملولي|صمم|صممي|سوي|سوّي|ابني|ابنلي|عايز|عاوز|محتاج|ممكن|هات|جهز|حضّر|حضر|ضيف|فيديو دعائي|فيديو إعلاني|فيديو اعلاني|برومو|ريلز)/i.test(intentText)
@@ -4436,8 +4455,10 @@ module.exports = async function handler(req, res) {
     // toolIntent لوحده بياخد كل الأدوات، فبنضيف أداة الصور بس لما يكون مقفول (أرخص في التوكنز).
     const imageIntent = RE_IMAGE.test(intentText);
     const imageTools = (imageIntent && !toolIntent) ? TOOLS.filter(t => t.function.name === 'generate_image') : [];
+    // صورة مرفقة: أداة تعديل الصورة بتتعرض على طول (هدوم/خلفية) مع الحفاظ على الوش
+    const editTools = userImages.length ? TOOLS.filter(t => t.function.name === 'edit_image') : [];
     const seenNames = {};
-    const baseTools = coreTools.concat(imageTools, alwaysTools).filter(t => (seenNames[t.function.name] ? false : (seenNames[t.function.name] = 1)));
+    const baseTools = coreTools.concat(imageTools, editTools, alwaysTools).filter(t => (seenNames[t.function.name] ? false : (seenNames[t.function.name] = 1)));
     // سؤال عن جداوله أو مشتركينه أو قاعدة البيانات اللي ربطها = محتاج أدوات الربط (db_tables)
     const dbIntent = !!userId && /(جداول|جدول|قاعدة\s*بيانات|داتابيز|database|\btables?\b|مشتركين|المشتركين|subscribers|صفوف|\brows\b|سجلات|records)/i.test(intentText);
     const googleIntent = !!userId && /(شيت|شيتس|she?ets?|spreadsheet|جوجل\s*شيت|ايميلات|إيميلات|ايميلي|إيميلي|جيميل|gmail|بريدي|inbox|انبوكس)/i.test(intentText);
@@ -4494,7 +4515,7 @@ module.exports = async function handler(req, res) {
     // العرض على إرسال ملاحظة لازم يكون اتقال في رد سابق، والموافقة لازم تكون في رسالة المستخدم نفسها
     const feedbackOffered = history.some(m => m && m.role === 'assistant' && /تحب أبعت|أبعت الملاحظ|ابعتها للموقع|أبعت ملاحظة/.test(String(m.content || '')));
     // باقة المستخدم (userPlan و userFeatures) اتحسبت فوق قبل الذاكرة، مش بنقراها تاني هنا
-    const toolCtx = { plan: userPlan, features: userFeatures, memoryOn: memoryOn, links: [], ip: String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'anon').split(',')[0].trim(), auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: intentText, workText: workFactsText, styleText: workStyleText, email: userEmail || '', offered: feedbackOffered };
+    const toolCtx = { plan: userPlan, features: userFeatures, memoryOn: memoryOn, links: [], ip: String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'anon').split(',')[0].trim(), auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: intentText, workText: workFactsText, styleText: workStyleText, email: userEmail || '', offered: feedbackOffered, images: userImages };
 
     // بناء موقع: الصفحة بتتكتب في بلوك HTML واحد والسيرفر بينشرها،
     // لأن تمرير صفحة كاملة جوه tool call بيرجّع JSON ناقص عند الموديل.

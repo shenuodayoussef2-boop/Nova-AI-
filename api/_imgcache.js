@@ -223,4 +223,34 @@ async function generate(prompt, userId, requestText) {
   return { url: '', error: 'failed' };
 }
 
-module.exports = { generate: generate, find: find, save: save, norm: norm, tokens: tokens, score: score, stripWatermark: stripWatermark };
+// تعديل صورة المستخدم نفسه (هدوم/خلفية) مع الحفاظ على الوش: kontext الأول وklein احتياطي
+const EDIT_MODELS = ['black-forest-labs/flux.1-kontext-pro', 'black-forest-labs/flux.2-klein-4b'];
+
+async function edit(prompt, imageDataUrl) {
+  if (!POLL_KEY) return { url: '', error: 'nokey' };
+  const img = String(imageDataUrl || '');
+  if (img.indexOf('data:image/') !== 0) return { url: '', error: 'noimage' };
+  const p = "Keep the person's face exactly the same - same identity, same facial features, same skin tone, same hair, no beautification. Only change: " + String(prompt || '').slice(0, 400);
+  for (let i = 0; i < EDIT_MODELS.length; i++) {
+    const model = EDIT_MODELS[i];
+    try {
+      const r = await fetch('https://gen.pollinations.ai/v1/images/edits', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + POLL_KEY },
+        body: JSON.stringify({ model: model, prompt: p, image: [{ image_url: img }] }),
+        signal: sig(45000)
+      });
+      if (!r.ok) continue;
+      const j = await r.json();
+      const b64 = j && j.data && j.data[0] && j.data[0].b64_json;
+      if (!b64) continue;
+      const buf = Buffer.from(b64, 'base64');
+      const name = 'edit_' + crypto.createHash('sha1').update(b64.slice(0, 200) + Date.now()).digest('hex').slice(0, 20) + '.jpg';
+      const hosted = await upload(name, buf, 'image/jpeg');
+      if (hosted) return { url: hosted, model: model, edited: true };
+    } catch (e) {}
+  }
+  return { url: '', error: 'failed' };
+}
+
+module.exports = { generate: generate, edit: edit, find: find, save: save, norm: norm, tokens: tokens, score: score, stripWatermark: stripWatermark };
