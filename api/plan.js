@@ -2372,10 +2372,12 @@ async function myAppsHandle(req, res, action) {
       const secret = String(body.secret == null ? '' : body.secret).trim();
       if (secret.length < 4) return res.status(400).json({ ok: false, error: kind === 'password' ? 'اكتب الباسورد' : 'اكتب التوكن', code: 'bad_secret' });
       if (secret.length > 500) return res.status(400).json({ ok: false, error: 'التوكن أو الباسورد طويل أوي', code: 'bad_secret' });
+      const logo = myappLogo(body.logo);
+      if (!logo) return res.status(400).json({ ok: false, error: 'اختار لوجو المنتج', code: 'bad_logo' });
       const existing = await myappRowsOf(u.id);
       if (existing.length >= 50) return res.status(400).json({ ok: false, error: 'وصلت لحد ٥٠ منتج في حسابك', code: 'limit' });
       const rec = {
-        id: myappNewId(), name: name, desc: desc, domain: domain, logo: myappLogo(body.logo), kind: kind,
+        id: myappNewId(), name: name, desc: desc, domain: domain, logo: logo, kind: kind,
         secret_enc: myappEnc(JSON.stringify({ kind: kind, secret: secret })),
         status: 'pending', reason: '', created_at: new Date().toISOString(), decided_at: null
       };
