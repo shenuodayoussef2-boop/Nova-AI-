@@ -169,7 +169,20 @@ function stripWatermark(buf) {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// التوليد: المكتبة الأول، وبعدها Pollinations (مع إعادة محاولة واحدة لو اتزنقنا على حد ٤٥ ثانية)
+// مسارين: بالمفتاح (gen.pollinations.ai — من غير علامة مائية ومن غير حد ال٤٥ ثانية)
+// ومسار المجاني القديم (image.pollinations.ai) كاحتياطي لو المفتاح مش موجود أو وقع.
+const POLL_KEY = process.env.POLLINATIONS_API_KEY || '';
+const GEN_URL = 'https://gen.pollinations.ai/image/';
+const CLASSIC_URL = 'https://image.pollinations.ai/prompt/';
+const GEN_MODEL = 'z-image-turbo'; // موديل مجاني (مش مدفوع) على Pollinations
+
+async function fetchImage(url, key) {
+  const opts = { signal: sig(25000) };
+  if (key) opts.headers = { Authorization: 'Bearer ' + key };
+  try { return await fetch(url, opts); } catch (e) { return null; }
+}
+
+// التوليد: المكتبة الأول، وبعدها التوليد، مع احتياطي مجاني لو النداء بالمفتاح فشل
 async function generate(prompt, userId, requestText) {
   const p = String(prompt || '').slice(0, 500);
   if (!p.trim()) return { url: '', error: 'empty' };
@@ -178,22 +191,28 @@ async function generate(prompt, userId, requestText) {
   if (hit) return { url: hit.url, cached: true };
 
   const seed = Math.floor(Math.random() * 1e6);
-  const src = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(p) +
-    '?width=1024&height=1024&nologo=true&seed=' + seed;
+  const classic = CLASSIC_URL + encodeURIComponent(p) + '?width=1024&height=1024&nologo=true&seed=' + seed;
+  const keyed = POLL_KEY ? (GEN_URL + encodeURIComponent(p) + '?width=768&height=768&model=' + GEN_MODEL + '&seed=' + seed) : '';
 
   let retryAfter = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
-    let r = null;
-    try { r = await fetch(src, { signal: sig(25000) }); } catch (e) { r = null; }
+    let r = null, usedKey = false;
+    if (keyed && attempt === 0) {
+      r = await fetchImage(keyed, POLL_KEY);
+      usedKey = !!(r && r.ok);
+    }
+    if (!usedKey) r = await fetchImage(classic, '');
     if (r && r.ok) {
-      const buf = stripWatermark(Buffer.from(await r.arrayBuffer()));
+      const raw = Buffer.from(await r.arrayBuffer());
+      // العلامة المائية بتيجي من مسار المجاني بس؛ النداء بالمفتاح بيرجع صورة نضيفة
+      const buf = usedKey ? raw : stripWatermark(raw);
       const name = crypto.createHash('sha1').update(norm(p) + '|' + seed).digest('hex').slice(0, 20) + '.jpg';
       const hosted = await upload(name, buf, r.headers.get('content-type') || 'image/jpeg');
-      const url = hosted || src; // لو التخزين وقع، بنستخدم لينك Pollinations زي الأول
+      const url = hosted || classic;
       await save(userId, p, url, requestText);
-      return { url: url, cached: false, stored: !!hosted };
+      return { url: url, cached: false, stored: !!hosted, keyed: usedKey };
     }
-    if (r && r.status === 402) {
+    if (r && r.status === 402 && !keyed) {
       retryAfter = Number(r.headers.get('retry-after')) || 45;
       if (attempt === 0 && retryAfter <= 20) { await sleep((retryAfter + 1) * 1000); continue; }
       return { url: '', error: 'limit', retryAfter: retryAfter };
