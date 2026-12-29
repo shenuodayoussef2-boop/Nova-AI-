@@ -4391,7 +4391,12 @@ async function agentChat(messages,handlers){
   if(data&&data.locked){ showQuotaLock(data.quota||{}); } else if(data&&data.quota&&data.quota.ok!==false){ hideQuotaLock(); }
   let out=data.reply||'';
   // ممنوع أي بلوب base64 يظهر كنص في الشات (الموديل أحيانًا بيكتب data:image بنفسه)
-  out=String(out).replace(/!\[[^\]]*\]\(\s*data:[^)]{80,}\)/g,'').replace(/data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]{200,}/g,'').trim();
+  out=String(out)
+    .replace(/!\[[^\]]*\]\([^)]*\)/g,function(mm){return /\]\(\s*data:/i.test(mm)?'':mm;})
+    .replace(/data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]{200,}/gi,'')
+    .replace(/^\s*[()]+\s*$/gm,'')
+    .replace(/\n{3,}/g,'\n\n')
+    .trim();
   // 25 ديسمبر: ممنوع تطلع فقاعة فاضية للمستخدم — لو الرد رجع فاضي نطلع رسالة واضحة
   if(!String(out).trim() && !(data.artifacts||[]).length){
     out='معلش، الرد مش رجع كامل دلوقتي. ابعت الرسالة تاني بعد لحظة وأنا أرد عليك على طول.';
