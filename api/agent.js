@@ -4460,7 +4460,8 @@ module.exports = async function handler(req, res) {
     const imageTools = (imageIntent && !toolIntent) ? TOOLS.filter(t => t.function.name === 'generate_image') : [];
     // صورة مرفقة: أداة تعديل الصورة بتتعرض على طول (هدوم/خلفية) مع الحفاظ على الوش
     // نية تعديل صورة: الأدوات بتتعرض حتى لو الصورة لسه ما اترفعتش (عشان يطلبها بدل ما ينفي القدرة)
-    const editIntent = /(لبّسني|لبسني|لبسلى|غيّر\s*الخلفية|غير\s*الخلفية|غيّر\s*هدومي|غير\s*هدومي|غيّر\s*صورتي|عدّل\s*الصورة|عدل\s*الصورة|عدّل\s*صورتي|عدل\s*صورتي|صورة\s*شخصية|بورتريه|بدلة|فستان|قميص|بلوزة|عباية|خلفية|صورتي|صورتى|رفعت\s*صورة|رفعتلك\s*صورة|edit\s+(the\s+)?(photo|image)|change\s+(the\s+)?background|put\s+me\s+in)/i.test(intentText);
+    const changeVerb = /(غيّر|غير|بدّل|بدل|خلّي|خلي|شيل|احذف|ضيف|حطّ|حط |لوّن|لون\s|عدّل|عدل|ركّب|حرّك|كبّر|صغّر|edit|change|remove|add|replace|recolor|turn\s)/i.test(intentText);
+    const editIntent = changeVerb || /(لبّسني|لبسني|لبسلى|بورتريه|صورة\s*شخصية|بدلة|فستان|قميص|عباية|خلفية|صورتي|صورتى|رفعت\s*صورة|رفعتلك\s*صورة)/i.test(intentText);
     const editTools = (userImages.length || editIntent) ? TOOLS.filter(t => t.function.name === 'edit_image') : [];
     const editImageTools = (editIntent && !imageIntent) ? TOOLS.filter(t => t.function.name === 'generate_image') : [];
     const seenNames = {};
