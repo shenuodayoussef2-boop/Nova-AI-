@@ -2415,8 +2415,13 @@ async function myappUserEmails() {
   } catch (e) {}
   return map;
 }
+// حدود مستقلة لطلبات المنتجات: مراجعة كذا طلب ورا بعض مش لازم تستهلك حد لوحة الأدمن
+function adminAppsLimited(req, res) {
+  const rl = require('./_ratelimit');
+  return rl.limit(req, res, { name: 'admin_apps', limit: 60, windowMs: 10 * 60 * 1000 });
+}
 async function handleAdminMyApps(req, res) {
-  if (!adminLimited(req, res)) return;
+  if (!adminAppsLimited(req, res)) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
   const rows = await myappAllRows();
   const emails = await myappUserEmails();
@@ -2438,7 +2443,7 @@ async function handleAdminMyApps(req, res) {
   return res.status(200).json({ ok: true, apps: out, pending: out.filter(function (a) { return a.status === 'pending'; }).length });
 }
 async function handleAdminAppDecide(req, res) {
-  if (!adminLimited(req, res)) return;
+  if (!adminAppsLimited(req, res)) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
   const body = cnBody(req);
   const id = String(body.id || '').replace(/[^a-z0-9]/gi, '');
