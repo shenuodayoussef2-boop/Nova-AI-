@@ -1347,7 +1347,7 @@ async function runTool(name, args, artifacts, userId, ctx) {
     if (name === 'exchange_rate') return await exchangeRate(args.base, args.target);
     if (name === 'calculate') return calc(args.expression);
     if (name === 'edit_image') {
-      const p = String(args.prompt || '').slice(0, 400);
+      const p = String(args.prompt || '').slice(0, 400) || String((ctx && ctx.userText) || '').slice(0, 400);
       const src = (ctx && Array.isArray(ctx.images) && ctx.images[0]) || '';
       if (!src) return 'مفيش صورة مرفقة في الرسالة. قول للمستخدم يرفع الصورة تاني ويطلب التعديل.';
       const e = await IMGCACHE.edit(p, src);
@@ -4440,6 +4440,9 @@ module.exports = async function handler(req, res) {
       while ((m = re.exec(src)) && out.length < 2) { if (m[1].length < 7000000) out.push(m[1]); }
       return out;
     })();
+    if (userImages.length) {
+      messages.push({ role: 'system', content: 'المستخدم رفع صورة مع الرسالة دي (متاحة لأداة edit_image). لو طلب أي تعديل عليها — هدوم، خلفية، ستايل، يشيل حاجة — استخدم أداة edit_image فورًا. ممنوع تمامًا تقول إنك مش قادر تعدل صور أو إنك مساعد نصي بس.' });
+    }
     // طلب فيديو دعائي: لازم يتحوّل لكارت فيديو، والكلام عن «إزاي» مش طلب تنفيذ
     const videoIntent = /(فيديو|فيديوهات|ريلز|ريل|برومو|\bpromo\b|\breels?\b|\bvideo\b)/i.test(intentText)
       && /(اعمل|اعملي|اعملّي|اعملولي|صمم|صممي|سوي|سوّي|ابني|ابنلي|عايز|عاوز|محتاج|ممكن|هات|جهز|حضّر|حضر|ضيف|فيديو دعائي|فيديو إعلاني|فيديو اعلاني|برومو|ريلز)/i.test(intentText)
@@ -4553,7 +4556,7 @@ module.exports = async function handler(req, res) {
       /(موقع|صفحة|لاندنج|site|page|تطبيق|لعبة)/i.test(intentText) &&
       /(اعمل|اعملي|اعمللى|اعمليلى|صمم|ابني|انشئ|أنشئ|عايز|عاوز|محتاج|ممكن)/i.test(intentText) &&
       !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير|خلي|خلّي|زود|شيل|امسح|احذف)/i.test(intentText);
-    const forcedTool = (forceWorkTool && step === 0) ? forceWorkTool : ((fileIntent && !haveFile && step === 0) ? 'create_file' : undefined);
+    const forcedTool = (forceWorkTool && step === 0) ? forceWorkTool : ((userImages.length && editIntent && step === 0) ? 'edit_image' : ((fileIntent && !haveFile && step === 0) ? 'create_file' : undefined));
       let msg;
       try {
         msg = await groq(messages, !last, stepTools, maxTok, forcedTool, images);
