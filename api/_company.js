@@ -13,6 +13,8 @@ const EMPTY_CONTENT = { employees: [], projects: [] };
 const MAIL_TO = process.env.COMPANY_MAIL_TO || 'yoviaaicompany3@gmail.com';
 const SECRET = process.env.COMPANY_SESSION_SECRET || '';
 const ADMIN_PASSWORD = process.env.COMPANY_ADMIN_PASSWORD || '';
+const QUADIX_HASH = process.env.QUADIX_ADMIN_HASH || '';
+const QUADIX_SECRET = process.env.QUADIX_ADMIN_SECRET || '';
 const ALLOWED = (process.env.COMPANY_ALLOWED_ORIGINS || 'https://company-yovia.vercel.app,https://quadix.vercel.app')
   .split(',')
   .map((s) => s.trim())
@@ -130,6 +132,52 @@ function passwordOk(input) {
   const a = crypto.createHash('sha256').update(String(input == null ? '' : input)).digest();
   const b = crypto.createHash('sha256').update(ADMIN_PASSWORD).digest();
   return crypto.timingSafeEqual(a, b);
+}
+
+// Quadix admin: the stored value is a scrypt hash (never the password itself).
+function quadixPasswordOk(input) {
+  const parts = String(QUADIX_HASH || '').split('$');
+  if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
+  const N = Number(parts[1]);
+  const r = Number(parts[2]);
+  const p = Number(parts[3]);
+  if (!N || !r || !p) return false;
+  const salt = Buffer.from(parts[4], 'base64');
+  const want = Buffer.from(parts[5], 'base64');
+  if (!want.length) return false;
+  let got;
+  try {
+    got = crypto.scryptSync(String(input == null ? '' : input), salt, want.length, { N, r, p, maxmem: 64 * 1024 * 1024 });
+  } catch (e) {
+    return false;
+  }
+  return got.length === want.length && crypto.timingSafeEqual(got, want);
+}
+function quadixSign(exp) {
+  return crypto.createHmac('sha256', QUADIX_SECRET).update('quadix:' + exp).digest('base64url');
+}
+function quadixIssue() {
+  const exp = Date.now() + 12 * 60 * 60 * 1000;
+  return exp + '.' + quadixSign(exp);
+}
+function quadixTokenOk(token) {
+  if (!token || !QUADIX_SECRET) return false;
+  const i = token.lastIndexOf('.');
+  if (i < 0) return false;
+  const exp = Number(token.slice(0, i));
+  const sig = token.slice(i + 1);
+  if (!exp || exp < Date.now()) return false;
+  const good = quadixSign(exp);
+  if (sig.length !== good.length) return false;
+  try {
+    return crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(good));
+  } catch (e) {
+    return false;
+  }
+}
+function bearer(req) {
+  const m = /^Bearer\s+(.+)$/i.exec(req.headers.authorization || '');
+  return m ? m[1].trim() : '';
 }
 
 // ---------- GitHub storage ----------
@@ -356,6 +404,30 @@ module.exports = async function company(req, res) {
     }
 
     if (route === 'contact' && method === 'POST') return await contact(req, res);
+
+    if (route === 'quadix-login' && method === 'POST') {
+      if (!QUADIX_HASH || !QUADIX_SECRET) return json(res, 500, { ok: false, error: 'admin not configured' });
+      if (!allow('qlogin:' + clientIp(req), 6, 15 * 60 * 1000)) {
+        return json(res, 429, { ok: false, error: 'Too many attempts, try again in a few minutes' });
+      }
+      const b = await readBody(req);
+      if (!quadixPasswordOk(b.password)) {
+        await new Promise((r) => setTimeout(r, 400));
+        return json(res, 401, { ok: false, error: 'Wrong password' });
+      }
+      return json(res, 200, { ok: true, token: quadixIssue() });
+    }
+
+    if (route === 'quadix-inquiries' && method === 'GET') {
+      if (!quadixTokenOk(bearer(req))) return json(res, 401, { ok: false, error: 'unauthorized' });
+      try {
+        const { data } = await readJson(MESSAGES_PATH, []);
+        const list = (Array.isArray(data) ? data : []).filter((m) => m && m.site === 'quadix').slice(0, 100);
+        return json(res, 200, { ok: true, count: list.length, messages: list });
+      } catch (e) {
+        return json(res, 502, { ok: false, error: 'inbox unavailable' });
+      }
+    }
 
     if (route === 'login' && method === 'POST') {
       if (!allow('login:' + clientIp(req), 12, 15 * 60 * 1000)) {
