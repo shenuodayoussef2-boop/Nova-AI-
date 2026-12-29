@@ -13,14 +13,16 @@ const EMPTY_CONTENT = { employees: [], projects: [] };
 const MAIL_TO = process.env.COMPANY_MAIL_TO || 'yoviaaicompany3@gmail.com';
 const SECRET = process.env.COMPANY_SESSION_SECRET || '';
 const ADMIN_PASSWORD = process.env.COMPANY_ADMIN_PASSWORD || '';
-const ALLOWED = (process.env.COMPANY_ALLOWED_ORIGINS || 'https://company-yovia.vercel.app')
+const ALLOWED = (process.env.COMPANY_ALLOWED_ORIGINS || 'https://company-yovia.vercel.app,https://quadix.vercel.app')
   .split(',')
   .map((s) => s.trim())
   .filter(Boolean);
+// Origins that keep working even when COMPANY_ALLOWED_ORIGINS overrides the default.
+const ALWAYS_ALLOWED = ['https://quadix.vercel.app'];
 
 function cors(req, res) {
   const origin = req.headers.origin || '';
-  if (ALLOWED.indexOf(origin) >= 0) {
+  if (ALLOWED.indexOf(origin) >= 0 || ALWAYS_ALLOWED.indexOf(origin) >= 0) {
     res.setHeader('Access-Control-Allow-Origin', origin);
     res.setHeader('Vary', 'Origin');
   }
@@ -218,9 +220,15 @@ async function contact(req, res) {
   const b = await readBody(req);
   if (clean(b.website, 50)) return json(res, 200, { ok: true });
 
+  // Which site sent this: the company site or the Quadix studio site.
+  const origin = String(req.headers.origin || '').toLowerCase();
+  const site = origin.indexOf('quadix.vercel.app') >= 0 ? 'quadix' : 'company';
+  const siteName = site === 'quadix' ? 'Quadix' : 'يوفيا';
   const name = clean(b.name, 80);
   const email = clean(b.email, 120);
   const phone = clean(b.phone, 30);
+  const company = clean(b.company, 120);
+  const subjectLine = clean(b.subject, 160);
   const message = clean(b.message, 2000);
   if (name.length < 2) return json(res, 400, { ok: false, error: 'اكتب اسمك' });
   if (!isEmail(email)) return json(res, 400, { ok: false, error: 'الإيميل مش صح' });
@@ -230,7 +238,7 @@ async function contact(req, res) {
   try {
     await updateJson(MESSAGES_PATH, [], (data) => {
       const list = Array.isArray(data) ? data : [];
-      list.unshift({ id: crypto.randomUUID(), name, email, phone, message, at, ip });
+      list.unshift({ id: crypto.randomUUID(), site, name, email, phone, company, subject: subjectLine, message, at, ip });
       return list.slice(0, 500);
     }, `رسالة جديدة من ${name}`);
   } catch (e) {
@@ -238,23 +246,27 @@ async function contact(req, res) {
   }
 
   const text = [
-    'رسالة جديدة من فورم موقع يوفيا',
+    'رسالة جديدة من فورم موقع ' + siteName,
     '',
     'الاسم: ' + name,
     'الإيميل: ' + email,
     'الموبايل: ' + (phone || '—'),
+    company ? 'الشركة: ' + company : null,
+    subjectLine ? 'محتاج إيه: ' + subjectLine : null,
     'الوقت: ' + at,
     '',
     'الرسالة:',
     message
-  ].join('\n');
+  ].filter((line) => line !== null).join('\n');
 
   try {
     await sendMail({
       to: MAIL_TO,
-      fromName: 'موقع يوفيا',
+      fromName: 'موقع ' + siteName,
       replyTo: email,
-      subject: 'رسالة جديدة من موقع يوفيا — ' + name,
+      subject: site === 'quadix'
+        ? 'Quadix inquiry — ' + (subjectLine || name)
+        : 'رسالة جديدة من موقع يوفيا — ' + name,
       text
     });
   } catch (e) {
