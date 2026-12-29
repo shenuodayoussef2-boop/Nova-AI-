@@ -14,7 +14,7 @@ const MAIL_TO = process.env.COMPANY_MAIL_TO || 'yoviaaicompany3@gmail.com';
 const SECRET = process.env.QUADIX_ADMIN_SECRET || '';
 const ADMIN_HASH = process.env.QUADIX_ADMIN_HASH || '';
 const SITE = 'https://quadix.vercel.app';
-const PANEL = SITE + '/admin.html';
+const PANEL = SITE + '/team.html';
 const PERMS = ['inquiries', 'projects', 'employees'];
 
 function json(res, code, obj) {
