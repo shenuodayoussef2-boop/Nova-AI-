@@ -2334,7 +2334,11 @@ async function myappLogoFromUrl(raw) {
     } catch (e) { ct = ''; }
   }
   const imgExt = /\.(png|jpe?g|webp|gif|svg)(\?|#|$)/i.test(u.pathname);
-  const okImg = /^image\//.test(ct) || (!ct && imgExt);
+  // مكتبات اللوجوهات المعروفة: بعضها بيرد على سيرفرات الداتا سنتر بحماية بوت،
+  // فبنقبلها من غير فحص نوع المحتوى (الرابط نفسه لسه لازم http/https وهوست عام).
+  const LOGO_CDNS = ['cdn.simpleicons.org', 'www.google.com', 'cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com'];
+  const knownCdn = LOGO_CDNS.indexOf(u.hostname.toLowerCase()) !== -1 && (u.hostname !== 'www.google.com' || u.pathname.indexOf('/s2/favicons') === 0);
+  const okImg = /^image\//.test(ct) || (!ct && imgExt) || knownCdn;
   if (!okImg) return { ok: false, error: 'اللينك ده مش صورة — لازم رابط صورة (png أو jpg أو webp)' };
   return { ok: true, url: u.toString().slice(0, 500) };
 }
