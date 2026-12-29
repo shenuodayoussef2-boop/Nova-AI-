@@ -1,5 +1,9 @@
 
 module.exports = async (req, res) => {
+  if (req.query && req.query.company) {
+    return require("./_company")(req, res);
+  }
+
   if (req.method !== "GET") {
     return res.status(405).json({
       ok: false,
