@@ -405,29 +405,7 @@ module.exports = async function company(req, res) {
 
     if (route === 'contact' && method === 'POST') return await contact(req, res);
 
-    if (route === 'quadix-login' && method === 'POST') {
-      if (!QUADIX_HASH || !QUADIX_SECRET) return json(res, 500, { ok: false, error: 'admin not configured' });
-      if (!allow('qlogin:' + clientIp(req), 6, 15 * 60 * 1000)) {
-        return json(res, 429, { ok: false, error: 'Too many attempts, try again in a few minutes' });
-      }
-      const b = await readBody(req);
-      if (!quadixPasswordOk(b.password)) {
-        await new Promise((r) => setTimeout(r, 400));
-        return json(res, 401, { ok: false, error: 'Wrong password' });
-      }
-      return json(res, 200, { ok: true, token: quadixIssue() });
-    }
-
-    if (route === 'quadix-inquiries' && method === 'GET') {
-      if (!quadixTokenOk(bearer(req))) return json(res, 401, { ok: false, error: 'unauthorized' });
-      try {
-        const { data } = await readJson(MESSAGES_PATH, []);
-        const list = (Array.isArray(data) ? data : []).filter((m) => m && m.site === 'quadix').slice(0, 100);
-        return json(res, 200, { ok: true, count: list.length, messages: list });
-      } catch (e) {
-        return json(res, 502, { ok: false, error: 'inbox unavailable' });
-      }
-    }
+    if (route.indexOf('quadix-') === 0) return await require('./_quadix')(req, res, route);
 
     if (route === 'login' && method === 'POST') {
       if (!allow('login:' + clientIp(req), 12, 15 * 60 * 1000)) {
