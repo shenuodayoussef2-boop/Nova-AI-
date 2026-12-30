@@ -2259,7 +2259,7 @@ async function geminiCodeFile(brief) {
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.5, maxOutputTokens: GEMINI_CODE_MAX_TOKENS }
+            generationConfig: { temperature: 0.5, maxOutputTokens: GEMINI_CODE_MAX_TOKENS, thinkingConfig: { thinkingBudget: 0 } }
           }),
           // سقف المحاولة: الباقي من الميزانية، وبحد أقصى ٢٥ ثانية للمحاولة الواحدة
           // عشان لو الموديل بطيء يبقى فيه وقت لمحاولة تانية أقصر بدل ما الطلب كله يفشل.
@@ -2301,7 +2301,7 @@ async function geminiCodeFile(brief) {
               headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
               body: JSON.stringify({
                 contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                generationConfig: { temperature: 0.4, maxOutputTokens: GEMINI_CODE_MAX_TOKENS }
+                generationConfig: { temperature: 0.4, maxOutputTokens: GEMINI_CODE_MAX_TOKENS, thinkingConfig: { thinkingBudget: 0 } }
               }),
               signal: AbortSignal.timeout(Math.min(left2, 20000))
             });
