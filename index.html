@@ -2086,7 +2086,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
             </div>
             <p class="field-desc">«بحث» بيخلي يوفيا يدور على الويب قبل ما يرد.</p>
           </div>
-          <div class="field">
+          <div class="field" id="prefMemField">
             <label class="field-label">ذاكرة شخصية</label>
             <p class="field-desc" id="prefMemHint">أي حاجة تكتبها هنا يوفيا يفتكرها عنك.</p>
             <div class="ref-row" id="prefMemWriteRow">
@@ -6068,6 +6068,7 @@ const LANG_DICT = {
   'طريقة التفكير':'Thinking mode','عميق':'Deep','بحث':'Search',
   'ذاكرة شخصية':'Personal memory','إضافة':'Add','مركز الذاكرة الكامل':'Open full memory center',
   'ذاكرة يوفيا متاحة من باقة PRO':'Yovia memory is available from the PRO plan','الاشتراكات والباقات':'Plans and billing',
+  'لسه مفيش حاجة محفوظة.':'Nothing saved yet.','«بحث» بيخلي يوفيا يدور على الويب قبل ما يرد.':'“Search” makes Yovia look things up on the web before it answers.',
   'مركز الذاكرة':'Memory center','افتح شاشة الذاكرة':'Open memory screen','تنزيل بياناتك':'Download your data',
   'تنزيل نسخة':'Download a copy','المهام المجدولة':'Scheduled tasks','تحديث':'Refresh',
   'هدف تنفذه يوفيا':'A goal for Yovia','أضف الهدف':'Add the goal','منطقة الخطر':'Danger zone','حذف الحساب':'Delete account',
@@ -6177,11 +6178,12 @@ async function prefsSave(){
 }
 async function loadPrefMem(){
   const box=$('#prefMemList'); if(!box) return;
+  if(state.memLocked) return; // مقفولة على الباقة: مش بنجيب ولا بنعرض حاجة
   box.innerHTML=setRow('<span class="grow dim">بتحمّل…</span>');
   try{
     const j=await memApiG({});
     const rows=(j&&j.fields)||[];
-    if(!rows.length){ box.innerHTML=setRow('<span class="grow dim">لسه مفيش حاجة محفوظة.</span>'); return; }
+    if(!rows.length){ box.innerHTML=setRow('<span class="grow dim">لسه مفيش حاجة محفوظة.</span>'); try{applyLang();}catch(e){} return; }
     box.innerHTML=rows.slice(0,6).map(function(f){
       return setRow('<span class="grow"><b>'+esc(f.label||f.key)+':</b> '+esc(String(f.value||'').slice(0,90))+'</span><button class="btn" data-memdel="'+esc(f.key)+'" type="button">مسح</button>');
     }).join('');
@@ -6191,6 +6193,7 @@ async function loadPrefMem(){
       });
     });
   }catch(e){ box.innerHTML=setRow('<span class="grow dim">'+esc(arErr(e,'مقدرتش أجيب الذاكرة'))+'</span>'); }
+  try{applyLang();}catch(e){}
 }
 async function addPrefMem(){
   const inp=$('#prefMemInput'); if(!inp) return;
@@ -6307,10 +6310,15 @@ function syncMemGate(plan){
   const p=String(plan||'').toUpperCase();
   if(!p) return; // مش عارفين الباقة؟ نسيب الحالة زي ما هي
   const locked=(p==='FREE'||p==='GO'); // الذاكرة بتبدأ من PRO، فـ GO زي FREE بالظبط في النقطة دي
+  try{ state.memLocked=locked; }catch(e){}
   const row=$('#prefMemWriteRow'), lock=$('#prefMemLocked'), hint=$('#prefMemHint');
+  const list=$('#prefMemList'), center=$('#memOpenBtn2'), field=$('#prefMemField');
   if(row) row.style.display=locked?'none':'';
   if(lock) lock.style.display=locked?'':'none';
   if(hint) hint.style.display=locked?'none':'';
+  if(list) list.style.display=locked?'none':'';
+  if(center) center.style.display=locked?'none':'';
+  if(field) field.classList.toggle('mem-locked',locked);
 }
 async function loadPlanBox(){
   const box=$('#setPlanBox'); if(!box) return;
