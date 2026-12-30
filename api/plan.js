@@ -1393,8 +1393,16 @@ async function handlePaymentsLog(req, res) {
   const key = paymentsKeyFromReq(req);
   const pp = process.env.PAYMENTS_PASSWORD;
   let ok = false;
-  if (pp) ok = !!key && safeEq(key, pp);
-  else ok = await adminOk(req);
+  if (pp) {
+    ok = !!key && safeEq(key, pp);
+  } else {
+    // الرجوع لباسورد الأدمن بمقارنة الباسورد اللي جاي في الهيدر نفسه — مش بكوكي بوابة الموقع،
+    // عشان السجل ما يتفتحش لأي حد عدّى بوابة الموقع.
+    ok = !!key && (
+      (process.env.ADMIN_PASSWORD && safeEq(key, process.env.ADMIN_PASSWORD)) ||
+      (process.env.SITE_PASSWORD && safeEq(key, process.env.SITE_PASSWORD))
+    );
+  }
   if (!ok) return res.status(401).json({ ok: false, error: 'unauthorized', auth: pp ? 'payments' : 'admin' });
   let limit = parseInt((req.query && req.query.limit) || '500', 10);
   if (!(limit > 0)) limit = 500;
