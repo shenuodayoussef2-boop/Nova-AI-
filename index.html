@@ -221,8 +221,7 @@ a{color:var(--brand-a);text-decoration:none}
 .welcome h2{font-size:clamp(24px,4vw,32px);font-weight:700;letter-spacing:-.8px;color:var(--text)}
 .welcome p{font-size:calc(var(--fs)*14.5px);color:var(--text-dim);max-width:460px}
 /* ---------- شاشة البداية: لوجو، عنوان كبير، البيل، وخانة الكتابة في نص الشاشة ---------- */
-.home-note{display:none;text-align:center;font-size:calc(var(--fs)*11.5px);color:var(--text-mute);padding:10px 0 0}
-body.yv-home .home-note{display:block}
+.home-note{display:block;text-align:center;font-size:calc(var(--fs)*11.5px);color:var(--text-mute);padding:8px 0 0}
 body.yv-home .chat-scroll{flex:0 0 auto;margin-top:auto;overflow:visible}
 body.yv-home .composer-wrap{flex:0 0 auto;margin-bottom:auto;background:none;padding-top:0;padding-bottom:64px}
 body.yv-home .welcome{min-height:0;width:100%;margin-top:0;align-items:center;justify-content:center;text-align:center;gap:0;padding:0 0 18px}
@@ -1862,7 +1861,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
           </button>
         </div>
       </div>
-      <div class="home-note" id="homeNote" hidden>يوفيا قد يخطئ أحيانًا — راجع المهم قبل ما تعتمد عليه.</div>
+      <div class="home-note" id="homeNote">يوفيا قد يخطئ أحيانًا — راجع المهم قبل ما تعتمد عليه.</div>
       <div class="home-chips" id="homeChips" hidden></div>
     </div>
 
