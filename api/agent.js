@@ -956,7 +956,7 @@ function relevantResults(results, subject) {
 }
 
 // مصدر واحد بس، مرة واحدة، وبروابط http(s) حقيقية بس
-function addSource(sink, url, title, src) {
+function addSource(sink, url, title, src, label) {
   try {
     if (!Array.isArray(sink)) return;
     const u = String(url || '').trim();
@@ -965,6 +965,9 @@ function addSource(sink, url, title, src) {
     if (sink.length >= 12) return;
     let dom = '';
     try { dom = new URL(u).hostname.replace(/^www\./i, ''); } catch (e) { return; }
+    // روابط جوجل نيوز بتبقى كلها news.google.com؛ بنعرض اسم الجريدة بدالها
+    const lbl = String(label || '').replace(/\s+/g, ' ').trim();
+    if (lbl && /^news\.google\./i.test(dom)) dom = lbl.slice(0, 40);
     if (!dom) return;
     sink.push({ url: u, title: String(title || '').replace(/\s+/g, ' ').slice(0, 110), domain: dom, src: src || 'pre' });
   } catch (e) {}
@@ -4588,13 +4591,13 @@ module.exports = async function handler(req, res) {
       const srcLine = function (x) { return String(x.source || x.url || '').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0]; };
       if (generic) {
         const top = await newsTopEgypt();
-        top.forEach(function (x) { addSource(reqSources, x.url, x.title, 'news'); });
+        top.forEach(function (x) { addSource(reqSources, x.url, x.title, 'news', x.source); });
         heads = top.map(x => '- ' + String(x.title || '').replace(/\s*-\s*[^-]{2,40}$/, '') + ' (' + srcLine(x) + ') [' + fmtDate(x.date) + ']');
       }
       if (!heads.length) {
         const items0 = await newsSearch(generic ? intentText : subj);
         const items = generic ? items0 : relevantResults(items0, subj);
-        items.forEach(function (x) { addSource(reqSources, x.url, x.title, 'news'); });
+        items.forEach(function (x) { addSource(reqSources, x.url, x.title, 'news', x.source); });
         heads = items.slice(0, 5).map(x => '- ' + String(x.title || '') + (x.source ? ' (' + x.source + ')' : '') + ' [' + fmtDate(x.date) + ']');
       }
       if (!heads.length && web) {
