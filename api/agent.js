@@ -4708,7 +4708,11 @@ module.exports = async function handler(req, res) {
     // + تاريخ) بدل ما الموديل يعيد صياغتها. الموديل كان بيحرف الخبر (كتب "مقتل" بدل "وفاة")
     // ويزوّد أخبار مش موجودة، والرد المباشر أسرع وأأمن.
     let newsAnswer = false;
-    if (/(اخبار|أخبار|خبر|عاجل|\bnews\b)/i.test(intentText) && !fileIntent) {
+    let newsEmpty = false;
+    // «خبرني عن…» أو «خبرة» مش سؤال أخبار: بنشترط كلمة أخبار/عاجل/نيوز، أو «خبر» لوحدها
+    // (خبر عن، آخر خبر، خبر النهاردة…) عشان الشورت كت ميتفعّلش على كلام عادي.
+    const newsQ = /(اخبار|أخبار|عاجل|\bnews\b|خبر(?:\s*(?:عن|من|فى|في|النهاردة|النهارده|امبارح|أمس))?[\s.!؟?]*$)/i.test(intentText);
+    if (newsQ && !fileIntent) {
       const fmtDate = (d) => { const t = Date.parse(String(d || '')); return isNaN(t) ? '' : new Date(t).toISOString().slice(0, 10); };
       let heads = [];
       // «آخر أخبار مصر» / «أخبار النهاردة» = أخبار عامة. لكن «أخبار الذكاء الاصطناعي» ليه موضوع،
@@ -4732,7 +4736,10 @@ module.exports = async function handler(req, res) {
       if (!heads.length && web) {
         heads = String(web).split('\n').map(x => x.trim()).filter(x => /^\d+\.\s/.test(x)).slice(0, 5).map(x => '- ' + x.replace(/^\d+\.\s*/, ''));
       }
-      if (heads.length >= 2) {
+      if (!heads.length) newsEmpty = true;
+      // عنوان واحد حقيقي أحسن من إن الموديل يكتب قايمة من عنده: طول ما فيه عنوان
+      // من البحث، الرد بيتبني منه ومصادره بتتعرض في الكبسولة تحت الرد.
+      if (heads.length >= 1) {
         // المصادر = نفس العناوين اللي اتكتبت بالظبط، مفيش حاجة تانية
         newsAnswer = true;
         reqSources.length = 0;
@@ -4741,6 +4748,11 @@ module.exports = async function handler(req, res) {
           '\n\nلو تحب تفاصيل أكتر عن أي خبر منهم قولّي وأنا أفتحه وألخصه.';
         providerUsed = 'news';
       }
+    }
+    // سؤال أخبار والبحث ملقاش ولا عنوان: ممنوع الموديل يألّف أخبار أو يعرض قايمة من عنده
+    // (ده اللي كان بيخلي الرد يبان فيه أسماء صحف وتواريخ من غير كبسولة مصادر).
+    if (newsEmpty && messages[0]) {
+      messages[0].content += '\n\n- سؤال أخبار: البحث ملقاش أي عناوين حديثة دلوقتي. ممنوع تألّف عناوين أو أسماء صحف أو تواريخ، وممنوع تعرض قايمة أخبار من عندك. قول بصراحة إنك مش لاقي أخبار حديثة عن الموضوع ده دلوقتي، واقترح يحاول تاني بعد شوية.';
     }
     if (userId && req.headers.authorization) {
       try {
@@ -5191,8 +5203,9 @@ module.exports = async function handler(req, res) {
       const all = (toolCtx && Array.isArray(toolCtx.sources)) ? toolCtx.sources.slice() : [];
       if (all.length) {
         // لو الموديل عمل بحث بنفسه، مصادره هي اللي اتكلم عنها؛ غير كده بحث الشات التلقائي
-        const pool = newsAnswer
-          ? all.filter(function (x) { return x.src === 'news'; })
+        const newsOnly = all.filter(function (x) { return x.src === 'news'; });
+        const pool = (newsAnswer && newsOnly.length)
+          ? newsOnly
           : (['tool', 'news', 'pre'].map(function (k) { return all.filter(function (x) { return x.src === k; }); }).filter(function (a) { return a.length; })[0] || all);
         const low = String(reply || '').toLowerCase();
         const mentioned = pool.filter(function (x) { return low.indexOf(String(x.domain || '').toLowerCase()) !== -1; });
