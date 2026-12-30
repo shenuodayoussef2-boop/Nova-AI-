@@ -3348,7 +3348,7 @@ function renderMarkdown(src){
                const bg=pal[h%pal.length];
                const icon=noFav
                  ? '<span class="yv-src-ic" style="background:'+bg+'"><span class="yv-src-let" style="display:inline">'+letter+'</span></span>'
-                 : '<span class="yv-src-ic"><img class="yv-src-fav" src="https://icons.duckduckgo.com/ip3/'+esc(host)+'.ico" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';var b=this.parentNode;b.style.background=\''+bg+'\';var t=b.querySelector(\'.yv-src-let\');if(t)t.style.display=\'inline\';"><span class="yv-src-let" style="background:'+bg+'">'+letter+'</span></span>';
+                 : '<span class="yv-src-ic"><img class="yv-src-fav" src="/api/plan?action=favicon&d='+encodeURIComponent(host)+'" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\';var b=this.parentNode;b.style.background=\''+bg+'\';var t=b.querySelector(\'.yv-src-let\');if(t)t.style.display=\'inline\';"><span class="yv-src-let" style="background:'+bg+'">'+letter+'</span></span>';
                return '<a class="yv-src-chip'+(i>=show?' yv-src-hid':'')+'" href="'+esc(String(x.u))+'" target="_blank" rel="noopener noreferrer nofollow" title="'+tt+'">'+icon+'<span class="yv-src-tx"><span class="yv-src-dom">'+dom+'</span><span class="yv-src-t">'+tt+'</span></span></a>';
              }).join('')
             +'</div>'

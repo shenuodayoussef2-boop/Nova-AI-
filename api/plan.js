@@ -1110,6 +1110,65 @@ async function handleAdminUserDelete(req, res) {
 // التحقق: كوكي موقّع HMAC (نفس الدالة اللي الشات والوكيل بيستخدموها) + باسورد بمقارنة ثابتة الزمن.
 // ملفات الصفحات بقت جوه الفانكشن نفسها (includeFiles في vercel.json)، فمفيش أي مسار
 // مباشر أو query يوصل للصفحة من غير البوابة.
+
+// ================= أيقونة المصدر (favicon) =================
+// الصفحة مش بتلمس دومين المصدر خالص: الأيقونة بتتجاب من عندنا وبتتخزن أسبوع على الـCDN،
+// فمفيش طلب من متصفح المستخدم لدومين تالت، والأيقونة بتوصل حتى لو الدومين بطيء أو محجوب.
+const _favMem = new Map(); // كاش داخل النسخة الساخنة: مرة واحدة لكل دومين
+let _favDefaultHash = '';
+async function _favDefault() {
+  if (_favDefaultHash) return _favDefaultHash;
+  try {
+    // أيقونة افتراضية من نفس الخدمة لدومين مستحيل وجوده: بنقارن بيها عشان نرفض الجلوب العام
+    const r = await fetch('https://icons.duckduckgo.com/ip3/no-such-domain-' + Date.now().toString(36) + '.invalid.ico', { signal: AbortSignal.timeout(4000) });
+    if (!r.ok) return '';
+    const b = Buffer.from(await r.arrayBuffer());
+    if (b.length < 100) return '';
+    _favDefaultHash = crypto.createHash('sha256').update(b).digest('hex');
+    return _favDefaultHash;
+  } catch (e) { return ''; }
+}
+async function handleFavicon(req, res) {
+  const host = String((req.query && req.query.d) || '').toLowerCase().replace(/^www\./, '').trim();
+  // اسم دومين عام بس: مفيش IP ولا localhost ولا مسارات
+  if (!/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/.test(host) || !/\.[a-z]{2,}$/.test(host)) {
+    res.status(400).json({ ok: false, error: 'domain غلط' });
+    return;
+  }
+  const cached = _favMem.get(host);
+  if (cached && cached.exp > Date.now()) {
+    if (!cached.buf) { res.status(404).end(); return; }
+    res.setHeader('Content-Type', cached.type);
+    res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800, immutable');
+    res.status(200).end(cached.buf);
+    return;
+  }
+  try {
+    const r = await fetch('https://icons.duckduckgo.com/ip3/' + host + '.ico', { signal: AbortSignal.timeout(5000) });
+    if (!r.ok) {
+      _favMem.set(host, { exp: Date.now() + 7 * 864e5, buf: null });
+      res.status(404).end();
+      return;
+    }
+    const buf = Buffer.from(await r.arrayBuffer());
+    const type = String(r.headers.get('content-type') || 'image/x-icon').split(';')[0] || 'image/x-icon';
+    const hash = crypto.createHash('sha256').update(buf).digest('hex');
+    const def = await _favDefault();
+    // نفس بايتات الأيقونة الافتراضية = الدومين ملوش أيقونة: بنرجّع 404 عشان الشارة تعرض أول حرف
+    if (buf.length < 200 || (def && hash === def)) {
+      _favMem.set(host, { exp: Date.now() + 7 * 864e5, buf: null });
+      res.status(404).end();
+      return;
+    }
+    _favMem.set(host, { exp: Date.now() + 7 * 864e5, buf: buf, type: type });
+    res.setHeader('Content-Type', type);
+    res.setHeader('Cache-Control', 'public, max-age=604800, s-maxage=604800, immutable');
+    res.status(200).end(buf);
+  } catch (e) {
+    res.status(404).end();
+  }
+}
+
 async function handleGate(req, res, action) {
   const q = require('./_quota');
   if (action === 'gate_status') {
@@ -3665,6 +3724,7 @@ module.exports = async function handler(req, res) {
     }
     if (req.method === 'POST' && req.query && req.query.action === 'gate_login') return await handleGate(req, res, 'gate_login');
     if (req.method === 'GET' && req.query && req.query.action === 'gate_status') return await handleGate(req, res, 'gate_status');
+    if (req.method === 'GET' && req.query && req.query.action === 'favicon') return await handleFavicon(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'v1') return await handleV1(req, res);
 
     const user = await getUser(req);
