@@ -4910,6 +4910,16 @@ module.exports = async function handler(req, res) {
     if (toolCtx.links.length) reply += '\n\n' + toolCtx.links.join('\n\n');
     let savedKeys = [];
     if (userId && memoryOn) savedKeys = await memExtract(userId, history, facts); // مفيش حفظ تلقائي على باقة مفيهاش ذاكرة
+    // الموديل أحيانًا بيكتب هو لينك للصورة (وبيخترع اللينك) → المستخدم يدوس عليه يلاقي 404.
+    // الصور بتتعرض من الـ artifacts، فبنشيل أي لينك تخزين من النص.
+    if (Array.isArray(artifacts) && artifacts.some(function (a) { return a && a.type === 'image'; })) {
+      reply = String(reply || '')
+        .replace(/\[([^\]]*)\]\((https?:\/\/[^)\s]*supabase\.co\/storage\/[^)\s]*)\)/g, '$1')
+        .replace(/https?:\/\/[^\s)]*supabase\.co\/storage\/[^\s)]*/g, '')
+        .replace(/[ \t]+\n/g, '\n')
+        .replace(/\n{3,}/g, '\n\n')
+        .trim();
+    }
     const out = { reply, artifacts, provider: providerUsed };
     if (body.debug_edit) out.edit_debug = { imgs: userImages.length, editIntent: !!editIntent, tools: (finalTools || []).map(function (t) { return t.function.name; }), editErr: IMG_DEBUG.err || '', editTried: !!IMG_DEBUG.tried };
     if (userId && body.debug_memory) out.memory_debug = { user: userId.slice(0, 8), loaded: facts.length, saved: savedKeys, scope: MEM_DEBUG.scope || null, errors: MEM_DEBUG.errors };
