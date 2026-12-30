@@ -424,6 +424,8 @@ a{color:var(--brand-a);text-decoration:none}
 .file-name{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .file-size{font-size:calc(var(--fs)*11px);color:var(--text-mute)}
 .msg-actions{display:flex;gap:2px;margin-top:8px;opacity:0;transition:opacity .18s}
+/* رسالة فيها مصادر: سطر الأزرار يفضل ظاهر عشان بيل المصادر يبان من غير hover */
+.msg-actions.has-src{opacity:1;flex-wrap:wrap;align-items:center}
 .msg:hover .msg-actions{opacity:1}
 .msg-act{width:32px;height:32px;border-radius:7px;display:grid;place-items:center;color:var(--text-mute);transition:background .15s,color .15s}
 .msg-act:hover{background:var(--surface-2);color:var(--text)}
@@ -3546,7 +3548,7 @@ function yvSrcMount(el){
   wrap.className='yv-src-wrap'; wrap.hidden=true;
   wrap.innerHTML='<div class="yv-src-list">'+cards+'</div>';
   const actions=el.querySelector('.msg-actions');
-  if(actions) actions.appendChild(pill); else return;
+  if(actions){ actions.appendChild(pill); actions.classList.add('has-src'); } else return;
   (actions.parentNode||el).insertBefore(wrap, actions.nextSibling);
   pill.addEventListener('click',function(){
     const open=wrap.hidden;
