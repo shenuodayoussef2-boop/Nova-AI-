@@ -323,7 +323,7 @@ a{color:var(--brand-a);text-decoration:none}
 .mem-btns .btn{padding:6px 14px;font-size:calc(var(--fs)*13px)}
 .yfile-card{display:flex;align-items:center;gap:12px;margin:.9em 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
 /* المصادر: بيل في سطر الأزرار + كروت بتتفتح تحته */
-.yv-src-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text-dim);font-size:calc(var(--fs)*12px);font-weight:600;cursor:pointer;white-space:nowrap}
+.yv-src-pill{display:inline-flex;align-items:center;gap:7px;padding:4px 11px;height:26px;box-sizing:border-box;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text-dim);font-size:calc(var(--fs)*12px);font-weight:600;cursor:pointer;white-space:nowrap}
 .yv-src-pill:hover{color:var(--text);border-color:var(--brand-a)}
 .yv-src-pill.on{color:var(--text);border-color:var(--brand-a);background:var(--surface-3)}
 .yv-src-pill-n{background:var(--brand-a);color:#fff;border-radius:999px;padding:0 7px;font-size:calc(var(--fs)*11px);font-weight:700;line-height:17px}
@@ -3542,7 +3542,7 @@ function yvSrcMount(el){
     return '<a class="yv-src-card" href="'+esc(String(x.u))+'" target="_blank" rel="noopener noreferrer nofollow"><span class="yv-src-tx"><span class="yv-src-dom">'+esc(label)+'</span><span class="yv-src-t">'+esc(String(x.t||label))+'</span></span>'+icon+'</a>';
   }).join('');
   const pill=document.createElement('button');
-  pill.type='button'; pill.className='msg-act yv-src-pill'; pill.setAttribute('aria-expanded','false');
+  pill.type='button'; pill.className='yv-src-pill'; pill.setAttribute('aria-expanded','false');
   pill.innerHTML=(en?'Sources used':'المصادر المستخدمة')+' <span class="yv-src-pill-n">'+list.length+'</span>';
   const wrap=document.createElement('div');
   wrap.className='yv-src-wrap'; wrap.hidden=true;
