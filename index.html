@@ -6307,9 +6307,10 @@ function syncMemGate(plan){
   const p=String(plan||'').toUpperCase();
   if(!p) return; // مش عارفين الباقة؟ نسيب الحالة زي ما هي
   const locked=(p==='FREE');
-  const row=$('#prefMemWriteRow'), lock=$('#prefMemLocked');
+  const row=$('#prefMemWriteRow'), lock=$('#prefMemLocked'), hint=$('#prefMemHint');
   if(row) row.style.display=locked?'none':'';
   if(lock) lock.style.display=locked?'':'none';
+  if(hint) hint.style.display=locked?'none':'';
 }
 async function loadPlanBox(){
   const box=$('#setPlanBox'); if(!box) return;
