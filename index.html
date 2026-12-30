@@ -5582,6 +5582,7 @@ async function sendMessage(){
 
   const inner=$('#chatInner');
   if(inner.querySelector('.welcome'))inner.innerHTML='';
+  try{ document.body.classList.remove('yv-home'); }catch(e){}
   try{ yvHomeChips(false); }catch(e){}
   inner.appendChild(messageNode(userMsg));
   scrollBottom();
