@@ -933,7 +933,7 @@ function skipSearch(q) {
   if (RE_NOSEARCH.test(q) && !RE_FRESH.test(q)) return true;
   return !RE_FACT.test(q);
 }
-async function searchContext(history) {
+async function searchContext(history, sink) {
   try {
     const lastU = [...history].reverse().find(m => m.role === 'user');
     if (!lastU) return '';
@@ -951,6 +951,21 @@ async function searchContext(history) {
     }
     const lines = [];
     if (res.answer) lines.push('ملخص محرك البحث: ' + String(res.answer).slice(0, 500));
+    // نفس الروابط اللي بتوصل للموديل بتتجمّع هنا كمان عشان تتعرض تحت الرد كمصادر
+    try {
+      if (Array.isArray(sink)) {
+        (res.results || []).slice(0, 5).forEach(function (x) {
+          const u = String((x && x.url) || '').trim();
+          if (!/^https?:\/\//i.test(u)) return;
+          if (sink.some(function (y) { return y.url === u; })) return;
+          if (sink.length >= 12) return;
+          let dom = '';
+          try { dom = new URL(u).hostname.replace(/^www\./i, ''); } catch (e) { dom = ''; }
+          if (!dom) return;
+          sink.push({ url: u, title: String((x && x.title) || '').replace(/\s+/g, ' ').slice(0, 110), domain: dom });
+        });
+      }
+    } catch (e) {}
     (res.results || []).slice(0, 5).forEach((x, n) => {
       let host = '';
       try { host = new URL(x.url).hostname.replace(/^www\./, ''); } catch {}
@@ -4356,7 +4371,8 @@ module.exports = async function handler(req, res) {
     }
 
     const lastU = [...history].reverse().find(m => m.role === 'user');
-    const [kb, web, livePrices] = await Promise.all([kbLookup(lastU ? lastU.content : ''), searchContext(history), livePriceBlock(lastU ? lastU.content : '')]);
+    const reqSources = [];
+    const [kb, web, livePrices] = await Promise.all([kbLookup(lastU ? lastU.content : ''), searchContext(history, reqSources), livePriceBlock(lastU ? lastU.content : '')]);
     let memBlock = '';
     let workBlock = '';
     let workFactsText = '';
@@ -4571,7 +4587,7 @@ module.exports = async function handler(req, res) {
     // العرض على إرسال ملاحظة لازم يكون اتقال في رد سابق، والموافقة لازم تكون في رسالة المستخدم نفسها
     const feedbackOffered = history.some(m => m && m.role === 'assistant' && /تحب أبعت|أبعت الملاحظ|ابعتها للموقع|أبعت ملاحظة/.test(String(m.content || '')));
     // باقة المستخدم (userPlan و userFeatures) اتحسبت فوق قبل الذاكرة، مش بنقراها تاني هنا
-    const toolCtx = { plan: userPlan, features: userFeatures, memoryOn: memoryOn, links: [], ip: String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'anon').split(',')[0].trim(), auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: intentText, workText: workFactsText, styleText: workStyleText, email: userEmail || '', offered: feedbackOffered, images: userImages, sources: [] };
+    const toolCtx = { plan: userPlan, features: userFeatures, memoryOn: memoryOn, links: [], ip: String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'anon').split(',')[0].trim(), auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: intentText, workText: workFactsText, styleText: workStyleText, email: userEmail || '', offered: feedbackOffered, images: userImages, sources: reqSources };
 
     // بناء موقع: الصفحة بتتكتب في بلوك HTML واحد والسيرفر بينشرها،
     // لأن تمرير صفحة كاملة جوه tool call بيرجّع JSON ناقص عند الموديل.
