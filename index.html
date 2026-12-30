@@ -322,23 +322,21 @@ a{color:var(--brand-a);text-decoration:none}
 .mem-btns{display:flex;gap:8px}
 .mem-btns .btn{padding:6px 14px;font-size:calc(var(--fs)*13px)}
 .yfile-card{display:flex;align-items:center;gap:12px;margin:.9em 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
-/* المصادر المستخدمة تحت الرد: دومين + عنوان، دوسة واحدة تفتح الصفحة في تاب جديد */
-.yv-src{margin:.7em 0 .2em;padding-top:10px;border-top:1px solid var(--border)}
-.yv-src-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
-.yv-src-h{font-size:calc(var(--fs)*12.5px);font-weight:700;color:var(--text)}
-.yv-src-n{font-size:calc(var(--fs)*13px);font-weight:700;color:var(--text);background:var(--surface-3);border:1px solid var(--border);border-radius:999px;padding:2px 10px;letter-spacing:.3px}
-.yv-src-list{display:flex;flex-wrap:wrap;gap:6px}
-.yv-src-chip{display:inline-flex;align-items:center;gap:8px;max-width:260px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);text-decoration:none;color:inherit;line-height:1.35}
-.yv-src-tx{display:flex;flex-direction:column;gap:1px;min-width:0}
-.yv-src-ic{flex:0 0 auto;width:18px;height:18px;border-radius:6px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:var(--surface-3);font-size:calc(var(--fs)*10.5px);font-weight:700;color:#fff;line-height:1}
-.yv-src-fav{width:18px;height:18px;object-fit:contain;display:block}
+/* المصادر: بيل في سطر الأزرار + كروت بتتفتح تحته */
+.yv-src-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text-dim);font-size:calc(var(--fs)*12px);font-weight:600;cursor:pointer;white-space:nowrap}
+.yv-src-pill:hover{color:var(--text);border-color:var(--brand-a)}
+.yv-src-pill.on{color:var(--text);border-color:var(--brand-a);background:var(--surface-3)}
+.yv-src-pill-n{background:var(--brand-a);color:#fff;border-radius:999px;padding:0 7px;font-size:calc(var(--fs)*11px);font-weight:700;line-height:17px}
+.yv-src-wrap{margin-top:8px}
+.yv-src-list{display:flex;flex-direction:column;gap:6px}
+.yv-src-card{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;padding:8px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);text-decoration:none;color:inherit}
+.yv-src-card:hover{border-color:var(--brand-a)}
+.yv-src-tx{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1;text-align:start}
+.yv-src-ic{flex:0 0 auto;width:20px;height:20px;border-radius:6px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:var(--surface-3);font-size:calc(var(--fs)*11px);font-weight:700;color:#fff;line-height:1}
+.yv-src-fav{width:20px;height:20px;object-fit:contain;display:block}
 .yv-src-let{display:none}
-.yv-src-chip:hover{border-color:var(--brand-a)}
-.yv-src-dom{font-size:calc(var(--fs)*11.5px);font-weight:700;color:var(--brand-a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yv-src-dom{font-size:calc(var(--fs)*12.5px);font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .yv-src-t{font-size:calc(var(--fs)*11.5px);color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.yv-src-hid{display:none}
-.yv-src-more{margin-top:8px;background:none;border:1px solid var(--border);border-radius:999px;color:var(--text-dim);padding:3px 10px;font-size:calc(var(--fs)*11.5px);cursor:pointer}
-.yv-src-more:hover{color:var(--text);border-color:var(--brand-a)}
 .yfile-ic{font-size:calc(var(--fs)*28px)}.yfile-name{flex:1;font-weight:600;word-break:break-word}.yfile-name small{display:block;font-weight:400;opacity:.6;font-size:calc(var(--fs)*12px)}
 .yfile-btn{padding:8px 14px;border-radius:8px;background:var(--brand-a);color:#fff;font-weight:600;font-size:calc(var(--fs)*13px);cursor:pointer;border:0}
 .yfile-btn[disabled]{opacity:.6}
@@ -3326,34 +3324,9 @@ function renderMarkdown(src){
       if(lang==='yovia-sources'){
         let sl=null;try{sl=JSON.parse(buf.join('\n'));}catch(e){}
         const list=Array.isArray(sl)?sl.filter(function(x){return x&&/^https?:\/\//i.test(String(x.u||''));}):[];
+        // المصادر بقت بيل في سطر الأزرار + قايمة بتتفتح تحته، فبنحتفظ بالبيانات مخفية هنا
         if(list.length){
-          const en=(state.settings&&state.settings.lang)==='en';
-          // أرقام لاتينية في الشارة: الرقم العربي ٥ بيتقري زي ٠ في الحجم الصغير
-          const num=function(n){ return String(n); };
-          const n=list.length, show=3;
-          const cnt=en?(n===1?'1 source':n+' sources'):(n===1?'مصدر واحد':(n===2?'مصدرين':num(n)+' مصادر'));
-          out+='<div class="yv-src">'
-            +'<div class="yv-src-head"><span class="yv-src-h">'+esc(en?'Sources used':'المصادر المستخدمة')+'</span><span class="yv-src-n">'+esc(cnt)+'</span></div>'
-            +'<div class="yv-src-list">'
-            +list.map(function(x,i){
-               const label=String(x.d||x.h||'').replace(/^www\./i,'');
-               const dom=esc(label);
-               const tt=esc(String(x.t||label));
-               const host=String(x.h||'').toLowerCase().replace(/^www\./,'');
-               // أيقونة الموقع الحقيقية (خدمة favicon مجانية بلا مفتاح) — ولو فشلت بنعرض أول حرف في دايرة ملونة
-               const noFav=!host||/^(news\.google\.|google\.)/.test(host);
-               const letter=esc((label.trim()[0]||'•').toUpperCase());
-               const pal=['#5d7186','#7c5cff','#0f9d8a','#c2557a','#b8862b','#4b6cb7'];
-               let h=0; for(let k=0;k<label.length;k++) h=(h*31+label.charCodeAt(k))%9973;
-               const bg=pal[h%pal.length];
-               const icon=noFav
-                 ? '<span class="yv-src-ic" style="background:'+bg+'"><span class="yv-src-let" style="display:inline">'+letter+'</span></span>'
-                 : '<span class="yv-src-ic"><img class="yv-src-fav" src="/api/plan?action=favicon&d='+encodeURIComponent(host)+'" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\';var b=this.parentNode;b.style.background=\''+bg+'\';var t=b.querySelector(\'.yv-src-let\');if(t)t.style.display=\'inline\';"><span class="yv-src-let" style="background:'+bg+'">'+letter+'</span></span>';
-               return '<a class="yv-src-chip'+(i>=show?' yv-src-hid':'')+'" href="'+esc(String(x.u))+'" target="_blank" rel="noopener noreferrer nofollow" title="'+tt+'">'+icon+'<span class="yv-src-tx"><span class="yv-src-dom">'+dom+'</span><span class="yv-src-t">'+tt+'</span></span></a>';
-             }).join('')
-            +'</div>'
-            +(n>show?('<button class="yv-src-more" type="button">+'+esc(num(n-show))+' '+esc(en?'more':'كمان')+'</button>'):'')
-            +'</div>';
+          out+='<div class="yv-src-data" hidden data-src="'+esc(encodeURIComponent(JSON.stringify(list)))+'"></div>';
         }
         continue;
       }
@@ -3545,6 +3518,44 @@ function fmtSize(b){
   if(b<1048576)return (b/1024).toFixed(1)+' KB';
   return (b/1048576).toFixed(1)+' MB';
 }
+
+/* المصادر: بيل صغير في سطر أزرار الرسالة، وبيفتح قايمة كروت تحت الرسالة */
+function yvSrcMount(el){
+  const holder=el.querySelector('.yv-src-data'); if(!holder) return;
+  let list=null; try{ list=JSON.parse(decodeURIComponent(holder.getAttribute('data-src')||'')); }catch(e){}
+  holder.remove();
+  if(!Array.isArray(list)||!list.length) return;
+  const en=(state.settings&&state.settings.lang)==='en';
+  const pal=['#5d7186','#7c5cff','#0f9d8a','#c2557a','#b8862b','#4b6cb7'];
+  const cards=list.map(function(x){
+    const label=String(x.d||x.h||'').replace(/^www\./i,'');
+    const host=String(x.h||'').toLowerCase().replace(/^www\./,'');
+    const noFav=!host||/^(news\.google\.|google\.)/.test(host);
+    const letter=esc((label.trim()[0]||'•').toUpperCase());
+    let h=0; for(let k=0;k<label.length;k++) h=(h*31+label.charCodeAt(k))%9973;
+    const bg=pal[h%pal.length];
+    const icon=noFav
+      ? '<span class="yv-src-ic" style="background:'+bg+'"><span class="yv-src-let" style="display:inline">'+letter+'</span></span>'
+      : '<span class="yv-src-ic"><img class="yv-src-fav" src="/api/plan?action=favicon&d='+encodeURIComponent(host)+'" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\';var b=this.parentNode;b.style.background=\''+bg+'\';var t=b.querySelector(\'.yv-src-let\');if(t)t.style.display=\'inline\';"><span class="yv-src-let" style="background:'+bg+'">'+letter+'</span></span>';
+    return '<a class="yv-src-card" href="'+esc(String(x.u))+'" target="_blank" rel="noopener noreferrer nofollow"><span class="yv-src-tx"><span class="yv-src-dom">'+esc(label)+'</span><span class="yv-src-t">'+esc(String(x.t||label))+'</span></span>'+icon+'</a>';
+  }).join('');
+  const pill=document.createElement('button');
+  pill.type='button'; pill.className='msg-act yv-src-pill'; pill.setAttribute('aria-expanded','false');
+  pill.innerHTML=(en?'Sources used':'المصادر المستخدمة')+' <span class="yv-src-pill-n">'+list.length+'</span>';
+  const wrap=document.createElement('div');
+  wrap.className='yv-src-wrap'; wrap.hidden=true;
+  wrap.innerHTML='<div class="yv-src-list">'+cards+'</div>';
+  const actions=el.querySelector('.msg-actions');
+  if(actions) actions.appendChild(pill); else return;
+  (actions.parentNode||el).insertBefore(wrap, actions.nextSibling);
+  pill.addEventListener('click',function(){
+    const open=wrap.hidden;
+    wrap.hidden=!open;
+    pill.classList.toggle('on',open);
+    pill.setAttribute('aria-expanded',open?'true':'false');
+  });
+}
+
 function messageNode(msg){
   const isUser=msg.role==='user';
   const el=document.createElement('div');
@@ -3559,6 +3570,7 @@ function messageNode(msg){
   const content=isUser?esc(msg.text):renderMarkdown(msg.text||'');
   const actions=`<div class="msg-actions"><button class="msg-act" data-act="copy" data-i18n-title="copy" title="نسخ">${ICON.copy}</button>${!isUser?`<button class="msg-act" data-act="regen" data-i18n-title="regenerate" title="إعادة">${ICON.refresh}</button><button class="msg-act" data-act="like" data-i18n-title="like" title="إعجاب">${ICON.thumbUp}</button><button class="msg-act" data-act="dislike" data-i18n-title="dislike" title="عدم إعجاب">${ICON.thumbDown}</button>`:''}</div>`;
   el.innerHTML=`${avatar}<div class="msg-body"><div class="msg-head"><span class="msg-name">${isUser?'أنت':'Yovia'}</span><span class="msg-time">${time}</span></div><div class="msg-content" data-content>${content}${msg.quiz?quizCard(msg.quiz,msg.id):''}${msg.gate?gateCard(msg.gate,msg.id):''}</div>${filesHtml}${actions}</div>`;
+  try{yvSrcMount(el);}catch(e){}
   setTimeout(()=>{try{ypostRenderAll(el);}catch(e){}try{if(window.yPromoRenderAll)yPromoRenderAll(el);}catch(e){}},0);
   return el;
 }
