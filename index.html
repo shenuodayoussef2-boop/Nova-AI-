@@ -1702,7 +1702,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
           <div id="apAddFields">
             <label class="f" for="apAddName">اسم المنتج</label>
             <input class="f" id="apAddName" type="text" placeholder="مثال: متجر النور" autocomplete="off" maxlength="60">
-            <label class="f" for="apAddDesc">وصف المنتج (اختياري)</label>
+            <label class="f" for="apAddDesc">وصف المنتج</label>
             <textarea class="f" id="apAddDesc" rows="2" maxlength="200" placeholder="سطر أو سطرين عن المنتج"></textarea>
             <label class="f" for="apLogoPick">لوجو المنتج</label>
             <div class="ap-logo-row">
@@ -9699,6 +9699,7 @@ document.addEventListener("DOMContentLoaded",function(){
     var kind = (kindEl && kindEl.value) === 'password' ? 'password' : 'token';
     msg.innerHTML = '';
     if (!name) { msg.innerHTML = '<div class="ap-note err">اكتب اسم المنتج.</div>'; nameEl.focus(); return; }
+    if (!desc) { msg.innerHTML = '<div class="ap-note err">اكتب وصف للمنتج.</div>'; if (descEl) descEl.focus(); return; }
     if (!logoData) { msg.innerHTML = '<div class="ap-note err">اختار لوجو المنتج.</div>'; var pb = document.getElementById('apLogoPick'); if (pb) pb.focus(); return; }
     if (!secret) { msg.innerHTML = '<div class="ap-note err">' + (kind === 'password' ? 'اكتب الباسورد.' : 'اكتب التوكن.') + '</div>'; secEl.focus(); return; }
     var tk = await authToken();

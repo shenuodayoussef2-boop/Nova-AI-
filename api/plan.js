@@ -2750,6 +2750,7 @@ async function myAppsHandle(req, res, action) {
       const name = myappText(body.name, 60);
       if (name.length < 2) return res.status(400).json({ ok: false, error: 'اكتب اسم المنتج', code: 'bad_name' });
       const desc = myappText(body.desc, 300);
+      if (desc.length < 2) return res.status(400).json({ ok: false, error: 'اكتب وصف للمنتج', code: 'bad_desc' });
       const rawDomain = String(body.domain == null ? '' : body.domain).trim();
       const domain = rawDomain ? myappDomain(rawDomain) : '';
       if (rawDomain && !domain) return res.status(400).json({ ok: false, error: 'الدومين مش مفهوم — اكتبه زي example.com', code: 'bad_domain' });
