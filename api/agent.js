@@ -747,7 +747,8 @@ function parseRss(xml, limit) {
     const pick = (tag) => { const m = it.match(new RegExp('<' + tag + '[^>]*>([\\s\\S]*?)</' + tag + '>')); return m ? decodeXml(m[1]) : ''; };
     const title = pick('title');
     if (!title) continue;
-    out.push({ title, url: pick('link'), snippet: strip(decodeXml(pick('description'))).slice(0, 200), date: pick('pubDate'), source: pick('source') });
+    const srcTag = it.match(/<source[^>]*url=["']([^"']+)["'][^>]*>([\s\S]*?)<\/source>/i);
+    out.push({ title, url: pick('link'), snippet: strip(decodeXml(pick('description'))).slice(0, 200), date: pick('pubDate'), source: pick('source'), sourceUrl: srcTag ? decodeXml(srcTag[1]) : '' });
     if (out.length >= limit) break;
   }
   return out;
@@ -956,20 +957,26 @@ function relevantResults(results, subject) {
 }
 
 // مصدر واحد بس، مرة واحدة، وبروابط http(s) حقيقية بس
-function addSource(sink, url, title, src, label) {
+function addSource(sink, url, title, src, label, hostHint) {
   try {
     if (!Array.isArray(sink)) return;
     const u = String(url || '').trim();
     if (!/^https?:\/\//i.test(u)) return;
     if (sink.some(function (x) { return x.url === u; })) return;
     if (sink.length >= 12) return;
-    let dom = '';
-    try { dom = new URL(u).hostname.replace(/^www\./i, ''); } catch (e) { return; }
-    // روابط جوجل نيوز بتبقى كلها news.google.com؛ بنعرض اسم الجريدة بدالها
+    let host = '';
+    try { host = new URL(u).hostname.replace(/^www\./i, ''); } catch (e) { return; }
     const lbl = String(label || '').replace(/\s+/g, ' ').trim();
-    if (lbl && /^news\.google\./i.test(dom)) dom = lbl.slice(0, 40);
-    if (!dom) return;
-    sink.push({ url: u, title: String(title || '').replace(/\s+/g, ' ').slice(0, 110), domain: dom, src: src || 'pre' });
+    // رابط جوجل نيوز: بناخد دومين الناشر الحقيقي من فيد الأخبار نفسه (source url)
+    // عشان الأيقونة تبقى أيقونة الجريدة مش أيقونة جوجل، والاسم يفضل اسم الجريدة
+    let pub = '';
+    if (hostHint) {
+      try { pub = new URL(/^https?:\/\//i.test(hostHint) ? hostHint : ('https://' + hostHint)).hostname.replace(/^www\./i, ''); } catch (e) { pub = ''; }
+    }
+    if (pub && /^news\.google\./i.test(host)) host = pub;
+    const domain = lbl || (host || '').slice(0, 40);
+    if (!domain) return;
+    sink.push({ url: u, title: String(title || '').replace(/\s+/g, ' ').slice(0, 110), domain: domain, host: host, src: src || 'pre' });
   } catch (e) {}
 }
 
@@ -4684,7 +4691,7 @@ module.exports = async function handler(req, res) {
         // المصادر = نفس العناوين اللي اتكتبت بالظبط، مفيش حاجة تانية
         newsAnswer = true;
         reqSources.length = 0;
-        used.slice(0, heads.length).forEach(function (x) { addSource(reqSources, x.url, x.title, 'news', x.source); });
+        used.slice(0, heads.length).forEach(function (x) { addSource(reqSources, x.url, x.title, 'news', x.source, x.sourceUrl); });
         reply = (generic ? 'دي آخر الأخبار اللي وصلتني دلوقتي (' : 'دي آخر أخبار ' + subj + ' اللي وصلتني دلوقتي (') + cairoToday() + '):\n\n' + heads.join('\n') +
           '\n\nلو تحب تفاصيل أكتر عن أي خبر منهم قولّي وأنا أفتحه وألخصه.';
         providerUsed = 'news';
@@ -5120,8 +5127,8 @@ module.exports = async function handler(req, res) {
         const low = String(reply || '').toLowerCase();
         const mentioned = pool.filter(function (x) { return low.indexOf(String(x.domain || '').toLowerCase()) !== -1; });
         const pick = (mentioned.length ? mentioned : pool).slice(0, 6).map(function (x) {
-          let host = '';
-          try { host = new URL(String(x.url || '')).hostname.replace(/^www\./i, ''); } catch (e) { host = ''; }
+          let host = String(x.host || '');
+          if (!host) { try { host = new URL(String(x.url || '')).hostname.replace(/^www\./i, ''); } catch (e) { host = ''; } }
           return { url: x.url, title: x.title, domain: x.domain, host: host };
         });
         if (pick.length) out.sources = pick;
