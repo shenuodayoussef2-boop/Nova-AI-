@@ -232,6 +232,7 @@ body.yv-home .welcome h2{font-size:clamp(26px,4.4vw,38px);font-weight:800;letter
 body.yv-home .welcome p{display:none}
 body.yv-home .welcome .mode-pill{margin-top:14px}
 body.yv-home .mode-switch{margin-bottom:18px}
+body.yv-home.yv-typing .welcome,body.yv-home.yv-typing .home-chips{display:none}
 body.yv-home .home-note{padding:16px 0 0}
 body.yv-home .composer{max-width:760px}
 body.yv-home .home-chips{position:static;padding:18px 0 0;max-width:760px;margin:0 auto}
@@ -3889,6 +3890,8 @@ function updateSendState(){
   try{
     const sw=document.getElementById('modeSwitch');
     if(sw) sw.style.display = has ? 'none' : '';
+    // نفس الشرط للترحيب والشرايط: بيختفوا مع الكتابة ويرجعوا لما الخانة تفضل فاضية
+    document.body.classList.toggle('yv-typing', has);
   }catch(e){}
 }
 function autoResize(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,200)+'px';}
