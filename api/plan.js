@@ -835,6 +835,40 @@ async function handleSetCreatorCode(req, res, user) {
   return res.status(200).json({ ok: true, code: code, joined: 0 });
 }
 
+// ================= قياس سرعة موديلات جيميني (GET /api/plan?action=gemini_probe) =================
+// محمي بباسورد الأدمن. بيرجّع زمن كل موديل على أقصى تقدير ٩ ثواني — مفيش أي مفتاح في الرد.
+async function handleGeminiProbe(req, res) {
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const keys = String(process.env.GEMINI_API_KEY || '').split(',').map(function (k) { return k.trim(); }).filter(Boolean);
+  if (!keys.length) return res.status(200).json({ ok: false, error: 'no_key' });
+  const configs = [
+    { model: 'gemini-3.6-flash', think: null },
+    { model: 'gemini-3.6-flash', think: 0 },
+    { model: 'gemini-2.5-flash', think: 0 },
+    { model: 'gemini-2.0-flash', think: null }
+  ];
+  const out = [];
+  for (const c of configs) {
+    const t0 = Date.now();
+    try {
+      const g = { maxOutputTokens: 24, temperature: 0 };
+      if (c.think !== null) g.thinkingConfig = { thinkingBudget: c.think };
+      const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + c.model + ':generateContent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': keys[0] },
+        body: JSON.stringify({ contents: [{ role: 'user', parts: [{ text: 'اكتب كلمة واحدة بس: تمام' }] }], generationConfig: g }),
+        signal: AbortSignal.timeout(9000)
+      });
+      const j = await r.json().catch(function () { return {}; });
+      const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+      out.push({ model: c.model, think: c.think, status: r.status, ms: Date.now() - t0, text: parts.map(function (x) { return x && x.text ? x.text : ''; }).join('').slice(0, 30), err: j && j.error ? String(j.error.message || '').slice(0, 100) : '' });
+    } catch (e) {
+      out.push({ model: c.model, think: c.think, ms: Date.now() - t0, err: String((e && e.message) || e).slice(0, 60) });
+    }
+  }
+  return res.status(200).json({ ok: true, keys: keys.length, out: out });
+}
+
 // ================= مسار لوحة الأدمن (GET /api/plan?action=admin) =================
 // قراءة بس، مفيش أي تعديل. محمي بباسورد الأدمن في هيدر x-admin-key.
 // محتاج متغير بيئة جديد: ADMIN_PASSWORD
@@ -3690,6 +3724,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && req.query && req.query.action === 'admin_log_check') return await handleAdminLogCheck(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_user_delete') return await handleAdminUserDelete(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);
+    if (req.method === 'GET' && req.query && req.query.action === 'gemini_probe') return await handleGeminiProbe(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'tg_probe') return await handleTgProbe(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'tg_resend') return await handleTgResend(req, res);
 
