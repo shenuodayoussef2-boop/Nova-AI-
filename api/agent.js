@@ -2278,6 +2278,37 @@ function isAwaitingCodeDetails(history) {
 }
 
 // نداء جيميني لملف واحد كامل. بيرجع {ok,html,model} أو {ok:false,reason}.
+
+// بناء ملف الكود بموديل Groq (سريع ومتاح عندنا) — وده الأول، وجيميناي احتياطي بعده.
+async function codeFileViaGroq(brief) {
+  const b = String(brief || '').slice(0, 1200);
+  const prompt = 'اكتب موقع كامل كملف HTML واحد عن النشاط ده بالظبط: «' + b + '»\n\n'
+    + 'قواعد إلزامية: (١) ملف واحد كامل من <!DOCTYPE html> لـ </html>، CSS جوه <style> وJS جوه <script>. '
+    + '(٢) محتوى عربي حقيقي كامل: أسماء أطباق/خدمات وأسعار ونصوص تعريفية مكتوبة فعلًا — ممنوع lorem أو TODO أو placeholders أو أقواس فاضية. '
+    + '(٣) <meta name="viewport"> وتصميم متجاوب بـ@media للموبايل. (٤) هيدر/ناف + ٣ أو ٤ أقسام + فوتر. '
+    + '(٥) JS بسيط: تمرير ناعم، قائمة موبايل، وفورم يمنع الإرسال ويظهر رسالة نجاح. '
+    + '(٦) ممنوع تخترع رقم تليفون أو عنوان حقيقي — اكتب [ضع رقم التواصل هنا]. '
+    + '(٧) رجّع الكود بس من غير أي شرح ومن غير علامات ماركداون.';
+  try {
+    const r = await groq([{ role: 'user', content: prompt }], false, null, 3800);
+    const txt = String((r && r.content) || '');
+    await logServerError('code groq', 'len=' + txt.length + ' head=' + txt.slice(0, 200).replace(/\s+/g, ' '));
+    let html = extractHtmlDoc(txt) || String(txt).replace(/^```html\s*/i, '').replace(/```\s*$/, '').trim();
+    if (!html) return { ok: false, reason: 'empty' };
+    const missing = [];
+    if (!/<html[\s>]/i.test(html) || !/<\/html>/i.test(html)) missing.push('html');
+    if (!/<style[\s>]/i.test(html)) missing.push('style');
+    if ((html.match(/<section[\s>]/gi) || []).length < 3) missing.push('sections');
+    if (!/<footer[\s>]/i.test(html)) missing.push('footer');
+    if (/lorem ipsum|TODO|نص تجريبي/i.test(html)) missing.push('placeholder');
+    if (missing.length) { await logServerError('code groq', 'incomplete: ' + missing.join(',')); return { ok: false, reason: 'incomplete' }; }
+    return { ok: true, html: html, model: (r && r.__provider) || 'groq' };
+  } catch (e) {
+    await logServerError('code groq', 'err: ' + String((e && e.message) || e).slice(0, 150));
+    return { ok: false, reason: 'error' };
+  }
+}
+
 async function geminiCodeFile(brief) {
   const keys = geminiKeys();
   if (!keys.length) return { ok: false, reason: 'no_key' };
@@ -5051,7 +5082,9 @@ module.exports = async function handler(req, res) {
           reply = CODE_ASK;
         } else {
           uiStep('site');
-          const built = await geminiCodeFile(intentText);
+          // الأول Groq (سريع)، ولو فشل أو رجّع كود ناقص → جيميناي
+          let built = await codeFileViaGroq(intentText);
+          if (!built || !built.ok) built = await geminiCodeFile(intentText);
           if (built.ok && built.html) {
             const title = ('موقع ' + String(intentText).replace(/\s+/g, ' ').trim().slice(0, 40)).trim();
             artifacts.push({ type: 'file', kind: 'html', title: title, content: built.html, sheets: [], group: 'code_' + crypto.randomBytes(3).toString('hex') });
