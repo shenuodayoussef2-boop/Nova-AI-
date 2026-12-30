@@ -1102,7 +1102,18 @@ async function handleAdminUserDelete(req, res) {
   if (!target) return res.status(404).json({ ok: false, error: 'الحساب مش موجود', email: email });
   const del = await fetch(SB_URL + '/auth/v1/admin/users/' + target.id, { method: 'DELETE', headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
   if (!del.ok) return res.status(500).json({ ok: false, error: 'مش قادر أمسح الحساب' });
-  return res.status(200).json({ ok: true, deleted: email, user_id: target.id });
+  // تنظيف صفوف الحساب اللي بتفضل بعد مسح المستخدم من Auth (اشتراك + ذاكرة)
+  // عشان مايفضلش أي أثر في الجداول بعد المسح
+  const cleaned = { subscriptions: 0, memory: 0 };
+  try {
+    const s1 = await sbRest('/yovia_subscriptions?user_id=eq.' + encodeURIComponent(target.id), { method: 'DELETE' });
+    if (s1.ok && Array.isArray(s1.data)) cleaned.subscriptions = s1.data.length;
+  } catch (e) {}
+  try {
+    const s2 = await sbRest('/user_memory?user_id=eq.' + encodeURIComponent(target.id), { method: 'DELETE' });
+    if (s2.ok && Array.isArray(s2.data)) cleaned.memory = s2.data.length;
+  } catch (e) {}
+  return res.status(200).json({ ok: true, deleted: email, user_id: target.id, cleaned: cleaned });
 }
 
 // ================= بوابة باسورد الموقع =================
