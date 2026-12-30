@@ -5299,7 +5299,7 @@ module.exports = async function handler(req, res) {
           reply = (reply ? reply + '\n\n' : '') + (pub.edited ? 'اتعدّل الموقع على نفس اللينك — أي حد معاه اللينك هيشوف التعديل.' : 'الموقع اتنشر على لينك عام — أي حد معاه اللينك يقدر يفتحه.');
         }
         reply += '\n\n```yovia-site\n' + JSON.stringify({ title: pub.title || 'موقع', url: pub.url }) + '\n```';
-      } else if (!/https?:\/\//.test(reply) && /(اتنشر|تم نشر|تم إنشاء الموقع|اللينك تحت|الرابط تحت|الكارت تحت|لينك الموقع|الموقع جاهز)/.test(reply)) {
+      } else if (!artifacts.some(a => a.type === 'file' && a.kind === 'html') && !/https?:\/\//.test(reply) && /(اتنشر|تم نشر|تم إنشاء الموقع|اللينك تحت|الرابط تحت|الكارت تحت|لينك الموقع|الموقع جاهز)/.test(reply)) {
         reply = (fail && fail.reason === 'limit')
           ? 'وصلت لحد عدد المواقع في باقتك (' + fail.count + ' من ' + fail.lim + '). امسح موقع قديم أو اشترك في باقة أعلى عشان تنشر موقع جديد.'
           : 'مقدرتش أنشر الموقع دلوقتي، فمفيش لينك لسه. جرّب تبعته تاني بعد لحظة.';
