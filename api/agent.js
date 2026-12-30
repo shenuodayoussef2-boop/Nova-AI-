@@ -453,6 +453,7 @@ const SYSTEM_BASE = `أنت Yovia، مساعد ذكي ينفذ المهام بن
 - لو تفصيلة مش مؤكدة قل إنك مش متأكد منها بدل ما تخترعها، وقدّم أفضل ما تعرفه.
 - لا تذكر خبرًا أو رقمًا حديثًا لم يظهر في نتائج البحث. لو النتائج فارغة أو غير مرتبطة قل بصراحة إنك لم تجد تقارير موثوقة.
 - لأخبار الحوادث والوفيات والضحايا والحرائق: اذكر فقط ما كتبته المصادر حرفيًا، ولا تضف أعدادًا أو أسبابًا من عندك.
+- نتائج البحث الحي اللي في السياق هي مصدرك للأخبار والأحداث والأسعار. لو مش عن نفس موضوع السؤال، متجاوبش منها ومتستبدلهاش بعناوين تانية، ومتعملش بحث تاني بكوير عام زي «أخبار اليوم» — قول بصراحة إنك مش لاقي نتائج حديثة عن الموضوع ده.
 - المكتبة فيها كود بكل اللغات (JavaScript، TypeScript، Python، C#، C++، Java، PHP، SQL، CSS، وHTML). لو الطلب بلغة معينة استخدم نفس اللغة: طلب سلايدر بجافاسكريبت يترد عليه بكود JS مش صفحة جاهزة، وطلب دالة بايثون بكود بايثون. الكود لازم يكون قطعة كاملة شغالة (دالة/كومبوننت/سكريبت) مش جزء ناقص.
 - قبل أي كود أو صفحة أو موقع أو تطبيق أو نظام أو قالب: المكتبة بتتفحص تلقائيًا ونتايجها بتوصل لك في بلوك «مكتبة يوفيا» جوه السياق. ابدأ من أقرب عنصر فيها (نفس التركيب والستايل والألوان)، وبدّل المحتوى بالأسماء والبيانات اللي المستخدم طلبها. لو محتاج الكود الكامل نادي library_read بالـ slug. متقولش للمستخدم إنك بتستعين بمكتبة — دي خطوة داخلية. لو مفيش نتيجة، اكتب من معرفتك بنفس مستوى الجودة. الصفحة لازم تطلع كاملة: كل الأقسام موجودة، كل زرار وكل لينك بيعمل حاجة، متجاوبة على الموبايل، ومن غير أي نص تجريبي أو placeholder أو قسم ناقص — ولو مش قادر تكمّلها قول للمستخدم إنها محتاجة خطوة زيادة بدل ما تسلّمه صفحة ناقصة.
 - لو المستخدم طلب موقعًا أو صفحة أو تطبيقًا استخدم أداة build_website بملف HTML كامل (CSS وJS داخله) بتصميم احترافي حديث، RTL للعربي، متجاوب مع الموبايل، وكل زرار يعمل فعلاً، ولكل منتج صورة حقيقية من الروابط الجاهزة اللي في بلوك الصور تحت، جوه تايل بتدرج وإيموجي احتياطي، مع onerror يخفي الصورة لو فشلت و loading="lazy" لكل صورة تحت الهيرو.
@@ -805,9 +806,9 @@ async function wikiSummaries(query) {
   return out;
 }
 
-async function webSearch(query) {
+async function webSearch(query, opts) {
   const key = process.env.TAVILY_API_KEY || '';
-  const isNews = /اخبار|أخبار|خبر|النهارده|النهاردة|امس|أمس|حادث|اليوم|عاجل|news|today|latest|yesterday/i.test(query);
+  const isNews = !!((opts && opts.news) || /اخبار|أخبار|خبر|النهارده|النهاردة|امس|أمس|حادث|اليوم|عاجل|news|today|latest|yesterday/i.test(query));
   if (key) {
     try {
       const r = await fetch('https://api.tavily.com/search', {
@@ -933,6 +934,27 @@ function skipSearch(q) {
   if (RE_NOSEARCH.test(q) && !RE_FRESH.test(q)) return true;
   return !RE_FACT.test(q);
 }
+// كلمة السؤال بتتغيّر لموضوعه: «ايه آخر أخبار الذكاء الاصطناعي النهاردة؟» → «الذكاء الاصطناعي»
+// عشان محرك البحث يرجّع عن الموضوع نفسه بدل ما يرجّع آخر الأخبار العامة.
+const SEARCH_STOP = /^(ايه|إيه|اخبار|أخبار|آخر|اخر|أحدث|احدث|النهاردة|النهارده|اليوم|دلوقتي|حالا|في|عن|على|من|ليه|ليش|كام|هل|يعني|عايز|عاوز|اعرف|أعرف|قولي|قول|لي|ممكن|جديد|جديدة|news|today|latest|what|whats|is|are|the|of|about|in|on|for|me|tell|show)$/i;
+function searchSubject(q) {
+  const words = String(q || '').replace(/[؟?،,.:!؛;"']/g, ' ').split(/\s+/).filter(Boolean);
+  const keep = words.filter(w => w.length > 2 && !SEARCH_STOP.test(w));
+  return (keep.length ? keep.join(' ') : String(q || '')).slice(0, 120);
+}
+function subjectTokens(subject) {
+  return String(subject || '').split(/\s+/).map(w => w.replace(/^ال/, '').replace(/[^\p{L}\p{N}]/gu, '')).filter(w => w.length >= 3);
+}
+// نتيجة مش عن نفس الموضوع = ضوضاء: بتتشال، ولو مفيش ولا نتيجة عن الموضوع بنقول للموديل مفيش
+function relevantResults(results, subject) {
+  const toks = subjectTokens(subject);
+  if (!toks.length) return results || [];
+  return (results || []).filter(x => {
+    const hay = (String(x.title || '') + ' ' + String(x.snippet || '')).toLowerCase();
+    return toks.some(t => hay.indexOf(String(t).toLowerCase()) !== -1);
+  });
+}
+
 async function searchContext(history, sink) {
   try {
     const lastU = [...history].reverse().find(m => m.role === 'user');
@@ -942,8 +964,18 @@ async function searchContext(history, sink) {
     const prevU = [...history].reverse().filter(m => m.role === 'user')[1];
     let query = q.slice(0, 220);
     if (q.length < 28 && prevU) query = (String(prevU.content).slice(0, 120) + ' ' + q).trim();
-    const res = await webSearch(query);
+    const subject = searchSubject(query);
+    const wantsNews = /اخبار|أخبار|خبر|النهارده|النهاردة|امس|أمس|حادث|اليوم|عاجل|news|today|latest|yesterday/i.test(query);
+    const res = await webSearch(subject, { news: wantsNews });
     if (!res) return '';
+    if (res && Array.isArray(res.results) && res.results.length) {
+      const rel = relevantResults(res.results, subject);
+      // مفيش نتيجة عن الموضوع: مانبعتش عناوين مالهاش علاقة للموديل عشان مايجاوبش منها
+      if (!rel.length) {
+        return '\n\nنتائج البحث الحي الآن (' + cairoToday() + ') مفيش فيها حاجة عن موضوع السؤال (' + subject + '). ممنوع تجاوب بعناوين أو أخبار تانية مالهاش علاقة. قول للمستخدم بصراحة إنك مش لاقي نتائج حديثة عن الموضوع ده، ومتعملش بحث تاني بكوير عام زي «أخبار اليوم».';
+      }
+      res.results = rel;
+    }
     if (typeof res === 'string') {
       // البحث مالقاش حاجة: قبل كده كنا بنرمي النتيجة دي ونرجّع فاضي، فالموديل كان بيخترع.
       return '\n\nنتائج البحث الحي الآن (' + cairoToday() + '): ' + res +
@@ -962,7 +994,7 @@ async function searchContext(history, sink) {
           let dom = '';
           try { dom = new URL(u).hostname.replace(/^www\./i, ''); } catch (e) { dom = ''; }
           if (!dom) return;
-          sink.push({ url: u, title: String((x && x.title) || '').replace(/\s+/g, ' ').slice(0, 110), domain: dom });
+          sink.push({ url: u, title: String((x && x.title) || '').replace(/\s+/g, ' ').slice(0, 110), domain: dom, src: 'pre' });
         });
       }
     } catch (e) {}
@@ -1373,7 +1405,7 @@ async function runTool(name, args, artifacts, userId, ctx) {
             let dom = '';
             try { dom = new URL(u).hostname.replace(/^www\./i, ''); } catch (e) { dom = ''; }
             if (!dom) return;
-            ctx.sources.push({ url: u, title: String((h && h.title) || '').replace(/\s+/g, ' ').slice(0, 110), domain: dom });
+            ctx.sources.push({ url: u, title: String((h && h.title) || '').replace(/\s+/g, ' ').slice(0, 110), domain: dom, src: 'tool' });
           });
         }
       } catch (e) {}
@@ -4989,9 +5021,12 @@ module.exports = async function handler(req, res) {
     try {
       const all = (toolCtx && Array.isArray(toolCtx.sources)) ? toolCtx.sources.slice() : [];
       if (all.length) {
+        // لو الموديل عمل بحث بنفسه، مصادره هي اللي اتكلم عنها؛ غير كده بحث الشات التلقائي
+        const own = all.filter(function (x) { return x.src === 'tool'; });
+        const pool = own.length ? own : all;
         const low = String(reply || '').toLowerCase();
-        const mentioned = all.filter(function (x) { return low.indexOf(String(x.domain || '').toLowerCase()) !== -1; });
-        const pick = (mentioned.length ? mentioned : all).slice(0, 6);
+        const mentioned = pool.filter(function (x) { return low.indexOf(String(x.domain || '').toLowerCase()) !== -1; });
+        const pick = (mentioned.length ? mentioned : pool).slice(0, 6).map(function (x) { return { url: x.url, title: x.title, domain: x.domain }; });
         if (pick.length) out.sources = pick;
       }
     } catch (e) {}
