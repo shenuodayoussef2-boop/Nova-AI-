@@ -2120,7 +2120,7 @@ function siteTidyHtml(html, brief, photos, keepIdentity) {
 function geminiKeys() {
   return String(process.env.GEMINI_API_KEY || '').split(',').map(function (k) { return k.trim(); }).filter(Boolean);
 }
-const GEMINI_SITE_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest'];
+const GEMINI_SITE_MODELS = ['gemini-3.6-flash', 'gemini-flash-latest']; // موديلين بس: كل محاولة ليها سقف وقت
 async function geminiSiteHtml(brief, rules) {
   const keys = geminiKeys();
   if (!keys.length) return '';
@@ -2134,9 +2134,10 @@ async function geminiSiteHtml(brief, rules) {
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.7, maxOutputTokens: 8192 }
+            generationConfig: { temperature: 0.7, maxOutputTokens: 6000 }
           }),
-          signal: AbortSignal.timeout(55000)
+          // سقف ٣٠ ثانية: الدالة كلها ٦٠، ولازم نسيب وقت للمسار القديم لو جيميني اتأخر
+          signal: AbortSignal.timeout(30000)
         });
         const j = await r.json().catch(function () { return {}; });
         if (!r.ok) {
