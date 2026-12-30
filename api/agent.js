@@ -2200,7 +2200,7 @@ const GEMINI_CODE_MODELS = ['gemini-3.6-flash'];
 // جيميناي على المفتاح المجاني بطيء (اتأكد من السيرفر: بيعدي ٤٠ ثانية على صفحة كاملة)،
 // فالميزانية كلها ٤٥ ثانية، والطلب نفسه بيطلب صفحة مختصرة عشان تخلص في الوقت.
 const GEMINI_CODE_BUDGET_MS = 45000;
-const GEMINI_CODE_MAX_TOKENS = 4000;
+const GEMINI_CODE_MAX_TOKENS = 2200;
 
 function codeBuildRequest(t) {
   const s = String(t || '');
