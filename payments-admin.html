@@ -47,10 +47,11 @@
 
   <div class="card">
     <div class="row">
-      <input id="pw" type="password" placeholder="باسورد الأدمن (ADMIN_PASSWORD)" autocomplete="current-password">
+      <input id="pw" type="password" placeholder="باسورد سجل التحويلات (PAYMENTS_PASSWORD)" autocomplete="current-password">
       <button id="loadBtn">دخول وتحديث</button>
       <button class="sec" id="csvBtn" disabled>تنزيل CSV</button>
     </div>
+    <div class="m">الباسورد ده خاص بسجل التحويلات لوحده (PAYMENTS_PASSWORD)، ومختلف عن باسورد لوحة الأدمن.</div>
     <div class="m" id="msg"></div>
   </div>
 
@@ -75,7 +76,7 @@
         </tr>
       </thead>
       <tbody id="body">
-        <tr><td colspan="8" class="empty">ادخل باسورد الأدمن الأول عشان تشوف السجل.</td></tr>
+        <tr><td colspan="8" class="empty">ادخل باسورد سجل التحويلات الأول عشان تشوف السجل.</td></tr>
       </tbody>
     </table>
   </div>
@@ -83,7 +84,7 @@
 
 <script>
 (function(){
-  var KEY_STORE = 'yovia_admin_key';
+  var KEY_STORE = 'yovia_payments_key';
   var rows = [];
 
   function $(id){ return document.getElementById(id); }
@@ -140,14 +141,14 @@
 
   async function load(){
     var pw = $('pw').value.trim() || sessionStorage.getItem(KEY_STORE) || '';
-    if(!pw){ say('اكتب باسورد الأدمن الأول.', 'err'); $('pw').focus(); return; }
+    if(!pw){ say('اكتب باسورد سجل التحويلات الأول.', 'err'); $('pw').focus(); return; }
     $('loadBtn').disabled = true;
     say('بجيب السجل…');
     try{
-      var res = await fetch('/api/plan?action=payments_log&limit=1000', { headers: { 'x-admin-key': pw } });
+      var res = await fetch('/api/plan?action=payments_log&limit=1000', { headers: { 'x-payments-key': pw } });
       var j = await res.json().catch(function(){ return null; });
       if(!j){ say('رد السيرفر مش مفهوم. جرب تاني.', 'err'); return; }
-      if(res.status === 401 || j.error === 'unauthorized'){ say('الباسورد غلط.', 'err'); return; }
+      if(res.status === 401 || j.error === 'unauthorized'){ say('الباسورد غلط. ده باسورد سجل التحويلات (PAYMENTS_PASSWORD) — مش باسورد لوحة الأدمن.', 'err'); return; }
       if(!j.ok){
         rows = [];
         render();

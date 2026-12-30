@@ -1381,9 +1381,21 @@ function sha256(s) { return crypto.createHash('sha256').update(s).digest('hex');
 // الباسورد بتاع صاحب الموقع بيحمي كل مسارات الإدارة/السيرفر.
 // بيقبل: ADMIN_PASSWORD من البيئة، أو الباسورد اللي هو اختاره (متخزن مشفّر)، أو كوكي جلسة صالح.
 // سجل التحويلات: قراءة الصفوف للأدمن بس (الصفحة نفسها هي اللي بتعمل CSV)
+// الباسورد بتاعه لوحده (PAYMENTS_PASSWORD) عشان تغيير باسورد الأدمن ما يقفلش السجل،
+// ولو المتغير مش مضاف لسه بنرجع لباسورد الأدمن عشان الصفحة ما تبوظش.
+function paymentsKeyFromReq(req) {
+  const h = (req && req.headers) || {};
+  return String(h['x-payments-key'] || h['x-admin-key'] || '');
+}
+
 async function handlePaymentsLog(req, res) {
   if (!adminLimited(req, res)) return;
-  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const key = paymentsKeyFromReq(req);
+  const pp = process.env.PAYMENTS_PASSWORD;
+  let ok = false;
+  if (pp) ok = !!key && safeEq(key, pp);
+  else ok = await adminOk(req);
+  if (!ok) return res.status(401).json({ ok: false, error: 'unauthorized', auth: pp ? 'payments' : 'admin' });
   let limit = parseInt((req.query && req.query.limit) || '500', 10);
   if (!(limit > 0)) limit = 500;
   if (limit > 2000) limit = 2000;
