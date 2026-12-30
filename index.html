@@ -6310,6 +6310,7 @@ function syncMemGate(plan){
   const p=String(plan||'').toUpperCase();
   if(!p) return; // مش عارفين الباقة؟ نسيب الحالة زي ما هي
   const locked=(p==='FREE'||p==='GO'); // الذاكرة بتبدأ من PRO، فـ GO زي FREE بالظبط في النقطة دي
+  const wasLocked=!!state.memLocked;
   try{ state.memLocked=locked; }catch(e){}
   const row=$('#prefMemWriteRow'), lock=$('#prefMemLocked'), hint=$('#prefMemHint');
   const list=$('#prefMemList'), center=$('#memOpenBtn2'), field=$('#prefMemField');
@@ -6319,6 +6320,7 @@ function syncMemGate(plan){
   if(list) list.style.display=locked?'none':'';
   if(center) center.style.display=locked?'none':'';
   if(field) field.classList.toggle('mem-locked',locked);
+  if(!locked && wasLocked){ try{loadPrefMem();}catch(e){} } // اتفتحت بعد ترقية: نجيب القايمة
 }
 async function loadPlanBox(){
   const box=$('#setPlanBox'); if(!box) return;
