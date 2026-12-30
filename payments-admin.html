@@ -48,8 +48,8 @@
   <div class="card">
     <div class="row">
       <input id="pw" type="password" placeholder="باسورد الأدمن (ADMIN_PASSWORD)" autocomplete="current-password">
-      <button id="loadBtn" onclick="load()">دخول وتحديث</button>
-      <button class="sec" id="csvBtn" onclick="csv()" disabled>تنزيل CSV</button>
+      <button id="loadBtn">دخول وتحديث</button>
+      <button class="sec" id="csvBtn" disabled>تنزيل CSV</button>
     </div>
     <div class="m" id="msg"></div>
   </div>
@@ -188,6 +188,8 @@
 
   var saved = sessionStorage.getItem(KEY_STORE);
   if(saved){ $('pw').value = saved; }
+  $('loadBtn').addEventListener('click', load);
+  $('csvBtn').addEventListener('click', csv);
   $('pw').addEventListener('keydown', function(e){ if(e.key === 'Enter') load(); });
 })();
 </script>
