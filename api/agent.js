@@ -5037,7 +5037,11 @@ module.exports = async function handler(req, res) {
           : (['tool', 'news', 'pre'].map(function (k) { return all.filter(function (x) { return x.src === k; }); }).filter(function (a) { return a.length; })[0] || all);
         const low = String(reply || '').toLowerCase();
         const mentioned = pool.filter(function (x) { return low.indexOf(String(x.domain || '').toLowerCase()) !== -1; });
-        const pick = (mentioned.length ? mentioned : pool).slice(0, 6).map(function (x) { return { url: x.url, title: x.title, domain: x.domain }; });
+        const pick = (mentioned.length ? mentioned : pool).slice(0, 6).map(function (x) {
+          let host = '';
+          try { host = new URL(String(x.url || '')).hostname.replace(/^www\./i, ''); } catch (e) { host = ''; }
+          return { url: x.url, title: x.title, domain: x.domain, host: host };
+        });
         if (pick.length) out.sources = pick;
       }
     } catch (e) {}

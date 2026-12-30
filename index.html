@@ -328,7 +328,11 @@ a{color:var(--brand-a);text-decoration:none}
 .yv-src-h{font-size:calc(var(--fs)*12.5px);font-weight:700;color:var(--text)}
 .yv-src-n{font-size:calc(var(--fs)*13px);font-weight:700;color:var(--text);background:var(--surface-3);border:1px solid var(--border);border-radius:999px;padding:2px 10px;letter-spacing:.3px}
 .yv-src-list{display:flex;flex-wrap:wrap;gap:6px}
-.yv-src-chip{display:inline-flex;flex-direction:column;gap:1px;max-width:240px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);text-decoration:none;color:inherit;line-height:1.35}
+.yv-src-chip{display:inline-flex;align-items:center;gap:8px;max-width:260px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);text-decoration:none;color:inherit;line-height:1.35}
+.yv-src-tx{display:flex;flex-direction:column;gap:1px;min-width:0}
+.yv-src-ic{flex:0 0 auto;width:18px;height:18px;border-radius:6px;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;background:var(--surface-3);font-size:calc(var(--fs)*10.5px);font-weight:700;color:#fff;line-height:1}
+.yv-src-fav{width:18px;height:18px;object-fit:contain;display:block}
+.yv-src-let{display:none}
 .yv-src-chip:hover{border-color:var(--brand-a)}
 .yv-src-dom{font-size:calc(var(--fs)*11.5px);font-weight:700;color:var(--brand-a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .yv-src-t{font-size:calc(var(--fs)*11.5px);color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3332,9 +3336,20 @@ function renderMarkdown(src){
             +'<div class="yv-src-head"><span class="yv-src-h">'+esc(en?'Sources used':'المصادر المستخدمة')+'</span><span class="yv-src-n">'+esc(cnt)+'</span></div>'
             +'<div class="yv-src-list">'
             +list.map(function(x,i){
-               const dom=esc(String(x.d||'').replace(/^www\./i,''));
-               const tt=esc(String(x.t||x.d||''));
-               return '<a class="yv-src-chip'+(i>=show?' yv-src-hid':'')+'" href="'+esc(String(x.u))+'" target="_blank" rel="noopener noreferrer nofollow" title="'+tt+'"><span class="yv-src-dom">'+dom+'</span><span class="yv-src-t">'+tt+'</span></a>';
+               const label=String(x.d||x.h||'').replace(/^www\./i,'');
+               const dom=esc(label);
+               const tt=esc(String(x.t||label));
+               const host=String(x.h||'').toLowerCase().replace(/^www\./,'');
+               // أيقونة الموقع الحقيقية (خدمة favicon مجانية بلا مفتاح) — ولو فشلت بنعرض أول حرف في دايرة ملونة
+               const noFav=!host||/^(news\.google\.|google\.)/.test(host);
+               const letter=esc((label.trim()[0]||'•').toUpperCase());
+               const pal=['#5d7186','#7c5cff','#0f9d8a','#c2557a','#b8862b','#4b6cb7'];
+               let h=0; for(let k=0;k<label.length;k++) h=(h*31+label.charCodeAt(k))%9973;
+               const bg=pal[h%pal.length];
+               const icon=noFav
+                 ? '<span class="yv-src-ic" style="background:'+bg+'"><span class="yv-src-let" style="display:inline">'+letter+'</span></span>'
+                 : '<span class="yv-src-ic"><img class="yv-src-fav" src="https://icons.duckduckgo.com/ip3/'+esc(host)+'.ico" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.style.display=\'none\';var b=this.parentNode;b.style.background=\''+bg+'\';var t=b.querySelector(\'.yv-src-let\');if(t)t.style.display=\'inline\';"><span class="yv-src-let" style="background:'+bg+'">'+letter+'</span></span>';
+               return '<a class="yv-src-chip'+(i>=show?' yv-src-hid':'')+'" href="'+esc(String(x.u))+'" target="_blank" rel="noopener noreferrer nofollow" title="'+tt+'">'+icon+'<span class="yv-src-tx"><span class="yv-src-dom">'+dom+'</span><span class="yv-src-t">'+tt+'</span></span></a>';
              }).join('')
             +'</div>'
             +(n>show?('<button class="yv-src-more" type="button">+'+esc(num(n-show))+' '+esc(en?'more':'كمان')+'</button>'):'')
@@ -4470,7 +4485,7 @@ async function agentChat(messages,handlers){
   (function(){
     const src=Array.isArray(data.sources)?data.sources.filter(x=>x&&/^https?:\/\//i.test(String(x.url||''))):[];
     if(!src.length)return;
-    out+='\n\n```yovia-sources\n'+JSON.stringify(src.map(x=>({u:String(x.url),t:String(x.title||''),d:String(x.domain||'')})))+'\n```';
+    out+='\n\n```yovia-sources\n'+JSON.stringify(src.map(x=>({u:String(x.url),t:String(x.title||''),d:String(x.domain||''),h:String(x.host||'')})))+'\n```';
   })();
   handlers.onToken(out);
   handlers.onDone();
