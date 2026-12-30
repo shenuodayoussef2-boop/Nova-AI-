@@ -3324,7 +3324,8 @@ function renderMarkdown(src){
         const list=Array.isArray(sl)?sl.filter(function(x){return x&&/^https?:\/\//i.test(String(x.u||''));}):[];
         if(list.length){
           const en=(state.settings&&state.settings.lang)==='en';
-          const num=function(n){ return en?String(n):String(n).replace(/\d/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[d];}); };
+          // أرقام لاتينية في الشارة: الرقم العربي ٥ بيتقري زي ٠ في الحجم الصغير
+          const num=function(n){ return String(n); };
           const n=list.length, show=3;
           const cnt=en?(n===1?'1 source':n+' sources'):(n===1?'مصدر واحد':(n===2?'مصدرين':num(n)+' مصادر'));
           out+='<div class="yv-src">'
