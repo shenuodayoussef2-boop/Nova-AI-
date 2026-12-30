@@ -4942,25 +4942,29 @@ module.exports = async function handler(req, res) {
     }
     // ===== بناء الكود بجيميني: جوه الشات العادي =====
     // طلب موقع/صفحة/تطبيق: تسأل التفاصيل الأول، وبعدها جيميني يكتب الملف الكامل ويرجع الكود + كارطة تنزيل.
-    if (!reply && !fileIntent && !videoIntent && !imageIntent && codeBuildRequest(intentText)) {
+    // ولو الرسالة دي هي رد على سؤال التفاصيل، بنكمّل البناء حتى لو مفيش فيها فعل طلب.
+    if (!reply && !fileIntent && !videoIntent && !imageIntent) {
       const awaiting = isAwaitingCodeDetails(historySent);
-      if (!awaiting && !codeDetailsEnough(intentText)) {
-        reply = CODE_ASK;
-      } else {
-        uiStep('site');
-        const built = await geminiCodeFile(intentText);
-        if (built.ok && built.html) {
-          const title = ('موقع ' + String(intentText).replace(/\s+/g, ' ').trim().slice(0, 40)).trim();
-          artifacts.push({ type: 'file', kind: 'html', title: title, content: built.html, sheets: [], group: 'code_' + crypto.randomBytes(3).toString('hex') });
-          reply = 'تم ✅ الموقع جاهز كملف HTML واحد كامل (تصميم + أكواد شغالة) — ده الكود:\n\n```html\n' + built.html + '\n```';
-          providerUsed = 'gemini:' + built.model;
+      const wantsCode = codeBuildRequest(intentText) || (awaiting && String(intentText).trim().length >= 12);
+      if (wantsCode) {
+        if (!awaiting && !codeDetailsEnough(intentText)) {
+          reply = CODE_ASK;
         } else {
-          const why = built.reason === 'quota' ? 'الكوتا بتاعة جيميناي خلصت مؤقتًا'
-            : built.reason === 'timeout' ? 'جيميناي اتأخر عن الوقت المسموح'
-            : built.reason === 'no_key' ? 'مفتاح جيميناي مش متظبط على السيرفر'
-            : built.reason === 'incomplete' ? 'جيميناي رجّع كود ناقص'
-            : 'جيميناي مردّش';
-          reply = 'مقدرتش أبني الموقع دلوقتي — ' + why + '. جرّب تاني بعد دقيقة، ولو المشكلة فضلت قولي وأنا أشوف البديل. مش هبعتلك كود ناقص.';
+          uiStep('site');
+          const built = await geminiCodeFile(intentText);
+          if (built.ok && built.html) {
+            const title = ('موقع ' + String(intentText).replace(/\s+/g, ' ').trim().slice(0, 40)).trim();
+            artifacts.push({ type: 'file', kind: 'html', title: title, content: built.html, sheets: [], group: 'code_' + crypto.randomBytes(3).toString('hex') });
+            reply = 'تم ✅ الموقع جاهز كملف HTML واحد كامل (تصميم + أكواد شغالة) — ده الكود:\n\n```html\n' + built.html + '\n```';
+            providerUsed = 'gemini:' + built.model;
+          } else {
+            const why = built.reason === 'quota' ? 'الكوتا بتاعة جيميناي خلصت مؤقتًا'
+              : built.reason === 'timeout' ? 'جيميناي اتأخر عن الوقت المسموح'
+              : built.reason === 'no_key' ? 'مفتاح جيميناي مش متظبط على السيرفر'
+              : built.reason === 'incomplete' ? 'جيميناي رجّع كود ناقص'
+              : 'جيميناي مردّش';
+            reply = 'مقدرتش أبني الموقع دلوقتي — ' + why + '. جرّب تاني بعد دقيقة، ولو المشكلة فضلت قولي وأنا أشوف البديل. مش هبعتلك كود ناقص.';
+          }
         }
       }
     }
