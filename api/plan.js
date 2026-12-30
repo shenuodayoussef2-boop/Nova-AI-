@@ -551,6 +551,65 @@ async function handleRequestStatus(req, res, user) {
   return res.status(200).json({ status: row.status, plan: row.plan });
 }
 
+// تنفيذ قرار طلب التفعيل (قبول/رفض) — نفس المسار اللي بيستخدمه زرار تيليجرام،
+// عشان أمر /approve في البوت يبقى طريق بديل لو الأزرار عملت مشكلة.
+async function decideRequest(id, approve, ctx) {
+  ctx = ctx || {};
+  let reqRow = null;
+  try {
+    const q0 = await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id) + '&select=id,user_id,plan,days,amount,wallet_number');
+    reqRow = Array.isArray(q0.data) ? q0.data[0] : null;
+  } catch (e) {}
+  if (approve) {
+    // القبول كله في معاملة واحدة جوه قاعدة البيانات: تحديث الحالة + تفعيل الباقة، وميتحصلش مرتين
+    const r = await sbRest('/rpc/approve_activation_request', { method: 'POST', body: JSON.stringify({ p_id: id }) });
+    const out = r.data;
+    if (!r.ok || !out || !out.ok) {
+      const notPending = !!(out && out.error === 'not_pending');
+      // الفلوس بتبقى وصلت قبل ما المالك يدوس: لو التفعيل فشل بنسجل صف بحالة failed
+      // عشان التحويل ما يضيعش من السجل. لو الطلب كان اتعامل معاه قبل كده مفيش صف جديد.
+      if (reqRow && !notPending) {
+        const pp = await paymentPeriodFromCfg(String(reqRow.plan || ''), reqRow.amount);
+        await logPaymentRow({
+          user_id: reqRow.user_id,
+          email: await userEmailById(reqRow.user_id),
+          wallet_number: reqRow.wallet_number,
+          plan: reqRow.plan,
+          period: pp.period,
+          amount: pp.price,
+          telegram_message_id: ctx.message_id,
+          request_id: reqRow.id || id,
+          status: 'failed'
+        });
+      }
+      return { ok: false, note: notPending ? 'الطلب ده اتعامل معاه قبل كده' : 'حصل خطأ أثناء التفعيل، جرب تاني' };
+    }
+    // التفعيل نجح: صف واحد في سجل التحويلات في نفس اللحظة
+    if (reqRow) {
+      const planName = String(out.plan || reqRow.plan || '').toUpperCase();
+      const pp = await paymentPeriodFromCfg(planName, reqRow.amount);
+      await logPaymentRow({
+        user_id: reqRow.user_id,
+        email: await userEmailById(reqRow.user_id),
+        wallet_number: reqRow.wallet_number,
+        plan: planName,
+        period: pp.period,
+        amount: pp.price,
+        telegram_message_id: ctx.message_id,
+        request_id: reqRow.id || id,
+        status: 'approved'
+      });
+    }
+    return { ok: true, note: '✅ اتفعلت باقة ' + out.plan };
+  }
+  const rej = await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id) + '&status=eq.pending', {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'rejected', decided_at: new Date().toISOString() })
+  });
+  if (!rej.ok || !rej.data || !rej.data[0]) return { ok: false, note: 'الطلب ده اتعامل معاه قبل كده' };
+  return { ok: true, note: '❌ الطلب اترفض' };
+}
+
 // ردود تليجرام (زرار قبول/رفض) — وصلت هنا بعد التحقق من سر الويب هوك
 async function handleTelegram(req, res) {
   const cq = req.body && req.body.callback_query;
@@ -577,16 +636,41 @@ async function handleTelegram(req, res) {
       await tgApi('sendMessage', { chat_id: chatId, text: replies[linked] || replies.error });
       return res.status(200).json({ ok: true });
     }
+    // أوامر بديلة للأزرار: /pending يعرض الطلبات المستنية بأرقامها،
+    // و/approve <id> أو /reject <id> ينفذ القرار مباشرة (نفس مسار الزرار بالظبط).
+    const cmdM = /^\/(pending|approve|reject|موافق|رفض)(?:\s+([0-9a-fA-F-]{36}))?$/.exec(text);
+    if (cmdM) {
+      const verb = cmdM[1].toLowerCase();
+      const target = cmdM[2] || '';
+      if (verb === 'pending') {
+        const pr = await sbRest('/yovia_activation_requests?status=eq.pending&select=id,plan,amount,wallet_number,created_at&order=created_at.desc&limit=10');
+        const rows = Array.isArray(pr.data) ? pr.data : [];
+        const body = rows.length
+          ? rows.map(function (x) { return '• ' + String(x.plan || '').toUpperCase() + ' — ' + (x.amount == null ? '؟' : x.amount) + ' جنيه — محفظة ' + (x.wallet_number || '—') + '\n  ' + x.id; }).join('\n')
+          : 'مفيش طلبات مستنية دلوقتي.';
+        await tgApi('sendMessage', { chat_id: chatId, text: 'الطلبات المستنية:\n' + body + '\n\nللموافقة: /approve <id>\nللرفض: /reject <id>' });
+        return res.status(200).json({ ok: true });
+      }
+      if (!target) {
+        await tgApi('sendMessage', { chat_id: chatId, text: 'اكتب الأمر ومعاه رقم الطلب، مثال: /approve 3451a84e-8cd2-45cf-b421-5cf0bac237a6' });
+        return res.status(200).json({ ok: true });
+      }
+      const okApprove = (verb === 'approve' || verb === 'موافق');
+      const out2 = await decideRequest(target, okApprove, { message_id: msg.message_id });
+      await tgApi('sendMessage', { chat_id: chatId, text: out2.note });
+      return res.status(200).json({ ok: true });
+    }
+
     if (/^\/start(\s|$)/i.test(text)) {
       await tgApi('sendMessage', {
         chat_id: chatId,
         text: 'أهلاً بيك 👋\nده بوت Yovia للتفعيل. أي طلب باقة بيوصلك هنا، وتوافق أو ترفض من الأزرار اللي تحت الرسالة.\n'
-          + 'رقم الشات بتاعك: ' + chatId
+          + 'رقم الشات بتاعك: ' + chatId + '\n\nأوامر: /pending (الطلبات المستنية) — /approve <id> — /reject <id>'
       });
     } else if (text) {
       await tgApi('sendMessage', {
         chat_id: chatId,
-        text: 'لو عايز توافق أو ترفض طلب، استخدم الأزرار اللي تحت رسالة الطلب نفسها.'
+        text: 'لو عايز توافق أو ترفض طلب: دوس الأزرار اللي تحت رسالة الطلب، أو ابعت /pending تشوف الطلبات المستنية، وبعدها /approve <id> أو /reject <id>.'
       });
     }
     return res.status(200).json({ ok: true });
@@ -607,70 +691,8 @@ async function handleTelegram(req, res) {
   const approve = m[1] === 'a';
   const id = m[2];
 
-  let note;
-  if (approve) {
-    // بنقرا الطلب قبل التفعيل: منه بناخد المحفظة والباقة والمبلغ اللي بيتسجلوا في سجل التحويلات
-    let reqRow = null;
-    try {
-      const q0 = await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id) + '&select=id,user_id,plan,days,amount,wallet_number');
-      reqRow = Array.isArray(q0.data) ? q0.data[0] : null;
-    } catch (e) {}
-    // القبول كله في معاملة واحدة جوه قاعدة البيانات: تحديث الحالة + تفعيل الباقة، وميتحصلش مرتين
-    const r = await sbRest('/rpc/approve_activation_request', {
-      method: 'POST',
-      body: JSON.stringify({ p_id: id })
-    });
-    const out = r.data;
-    if (!r.ok || !out || !out.ok) {
-      const msg = (out && out.error === 'not_pending') ? 'الطلب ده اتعامل معاه قبل كده' : 'حصل خطأ أثناء التفعيل، دوس قبول تاني';
-      // الفلوس بتبقى وصلت قبل ما المالك يدوس: لو التفعيل فشل بنسجل صف بحالة failed
-      // عشان التحويل ما يضيعش من السجل. لو الطلب كان اتعامل معاه قبل كده مفيش صف جديد
-      // (مش عايزين نفس التحويل يتسجل مرتين لو المالك دوس الزرار تاني).
-      if (reqRow && (!out || out.error !== 'not_pending')) {
-        const pp = await paymentPeriodFromCfg(String(reqRow.plan || ''), reqRow.amount);
-        await logPaymentRow({
-          user_id: reqRow.user_id,
-          email: await userEmailById(reqRow.user_id),
-          wallet_number: reqRow.wallet_number,
-          plan: reqRow.plan,
-          period: pp.period,
-          amount: pp.price,
-          telegram_message_id: cq.message && cq.message.message_id,
-          request_id: reqRow.id || id,
-          status: 'failed'
-        });
-      }
-      await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: msg });
-      return res.status(200).json({ ok: true });
-    }
-    note = '✅ اتفعلت باقة ' + out.plan;
-    // التفعيل نجح: صف واحد في سجل التحويلات في نفس اللحظة
-    if (reqRow) {
-      const planName = String(out.plan || reqRow.plan || '').toUpperCase();
-      const pp = await paymentPeriodFromCfg(planName, reqRow.amount);
-      await logPaymentRow({
-        user_id: reqRow.user_id,
-        email: await userEmailById(reqRow.user_id),
-        wallet_number: reqRow.wallet_number,
-        plan: planName,
-        period: pp.period,
-        amount: pp.price,
-        telegram_message_id: cq.message && cq.message.message_id,
-        request_id: reqRow.id || id,
-        status: 'approved'
-      });
-    }
-  } else {
-    const rej = await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id) + '&status=eq.pending', {
-      method: 'PATCH',
-      body: JSON.stringify({ status: 'rejected', decided_at: new Date().toISOString() })
-    });
-    if (!rej.ok || !rej.data || !rej.data[0]) {
-      await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: 'الطلب ده اتعامل معاه قبل كده' });
-      return res.status(200).json({ ok: true });
-    }
-    note = '❌ الطلب اترفض';
-  }
+  const decision = await decideRequest(id, approve, { message_id: cq.message && cq.message.message_id });
+  const note = decision.note;
 
   await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: note });
   if (cq.message) {
