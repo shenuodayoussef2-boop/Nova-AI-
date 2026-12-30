@@ -436,6 +436,11 @@ a{color:var(--brand-a);text-decoration:none}
 .typing-dots span{width:7px;height:7px;border-radius:50%;background:var(--brand-a);animation:bounce 1.3s infinite ease-in-out}
 .typing-dots span:nth-child(2){animation-delay:.16s;opacity:.75}
 .typing-dots span:nth-child(3){animation-delay:.32s;opacity:.5}
+
+/* شريط الحالة الحقيقي بدل النقط التلاتة: بيقول المستخدم السيرفر شغال في ايه دلوقتي */
+.typing-status{display:flex;align-items:center;gap:9px;padding:10px 2px;width:100%;direction:inherit;color:var(--text-dim);font-size:calc(var(--fs)*13px);line-height:1.4}
+.typing-status .ts-dot{width:7px;height:7px;border-radius:50%;background:var(--brand-a);flex:0 0 auto;animation:pulse 1.1s infinite ease-in-out}
+.typing-status .ts-txt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .msg-error{margin-top:8px;padding:10px 14px;border-radius:var(--r-sm);background:rgba(201,96,96,.10);border:1px solid rgba(201,96,96,.30);color:#e8a5a5;font-size:calc(var(--fs)*13px);line-height:1.5}
 [data-theme="light"] .msg-error{color:#a13e3e}
 
@@ -4453,7 +4458,7 @@ async function agentChat(messages,handlers){
     res=await fetch('/api/agent',{
       method:'POST',
       headers:Object.assign({'Content-Type':'application/json'},token?{'Authorization':'Bearer '+token}:{}),
-      body:JSON.stringify({messages:messages.filter(m=>m.role!=='system'),voice_call:!!window.__yvInCall,ui_lang:(state.settings&&state.settings.lang)||'ar',prefs:{persona:state.settings.persona,length:state.settings.length,thinking:state.settings.thinking}}),
+      body:JSON.stringify({messages:messages.filter(m=>m.role!=='system'),stream:true,voice_call:!!window.__yvInCall,ui_lang:(state.settings&&state.settings.lang)||'ar',prefs:{persona:state.settings.persona,length:state.settings.length,thinking:state.settings.thinking}}),
       signal:abortController.signal
     });
   }catch(error){
@@ -4461,8 +4466,38 @@ async function agentChat(messages,handlers){
     throw new Error('تعذّر الاتصال بالوكيل.');
   }
   let data={};
-  try{data=await res.json();}catch(e){}
-  if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
+  const yvCT=String(res.headers.get('content-type')||'');
+  if(res.ok&&yvCT.indexOf('text/event-stream')!==-1&&res.body){
+    // نفس الطلب الواحد: السيرفر بيبعت الخطوات (status) وبعدين الرد النهائي (final)
+    const reader=res.body.getReader();const dec=new TextDecoder();
+    let buf='',errMsg='',stopped=false;
+    while(true){
+      if(abortController&&abortController.signal.aborted){stopped=true;try{await reader.cancel();}catch(e){}break;}
+      const rd=await reader.read();
+      if(rd.done)break;
+      buf+=dec.decode(rd.value,{stream:true});
+      const blocks=buf.split(/\r?\n\r?\n/);buf=blocks.pop()||'';
+      for(const blk of blocks){
+        const lines=blk.split(/\r?\n/);
+        for(const line of lines){
+          if(line.indexOf('data:')!==0)continue;
+          const raw=line.slice(5).trim();
+          if(!raw)continue;
+          let ev=null;
+          try{ev=JSON.parse(raw);}catch(e){continue;}
+          if(ev.type==='status'){try{if(handlers.onStatus)handlers.onStatus(String(ev.step||''));}catch(e){}}
+          else if(ev.type==='final'){data=ev.data||{};}
+          else if(ev.type==='error'){errMsg=String(ev.error||'حصل خطأ');}
+        }
+      }
+    }
+    if(stopped){handlers.onDone();return;}
+    if((!data||!Object.keys(data).length)&&errMsg)throw new Error(errMsg);
+    if(data&&data.error&&!data.reply&&!(data.artifacts||[]).length)throw new Error(data.error);
+  }else{
+    try{data=await res.json();}catch(e){}
+    if(!res.ok)throw new Error(data.error||('HTTP '+res.status));
+  }
   if(data&&data.locked){ showQuotaLock(data.quota||{}); } else if(data&&data.quota&&data.quota.ok!==false){ hideQuotaLock(); }
   let out=data.reply||'';
   // ممنوع أي بلوب base64 يظهر كنص في الشات (الموديل أحيانًا بيكتب data:image بنفسه)
@@ -5465,7 +5500,7 @@ async function sendMessage(){
   const botEl=document.createElement('div');
   botEl.className='msg msg-assistant';
   botEl.dataset.id=botMsgId;
-  botEl.innerHTML=`<div class="msg-avatar">${ICON.bot}</div><div class="msg-body"><div class="msg-head"><span class="msg-name">Yovia</span><span class="msg-time">الآن</span></div><div class="msg-content" data-content><div class="typing-dots"><span></span><span></span><span></span></div></div></div>`;
+  botEl.innerHTML=`<div class="msg-avatar">${ICON.bot}</div><div class="msg-body"><div class="msg-head"><span class="msg-name">Yovia</span><span class="msg-time">الآن</span></div><div class="msg-content" data-content><div class="typing-status" data-status><span class="ts-dot"></span><span class="ts-txt">…</span></div></div></div>`;
   inner.appendChild(botEl);
   scrollBottom();
 
@@ -5474,6 +5509,19 @@ async function sendMessage(){
   window.__yvSpeakThis = !!(window.__yvVoiceInputAt && (Date.now()-window.__yvVoiceInputAt) < 180000);
   window.__yvVoiceInputAt = 0;
   if(window.__yvSpeakThis) yvStopSpeaking();
+  // شريط الحالة: النص اللي بيتكتب جاي من السيرفر (الخطوة الحقيقية)، مش دوران مزخرف
+  function yvStepText(k){
+    const en=((state.settings&&state.settings.lang)==='en');
+    const ar={think:'بفكر…',search:'بحث في الويب…',read:'بقرأ الصفحة…',file:'بجهز الملف…',image:'بولد الصورة…',site:'بجهز الموقع…',write:'بكتب الرد…'};
+    const eng={think:'Thinking…',search:'Searching the web…',read:'Reading the page…',file:'Preparing the file…',image:'Generating the image…',site:'Building the site…',write:'Writing the answer…'};
+    const map=en?eng:ar;
+    return map[k]||(en?'Working…':'بشتغل…');
+  }
+  function yvSetStatus(k){
+    const el=botEl.querySelector('[data-status] .ts-txt');
+    if(!el)return;
+    el.textContent=yvStepText(k);
+  }
   let fullText='';
   let renderPending=false;
   let lastRender=0;
@@ -5580,6 +5628,7 @@ async function sendMessage(){
     const messages=await buildMessages(text,files);
     abortController=new AbortController();
     await agentChat(messages,{
+      onStatus:yvSetStatus,
       onToken:delta=>{fullText+=delta;scheduleRender();},
       onDone:()=>{finishSuccess(fullText);},
       onError:err=>{

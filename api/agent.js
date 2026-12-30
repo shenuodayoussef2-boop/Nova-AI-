@@ -22,6 +22,22 @@ const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 const MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b']));
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
 
+// شريط الحالة في الشات: الخطوة اللي السيرفر شغال فيها فعلًا بتتبعت على نفس الطلب (SSE)،
+// من غير أي طلب زيادة. لو الطلب مش stream (الوكيل، المهام، الاختبارات) الدالة دي مش بتعمل حاجة.
+const { AsyncLocalStorage } = require('async_hooks');
+const UI_STEP = new AsyncLocalStorage();
+function uiStep(name) {
+  const f = UI_STEP.getStore();
+  if (!f) return;
+  try { f(String(name)); } catch (e) {}
+}
+function sseWrite(res, payload) {
+  try {
+    if (res.destroyed || res.writableEnded) return false;
+    return res.write('data: ' + JSON.stringify(payload) + '\n\n');
+  } catch (e) { return false; }
+}
+
 // ---- نافذة المسابقة (قرار يوسف، ٢٣ ديسمبر ٦:٣٠ م) ----
 // ملفات PDF/Word/Excel مفتوحة للجميع (FREE والزوار) لحد نهاية ٢٣ ديسمبر بتوقيت القاهرة،
 // وبعدها ترجع مقفولة على الباقة زي الأول. مفيش أي تغيير في حدود الرسايل أو باقي الميزات.
@@ -4479,7 +4495,28 @@ module.exports = async function handler(req, res) {
     }
 
     const lastU = [...history].reverse().find(m => m.role === 'user');
+    // شريط الحالة الحقيقي: المتصفح بيطلب stream فبنبعت الخطوات على نفس الطلب،
+    // وبعدها الرد النهائي كحدث واحد (نفس شكل JSON القديم بالظبط) — مفيش طلب إضافي.
+    if (body && body.stream === true) {
+      res.statusCode = 200;
+      res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache, no-transform');
+      res.setHeader('Connection', 'keep-alive');
+      res.setHeader('X-Accel-Buffering', 'no');
+      if (typeof res.flushHeaders === 'function') res.flushHeaders();
+      UI_STEP.enterWith(function (name) { sseWrite(res, { type: 'status', step: name }); });
+      res.status = function () { return res; };
+      res.json = function (payload) {
+        sseWrite(res, { type: 'final', data: payload || {} });
+        try { res.end(); } catch (e) {}
+        return res;
+      };
+      uiStep('think');
+    }
     const reqSources = [];
+    // «بحث في الويب…» بس لما فيه بحث فعلي: أسئلة الأخبار أو سؤال محتاج معلومة حديثة
+    const _q0 = String((lastU && lastU.content) || '');
+    if (/(اخبار|أخبار|خبر|عاجل|\bnews\b)/i.test(_q0) || !skipSearch(_q0)) uiStep('search');
     const [kb, web, livePrices] = await Promise.all([kbLookup(lastU ? lastU.content : ''), searchContext(history, reqSources), livePriceBlock(lastU ? lastU.content : '')]);
     let memBlock = '';
     let workBlock = '';
@@ -4779,6 +4816,7 @@ module.exports = async function handler(req, res) {
       !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير|خلي|خلّي|زود|شيل|امسح|احذف)/i.test(intentText);
     const forcedTool = (forceWorkTool && step === 0) ? forceWorkTool : ((userImages.length && editIntent && step === 0) ? 'edit_image' : ((fileIntent && !haveFile && step === 0) ? 'create_file' : undefined));
       let msg;
+      uiStep('write');
       try {
         msg = await groq(messages, !last, stepTools, maxTok, forcedTool, images);
       } catch (e) {
@@ -4801,7 +4839,14 @@ module.exports = async function handler(req, res) {
       for (const c of calls) {
         let args = {};
         try { args = JSON.parse(c.function.arguments || '{}'); } catch {}
+        const _tn = String(c.function.name || '');
+        if (/^(generate_image|edit_image)$/.test(_tn)) uiStep('image');
+        else if (/^(read_page)$/.test(_tn)) uiStep('read');
+        else if (/^(build_website|update_website)$/.test(_tn)) uiStep('site');
+        else if (/^(create_file)$/.test(_tn)) uiStep('file');
+        else if (/^(web_search|news_search|kb_search|search)$/.test(_tn)) uiStep('search');
         const result = await runTool(c.function.name, args, artifacts, userId, toolCtx);
+        uiStep('write');
         // كود الموقع الحالي لازم يوصل للموديل كامل، وإلا التعديل بيبني على صفحة ناقصة
         const toolCap = c.function.name === 'get_website' ? 40000 : (['site_get', 'owner_dashboard'].indexOf(c.function.name) !== -1 ? 5000 : 2500);
         messages.push({ role: 'tool', tool_call_id: c.id, content: typeof result === 'string' ? result.slice(0, toolCap) : JSON.stringify(result).slice(0, toolCap) });
@@ -4841,7 +4886,8 @@ module.exports = async function handler(req, res) {
     if (!reply && !artifacts.length) {
       // آخر محاولة: إجابة نهائية بدون أدوات من اللي اتجمع
       try {
-        const fin = await groq([...messages, { role: 'user', content: 'أجب الآن مباشرة بناءً على نتائج الأدوات فقط، بدون أي أداة جديدة.' }], false, null, maxTok, null, images);
+        uiStep('write');
+    const fin = await groq([...messages, { role: 'user', content: 'أجب الآن مباشرة بناءً على نتائج الأدوات فقط، بدون أي أداة جديدة.' }], false, null, maxTok, null, images);
         reply = ((fin && fin.content) || '').trim();
         if (fin && fin.__provider) providerUsed = fin.__provider;
       } catch {}
