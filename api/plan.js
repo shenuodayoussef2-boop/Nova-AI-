@@ -112,12 +112,17 @@ async function logPaymentRow(o) {
     };
     const r = await sbRest('/yovia_payments_log', { method: 'POST', body: JSON.stringify(row) });
     if (!r.ok) {
-      logInfo('payment_log_fail', JSON.stringify({ status: r.status, msg: (r.data && (r.data.message || r.data.hint)) || '' }));
+      // الفشل بيتكتب في yovia_server_logs كمان عشان يظهر في لوحة الأدمن —
+      // لو التحويل ما اتسجلش، لازم يبان لصاحب الموقع مش يضيع في الكونسول.
+      const why = (r.data && (r.data.message || r.data.hint)) || '';
+      logInfo('payment_log_fail', JSON.stringify({ status: r.status, msg: why }));
+      await logPlan('payment_log_fail', JSON.stringify({ status: r.status, plan: row.plan, period: row.period, amount: row.amount, msg: why }));
       return false;
     }
     return true;
   } catch (e) {
     logInfo('payment_log_error', String(e && e.message));
+    await logPlan('payment_log_error', String(e && e.message));
     return false;
   }
 }
