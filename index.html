@@ -3321,34 +3321,8 @@ function yvCodePreviewDoc(lang,code){
   const isHtml=l==='html'||l==='htm'||l==='xhtml'||l==='svg'||/<(!doctype html|html|body|svg)[\s>]/i.test(c.slice(0,2000));
   if(isHtml) return c;
   if(l==='css'){
-    return '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><style>'+c+'</style></head><body style="margin:16px;font-family:system-ui,Tahoma,sans-serif"><h2 style="margin:0 0 8px">عنوان تجريبي</h2><p style="margin:0 0 12px;color:#555">نص تجريبي للعرض — جرّب الزرار والكارت.</p><button>زرار</button><div class="card" style="border:1px solid #ddd;border-radius:12px;padding:12px;margin-top:12px">كارت تجريبي</div><script>
-/* نتيجة بناء الكود اللي اشتغل في الخلفية: بنسأل السيرفر كل شوية، وأول ما الملف يخلص
-   بنحطه في المحادثة كرسالة من يوفيا (كود + كارطة تنزيل) ونمسحه من الطابور. */
-(function(){
-  var busy=false;
-  function token(){ try{ return window.getYoviaAccessToken?window.getYoviaAccessToken():null; }catch(e){ return null; } }
-  async function call(action){
-    var tk=await token(); if(!tk) return null;
-    var r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tk},body:JSON.stringify({mode:'agent',action:action})});
-    return await r.json().catch(function(){return null;});
-  }
-  async function tick(){
-    if(busy) return; busy=true;
-    try{
-      var j=await call('code_job_get');
-      if(j&&j.ok&&j.status==='done'&&j.html){
-        var msg='تم ✅ الموقع جاهز كملف HTML واحد كامل (تصميم + أكواد شغالة) — ده الكود:\n\n```html\n'+j.html+'\n```\n\n```yovia-file\n'+JSON.stringify({kind:'html',title:'موقع من يوفيا',content:j.html,sheets:[]})+'\n```';
-        if(window.pushBackgroundMessage) window.pushBackgroundMessage(msg);
-        await call('code_job_clear');
-      }
-    }catch(e){}
-    busy=false;
-  }
-  setInterval(tick, 20000);
-  window.addEventListener('load', function(){ setTimeout(tick, 5000); });
-})();
-</script>
-</body></html>';
+    return '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><style>'+c+'</style></head><body style="margin:16px;font-family:system-ui,Tahoma,sans-serif"><h2 style="margin:0 0 8px">عنوان تجريبي</h2><p style="margin:0 0 12px;color:#555">نص تجريبي للعرض — جرّب الزرار والكارت.</p><button>زرار</button><div class="card" style="border:1px solid #ddd;border-radius:12px;padding:12px;margin-top:12px">كارت تجريبي</div></body></html>';
+
   }
   if(l==='js'||l==='javascript'||l==='mjs'||l==='node'){
     return '<!DOCTYPE html><html dir="rtl"><head><meta charset="utf-8"><style>body{margin:12px;font-family:ui-monospace,monospace;font-size:calc(var(--fs)*12.5px)}#__out{white-space:pre-wrap;color:#0f172a}</style></head><body><div id="__out"></div><script>var __o=document.getElementById("__out");var __log=console.log;console.log=function(){var a=[].slice.call(arguments).map(function(x){try{return typeof x==="object"?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(" ");__o.textContent+=a+"\\n";try{__log.apply(console,arguments)}catch(e){}};try{'+c+'\n}catch(e){__o.textContent+="\\u26a0\\ufe0f "+e.message}<\/script></body></html>';
@@ -9780,6 +9754,33 @@ document.addEventListener("DOMContentLoaded",function(){
   var topBtn = document.getElementById('appsTopBtn');
   if (topBtn) topBtn.addEventListener('click', function () { setTimeout(boot, 80); });
   window.addEventListener('load', function () { setTimeout(boot, 900); });
+})();
+</script>
+<script>
+/* نتيجة بناء الكود اللي اشتغل في الخلفية: بنسأل السيرفر كل شوية، وأول ما الملف يخلص
+   بنحطه في المحادثة كرسالة من يوفيا (كود + كارطة تنزيل) ونمسحه من الطابور. */
+(function(){
+  var busy=false;
+  function token(){ try{ return window.getYoviaAccessToken?window.getYoviaAccessToken():null; }catch(e){ return null; } }
+  async function call(action){
+    var tk=await token(); if(!tk) return null;
+    var r=await fetch('/api/agent',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+tk},body:JSON.stringify({mode:'agent',action:action})});
+    return await r.json().catch(function(){return null;});
+  }
+  async function tick(){
+    if(busy) return; busy=true;
+    try{
+      var j=await call('code_job_get');
+      if(j&&j.ok&&j.status==='done'&&j.html){
+        var msg='تم ✅ الموقع جاهز كملف HTML واحد كامل (تصميم + أكواد شغالة) — ده الكود:\n\n```html\n'+j.html+'\n```\n\n```yovia-file\n'+JSON.stringify({kind:'html',title:'موقع من يوفيا',content:j.html,sheets:[]})+'\n```';
+        if(window.pushBackgroundMessage) window.pushBackgroundMessage(msg);
+        await call('code_job_clear');
+      }
+    }catch(e){}
+    busy=false;
+  }
+  setInterval(tick, 20000);
+  window.addEventListener('load', function(){ setTimeout(tick, 5000); });
 })();
 </script>
 </body>
