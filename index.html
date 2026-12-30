@@ -448,6 +448,15 @@ a{color:var(--brand-a);text-decoration:none}
 .typing-status .ts-dots i:nth-child(3){animation-delay:.32s;opacity:.5}
 .typing-status[data-mode="dots"] .ts-dot,.typing-status[data-mode="dots"] .ts-txt{display:none}
 .typing-status[data-mode="step"] .ts-dots{display:none}
+
+/* شاشة البداية: الاقتراحات بقت شرايط صغيرة تحت خانة الكتابة، في النص وبتلف لسطر تاني */
+.home-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:10px 12px 2px;max-width:720px;margin:0 auto;direction:inherit}
+.home-chips[hidden]{display:none}
+.home-chip{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2,rgba(255,255,255,.04));color:var(--text);font-family:inherit;font-size:calc(var(--fs)*12.5px);cursor:pointer;transition:border-color .15s,transform .15s}
+.home-chip:hover{border-color:var(--brand-a);transform:translateY(-1px)}
+.home-chip .hc-ico{opacity:.75;display:inline-flex}
+.home-chip .hc-ico svg{width:14px;height:14px}
+@media (max-width:900px){.home-chips{padding:8px 10px 0;gap:6px}.home-chip{font-size:calc(var(--fs)*12px);padding:6px 10px}}
 .msg-error{margin-top:8px;padding:10px 14px;border-radius:var(--r-sm);background:rgba(201,96,96,.10);border:1px solid rgba(201,96,96,.30);color:#e8a5a5;font-size:calc(var(--fs)*13px);line-height:1.5}
 [data-theme="light"] .msg-error{color:#a13e3e}
 
@@ -1822,6 +1831,8 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
           </button>
         </div>
       </div>
+      <div class="home-note" id="homeNote" hidden>يوفيا قد يخطئ أحيانًا — راجع المهم قبل ما تعتمد عليه.</div>
+      <div class="home-chips" id="homeChips" hidden></div>
       <div class="composer-hint">
         اضغط <kbd>Enter</kbd> للإرسال · <kbd>Shift</kbd> + <kbd>Enter</kbd> لسطر جديد
       </div>
@@ -3734,14 +3745,46 @@ function renderChat(){
   try{ renderStudentChrome(); }catch(e){}
   if(chat&&chat.student&&$('#chatSubtitle'))$('#chatSubtitle').textContent='وضع الطالب';
   if(!chat||chat.messages.length===0){inner.appendChild(welcomeNode());return;}
+  try{ yvHomeChips(false); }catch(e){}
   chat.messages.forEach(m=>inner.appendChild(messageNode(m)));
   try{ applyI18n(inner); }catch(e){}
   try{ if(window.__yvCallRelabel) window.__yvCallRelabel(); }catch(e){}
   scrollBottom(false);
 }
+// الاقتراحات تحت خانة الكتابة: نفس النصوص الأربعة، شرايط صغيرة في النص
+function yvHomeChips(show){
+  const box=document.getElementById('homeChips');
+  if(!box)return;
+  if(!show){box.hidden=true;box.innerHTML='';return;}
+  if(box.dataset.lang!==((state.settings&&state.settings.lang)||'ar')||!box.innerHTML){
+    const enUI=!!(state.settings&&state.settings.lang==='en');
+    const chips=enUI?[
+      {ico:ICON.pen,t:'Write a professional email',p:'An email asking a client for a meeting'},
+      {ico:ICON.chart,t:'Analyse a file and summarise it',p:'Upload a CSV or PDF and I will pull out the key points'},
+      {ico:ICON.code,t:'Build a UI component',p:'A React component for a sortable table'},
+      {ico:ICON.bulb,t:'Explain a complex idea',p:'Generative AI, in plain words'}
+    ]:[
+      {ico:ICON.pen,t:'اكتب رسالة بريد احترافية',p:'بريد لطلب اجتماع مع عميل'},
+      {ico:ICON.chart,t:'حلّل ملفاً ولخّصه',p:'ارفع CSV أو PDF وسأستخرج النقاط'},
+      {ico:ICON.code,t:'اكتب كود لمكوّن واجهة',p:'مكوّن React لجدول قابل للفرز'},
+      {ico:ICON.bulb,t:'اشرح لي مفهوماً معقّداً',p:'الذكاء الاصطناعي التوليدي ببساطة'}
+    ];
+    box.dataset.lang=((state.settings&&state.settings.lang)||'ar');
+    box.innerHTML=chips.map(c=>`<button class="home-chip" type="button" data-prompt="${esc(c.p)}"><span class="hc-ico">${c.ico}</span><span>${esc(c.t)}</span></button>`).join('');
+    box.querySelectorAll('[data-prompt]').forEach(b=>{
+      b.addEventListener('click',()=>{
+        const inp=$('#input');
+        inp.value=b.dataset.prompt;
+        autoResize(inp);updateSendState();inp.focus();
+      });
+    });
+  }
+  box.hidden=false;
+}
 function welcomeNode(){
   const wrap=document.createElement('div');
   wrap.className='welcome';
+  try{ yvHomeChips(true); }catch(e){}
   const enUI = !!(state.settings && state.settings.lang==='en');
   const hour=new Date().getHours();
   // 25 ديسمبر: شاشة الترحيب بتتبع لغة الواجهة
@@ -5495,6 +5538,7 @@ async function sendMessage(){
 
   const inner=$('#chatInner');
   if(inner.querySelector('.welcome'))inner.innerHTML='';
+  try{ yvHomeChips(false); }catch(e){}
   inner.appendChild(messageNode(userMsg));
   scrollBottom();
 
