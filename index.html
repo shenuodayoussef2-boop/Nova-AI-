@@ -1362,6 +1362,27 @@ body{background:var(--bg);color:var(--text);letter-spacing:0}
   .composer{border-radius:22px}
 }
 
+/* ---------- شاشة البداية على شكل Gemini: فراغ كبير فوق، والتحية نازلة فوق شريط الكتابة على اليمين ---------- */
+.chat-scroll{display:flex;flex-direction:column}
+.chat-inner{flex:1 0 auto;max-width:828px;padding:30px 24px 8px}
+.welcome{
+  min-height:0;margin-top:auto;width:100%;
+  align-items:flex-start;justify-content:flex-end;
+  text-align:right;gap:6px;padding:0 0 14px;
+}
+.welcome-logo{width:40px;height:40px;border-radius:13px;margin:0 0 6px;box-shadow:0 10px 24px -16px var(--brand-a)}
+.welcome-logo svg{width:22px;height:22px}
+.welcome h2{font-size:calc(var(--fs)*20px);font-weight:600;letter-spacing:-.2px;line-height:1.45}
+.welcome p{font-size:calc(var(--fs)*13px);max-width:430px;line-height:1.75}
+.welcome .mode-pill{margin-top:2px}
+.welcome.student{margin-top:0;align-items:stretch;justify-content:flex-start;min-height:0}
+@media (max-width:640px){
+  .chat-inner{padding:18px 12px 6px}
+  .welcome{padding-bottom:10px}
+  .welcome h2{font-size:calc(var(--fs)*19px)}
+  .welcome p{font-size:calc(var(--fs)*12.5px)}
+}
+
 
 /* مفتاح النموذج في الهيدر: نقطة حالة صغيرة بدل كبسولة فاضية */
 .topbar .model-btn{background:transparent!important;border:0!important;box-shadow:none!important;padding:6px;border-radius:10px}
