@@ -4775,7 +4775,23 @@ module.exports = async function handler(req, res) {
           buildSiteTwoPhase(intentText).catch(function () { return ''; })
         ]);
         const _gem = _res[0] || '';
-        const _html = _gem || _res[1] || '';
+        let _html = _gem || _res[1] || '';
+        // رقم تواصل مخترع في الصفحة: بيتحول لمكان ظاهر. المسار القديم كان بينضف
+        // الأرقام اللاتينية بس، فأرقام عربية زي ٠١٢٣٤٥٦٧٨٩ كانت بتعدي وتتنشر.
+        if (_html) {
+          const _u = String(intentText || '').replace(/[\s-]/g, '');
+          const userPhone = /(\+?20|0)1[0125][0-9]{8}/.test(_u);
+          if (!userPhone) {
+            const before = _html;
+            _html = _html
+              .replace(/0\d{10}/g, '[ضع رقم التواصل هنا]')
+              .replace(/[٠-٩]{9,}/g, '[ضع رقم التواصل هنا]')
+              .replace(/[٠-٩]{3,}[\s-][٠-٩]{3,}[\s-][٠-٩]{3,}/g, '[ضع رقم التواصل هنا]')
+              .replace(/(href\s*=\s*["'])tel:[^"']*\1/gi, '$1#$1')
+              .replace(/(href\s*=\s*["'])https?:\/\/wa\.me\/[^"']*\1/gi, '$1#$1');
+            if (before !== _html) await logServerError('site build', 'invented phone replaced');
+          }
+        }
         if (_html) {
           reply = _html;
           if (_gem) providerUsed = 'gemini';
