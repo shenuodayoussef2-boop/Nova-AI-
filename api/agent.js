@@ -2113,6 +2113,78 @@ function siteTidyHtml(html, brief, photos, keepIdentity) {
   });
   return h;
 }
+
+// ================= بناء الموقع بموديل جوجل (جيميني) =================
+// جيميني بيكتب HTML/CSS/JS كامل أنضف من الموديل الافتراضي. لو المفتاح مش موجود،
+// أو النداء فشل أو اتزنق (429)، بنرجّع فاضي والمسار القديم بيكمّل — من غير أي خطأ للمستخدم.
+function geminiKeys() {
+  return String(process.env.GEMINI_API_KEY || '').split(',').map(function (k) { return k.trim(); }).filter(Boolean);
+}
+const GEMINI_SITE_MODELS = ['gemini-3.6-flash', 'gemini-3.5-flash', 'gemini-flash-latest'];
+async function geminiSiteHtml(brief, rules) {
+  const keys = geminiKeys();
+  if (!keys.length) return '';
+  const prompt = 'اكتب صفحة ويب كاملة عن النشاط ده بالظبط، بالعربي المصري، ومحتوى حقيقي مش نصوص تجريبية:\n«' + brief + '»\n\n' + rules +
+    '\n\nرجّع ملف HTML واحد كامل بس (من <!DOCTYPE html> لـ </html>)، من غير أي شرح أو علامات ماركداون حواليه.';
+  for (const key of keys) {
+    for (const model of GEMINI_SITE_MODELS) {
+      try {
+        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.7, maxOutputTokens: 8192 }
+          }),
+          signal: AbortSignal.timeout(55000)
+        });
+        const j = await r.json().catch(function () { return {}; });
+        if (!r.ok) {
+          // مفتاح/موديل مش متاح: مفيش فايدة نجرب موديلات تانية بنفس المفتاح
+          if (r.status === 400 || r.status === 401 || r.status === 403) break;
+          continue; // 429 أو 5xx: موديل تاني أو مفتاح تاني
+        }
+        const cand = (j.candidates && j.candidates[0]) || null;
+        const txt = (cand && cand.content && Array.isArray(cand.content.parts))
+          ? cand.content.parts.map(function (x) { return x && x.text ? x.text : ''; }).join('') : '';
+        const html = extractHtmlDoc(txt) || '';
+        if (html && /<\/html>/i.test(html)) return html;
+      } catch (e) {
+        await logServerError('gemini site', model + ': ' + String((e && e.message) || e).slice(0, 120));
+      }
+    }
+  }
+  return '';
+}
+const GEMINI_SITE_RULES = 'قواعد إلزامية: (١) ملف HTML واحد كامل، <html dir="rtl" lang="ar">، و<meta name="viewport" content="width=device-width, initial-scale=1">. (٢) <header> أو <nav> فيه اسم النشاط ولينكات الأقسام. (٣) أربع أقسام <section> على الأقل بمحتوى حقيقي عن النشاط (مش نصوص تجريبية). (٤) <footer> فيه اسم النشاط وبيانات التواصل. (٥) CSS جوه <style> بتصميم حديث مينيمال، متجاوب بـ@media للموبايل. (٦) <script> جوه الصفحة يخلي كل زرار ولينك يعمل حاجة فعلية: تمرير ناعم للأقسام، قائمة موبايل تفتح وتقفل، وفورم بـpreventDefault ورسالة نجاح. (٧) أي فورم لازم جواه سطر ظاهر: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٨) لكل صورة استخدم بالظبط <img src="" alt="اسم الحاجة زي ما هي مكتوبة" loading="lazy"> — السيرفر بيحط الصورة المناسبة لوحده، وممنوع أي رابط صورة من عندك. (٩) ممنوع تخترع رقم تليفون أو عنوان: سيب مكانه [ضع رقم التواصل هنا]. (١٠) ممنوع أي كلام عن يوفيا أو عن حساب المستخدم جوه الصفحة.';
+const GEMINI_APP_RULES = 'قواعد إلزامية: (١) ملف HTML واحد كامل، <html dir="rtl" lang="ar">، وميتا viewport. (٢) هيدر بسيط باسم النشاط. (٣) المحتوى الأساسي هو الواجهة المطلوبة نفسها (تسجيل دخول/إنشاء حساب/لوحة/شات) بكل الحقول والأزرار. (٤) فوتر قصير. (٥) CSS جوه <style> متجاوب. (٦) <script> يتحقق من الحقول ويظهر/يخفي كلمة السر ويطلع رسالة نجاح. (٧) سطر ظاهر جوه الفورم: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٨) ممنوع placeholders أو lorem ipsum أو أي كلام عن يوفيا.';
+
+// نفس فحص الاكتمال اللي المسار القديم بيستخدمه، عشان جيميني كمان مايسلّمهاش ناقصة
+async function buildSiteWithGemini(intentText) {
+  const brief = String(intentText || '').replace(/\s+/g, ' ').slice(0, 700);
+  if (!brief) return '';
+  const isAppPage = /(لوجين|تسجيل\s*دخول|تسجيل\s*الدخول|انشاء\s*حساب|إنشاء\s*حساب|داشبورد|لوحة\s*تحكم|لوحة\s*إدارة|شات|محادثات|حجز|مواعيد|سلة|منيو|login|sign\s*in|signup|register|dashboard|chat|booking)/i.test(brief);
+  let html = '';
+  try { html = await geminiSiteHtml(brief, isAppPage ? GEMINI_APP_RULES : GEMINI_SITE_RULES); } catch (e) { html = ''; }
+  if (!html) return '';
+  try {
+    let photos = [];
+    try { photos = await sitePhotosFor(siteKeywordFor(brief)); } catch (e) {}
+    if (!/@media/i.test(html)) {
+      html = html.replace(/<\/style>/i, '@media (max-width:820px){header nav,header .nav{display:none}header .menu-btn,header .burger{display:inline-flex}.hero{padding:64px 18px}section{padding:56px 18px}.grid,.cards,.dishes,.menu-grid{grid-template-columns:1fr !important}h1{font-size:30px !important}h2{font-size:24px !important}footer{padding:28px 18px}}\n</style>');
+    }
+    html = siteTidyHtml(html, brief, photos, false);
+    const missing = [];
+    if (!/<footer[\s>]/i.test(html)) missing.push('footer');
+    if (!/<script[\s>]/i.test(html)) missing.push('script');
+    if (!/<header[\s>]|<nav[\s>]/i.test(html)) missing.push('header');
+    if (!isAppPage && (html.match(/<section[\s>]/gi) || []).length < 4) missing.push('sections');
+    if (/lorem ipsum|placeholder text|نص تجريبي/i.test(html)) missing.push('placeholder');
+    if (missing.length) { await logServerError('gemini site', 'incomplete: ' + missing.join(',')); return ''; }
+    return html;
+  } catch (e) { return ''; }
+}
+
 async function buildSiteTwoPhase(intentText) {
   const brief = String(intentText || '').replace(/\s+/g, ' ').slice(0, 700);
   // حقائق ثابتة من كلام المستخدم نفسه — مش من الموديل، عشان الصفحة تفضل عن نفس النشاط
@@ -4643,11 +4715,20 @@ module.exports = async function handler(req, res) {
       !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير|خلي|خلّي|زود|شيل|امسح|احذف)/i.test(intentText);
     if (_siteAsk && !reply) {
       try {
-        const _html = await buildSiteTwoPhase(intentText);
-        if (_html) reply = _html;
-        else await logServerError('site two-phase', 'empty result');
+        let _html = '';
+        let _byGemini = false;
+        try {
+          _html = await buildSiteWithGemini(intentText);
+          _byGemini = !!_html;
+        } catch (e) { _html = ''; }
+        // جيميني مش متاح أو مارجّعش صفحة كاملة: المسار القديم زي ما هو
+        if (!_html) _html = await buildSiteTwoPhase(intentText);
+        if (_html) {
+          reply = _html;
+          if (_byGemini) providerUsed = 'gemini';
+        } else await logServerError('site build', 'empty result');
       } catch (e) {
-        await logServerError('site two-phase', String((e && e.message) || e).slice(0, 200));
+        await logServerError('site build', String((e && e.message) || e).slice(0, 200));
       }
     }
     // تعديل صورة رفعها المستخدم (لبّسني بدلة / غيّر الخلفية): مسار مباشر مش أداة،
