@@ -2205,7 +2205,7 @@ const GEMINI_CODE_MAX_TOKENS = 4000;
 function codeBuildRequest(t) {
   const s = String(t || '');
   if (!wantsBuild(s)) return false;
-  if (!/(موقع|صفحة|لاندنج|تطبيق|لعبة|ويب\s*سايت|site|website|landing|web\s*app|\bapp\b)/i.test(s)) return false;
+  if (!/(موقع|صفحة|لاندنج|صفحة\s*هبوط|تطبيق|لعبة|متجر|ويب\s*سايت|ويب|site|website|webpage|landing|web\s*app|\bapp\b)/i.test(s)) return false;
   // كود صغير (دالة/سنيبت/استعلام/تصحيح) مكانه الشات نفسه مش جيميني
   if (/(سنيبت|snippet|دالة|فانكشن|\bfunction\b|كلاس|\bclass\b|regex|استعلام|كوير|\bquery\b|\bsql\b|debug|غلط في الكود|صلّح الكود|صحح الكود)/i.test(s)) return false;
   return true;
@@ -4976,7 +4976,7 @@ module.exports = async function handler(req, res) {
     // ===== بناء الكود بجيميني: جوه الشات العادي =====
     // طلب موقع/صفحة/تطبيق: تسأل التفاصيل الأول، وبعدها جيميني يكتب الملف الكامل ويرجع الكود + كارطة تنزيل.
     // ولو الرسالة دي هي رد على سؤال التفاصيل، بنكمّل البناء حتى لو مفيش فيها فعل طلب.
-    if (!reply && !fileIntent && !videoIntent && !imageIntent) {
+    if (!reply && !fileIntent && !videoIntent) {
       const awaiting = isAwaitingCodeDetails(historySent);
       const wantsCode = codeBuildRequest(intentText) || (awaiting && String(intentText).trim().length >= 12);
       if (wantsCode) {
