@@ -984,6 +984,8 @@ async function searchContext(history, sink) {
     if (q.length < 28 && prevU) query = (String(prevU.content).slice(0, 120) + ' ' + q).trim();
     const subject = searchSubject(query);
     const wantsNews = /اخبار|أخبار|خبر|النهارده|النهاردة|امس|أمس|حادث|اليوم|عاجل|news|today|latest|yesterday/i.test(query);
+    // سؤال أخبار بيتجاوب من عناوين الأخبار نفسها (shortcut تحت)، فمش بنحقن صفحات شرح في البرومبت
+    if (/(اخبار|أخبار|خبر|عاجل|\bnews\b)/i.test(String(query || ''))) return '';
     const res = await webSearch(subject, { news: wantsNews });
     if (!res) return '';
     if (res && Array.isArray(res.results) && res.results.length) {
@@ -4580,6 +4582,7 @@ module.exports = async function handler(req, res) {
     // سؤال "آخر الأخبار": الرد بيتكتب من العناوين الحقيقية اللي رجعت من البحث (عنوان + مصدر
     // + تاريخ) بدل ما الموديل يعيد صياغتها. الموديل كان بيحرف الخبر (كتب "مقتل" بدل "وفاة")
     // ويزوّد أخبار مش موجودة، والرد المباشر أسرع وأأمن.
+    let newsAnswer = false;
     if (/(اخبار|أخبار|خبر|عاجل|\bnews\b)/i.test(intentText) && !fileIntent) {
       const fmtDate = (d) => { const t = Date.parse(String(d || '')); return isNaN(t) ? '' : new Date(t).toISOString().slice(0, 10); };
       let heads = [];
@@ -4589,21 +4592,26 @@ module.exports = async function handler(req, res) {
       const subjWords = subjectTokens(subj).filter(function (w) { return w !== 'مصر' && w !== 'عامة'; });
       const generic = subjWords.length === 0;
       const srcLine = function (x) { return String(x.source || x.url || '').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0]; };
+      let used = [];
       if (generic) {
-        const top = await newsTopEgypt();
-        top.forEach(function (x) { addSource(reqSources, x.url, x.title, 'news', x.source); });
+        const top = (await newsTopEgypt()).slice(0, 6);
+        used = top;
         heads = top.map(x => '- ' + String(x.title || '').replace(/\s*-\s*[^-]{2,40}$/, '') + ' (' + srcLine(x) + ') [' + fmtDate(x.date) + ']');
       }
       if (!heads.length) {
         const items0 = await newsSearch(generic ? intentText : subj);
-        const items = generic ? items0 : relevantResults(items0, subj);
-        items.forEach(function (x) { addSource(reqSources, x.url, x.title, 'news', x.source); });
-        heads = items.slice(0, 5).map(x => '- ' + String(x.title || '') + (x.source ? ' (' + x.source + ')' : '') + ' [' + fmtDate(x.date) + ']');
+        const items = (generic ? items0 : relevantResults(items0, subj)).slice(0, 5);
+        used = items;
+        heads = items.map(x => '- ' + String(x.title || '') + (x.source ? ' (' + x.source + ')' : '') + ' [' + fmtDate(x.date) + ']');
       }
       if (!heads.length && web) {
         heads = String(web).split('\n').map(x => x.trim()).filter(x => /^\d+\.\s/.test(x)).slice(0, 5).map(x => '- ' + x.replace(/^\d+\.\s*/, ''));
       }
       if (heads.length >= 2) {
+        // المصادر = نفس العناوين اللي اتكتبت بالظبط، مفيش حاجة تانية
+        newsAnswer = true;
+        reqSources.length = 0;
+        used.slice(0, heads.length).forEach(function (x) { addSource(reqSources, x.url, x.title, 'news', x.source); });
         reply = (generic ? 'دي آخر الأخبار اللي وصلتني دلوقتي (' : 'دي آخر أخبار ' + subj + ' اللي وصلتني دلوقتي (') + cairoToday() + '):\n\n' + heads.join('\n') +
           '\n\nلو تحب تفاصيل أكتر عن أي خبر منهم قولّي وأنا أفتحه وألخصه.';
         providerUsed = 'news';
@@ -5024,7 +5032,9 @@ module.exports = async function handler(req, res) {
       const all = (toolCtx && Array.isArray(toolCtx.sources)) ? toolCtx.sources.slice() : [];
       if (all.length) {
         // لو الموديل عمل بحث بنفسه، مصادره هي اللي اتكلم عنها؛ غير كده بحث الشات التلقائي
-        const pool = ['tool', 'news', 'pre'].map(function (k) { return all.filter(function (x) { return x.src === k; }); }).filter(function (a) { return a.length; })[0] || all;
+        const pool = newsAnswer
+          ? all.filter(function (x) { return x.src === 'news'; })
+          : (['tool', 'news', 'pre'].map(function (k) { return all.filter(function (x) { return x.src === k; }); }).filter(function (a) { return a.length; })[0] || all);
         const low = String(reply || '').toLowerCase();
         const mentioned = pool.filter(function (x) { return low.indexOf(String(x.domain || '').toLowerCase()) !== -1; });
         const pick = (mentioned.length ? mentioned : pool).slice(0, 6).map(function (x) { return { url: x.url, title: x.title, domain: x.domain }; });
