@@ -4716,17 +4716,17 @@ module.exports = async function handler(req, res) {
       !/(مواقعي|مواقعى|موقعي|موقعى|عدّل|عدل|غيّر|غير|خلي|خلّي|زود|شيل|امسح|احذف)/i.test(intentText);
     if (_siteAsk && !reply) {
       try {
-        let _html = '';
-        let _byGemini = false;
-        try {
-          _html = await buildSiteWithGemini(intentText);
-          _byGemini = !!_html;
-        } catch (e) { _html = ''; }
-        // جيميني مش متاح أو مارجّعش صفحة كاملة: المسار القديم زي ما هو
-        if (!_html) _html = await buildSiteTwoPhase(intentText);
+        // الاتنين بيشتغلوا مع بعض: الوقت = أطول واحد فيهم مش مجموعهم،
+        // فلو جيميني اتأخر أو اتزنق المسار القديم بيكمّل زي الأول بالظبط.
+        const _res = await Promise.all([
+          buildSiteWithGemini(intentText).catch(function () { return ''; }),
+          buildSiteTwoPhase(intentText).catch(function () { return ''; })
+        ]);
+        const _gem = _res[0] || '';
+        const _html = _gem || _res[1] || '';
         if (_html) {
           reply = _html;
-          if (_byGemini) providerUsed = 'gemini';
+          if (_gem) providerUsed = 'gemini';
         } else await logServerError('site build', 'empty result');
       } catch (e) {
         await logServerError('site build', String((e && e.message) || e).slice(0, 200));
