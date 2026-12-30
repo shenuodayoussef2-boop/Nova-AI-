@@ -1853,9 +1853,6 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
         </div>
       </div>
       <div class="home-chips" id="homeChips" hidden></div>
-      <div class="composer-hint">
-        اضغط <kbd>Enter</kbd> للإرسال · <kbd>Shift</kbd> + <kbd>Enter</kbd> لسطر جديد
-      </div>
     </div>
 
     <div class="drop-overlay" id="dropOverlay">
@@ -3565,6 +3562,7 @@ function yvSrcMount(el){
   const holder=el.querySelector('.yv-src-data'); if(!holder) return;
   // بتتنادى أكتر من مرة (أول رسم للرسالة وبعد ما الرد يكتمل) — بنشيل أي بيل قديم الأول
   try{ [].slice.call(el.querySelectorAll('.yv-src-pill')).forEach(function(p){p.remove();}); [].slice.call(el.querySelectorAll('.yv-src-wrap')).forEach(function(w){w.remove();}); }catch(e){}
+  const actions=el.querySelector('.msg-actions'); if(!actions) return; // لسه بيتضاف: منشيلش البيانات
   let list=null; try{ list=JSON.parse(decodeURIComponent(holder.getAttribute('data-src')||'')); }catch(e){}
   holder.remove();
   if(!Array.isArray(list)||!list.length) return;
@@ -3588,8 +3586,7 @@ function yvSrcMount(el){
   const wrap=document.createElement('div');
   wrap.className='yv-src-wrap'; wrap.hidden=true;
   wrap.innerHTML='<div class="yv-src-list">'+cards+'</div>';
-  const actions=el.querySelector('.msg-actions');
-  if(actions){ actions.appendChild(pill); actions.classList.add('has-src'); } else return;
+  actions.appendChild(pill); actions.classList.add('has-src');
   (actions.parentNode||el).insertBefore(wrap, actions.nextSibling);
   pill.addEventListener('click',function(){
     const open=wrap.hidden;
@@ -5622,9 +5619,6 @@ async function sendMessage(){
     updateSendState();save();
     renderHistory($('#searchInput').value);
     contentEl.innerHTML=renderMarkdown(finalText)+(_qz?quizCard(_qz,botMsgId):'')+(_gt?gateCard(_gt,botMsgId):'');
-    // الرد الكامل بيتكتب هنا بعد ما الرسالة اتعملت، فالمصادر (اللي بتتحوّل لبيل) كانت
-    // بتتجاهل لأن التركيب اتنفّذ قبل ما تظهر في النص
-    try{ yvSrcMount(botEl); }catch(e){}
     ypostRenderAll(contentEl);
     try{if(window.yPromoRenderAll)yPromoRenderAll(contentEl);}catch(e){}
     if(window.__yvSpeakThis){ window.__yvSpeakThis=false; try{ yvSpeak(finalText); }catch(e){} }
@@ -5636,6 +5630,9 @@ async function sendMessage(){
     }
     try{ applyI18n(botEl); }catch(e){}
     try{ applyI18n(botEl); }catch(e){} // بعد إضافة أزرار الرسالة (نسخ/إعادة/إعجاب)
+    // الرد الكامل بيتكتب هنا بعد ما الرسالة اتعملت، فالمصادر كانت بتضيع: لازم البيل
+    // يتركّب بعد ما النص الكامل وسطر الأزرار يكونوا موجودين
+    try{ yvSrcMount(botEl); }catch(e){}
     if(state.settings.sound)beep();
   }
   function finishError(err){
