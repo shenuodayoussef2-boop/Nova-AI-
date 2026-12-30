@@ -2143,16 +2143,22 @@ function siteTidyHtml(html, brief, photos, keepIdentity) {
 function geminiKeys() {
   return String(process.env.GEMINI_API_KEY || '').split(',').map(function (k) { return k.trim(); }).filter(Boolean);
 }
-// جيميني فلاش هو الأسرع في كتابة صفحة كاملة. السجل أثبت إن gemini-3.6-flash
-// بيعدي الـ٣٠ ثانية، فبقى آخر اختيار مش أول واحد.
-const GEMINI_SITE_MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-3.6-flash'];
+// قياس حقيقي من السيرفر: gemini-3.6-flash هو الموديل الوحيد المتاح على المفتاح ده
+// (2.5 و2.0 بيرجعوا 404 "no longer available")، ووقته متقلب: مرة ٤٠ ثانية ومرة 503.
+// عشان كده كل المحاولة ليها ميزانية واحدة، ومش بنجرب موديل تاني بعد ما الوقت يخلص —
+// وإلا الطلب كله يعدي الـ٦٠ ثانية والموقع مايوصلش خالص.
+const GEMINI_SITE_MODELS = ['gemini-3.6-flash'];
+const GEMINI_SITE_BUDGET_MS = 25000;
 async function geminiSiteHtml(brief, rules) {
   const keys = geminiKeys();
   if (!keys.length) return '';
   const prompt = 'اكتب صفحة ويب كاملة ومختصرة عن النشاط ده بالظبط، بالعربي المصري، ومحتوى حقيقي مش نصوص تجريبية. خليها مركّزة: ٤ أقسام بس وكل قسم فقرة قصيرة، عشان الصفحة تخلص بسرعة:\n«' + brief + '»\n\n' + rules +
     '\n\nرجّع ملف HTML واحد كامل بس (من <!DOCTYPE html> لـ </html>)، من غير أي شرح أو علامات ماركداون حواليه.';
+  const deadline = Date.now() + GEMINI_SITE_BUDGET_MS;
   for (const key of keys) {
     for (const model of GEMINI_SITE_MODELS) {
+      const left = deadline - Date.now();
+      if (left < 6000) return ''; // مفيش وقت يكفي محاولة كاملة: نسيب المسار القديم يكمل
       try {
         const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
           method: 'POST',
@@ -2161,9 +2167,8 @@ async function geminiSiteHtml(brief, rules) {
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
             generationConfig: { temperature: 0.7, maxOutputTokens: 4500 }
           }),
-          // سقف ٤٠ ثانية: الدالة كلها ٦٠ والمسار القديم شغال معاه في نفس الوقت،
-          // فمفيش وقت بيتضاعف — وبنسيب هامش للنشر بعد ما الصفحة ترجع.
-          signal: AbortSignal.timeout(40000)
+          // سقف المحاولة = الوقت الباقي من ميزانية جيميني كلها (٢٥ ثانية)
+          signal: AbortSignal.timeout(left)
         });
         const j = await r.json().catch(function () { return {}; });
         if (!r.ok) {
