@@ -2191,6 +2191,50 @@ async function geminiSiteHtml(brief, rules) {
   return '';
 }
 
+
+// ---------- طابور بناء الكود: المهمة بتتحفظ وبتتولّد في الخلفية ----------
+// جيميناي على المفتاح المجاني بطيء (٤٠+ ثانية أو 503)، فبدل ما الطلب يفشل:
+// بنحفظ المهمة، والـ worker (run_due) بيحاول تاني كل دورة لحد ما تنجح،
+// والواجهة بتقرا النتيجة أول ما ترجع — حتى لو المستخدم قفل الصفحة.
+const CODE_JOB_KEY = 'code_job';
+async function codeJobRead(userId) {
+  try {
+    const rows = await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.' + CODE_JOB_KEY + '&select=value&limit=1');
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (!row || !row.value) return null;
+    return JSON.parse(String(row.value));
+  } catch (e) { return null; }
+}
+async function codeJobWrite(userId, obj) {
+  try {
+    return await memSave(userId, CODE_JOB_KEY, JSON.stringify(obj), 200000);
+  } catch (e) { return 'failed'; }
+}
+async function codeJobClear(userId) {
+  try {
+    await fetch(SUPABASE_URL + '/rest/v1/user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.' + CODE_JOB_KEY, {
+      method: 'DELETE', headers: memHeaders({ Prefer: 'return=minimal' })
+    });
+    return true;
+  } catch (e) { return false; }
+}
+// محاولة واحدة للمهمة المعلّقة (بتتنادي من run_due كل دورة)
+async function codeJobTick(userId) {
+  const job = await codeJobRead(userId);
+  if (!job || job.status !== 'queued') return { ran: false };
+  const attempts = Number(job.attempts || 0);
+  if (attempts >= 8) { job.status = 'failed'; job.why = 'timeout'; await codeJobWrite(userId, job); return { ran: true, failed: true }; }
+  const built = await geminiCodeFile(job.brief || '');
+  if (built.ok && built.html) {
+    job.status = 'done'; job.html = built.html; job.model = built.model; job.done_at = Date.now(); job.attempts = attempts + 1;
+    await codeJobWrite(userId, job);
+    return { ran: true, ok: true };
+  }
+  job.attempts = attempts + 1; job.last_reason = built.reason || 'error';
+  await codeJobWrite(userId, job);
+  return { ran: true, ok: false, reason: job.last_reason };
+}
+
 // ================= بناء الكود بجيميني جوه الشات العادي =================
 // المستخدم يطلب موقع/صفحة/تطبيق → يوفيا تسأل التفاصيل الناقصة في رسالة واحدة،
 // وبعد ما يبعتها جيميني يكتب ملف واحد كامل (HTML+CSS+JS)، ويوفيا ترجّع الكود نفسه
@@ -2237,90 +2281,91 @@ function isAwaitingCodeDetails(history) {
 async function geminiCodeFile(brief) {
   const keys = geminiKeys();
   if (!keys.length) return { ok: false, reason: 'no_key' };
-  const prompt = 'ابني موقع كامل من التفاصيل دي بالظبط:\n«' + String(brief || '').slice(0, 1200) + '»\n\n'
-    + 'قواعد إلزامية: (١) ملف HTML واحد بس كامل من <!DOCTYPE html> لـ </html>، وكل الـ CSS جوه <style> والـ JS جوه <script> — ممنوع أي ملف تاني وممنوع روابط مكتبات خارجية. '
-    + '(٢) ممنوع placeholders أو TODO أو «أضف هنا» أو نص تجريبي: محتوى حقيقي عن النشاط المطلوب بالاسم اللي المستخدم كتبه. '
-    + '(٣) خلّيها مختصرة ومركّزة: هيدر/ناف + ٣ أو ٤ أقسام بس + فوتر، ونصوص قصيرة (سطر أو سطرين لكل عنصر)، وCSS مضغوط من غير تعليقات ولا تكرار — المهم إنها تطلع كاملة وسليمة مش طويلة. '
-    + '(٣ب) لازم <meta name="viewport" content="width=device-width, initial-scale=1"> وتصميم متجاوب بـ@media للموبايل. '
-    + '(٤) هيدر/ناف وأقسام حقيقية وفوتر، وكل زرار وكل لينك يعمل حاجة فعلية بالـ JS (تمرير ناعم، قائمة موبايل، فورم برسالة نجاح). '
-    + '(٥) أي فورم جواه سطر ظاهر: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». '
-    + '(٦) استخدم الألوان واللغة اللي المستخدم طلبها بالظبط؛ ولو مكتبش لون، هوية هادية (أبيض/رمادي/لمسة واحدة). '
-    + '(٧) ممنوع تخترع رقم تليفون أو عنوان حقيقي — سيب [ضع رقم التواصل هنا]. '
-    + '(٨) رجّع الكود بس، من غير أي شرح ومن غير علامات ماركداون حواليه.';
+  const b = String(brief || '').slice(0, 1200);
   const deadline = Date.now() + GEMINI_CODE_BUDGET_MS;
-  let lastReason = 'error';
-  for (const key of keys) {
-    for (const model of GEMINI_CODE_MODELS) {
+  const key = keys[0];
+  const model = GEMINI_CODE_MODELS[0];
+
+  // نداء واحد صغير بمهلة قصيرة — ونعيد المحاولة مرة لو فشل والوقت يسمح
+  async function call(prompt, maxTok, capMs) {
+    for (let attempt = 0; attempt < 2; attempt++) {
       const left = deadline - Date.now();
-      if (left < 9000) return { ok: false, reason: lastReason === 'error' ? 'timeout' : lastReason };
+      if (left < 6000) return '';
       try {
         const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.5, maxOutputTokens: GEMINI_CODE_MAX_TOKENS, thinkingConfig: { thinkingBudget: 0 } }
+            generationConfig: { temperature: 0.5, maxOutputTokens: maxTok, thinkingConfig: { thinkingBudget: 0 } }
           }),
-          // سقف المحاولة: الباقي من الميزانية، وبحد أقصى ٢٥ ثانية للمحاولة الواحدة
-          // عشان لو الموديل بطيء يبقى فيه وقت لمحاولة تانية أقصر بدل ما الطلب كله يفشل.
-          signal: AbortSignal.timeout(Math.min(left, 25000))
+          signal: AbortSignal.timeout(Math.min(left, capMs))
         });
         const j = await r.json().catch(function () { return {}; });
         if (!r.ok) {
-          lastReason = (r.status === 429) ? 'quota' : (r.status === 400 || r.status === 401 || r.status === 403) ? 'no_key' : 'error';
-          await logServerError('gemini code', model + ' http ' + r.status + ' ' + String((j && j.error && j.error.message) || '').slice(0, 120));
-          if (lastReason === 'no_key') break;
+          await logServerError('gemini code', model + ' http ' + r.status + ' ' + String((j && j.error && j.error.message) || '').slice(0, 100));
+          if (r.status === 400 || r.status === 401 || r.status === 403) return '';
           continue;
         }
-        const cand = (j.candidates && j.candidates[0]) || null;
-        const txt = (cand && cand.content && Array.isArray(cand.content.parts))
-          ? cand.content.parts.map(function (x) { return x && x.text ? x.text : ''; }).join('') : '';
-        let html = extractHtmlDoc(txt) || '';
-        if (!html) html = String(txt || '').replace(/^```html\s*/i, '').replace(/```\s*$/, '').trim();
-        if (!html) { lastReason = 'incomplete'; continue; }
-        const missing = [];
-        if (!/<html[\s>]/i.test(html) || !/<\/html>/i.test(html)) missing.push('html');
-        if (!/<style[\s>]/i.test(html)) missing.push('style');
-        if (!/<script[\s>]/i.test(html)) missing.push('script');
-        if (/lorem ipsum|placeholder text|نص تجريبي|TODO/i.test(html)) missing.push('placeholder');
-        if (missing.length) {
-          lastReason = 'incomplete';
-          await logServerError('gemini code', 'incomplete: ' + missing.join(',') + ' model=' + model);
-          continue;
-        }
-        return { ok: true, html: html, model: model };
+        const c = (j.candidates && j.candidates[0]) || null;
+        const txt = (c && c.content && Array.isArray(c.content.parts)) ? c.content.parts.map(function (x) { return x && x.text ? x.text : ''; }).join('') : '';
+        const out = String(txt || '').replace(/^```[a-z]*\s*/i, '').replace(/```\s*$/, '').trim();
+        if (out) return out;
       } catch (e) {
-        lastReason = (String((e && e.name) || '') === 'TimeoutError' || String((e && e.message) || '').indexOf('timeout') > -1) ? 'timeout' : 'error';
-        await logServerError('gemini code', model + ': ' + String((e && e.message) || e).slice(0, 120));
-        // محاولة تانية سريعة لو فيه وقت: الموديل بيرجع 503 أو يتأخر مرة ويفتح مرة
-        const left2 = deadline - Date.now();
-        if (left2 > 9000) {
-          try {
-            const r2 = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-              body: JSON.stringify({
-                contents: [{ role: 'user', parts: [{ text: prompt }] }],
-                generationConfig: { temperature: 0.4, maxOutputTokens: GEMINI_CODE_MAX_TOKENS, thinkingConfig: { thinkingBudget: 0 } }
-              }),
-              signal: AbortSignal.timeout(Math.min(left2, 20000))
-            });
-            const j2 = await r2.json().catch(function () { return {}; });
-            if (r2.ok) {
-              const c2 = (j2.candidates && j2.candidates[0]) || null;
-              const t2 = (c2 && c2.content && Array.isArray(c2.content.parts)) ? c2.content.parts.map(function (x) { return x && x.text ? x.text : ''; }).join('') : '';
-              let h2 = extractHtmlDoc(t2) || String(t2 || '').replace(/^```html\s*/i, '').replace(/```\s*$/, '').trim();
-              if (h2 && /<\/html>/i.test(h2) && /<style[\s>]/i.test(h2) && !/lorem ipsum|TODO/i.test(h2)) return { ok: true, html: h2, model: model };
-              lastReason = 'incomplete';
-            }
-          } catch (e2) {
-            await logServerError('gemini code retry', model + ': ' + String((e2 && e2.message) || e2).slice(0, 120));
-          }
-        }
+        await logServerError('gemini code', model + ': ' + String((e && e.message) || e).slice(0, 100));
       }
     }
+    return '';
   }
-  return { ok: false, reason: lastReason };
+
+  const base = 'النشاط المطلوب بالظبط من كلام المستخدم: «' + b + '».\n'
+    + 'ممنوع أي placeholders أو TODO أو «أضف هنا» أو lorem ipsum أو أقواس فاضية — محتوى عربي حقيقي كامل '
+    + '(أسماء أطباق/خدمات وأسعار ونصوص تعريفية مكتوبة فعلًا). ممنوع تخترع رقم تليفون أو عنوان: استخدم [ضع رقم التواصل هنا]. '
+    + 'ممنوع أي كلام عن يوفيا.\n';
+
+  // ١) الهيكل والمحتوى الحقيقي (من غير CSS ومن غير JS)
+  const bodyHtml = await call(
+    base + 'اكتب محتوى الصفحة نفسه كـHTML بس: <header> فيه اسم النشاط ولينكات الأقسام، وبعده ٣ أو ٤ أقسام <section> بمحتوى حقيقي '
+    + '(مثال: عن النشاط، المنيو أو الخدمات بأسعار، آراء أو مزايا، تواصل/حجز بفورم)، وبعده <footer>. '
+    + 'استخدم كلاسات واضحة (nav, brand, menu, hero, section, card, grid, footer...). '
+    + 'رجّع HTML بس من غير <html> أو <head> أو <style> أو <script> ومن غير أي شرح.',
+    1400, 14000
+  );
+  if (!bodyHtml) return { ok: false, reason: 'timeout' };
+
+  // ٢) التنسيق الكامل (CSS) لنفس الهيكل
+  const css = await call(
+    'دي صفحة HTML لمشروع: «' + b + '». اكتب CSS كامل ومتجاوب لشكل الصفحة دي (خلفية هادية، تايبوغرافي مريح، هيدر ثابت، أقسام بمسافات، كروت، فورم، فوتر، '
+    + 'و@media للموبايل). استخدم الألوان اللي المستخدم طلبها ولو مكتبش استخدم أبيض/رمادي/لمسة واحدة.\n'
+    + 'الهيكل: \n' + bodyHtml.slice(0, 4000) + '\n'
+    + 'رجّع CSS بس من غير <style> ومن غير أي شرح.',
+    1200, 14000
+  );
+
+  // ٣) الجافاسكريبت (تمرير ناعم + قائمة موبايل + فورم)
+  const js = await call(
+    'اكتب JavaScript بسيط (ES5) لصفحة HTML فيها هيدر وأقسام وفورم. المطلوب: تمرير ناعم للينكات اللي بتبدأ بـ#، '
+    + 'زرار قائمة يفتح ويقفل على الموبايل (لو موجود زرار بـclass menu-btn أو burger)، وفورم يمنع الإرسال ويظهر رسالة نجاح، '
+    + 'وسنة الفوتر لو فيه عنصر #year. رجّع JS بس من غير <script> ومن غير أي شرح.',
+    700, 10000
+  );
+
+  if (!css) return { ok: false, reason: 'timeout' };
+  const title = (b.match(/[«"]([^»"]{2,40})[»"]/) || [])[1] || 'موقع جديد';
+  const html = '<!DOCTYPE html>\n<html lang="ar" dir="rtl">\n<head>\n<meta charset="utf-8">\n'
+    + '<meta name="viewport" content="width=device-width, initial-scale=1">\n'
+    + '<title>' + String(title).replace(/[<>]/g, '') + '</title>\n<style>\n' + css + '\n</style>\n</head>\n<body>\n'
+    + bodyHtml + '\n' + (js ? ('<script>\n' + js + '\n</script>\n') : '') + '</body>\n</html>';
+  const missing = [];
+  if (!/<(header|nav)[\s>]/i.test(html)) missing.push('header');
+  if ((html.match(/<section[\s>]/gi) || []).length < 3) missing.push('sections');
+  if (!/<footer[\s>]/i.test(html)) missing.push('footer');
+  if (/lorem ipsum|TODO|نص تجريبي/i.test(html)) missing.push('placeholder');
+  if (missing.length) {
+    await logServerError('gemini code', 'incomplete: ' + missing.join(','));
+    return { ok: false, reason: 'incomplete' };
+  }
+  return { ok: true, html: html, model: model };
 }
 
 const GEMINI_SITE_RULES = 'قواعد إلزامية: (١) ملف HTML واحد كامل، <html dir="rtl" lang="ar">، و<meta name="viewport" content="width=device-width, initial-scale=1">. (٢) <header> أو <nav> فيه اسم النشاط ولينكات الأقسام. (٣) أربع أقسام <section> على الأقل بمحتوى حقيقي عن النشاط (مش نصوص تجريبية). (٤) <footer> فيه اسم النشاط وبيانات التواصل. (٥) CSS جوه <style> بتصميم حديث مينيمال، متجاوب بـ@media للموبايل. (٦) <script> جوه الصفحة يخلي كل زرار ولينك يعمل حاجة فعلية: تمرير ناعم للأقسام، قائمة موبايل تفتح وتقفل، وفورم بـpreventDefault ورسالة نجاح. (٧) أي فورم لازم جواه سطر ظاهر: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٨) لكل صورة استخدم بالظبط <img src="" alt="اسم الحاجة زي ما هي مكتوبة" loading="lazy"> — السيرفر بيحط الصورة المناسبة لوحده، وممنوع أي رابط صورة من عندك. (٩) ممنوع تخترع رقم تليفون أو عنوان: سيب مكانه [ضع رقم التواصل هنا]. (١٠) ممنوع أي كلام عن يوفيا أو عن حساب المستخدم جوه الصفحة.';
@@ -3063,10 +3108,24 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     const runnerOk = !!process.env.RUNNER_SECRET && secret === process.env.RUNNER_SECRET;
     if (!runnerOk && !userId) return res.status(401).json({ error: 'unauthorized' });
     const ran = await runDueJobs(runnerOk ? null : userId, runnerOk ? 20 : 10);
-    return res.status(200).json({ ran: ran.length, results: ran });
+    // دورة الطابور: بنحاول نبني أي كود مستني (جيميناي بطيء فبنعيد المحاولة كل دورة)
+    let codeJob = null;
+    if (userId) { try { codeJob = await codeJobTick(userId); } catch (e) {} }
+    return res.status(200).json({ ran: ran.length, results: ran, code_job: codeJob });
   }
 
   if (!userId) return res.status(401).json({ error: 'سجّل الدخول أولًا لتستخدم الوكلاء.', need_login: true });
+
+  // نتيجة بناء الكود اللي اشتغل في الخلفية (الواجهة بتسأل عليه كل شوية)
+  if (action === 'code_job_get') {
+    const job = await codeJobRead(userId);
+    if (!job) return res.status(200).json({ ok: true, status: 'none' });
+    return res.status(200).json({ ok: true, status: job.status, attempts: job.attempts || 0, html: job.status === 'done' ? job.html : '', model: job.model || '', why: job.why || job.last_reason || '' });
+  }
+  if (action === 'code_job_clear') {
+    await codeJobClear(userId);
+    return res.status(200).json({ ok: true });
+  }
   // أدوات يوفيا الخمسة (ملفي / المشاريع / المهام / الذاكرة / القرارات) — في ملف مساعد عشان حد الدوال
   if (action && String(action).indexOf('t5_') === 0) {
     return await require('./_tools5').handle(req, res, action, userId, body);
@@ -4987,7 +5046,8 @@ module.exports = async function handler(req, res) {
         // والطلب شايله زي ما هو.
         reply = 'بناء المواقع بيعمل في وضع «مهمة» 👇\n\n```yovia-taskcta\n' + JSON.stringify({ text: String(intentText).slice(0, 400) }) + '\n```';
       } else if (wantsCode) {
-        if (!awaiting && !codeDetailsEnough(intentText)) {
+        // التفاصيل لازم تكون في الرسالة نفسها — السياق القديم مش سبب لتخطي السؤال
+        if (!codeDetailsEnough(intentText)) {
           reply = CODE_ASK;
         } else {
           uiStep('site');
@@ -4997,6 +5057,10 @@ module.exports = async function handler(req, res) {
             artifacts.push({ type: 'file', kind: 'html', title: title, content: built.html, sheets: [], group: 'code_' + crypto.randomBytes(3).toString('hex') });
             reply = 'تم ✅ الموقع جاهز كملف HTML واحد كامل (تصميم + أكواد شغالة) — ده الكود:\n\n```html\n' + built.html + '\n```';
             providerUsed = 'gemini:' + built.model;
+          } else if (userId) {
+            // مش بنضيّع الطلب: بنحفظه في الطابور والـ worker بيكمّل في الخلفية
+            await codeJobWrite(userId, { id: crypto.randomBytes(6).toString('hex'), brief: String(intentText).slice(0, 1200), status: 'queued', at: Date.now(), attempts: 0, last_reason: built.reason || 'error' });
+            reply = 'بيكتب الكود… 🛠️\nالموقع بيتبني في الخلفية وهتلاقيه هنا في المحادثة أول ما يخلص — حتى لو قفلت الصفحة ورجعت.';
           } else {
             const why = built.reason === 'quota' ? 'الكوتا بتاعة جيميناي خلصت مؤقتًا'
               : built.reason === 'timeout' ? 'جيميناي اتأخر عن الوقت المسموح'
