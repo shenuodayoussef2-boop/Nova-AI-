@@ -3567,6 +3567,8 @@ function fmtSize(b){
 /* المصادر: بيل صغير في سطر أزرار الرسالة، وبيفتح قايمة كروت تحت الرسالة */
 function yvSrcMount(el){
   const holder=el.querySelector('.yv-src-data'); if(!holder) return;
+  // بتتنادى أكتر من مرة (أول رسم للرسالة وبعد ما الرد يكتمل) — بنشيل أي بيل قديم الأول
+  try{ [].slice.call(el.querySelectorAll('.yv-src-pill')).forEach(function(p){p.remove();}); [].slice.call(el.querySelectorAll('.yv-src-wrap')).forEach(function(w){w.remove();}); }catch(e){}
   let list=null; try{ list=JSON.parse(decodeURIComponent(holder.getAttribute('data-src')||'')); }catch(e){}
   holder.remove();
   if(!Array.isArray(list)||!list.length) return;
@@ -5624,6 +5626,9 @@ async function sendMessage(){
     updateSendState();save();
     renderHistory($('#searchInput').value);
     contentEl.innerHTML=renderMarkdown(finalText)+(_qz?quizCard(_qz,botMsgId):'')+(_gt?gateCard(_gt,botMsgId):'');
+    // الرد الكامل بيتكتب هنا بعد ما الرسالة اتعملت، فالمصادر (اللي بتتحوّل لبيل) كانت
+    // بتتجاهل لأن التركيب اتنفّذ قبل ما تظهر في النص
+    try{ yvSrcMount(botEl); }catch(e){}
     ypostRenderAll(contentEl);
     try{if(window.yPromoRenderAll)yPromoRenderAll(contentEl);}catch(e){}
     if(window.__yvSpeakThis){ window.__yvSpeakThis=false; try{ yvSpeak(finalText); }catch(e){} }
