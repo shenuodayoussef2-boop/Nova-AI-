@@ -220,6 +220,24 @@ a{color:var(--brand-a);text-decoration:none}
 .welcome-logo svg{width:36px;height:36px}
 .welcome h2{font-size:clamp(24px,4vw,32px);font-weight:700;letter-spacing:-.8px;color:var(--text)}
 .welcome p{font-size:calc(var(--fs)*14.5px);color:var(--text-dim);max-width:460px}
+/* ---------- شاشة البداية: لوجو، عنوان كبير، البيل، وخانة الكتابة في نص الشاشة ---------- */
+.home-note{display:none;text-align:center;font-size:calc(var(--fs)*11.5px);color:var(--text-mute);padding:10px 0 0}
+body.yv-home .home-note{display:block}
+body.yv-home .chat-scroll{flex:0 0 auto;margin-top:auto;overflow:visible}
+body.yv-home .composer-wrap{flex:0 0 auto;margin-bottom:auto;background:none;padding-top:0}
+body.yv-home .welcome{min-height:0;width:100%;margin-top:0;align-items:center;justify-content:center;text-align:center;gap:0;padding:0 0 18px}
+body.yv-home .welcome-logo{width:64px;height:64px;border-radius:22px;margin:0 0 16px;box-shadow:0 20px 50px -18px var(--brand-a)}
+body.yv-home .welcome-logo svg{width:34px;height:34px}
+body.yv-home .welcome h2{font-size:clamp(26px,4.4vw,38px);font-weight:800;letter-spacing:-.6px;line-height:1.3;color:var(--text)}
+body.yv-home .welcome p{display:none}
+body.yv-home .welcome .mode-pill{margin-top:14px}
+body.yv-home .composer{max-width:760px}
+body.yv-home .home-chips{position:fixed;inset-inline:0;bottom:calc(18px + var(--sab));max-width:none;padding:0 14px;z-index:16;justify-content:center}
+@media (max-width:640px){
+  body.yv-home .welcome h2{font-size:clamp(24px,7vw,30px)}
+  body.yv-home .welcome{padding-bottom:14px}
+  body.yv-home .home-chips{bottom:calc(14px + var(--sab));padding:0 10px}
+}
 .mode-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:99px;font-size:calc(var(--fs)*11.5px);font-weight:600;margin-top:6px;background:var(--accent-soft);color:var(--brand-a);border:1px solid rgba(93,113,134,.25)}
 .mode-pill svg{width:12px;height:12px}
 .suggestions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:26px;width:100%;max-width:660px}
@@ -3745,6 +3763,7 @@ function renderChat(){
   try{ renderStudentChrome(); }catch(e){}
   if(chat&&chat.student&&$('#chatSubtitle'))$('#chatSubtitle').textContent='وضع الطالب';
   if(!chat||chat.messages.length===0){inner.appendChild(welcomeNode());return;}
+  try{ document.body.classList.remove('yv-home'); }catch(e){}
   try{ yvHomeChips(false); }catch(e){}
   chat.messages.forEach(m=>inner.appendChild(messageNode(m)));
   try{ applyI18n(inner); }catch(e){}
@@ -3809,14 +3828,13 @@ function welcomeNode(){
   ];
   wrap.innerHTML=`
     <div class="welcome-logo">${ICON.bot}</div>
-    <h2>${greet} 👋</h2>
-    <p>${stuOn ? 'وضع الطالب: ارفع <strong>الكتاب</strong> و<strong>امتحان الميد</strong>، وأنا أشرح أي درس، وأعملك امتحان على نفس المستوى، وأصحح إجاباتك وأقول الغلط فين.' : (enUI ? 'I am <strong>Yovia</strong> — your smart assistant. Ask me anything.' : 'أنا <strong>Yovia</strong> — مساعدك الذكي. اسألني أي شيء وسأساعدك.')}</p>
+    <h2>${enUI ? "I'm ready! Where do we start?" : 'أنا جاهز! نبدأ بإيه؟'}</h2>
     <div class="mode-pill">${ICON.plug}<span>${enUI ? 'Connected via Yovia server' : 'متصل عبر خادم Yovia'}</span></div>
     ${stuOn ? `<div class="student-chips">
       ${stuChips.map(c=>`<button class="sugg" data-prompt="${esc(c.p)}"><span class="s-ico">${c.ico}</span><span><span class="s-title">${esc(c.t)}</span><span class="s-sub">${esc(c.s)}</span></span></button>`).join('')}
-    </div>` : `<div class="suggestions">
-      ${suggestions.map(s=>`<button class="sugg" data-prompt="${esc(s.s)}"><span class="s-ico">${s.ico}</span><span><span class="s-title">${esc(s.t)}</span><span class="s-sub">${esc(s.s)}</span></span></button>`).join('')}
-    </div>`}`;
+    </div>` : ``}`;
+  // شاشة البداية بس: خانة الكتابة بتنزل في نص الشاشة، والشرايط تحت خالص
+  try{ document.body.classList.add('yv-home'); }catch(e){}
   if(stuOn)wrap.classList.add('student');
   wrap.querySelectorAll('[data-prompt]').forEach(b=>{
     b.addEventListener('click',()=>{
@@ -5506,6 +5524,7 @@ function setStudentMode(on){
   renderStudentChrome();
   const inner=$('#chatInner');
   if(inner&&(!c.messages||!c.messages.length)){ inner.innerHTML=''; inner.appendChild(welcomeNode()); }
+  else { try{ document.body.classList.remove('yv-home'); }catch(e){} }
   const sub=$('#chatSubtitle');
   if(sub)sub.textContent=on?'وضع الطالب':((c.messages?c.messages.length:0)+' رسالة · '+modeLabel());
 }
