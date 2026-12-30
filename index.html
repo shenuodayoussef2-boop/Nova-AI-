@@ -3768,7 +3768,9 @@ function welcomeNode(){
     <div class="mode-pill">${ICON.plug}<span>${enUI ? 'Connected via Yovia server' : 'متصل عبر خادم Yovia'}</span></div>
     ${stuOn ? `<div class="student-chips">
       ${stuChips.map(c=>`<button class="sugg" data-prompt="${esc(c.p)}"><span class="s-ico">${c.ico}</span><span><span class="s-title">${esc(c.t)}</span><span class="s-sub">${esc(c.s)}</span></span></button>`).join('')}
-    </div>` : ``}`;
+    </div>` : `<div class="suggestions">
+      ${suggestions.map(s=>`<button class="sugg" data-prompt="${esc(s.s)}"><span class="s-ico">${s.ico}</span><span><span class="s-title">${esc(s.t)}</span><span class="s-sub">${esc(s.s)}</span></span></button>`).join('')}
+    </div>`}`;
   if(stuOn)wrap.classList.add('student');
   wrap.querySelectorAll('[data-prompt]').forEach(b=>{
     b.addEventListener('click',()=>{
