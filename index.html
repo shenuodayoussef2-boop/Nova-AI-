@@ -481,6 +481,9 @@ body.yv-home .home-chips{position:static;padding:18px 0 0;max-width:760px;margin
 .ms-btn{border:1px solid transparent;background:transparent;color:var(--text-dim);font-family:inherit;font-size:calc(var(--fs)*12.5px);font-weight:600;padding:6px 16px;border-radius:999px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
 .ms-btn:hover{color:var(--text)}
 .ms-btn.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.ytask-cta{margin:8px 0 2px}
+.ytask-go{font:inherit;font-size:calc(var(--fs)*13px);font-weight:700;padding:9px 16px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);cursor:pointer}
+.ytask-go:hover{background:var(--accent-soft)}
 [data-theme="dark"] .ms-btn.on{background:var(--text);color:#0d0e12}
 @media (max-width:900px){.home-chips{padding:8px 10px 0;gap:6px}.home-chip{font-size:calc(var(--fs)*12px);padding:6px 10px}}
 .msg-error{margin-top:8px;padding:10px 14px;border-radius:var(--r-sm);background:rgba(201,96,96,.10);border:1px solid rgba(201,96,96,.30);color:#e8a5a5;font-size:calc(var(--fs)*13px);line-height:1.5}
@@ -3342,6 +3345,11 @@ function renderMarkdown(src){
         }else out+='<p class="ypost-note">⚠️ تعذّر عرض الصورة، جرّب تاني.</p>';
         continue;
       }
+      if(lang==='yovia-taskcta'){
+        let to=null;try{to=JSON.parse(buf.join('\n'));}catch(e){}
+        out+='<div class="ytask-cta"><button class="ytask-go" type="button" data-ytask="'+esc(encodeURIComponent((to&&to.text)||''))+'">حوّلها لوضع مهمة ←</button></div>';
+        continue;
+      }
       if(lang==='yovia-file'){
         let fo=null;try{fo=JSON.parse(buf.join('\n'));}catch(e){}
         if(fo){
@@ -4550,7 +4558,7 @@ async function agentChat(messages,handlers){
     res=await fetch('/api/agent',{
       method:'POST',
       headers:Object.assign({'Content-Type':'application/json'},token?{'Authorization':'Bearer '+token}:{}),
-      body:JSON.stringify({messages:messages.filter(m=>m.role!=='system'),stream:true,voice_call:!!window.__yvInCall,ui_lang:(state.settings&&state.settings.lang)||'ar',prefs:{persona:state.settings.persona,length:state.settings.length,thinking:state.settings.thinking}}),
+      body:JSON.stringify({messages:messages.filter(m=>m.role!=='system'),stream:true,voice_call:!!window.__yvInCall,ui_mode:(state&&state.chatMode==='task'?'task':'chat'),ui_lang:(state.settings&&state.settings.lang)||'ar',prefs:{persona:state.settings.persona,length:state.settings.length,thinking:state.settings.thinking}}),
       signal:abortController.signal
     });
   }catch(error){
@@ -6880,6 +6888,17 @@ function init(){
       const oldTxt=pb.textContent;pb.disabled=true;pb.textContent='جاري التنزيل...';
       try{await ypostDownload(card);}catch(err){toast('تعذّر تنزيل الصورة، جرّب تاني',true);}
       pb.disabled=false;pb.textContent=oldTxt;
+      return;
+    }
+    const tg=e.target.closest('.ytask-go');
+    if(tg){
+      var ttxt='';try{ttxt=decodeURIComponent(tg.getAttribute('data-ytask')||'');}catch(x){}
+      try{
+        var tb=document.querySelector('#modeSwitch .ms-btn[data-mode=task]');
+        if(tb) tb.click();
+        var inp2=document.getElementById('input');
+        if(inp2&&ttxt){ inp2.value=ttxt; if(window.autoResize) window.autoResize(inp2); inp2.focus(); }
+      }catch(x){}
       return;
     }
     const db=e.target.closest('[data-ydoc]');

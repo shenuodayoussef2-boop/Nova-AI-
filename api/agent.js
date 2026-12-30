@@ -4786,6 +4786,8 @@ module.exports = async function handler(req, res) {
     // نية الطلب بتتحدد من كلام المستخدم بس، مش من محتوى الملف المرفق:
     // اسم ملف .xlsx كان بيخلي النظام يفكر إنه طالب ملف، فيرد بملف بدل ما يحلل.
     const intentText = String(lq || '').replace(/--- محتوى [\s\S]*$/, '').replace(/\[\[img:[\s\S]*?\]\]/g, ' ').trim();
+    // وضع الواجهة اللي المستخدم شغال فيه: محادثة أو مهمة (الواجهة بتبعته مع كل رسالة)
+    const uiMode = String((body && body.ui_mode) || 'chat') === 'task' ? 'task' : 'chat';
     // صورة رفعها المستخدم: pullImages شالتها من النص وحطتها في images (data URLs)
     const userImages = (Array.isArray(images) ? images : []).filter(function (u) { return typeof u === 'string' && u.indexOf('data:image/') === 0; }).slice(0, 2);
     if (userImages.length) {
@@ -4827,7 +4829,8 @@ module.exports = async function handler(req, res) {
     // فيديو دعائي مش موقع: منع أدوات بناء المواقع عشان الموديل مايبنيش صفحة بدل الفيديو
     const siteToolNames = /^(build_website|update_website|get_website|list_websites|delete_website)$/;
     // طلبات العملاء المحتملين والتقرير الأسبوعي بيبنوا الملف بنفسهم، فمنسيبش create_file ياخد الدور
-    const finalTools = videoIntent ? tools.filter(t => !siteToolNames.test(t.function.name)) : tools;
+    const finalTools = (videoIntent ? tools.filter(t => !siteToolNames.test(t.function.name)) : tools)
+      .filter(t => (uiMode === 'task') || !/^(build_website|update_website)$/.test(t.function.name));
     const fileIntent = wantsFile(intentText) && !/تقرير أسبوعي|ملخص الأسبوع|تقرير الأسبوع|weekly|عميل|عملاء|ليدز|leads|prospect/i.test(intentText);
     // لو الكلام فيه معلومة عن شغله، بنجبر الموديل يسجّلها بدل ما يقول إنه حفظها وهو محفظهاش
     // نص منقول أو مقتبس عن حد تاني (عميل، إيميل، رسالة) مينفعش يتعلم منه حاجة عن المستخدم
@@ -4979,7 +4982,11 @@ module.exports = async function handler(req, res) {
     if (!reply && !fileIntent && !videoIntent) {
       const awaiting = isAwaitingCodeDetails(historySent);
       const wantsCode = codeBuildRequest(intentText) || (awaiting && String(intentText).trim().length >= 12);
-      if (wantsCode) {
+      if (wantsCode && uiMode !== 'task') {
+        // في المحادثة ممنوع نخترع موقع: بنقول له السطر ده وبس، ومعاه زر ينقله لوضع مهمة
+        // والطلب شايله زي ما هو.
+        reply = 'بناء المواقع بيعمل في وضع «مهمة» 👇\n\n```yovia-taskcta\n' + JSON.stringify({ text: String(intentText).slice(0, 400) }) + '\n```';
+      } else if (wantsCode) {
         if (!awaiting && !codeDetailsEnough(intentText)) {
           reply = CODE_ASK;
         } else {
