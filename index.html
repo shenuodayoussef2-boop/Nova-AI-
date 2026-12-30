@@ -1613,10 +1613,6 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
     </div>
     <div class="history" id="history"></div>
     <div class="side-bottom">
-      <a class="side-item" id="downloadAppBtn" href="/download.html" style="text-decoration:none;color:inherit;width:100%">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
-        <span>تحميل التطبيق</span>
-      </a>
       <button class="side-item" id="subscriptionsBtn">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M3 12h18"/><rect x="3" y="3" width="18" height="18" rx="4"/></svg>
         <span>الاشتراكات والباقات</span>
@@ -6309,7 +6305,7 @@ function applyLang(){
     if(el.textContent.trim()!==t) el.textContent=t;
   });
   // 25 ديسمبر: عناصر الشريط الجانبي والتلميحات — النص بس جوه الـ span عشان الأيقونات تفضل
-  const pairs=[['#agentsBtn span','الوكلاء','Agents'],['#subscriptionsBtn span','الاشتراكات والباقات','Plans and billing'],['#settingsBtn span','الإعدادات','Settings'],['#downloadAppBtn span','تحميل التطبيق','Download the app']];
+  const pairs=[['#agentsBtn span','الوكلاء','Agents'],['#subscriptionsBtn span','الاشتراكات والباقات','Plans and billing'],['#settingsBtn span','الإعدادات','Settings']];
   pairs.forEach(function(pr){
     const el=document.querySelector(pr[0]); if(!el) return;
     const t = en ? pr[2] : pr[1];
