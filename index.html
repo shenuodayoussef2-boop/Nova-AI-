@@ -4558,7 +4558,7 @@ async function agentChat(messages,handlers){
     res=await fetch('/api/agent',{
       method:'POST',
       headers:Object.assign({'Content-Type':'application/json'},token?{'Authorization':'Bearer '+token}:{}),
-      body:JSON.stringify({messages:messages.filter(m=>m.role!=='system'),stream:true,voice_call:!!window.__yvInCall,ui_mode:(state&&state.chatMode==='task'?'task':'chat'),ui_lang:(state.settings&&state.settings.lang)||'ar',prefs:{persona:state.settings.persona,length:state.settings.length,thinking:state.settings.thinking}}),
+      body:JSON.stringify({messages:messages.filter(m=>m.role!=='system'),stream:true,voice_call:!!window.__yvInCall,ui_mode:(function(){try{var b=document.querySelector('#modeSwitch .ms-btn.on');return b&&b.getAttribute('data-mode')==='task'?'task':'chat';}catch(e){return 'chat';}})(),ui_lang:(state.settings&&state.settings.lang)||'ar',prefs:{persona:state.settings.persona,length:state.settings.length,thinking:state.settings.thinking}}),
       signal:abortController.signal
     });
   }catch(error){
@@ -6897,7 +6897,7 @@ function init(){
         var tb=document.querySelector('#modeSwitch .ms-btn[data-mode=task]');
         if(tb) tb.click();
         var inp2=document.getElementById('input');
-        if(inp2&&ttxt){ inp2.value=ttxt; if(window.autoResize) window.autoResize(inp2); inp2.focus(); }
+        if(inp2&&ttxt){ inp2.value=ttxt; try{inp2.dispatchEvent(new Event('input',{bubbles:true}));}catch(x){} if(window.autoResize) window.autoResize(inp2); inp2.focus(); }
       }catch(x){}
       return;
     }
