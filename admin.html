@@ -294,7 +294,7 @@ function renderApps(pending){
   $('adminAppsTable').style.display = adminOnes.length ? 'table' : 'none';
   $('adminAppsBody').innerHTML = adminOnes.map(a => {
     const logo = a.logo ? '<img class="thumb" src="' + a.logo + '" alt="">' : '<span class="ph">▦</span>';
-    return '<tr><td><div class="pname">' + logo + '<span>' + esc(a.name) + '</span></div></td>' +
+    return '<tr><td><div class="pname">' + logo + '<span>' + esc(a.name) + '</span></div>' + (a.desc ? '<div class="pdesc" style="font-size:11.5px;opacity:.7;margin-top:2px">' + esc(a.desc) + '</div>' : '') + '</td>' +
       '<td><button class="act" data-app-edit="' + esc(a.id) + '">تعديل</button>' +
       '<button class="act bad" data-app-del="' + esc(a.id) + '">حذف</button></td></tr>';
   }).join('');
@@ -310,7 +310,7 @@ function renderApps(pending){
         '<button class="act bad" data-app-no="' + esc(a.id) + '" data-app-user="' + esc(a.user_id) + '">رفض</button>'
       : '<button class="act" data-app-re="' + esc(a.id) + '" data-app-user="' + esc(a.user_id) + '" data-app-status="' + esc(a.status) + '">تغيير</button>';
     const reason = (a.status === 'rejected' && a.reason) ? '<div class="preason">' + esc(a.reason) + '</div>' : '';
-    return '<tr><td><div class="pname">' + logo + '<span>' + esc(a.name) + '</span></div></td>' +
+    return '<tr><td><div class="pname">' + logo + '<span>' + esc(a.name) + '</span></div>' + (a.desc ? '<div class="pdesc" style="font-size:11.5px;opacity:.7;margin-top:2px">' + esc(a.desc) + '</div>' : '') + '</td>' +
       '<td>' + esc(a.user_email || '-') + '</td>' +
       '<td>' + dom + '</td>' +
       '<td>' + esc(when) + '</td>' +

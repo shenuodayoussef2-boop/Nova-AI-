@@ -1702,6 +1702,8 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
           <div id="apAddFields">
             <label class="f" for="apAddName">اسم المنتج</label>
             <input class="f" id="apAddName" type="text" placeholder="مثال: متجر النور" autocomplete="off" maxlength="60">
+            <label class="f" for="apAddDesc">وصف المنتج (اختياري)</label>
+            <textarea class="f" id="apAddDesc" rows="2" maxlength="200" placeholder="سطر أو سطرين عن المنتج"></textarea>
             <label class="f" for="apLogoPick">لوجو المنتج</label>
             <div class="ap-logo-row">
               <div class="ap-logo-prev" id="apLogoPrev"></div>
@@ -9525,6 +9527,7 @@ document.addEventListener("DOMContentLoaded",function(){
   function myRow(a) {
     return '<div class="ap-row">' + icoFor(a) +
       '<div class="ap-meta"><div class="ap-name">' + esc(a.name) + '</div>' +
+      (a.desc ? '<div class="ap-desc" title="' + esc(a.desc) + '">' + esc(a.desc) + '</div>' : '') +
       (subLine(a) ? '<div class="ap-desc' + (a.status === 'rejected' ? ' rej' : '') + '" title="' + esc(subLine(a)) + '">' + esc(subLine(a)) + '</div>' : '') + '</div>' +
       '<div class="ap-act">' + chip(a) +
       (a.domain ? '<a class="ap-btn sm" href="https://' + esc(a.domain) + '" target="_blank" rel="noopener">افتح</a>' : '') +
@@ -9601,7 +9604,7 @@ document.addEventListener("DOMContentLoaded",function(){
     if (on) { setTimeout(function () { if (fields.hidden) return; var n = document.getElementById('apAddName'); if (n) n.focus(); }, 40); }
   }
   function resetForm() {
-    ['apAddName', 'apAddSecret', 'apAddDomain'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
+    ['apAddName', 'apAddDesc', 'apAddSecret', 'apAddDomain'].forEach(function (id) { var el = document.getElementById(id); if (el) el.value = ''; });
     logoData = '';
     var prev = document.getElementById('apLogoPrev');
     if (prev) { prev.innerHTML = ''; prev.classList.remove('has'); }
@@ -9688,8 +9691,9 @@ document.addEventListener("DOMContentLoaded",function(){
     var secEl = document.getElementById('apAddSecret');
     var domEl = document.getElementById('apAddDomain');
     var kindEl = document.getElementById('apAddKind');
+    var descEl = document.getElementById('apAddDesc');
     var name = (nameEl.value || '').trim();
-    var desc = '';
+    var desc = descEl ? (descEl.value || '').trim().slice(0, 200) : '';
     var secret = (secEl.value || '').trim();
     var domain = (domEl.value || '').trim();
     var kind = (kindEl && kindEl.value) === 'password' ? 'password' : 'token';
