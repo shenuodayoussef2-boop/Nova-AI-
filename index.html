@@ -474,6 +474,12 @@ body.yv-home .home-chips{position:fixed;inset-inline:0;bottom:calc(18px + var(--
 .home-chip:hover{border-color:var(--brand-a);transform:translateY(-1px)}
 .home-chip .hc-ico{opacity:.75;display:inline-flex}
 .home-chip .hc-ico svg{width:14px;height:14px}
+/* سويتش محادثة / مهمة فوق خانة الكتابة */
+.mode-switch{display:flex;gap:4px;justify-content:center;align-items:center;margin:0 auto 10px;padding:4px;width:max-content;max-width:100%;border-radius:999px;background:var(--surface-2,rgba(0,0,0,.04));border:1px solid var(--line)}
+.ms-btn{border:1px solid transparent;background:transparent;color:var(--text-dim);font-family:inherit;font-size:calc(var(--fs)*12.5px);font-weight:600;padding:6px 16px;border-radius:999px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.ms-btn:hover{color:var(--text)}
+.ms-btn.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+[data-theme="dark"] .ms-btn.on{background:var(--text);color:#0d0e12}
 @media (max-width:900px){.home-chips{padding:8px 10px 0;gap:6px}.home-chip{font-size:calc(var(--fs)*12px);padding:6px 10px}}
 .msg-error{margin-top:8px;padding:10px 14px;border-radius:var(--r-sm);background:rgba(201,96,96,.10);border:1px solid rgba(201,96,96,.30);color:#e8a5a5;font-size:calc(var(--fs)*13px);line-height:1.5}
 [data-theme="light"] .msg-error{color:#a13e3e}
@@ -1833,6 +1839,10 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 </div>
 
     <div class="composer-wrap">
+      <div class="mode-switch" id="modeSwitch" role="tablist">
+        <button class="ms-btn on" type="button" data-mode="chat" role="tab">محادثة</button>
+        <button class="ms-btn" type="button" data-mode="task" role="tab">مهمة</button>
+      </div>
       <div class="composer" id="composer">
         <div class="attachments" id="attachments"></div>
         <div class="input-row">
@@ -1855,6 +1865,21 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
         اضغط <kbd>Enter</kbd> للإرسال · <kbd>Shift</kbd> + <kbd>Enter</kbd> لسطر جديد
       </div>
     </div>
+
+    <script>
+    (function(){
+      var sw=document.getElementById('modeSwitch'); if(!sw) return;
+      sw.addEventListener('click',function(e){
+        var b=e.target.closest ? e.target.closest('.ms-btn') : null; if(!b) return;
+        [].slice.call(sw.querySelectorAll('.ms-btn')).forEach(function(x){ x.classList.toggle('on', x===b); });
+        var mode=b.getAttribute('data-mode');
+        try{ state.chatMode=mode; }catch(err){}
+        var en=!!(window.state&&state.settings&&state.settings.lang==='en');
+        var inp=document.getElementById('input');
+        if(inp) inp.placeholder = mode==='task' ? (en?'Write the task you want…':'اكتب المهمة اللي عايزها…') : (en?'Send a message to Yovia…':'أرسل رسالة إلى Yovia…');
+      });
+    })();
+    </script>
 
     <div class="drop-overlay" id="dropOverlay">
       <div class="drop-inner">
