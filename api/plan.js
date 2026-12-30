@@ -92,6 +92,63 @@ function logInfo(tag, msg) {
   try { console.log('[yovia] ' + tag + ' ' + String(msg).slice(0, 400)); } catch (e) {}
 }
 
+// ---------- سجل التحويلات (yovia_payments_log) ----------
+// صف واحد لكل تحويل بيتقبل من زرار القبول في تيليجرام.
+// السعر بيتقرا من جدول الباقات yovia_plans_cfg مش من الكود، ومفيش أي بيانات كروت أو أسرار.
+// الكتابة بمفتاح السيرفر، والجدول مالوش أي صلاحية للمفتاح العام (RLS من غير policies).
+async function logPaymentRow(o) {
+  try {
+    const row = {
+      user_id: o.user_id || null,
+      email: o.email || null,
+      wallet_number: o.wallet_number || null,
+      plan: o.plan || null,
+      period: o.period === 'yearly' ? 'yearly' : 'monthly',
+      amount: (o.amount === 0 || o.amount) ? o.amount : null,
+      approved_at: new Date().toISOString(),
+      telegram_message_id: o.telegram_message_id || null,
+      request_id: o.request_id || null,
+      status: o.status === 'failed' ? 'failed' : 'approved'
+    };
+    const r = await sbRest('/yovia_payments_log', { method: 'POST', body: JSON.stringify(row) });
+    if (!r.ok) {
+      logInfo('payment_log_fail', JSON.stringify({ status: r.status, msg: (r.data && (r.data.message || r.data.hint)) || '' }));
+      return false;
+    }
+    return true;
+  } catch (e) {
+    logInfo('payment_log_error', String(e && e.message));
+    return false;
+  }
+}
+
+// الفترة والسعر من إعدادات الباقات: بنقارن المبلغ المحوّل بسعر الشهري/السنوي
+// عشان نعرف الفترة من غير ما نفترضها من عدد الأيام (الأيام ممكن تزيد بأيام فاضلة).
+async function paymentPeriodFromCfg(plan, amount) {
+  const fallback = { period: 'monthly', price: (amount === 0 || amount) ? amount : null };
+  try {
+    const r = await sbRest('/yovia_plans_cfg?id=eq.' + encodeURIComponent(plan) + '&select=monthly_price,yearly_price');
+    const c = Array.isArray(r.data) ? r.data[0] : null;
+    if (!c) return fallback;
+    const mp = c.monthly_price, yp = c.yearly_price;
+    const hasY = (yp === 0 || yp), hasM = (mp === 0 || mp);
+    const a = Number(amount);
+    let period = 'monthly';
+    if (hasY && !isNaN(a) && Number(yp) === a && Number(yp) !== Number(mp)) period = 'yearly';
+    const price = period === 'yearly' ? yp : mp;
+    return { period: period, price: (price === 0 || price) ? price : fallback.price };
+  } catch (e) { return fallback; }
+}
+
+async function userEmailById(uid) {
+  try {
+    const u = await fetch(SB_URL + '/auth/v1/admin/users/' + encodeURIComponent(uid), { headers: { apikey: SB_KEY, Authorization: 'Bearer ' + SB_KEY } });
+    if (!u.ok) return '';
+    const j = await u.json();
+    return String((j && (j.email || (j.user && j.user.email))) || '');
+  } catch (e) { return ''; }
+}
+
 // نسخة أصلية من صورة التحويل كملف (document): تيليجرام بيحفظها بحجمها الكامل
 // من غير الضغط اللي بيحصل في الصور، فصاحب الموقع يقدر يكبّرها أو ينزّلها.
 async function tgDocument(chatId, buffer, mime, caption, extra) {
@@ -547,6 +604,12 @@ async function handleTelegram(req, res) {
 
   let note;
   if (approve) {
+    // بنقرا الطلب قبل التفعيل: منه بناخد المحفظة والباقة والمبلغ اللي بيتسجلوا في سجل التحويلات
+    let reqRow = null;
+    try {
+      const q0 = await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id) + '&select=id,user_id,plan,days,amount,wallet_number');
+      reqRow = Array.isArray(q0.data) ? q0.data[0] : null;
+    } catch (e) {}
     // القبول كله في معاملة واحدة جوه قاعدة البيانات: تحديث الحالة + تفعيل الباقة، وميتحصلش مرتين
     const r = await sbRest('/rpc/approve_activation_request', {
       method: 'POST',
@@ -555,10 +618,43 @@ async function handleTelegram(req, res) {
     const out = r.data;
     if (!r.ok || !out || !out.ok) {
       const msg = (out && out.error === 'not_pending') ? 'الطلب ده اتعامل معاه قبل كده' : 'حصل خطأ أثناء التفعيل، دوس قبول تاني';
+      // الفلوس بتبقى وصلت قبل ما المالك يدوس: لو التفعيل فشل بنسجل صف بحالة failed
+      // عشان التحويل ما يضيعش من السجل. لو الطلب كان اتعامل معاه قبل كده مفيش صف جديد
+      // (مش عايزين نفس التحويل يتسجل مرتين لو المالك دوس الزرار تاني).
+      if (reqRow && (!out || out.error !== 'not_pending')) {
+        const pp = await paymentPeriodFromCfg(String(reqRow.plan || ''), reqRow.amount);
+        await logPaymentRow({
+          user_id: reqRow.user_id,
+          email: await userEmailById(reqRow.user_id),
+          wallet_number: reqRow.wallet_number,
+          plan: reqRow.plan,
+          period: pp.period,
+          amount: pp.price,
+          telegram_message_id: cq.message && cq.message.message_id,
+          request_id: reqRow.id || id,
+          status: 'failed'
+        });
+      }
       await tgApi('answerCallbackQuery', { callback_query_id: cq.id, text: msg });
       return res.status(200).json({ ok: true });
     }
     note = '✅ اتفعلت باقة ' + out.plan;
+    // التفعيل نجح: صف واحد في سجل التحويلات في نفس اللحظة
+    if (reqRow) {
+      const planName = String(out.plan || reqRow.plan || '').toUpperCase();
+      const pp = await paymentPeriodFromCfg(planName, reqRow.amount);
+      await logPaymentRow({
+        user_id: reqRow.user_id,
+        email: await userEmailById(reqRow.user_id),
+        wallet_number: reqRow.wallet_number,
+        plan: planName,
+        period: pp.period,
+        amount: pp.price,
+        telegram_message_id: cq.message && cq.message.message_id,
+        request_id: reqRow.id || id,
+        status: 'approved'
+      });
+    }
   } else {
     const rej = await sbRest('/yovia_activation_requests?id=eq.' + encodeURIComponent(id) + '&status=eq.pending', {
       method: 'PATCH',
@@ -1284,6 +1380,27 @@ function sha256(s) { return crypto.createHash('sha256').update(s).digest('hex');
 
 // الباسورد بتاع صاحب الموقع بيحمي كل مسارات الإدارة/السيرفر.
 // بيقبل: ADMIN_PASSWORD من البيئة، أو الباسورد اللي هو اختاره (متخزن مشفّر)، أو كوكي جلسة صالح.
+// سجل التحويلات: قراءة الصفوف للأدمن بس (الصفحة نفسها هي اللي بتعمل CSV)
+async function handlePaymentsLog(req, res) {
+  if (!adminLimited(req, res)) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  let limit = parseInt((req.query && req.query.limit) || '500', 10);
+  if (!(limit > 0)) limit = 500;
+  if (limit > 2000) limit = 2000;
+  const r = await sbRest('/yovia_payments_log?select=*&order=approved_at.desc&limit=' + limit);
+  if (!r.ok) {
+    const msg = String((r.data && (r.data.message || r.data.hint)) || '');
+    const missing = /does not exist|relation|schema cache|Could not find the table/i.test(msg);
+    return res.status(200).json({
+      ok: false,
+      needs_sql: missing,
+      error: missing ? 'جدول yovia_payments_log لسه مش موجود — نفّذ yovia-payments-log.sql في سوبابيس.' : (msg || 'مقدرتش أقرا السجل')
+    });
+  }
+  const rows = Array.isArray(r.data) ? r.data : [];
+  return res.status(200).json({ ok: true, count: rows.length, rows: rows });
+}
+
 async function adminOk(req) {
   const q = require('./_quota');
   const key = String(req.headers['x-admin-key'] || '');
@@ -3714,6 +3831,8 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && req.query && req.query.action === 'oauth_start') return await handleOauthStart(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'oauth_callback') return await handleOauthCallback(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'admin') return await handleAdmin(req, res);
+    // سجل التحويلات (أدمن فقط): نفس صفحة الأدمن، قراءة بس
+    if (req.method === 'GET' && req.query && req.query.action === 'payments_log') return await handlePaymentsLog(req, res);
     // الشبكة: نفس الفكرة — مسار جوه الدالة الموجودة بدل دالة جديدة
     if (req.query && String(req.query.action || '').indexOf('net_') === 0) return await require('./_net')(req, res);
     if (req.query && req.query.action === 'welcome') return await require('./_net')(req, res);
