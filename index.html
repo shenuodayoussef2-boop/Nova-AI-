@@ -6843,6 +6843,7 @@ function init(){
   function yfSave(blob,name){try{window.yvFileSave&&window.yvFileSave(blob,name,'generated');}catch(e){}const u=URL.createObjectURL(blob);const a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000);}
   async function yfBuild(f){
     const name=yfSafeName(f.title);
+    if(f.kind==='html'){ yfSave(new Blob([String(f.content||'')],{type:'text/html;charset=utf-8'}), name.replace(/\.html?$/i,'')+'.html'); return; }
     if(f.kind==='xlsx'){
       if(!window.XLSX)await yfLoad('https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js');
       const wb=XLSX.utils.book_new();

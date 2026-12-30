@@ -2188,6 +2188,108 @@ async function geminiSiteHtml(brief, rules) {
   }
   return '';
 }
+
+// ================= بناء الكود بجيميني جوه الشات العادي =================
+// المستخدم يطلب موقع/صفحة/تطبيق → يوفيا تسأل التفاصيل الناقصة في رسالة واحدة،
+// وبعد ما يبعتها جيميني يكتب ملف واحد كامل (HTML+CSS+JS)، ويوفيا ترجّع الكود نفسه
+// في الشات + كارطة تنزيل للملف. مفيش وضع منفصل ومفيش تغيير في مسار الشات العادي.
+const CODE_ASK = 'تمام 👌 قبل ما أبدأ، ابعتلي ٥ حاجات في رسالة واحدة:\n١) اسم الموقع\n٢) نشاطه أو فكرته في سطر\n٣) الأقسام اللي عايزها\n٤) الألوان اللي تحبها\n٥) عربي ولا إنجليزي؟';
+const GEMINI_CODE_MODELS = ['gemini-3.6-flash'];
+const GEMINI_CODE_BUDGET_MS = 42000;
+
+function codeBuildRequest(t) {
+  const s = String(t || '');
+  if (!wantsBuild(s)) return false;
+  if (!/(موقع|صفحة|لاندنج|تطبيق|لعبة|ويب\s*سايت|site|website|landing|web\s*app|\bapp\b)/i.test(s)) return false;
+  // كود صغير (دالة/سنيبت/استعلام/تصحيح) مكانه الشات نفسه مش جيميني
+  if (/(سنيبت|snippet|دالة|فانكشن|\bfunction\b|كلاس|\bclass\b|regex|استعلام|كوير|\bquery\b|\bsql\b|debug|غلط في الكود|صلّح الكود|صحح الكود)/i.test(s)) return false;
+  return true;
+}
+
+function codeDetailsEnough(t) {
+  const s = String(t || '').replace(/\s+/g, ' ').trim();
+  const len = s.length;
+  const sig = [/اسم|اسمه|اسمها|باسم/, /قسم|أقسام|اقسام|صفحات|سكشن/, /لون|ألوان|الوان|أزرق|احمر|أحمر|أسود|اسود|ذهبي|أخضر|اخضر|أبيض|ابيض/, /عربي|انجليزي|إنجليزي|english|arabic/i];
+  const hits = sig.filter(function (r) { return r.test(s); }).length;
+  return len >= 90 || (len >= 45 && hits >= 2);
+}
+
+// هل يوفيا لسه سائلة عن التفاصيل في الرسالة اللي قبل دي؟
+function isAwaitingCodeDetails(history) {
+  try {
+    const arr = Array.isArray(history) ? history : [];
+    for (let i = arr.length - 1; i >= 0; i--) {
+      const m = arr[i];
+      if (!m || m.role !== 'assistant') continue;
+      const c = String(m.content || '');
+      return /الأقسام اللي عايزها/.test(c) && /الألوان/.test(c);
+    }
+  } catch (e) {}
+  return false;
+}
+
+// نداء جيميني لملف واحد كامل. بيرجع {ok,html,model} أو {ok:false,reason}.
+async function geminiCodeFile(brief) {
+  const keys = geminiKeys();
+  if (!keys.length) return { ok: false, reason: 'no_key' };
+  const prompt = 'ابني موقع كامل من التفاصيل دي بالظبط:\n«' + String(brief || '').slice(0, 1200) + '»\n\n'
+    + 'قواعد إلزامية: (١) ملف HTML واحد بس كامل من <!DOCTYPE html> لـ </html>، وكل الـ CSS جوه <style> والـ JS جوه <script> — ممنوع أي ملف تاني وممنوع روابط مكتبات خارجية. '
+    + '(٢) ممنوع placeholders أو TODO أو «أضف هنا» أو نص تجريبي: محتوى حقيقي عن النشاط المطلوب بالاسم اللي المستخدم كتبه. '
+    + '(٣) لازم <meta name="viewport" content="width=device-width, initial-scale=1"> وتصميم متجاوب بـ@media للموبايل. '
+    + '(٤) هيدر/ناف وأقسام حقيقية وفوتر، وكل زرار وكل لينك يعمل حاجة فعلية بالـ JS (تمرير ناعم، قائمة موبايل، فورم برسالة نجاح). '
+    + '(٥) أي فورم جواه سطر ظاهر: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». '
+    + '(٦) استخدم الألوان واللغة اللي المستخدم طلبها بالظبط؛ ولو مكتبش لون، هوية هادية (أبيض/رمادي/لمسة واحدة). '
+    + '(٧) ممنوع تخترع رقم تليفون أو عنوان حقيقي — سيب [ضع رقم التواصل هنا]. '
+    + '(٨) رجّع الكود بس، من غير أي شرح ومن غير علامات ماركداون حواليه.';
+  const deadline = Date.now() + GEMINI_CODE_BUDGET_MS;
+  let lastReason = 'error';
+  for (const key of keys) {
+    for (const model of GEMINI_CODE_MODELS) {
+      const left = deadline - Date.now();
+      if (left < 8000) return { ok: false, reason: lastReason === 'error' ? 'timeout' : lastReason };
+      try {
+        const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: { temperature: 0.6, maxOutputTokens: 8000 }
+          }),
+          signal: AbortSignal.timeout(left)
+        });
+        const j = await r.json().catch(function () { return {}; });
+        if (!r.ok) {
+          lastReason = (r.status === 429) ? 'quota' : (r.status === 400 || r.status === 401 || r.status === 403) ? 'no_key' : 'error';
+          await logServerError('gemini code', model + ' http ' + r.status + ' ' + String((j && j.error && j.error.message) || '').slice(0, 120));
+          if (lastReason === 'no_key') break;
+          continue;
+        }
+        const cand = (j.candidates && j.candidates[0]) || null;
+        const txt = (cand && cand.content && Array.isArray(cand.content.parts))
+          ? cand.content.parts.map(function (x) { return x && x.text ? x.text : ''; }).join('') : '';
+        let html = extractHtmlDoc(txt) || '';
+        if (!html) html = String(txt || '').replace(/^```html\s*/i, '').replace(/```\s*$/, '').trim();
+        if (!html) { lastReason = 'incomplete'; continue; }
+        const missing = [];
+        if (!/<html[\s>]/i.test(html) || !/<\/html>/i.test(html)) missing.push('html');
+        if (!/<style[\s>]/i.test(html)) missing.push('style');
+        if (!/<script[\s>]/i.test(html)) missing.push('script');
+        if (/lorem ipsum|placeholder text|نص تجريبي|TODO/i.test(html)) missing.push('placeholder');
+        if (missing.length) {
+          lastReason = 'incomplete';
+          await logServerError('gemini code', 'incomplete: ' + missing.join(',') + ' model=' + model);
+          continue;
+        }
+        return { ok: true, html: html, model: model };
+      } catch (e) {
+        lastReason = (String((e && e.name) || '') === 'TimeoutError' || String((e && e.message) || '').indexOf('timeout') > -1) ? 'timeout' : 'error';
+        await logServerError('gemini code', model + ': ' + String((e && e.message) || e).slice(0, 120));
+      }
+    }
+  }
+  return { ok: false, reason: lastReason };
+}
+
 const GEMINI_SITE_RULES = 'قواعد إلزامية: (١) ملف HTML واحد كامل، <html dir="rtl" lang="ar">، و<meta name="viewport" content="width=device-width, initial-scale=1">. (٢) <header> أو <nav> فيه اسم النشاط ولينكات الأقسام. (٣) أربع أقسام <section> على الأقل بمحتوى حقيقي عن النشاط (مش نصوص تجريبية). (٤) <footer> فيه اسم النشاط وبيانات التواصل. (٥) CSS جوه <style> بتصميم حديث مينيمال، متجاوب بـ@media للموبايل. (٦) <script> جوه الصفحة يخلي كل زرار ولينك يعمل حاجة فعلية: تمرير ناعم للأقسام، قائمة موبايل تفتح وتقفل، وفورم بـpreventDefault ورسالة نجاح. (٧) أي فورم لازم جواه سطر ظاهر: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٨) لكل صورة استخدم بالظبط <img src="" alt="اسم الحاجة زي ما هي مكتوبة" loading="lazy"> — السيرفر بيحط الصورة المناسبة لوحده، وممنوع أي رابط صورة من عندك. (٩) ممنوع تخترع رقم تليفون أو عنوان: سيب مكانه [ضع رقم التواصل هنا]. (١٠) ممنوع أي كلام عن يوفيا أو عن حساب المستخدم جوه الصفحة.';
 const GEMINI_APP_RULES = 'قواعد إلزامية: (١) ملف HTML واحد كامل، <html dir="rtl" lang="ar">، وميتا viewport. (٢) هيدر بسيط باسم النشاط. (٣) المحتوى الأساسي هو الواجهة المطلوبة نفسها (تسجيل دخول/إنشاء حساب/لوحة/شات) بكل الحقول والأزرار. (٤) فوتر قصير. (٥) CSS جوه <style> متجاوب. (٦) <script> يتحقق من الحقول ويظهر/يخفي كلمة السر ويطلع رسالة نجاح. (٧) سطر ظاهر جوه الفورم: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». (٨) ممنوع placeholders أو lorem ipsum أو أي كلام عن يوفيا.';
 
@@ -4837,6 +4939,30 @@ module.exports = async function handler(req, res) {
           reply = 'مقدرتش أعدّل الصورة دلوقتي — خدمة التعديل رفضت الطلب. جرّب تاني بعد شوية، ولو فضلت ترفض قولي وأنا أشوف البديل.';
         }
       } catch (e) { await logServerError('image edit', String((e && e.message) || e).slice(0, 200)); }
+    }
+    // ===== بناء الكود بجيميني: جوه الشات العادي =====
+    // طلب موقع/صفحة/تطبيق: تسأل التفاصيل الأول، وبعدها جيميني يكتب الملف الكامل ويرجع الكود + كارطة تنزيل.
+    if (userId && !reply && !fileIntent && !videoIntent && !imageIntent && codeBuildRequest(intentText)) {
+      const awaiting = isAwaitingCodeDetails(historySent);
+      if (!awaiting && !codeDetailsEnough(intentText)) {
+        reply = CODE_ASK;
+      } else {
+        uiStep('site');
+        const built = await geminiCodeFile(intentText);
+        if (built.ok && built.html) {
+          const title = ('موقع ' + String(intentText).replace(/\s+/g, ' ').trim().slice(0, 40)).trim();
+          artifacts.push({ type: 'file', kind: 'html', title: title, content: built.html, sheets: [], group: 'code_' + crypto.randomBytes(3).toString('hex') });
+          reply = 'تم ✅ الموقع جاهز كملف HTML واحد كامل (تصميم + أكواد شغالة) — ده الكود:\n\n```html\n' + built.html + '\n```';
+          providerUsed = 'gemini:' + built.model;
+        } else {
+          const why = built.reason === 'quota' ? 'الكوتا بتاعة جيميناي خلصت مؤقتًا'
+            : built.reason === 'timeout' ? 'جيميناي اتأخر عن الوقت المسموح'
+            : built.reason === 'no_key' ? 'مفتاح جيميناي مش متظبط على السيرفر'
+            : built.reason === 'incomplete' ? 'جيميناي رجّع كود ناقص'
+            : 'جيميناي مردّش';
+          reply = 'مقدرتش أبني الموقع دلوقتي — ' + why + '. جرّب تاني بعد دقيقة، ولو المشكلة فضلت قولي وأنا أشوف البديل. مش هبعتلك كود ناقص.';
+        }
+      }
     }
     let modelError = null;
     try {
