@@ -4916,6 +4916,8 @@ module.exports = async function handler(req, res) {
       reply = String(reply || '')
         .replace(/\[([^\]]*)\]\((https?:\/\/[^)\s]*supabase\.co\/storage\/[^)\s]*)\)/g, '$1')
         .replace(/https?:\/\/[^\s)]*supabase\.co\/storage\/[^\s)]*/g, '')
+        .replace(/<?image_url>?/gi, '')
+        .replace(/(يمكنك تحميلها من الرابط التالي|تحميل الصورة من الرابط التالي|من الرابط التالي|بالرابط التالي)\s*[:：]?\s*$/,'')
         .replace(/[ \t]+\n/g, '\n')
         .replace(/\n{3,}/g, '\n\n')
         .trim();
