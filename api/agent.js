@@ -4942,7 +4942,7 @@ module.exports = async function handler(req, res) {
     }
     // ===== بناء الكود بجيميني: جوه الشات العادي =====
     // طلب موقع/صفحة/تطبيق: تسأل التفاصيل الأول، وبعدها جيميني يكتب الملف الكامل ويرجع الكود + كارطة تنزيل.
-    if (userId && !reply && !fileIntent && !videoIntent && !imageIntent && codeBuildRequest(intentText)) {
+    if (!reply && !fileIntent && !videoIntent && !imageIntent && codeBuildRequest(intentText)) {
       const awaiting = isAwaitingCodeDetails(historySent);
       if (!awaiting && !codeDetailsEnough(intentText)) {
         reply = CODE_ASK;
