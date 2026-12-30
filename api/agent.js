@@ -2168,7 +2168,9 @@ async function geminiSiteHtml(brief, rules) {
             generationConfig: { temperature: 0.7, maxOutputTokens: 4500 }
           }),
           // سقف المحاولة = الوقت الباقي من ميزانية جيميني كلها (٢٥ ثانية)
-          signal: AbortSignal.timeout(left)
+          // سقف المحاولة: الباقي من الميزانية، وبحد أقصى ٢٥ ثانية للمحاولة الواحدة
+          // عشان لو الموديل بطيء يبقى فيه وقت لمحاولة تانية أقصر بدل ما الطلب كله يفشل.
+          signal: AbortSignal.timeout(Math.min(left, 25000))
         });
         const j = await r.json().catch(function () { return {}; });
         if (!r.ok) {
@@ -2195,7 +2197,10 @@ async function geminiSiteHtml(brief, rules) {
 // في الشات + كارطة تنزيل للملف. مفيش وضع منفصل ومفيش تغيير في مسار الشات العادي.
 const CODE_ASK = 'تمام 👌 قبل ما أبدأ، ابعتلي ٥ حاجات في رسالة واحدة:\n١) اسم الموقع\n٢) نشاطه أو فكرته في سطر\n٣) الأقسام اللي عايزها\n٤) الألوان اللي تحبها\n٥) عربي ولا إنجليزي؟';
 const GEMINI_CODE_MODELS = ['gemini-3.6-flash'];
-const GEMINI_CODE_BUDGET_MS = 42000;
+// جيميناي على المفتاح المجاني بطيء (اتأكد من السيرفر: بيعدي ٤٠ ثانية على صفحة كاملة)،
+// فالميزانية كلها ٤٥ ثانية، والطلب نفسه بيطلب صفحة مختصرة عشان تخلص في الوقت.
+const GEMINI_CODE_BUDGET_MS = 45000;
+const GEMINI_CODE_MAX_TOKENS = 4000;
 
 function codeBuildRequest(t) {
   const s = String(t || '');
@@ -2235,7 +2240,8 @@ async function geminiCodeFile(brief) {
   const prompt = 'ابني موقع كامل من التفاصيل دي بالظبط:\n«' + String(brief || '').slice(0, 1200) + '»\n\n'
     + 'قواعد إلزامية: (١) ملف HTML واحد بس كامل من <!DOCTYPE html> لـ </html>، وكل الـ CSS جوه <style> والـ JS جوه <script> — ممنوع أي ملف تاني وممنوع روابط مكتبات خارجية. '
     + '(٢) ممنوع placeholders أو TODO أو «أضف هنا» أو نص تجريبي: محتوى حقيقي عن النشاط المطلوب بالاسم اللي المستخدم كتبه. '
-    + '(٣) لازم <meta name="viewport" content="width=device-width, initial-scale=1"> وتصميم متجاوب بـ@media للموبايل. '
+    + '(٣) خلّيها مختصرة ومركّزة: هيدر/ناف + ٣ أو ٤ أقسام بس + فوتر، ونصوص قصيرة (سطر أو سطرين لكل عنصر)، وCSS مضغوط من غير تعليقات ولا تكرار — المهم إنها تطلع كاملة وسليمة مش طويلة. '
+    + '(٣ب) لازم <meta name="viewport" content="width=device-width, initial-scale=1"> وتصميم متجاوب بـ@media للموبايل. '
     + '(٤) هيدر/ناف وأقسام حقيقية وفوتر، وكل زرار وكل لينك يعمل حاجة فعلية بالـ JS (تمرير ناعم، قائمة موبايل، فورم برسالة نجاح). '
     + '(٥) أي فورم جواه سطر ظاهر: «الفورم ده للعرض بس ومش بيبعت طلبات فعليًا». '
     + '(٦) استخدم الألوان واللغة اللي المستخدم طلبها بالظبط؛ ولو مكتبش لون، هوية هادية (أبيض/رمادي/لمسة واحدة). '
@@ -2246,16 +2252,18 @@ async function geminiCodeFile(brief) {
   for (const key of keys) {
     for (const model of GEMINI_CODE_MODELS) {
       const left = deadline - Date.now();
-      if (left < 8000) return { ok: false, reason: lastReason === 'error' ? 'timeout' : lastReason };
+      if (left < 9000) return { ok: false, reason: lastReason === 'error' ? 'timeout' : lastReason };
       try {
         const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.6, maxOutputTokens: 8000 }
+            generationConfig: { temperature: 0.5, maxOutputTokens: GEMINI_CODE_MAX_TOKENS }
           }),
-          signal: AbortSignal.timeout(left)
+          // سقف المحاولة: الباقي من الميزانية، وبحد أقصى ٢٥ ثانية للمحاولة الواحدة
+          // عشان لو الموديل بطيء يبقى فيه وقت لمحاولة تانية أقصر بدل ما الطلب كله يفشل.
+          signal: AbortSignal.timeout(Math.min(left, 25000))
         });
         const j = await r.json().catch(function () { return {}; });
         if (!r.ok) {
@@ -2284,6 +2292,31 @@ async function geminiCodeFile(brief) {
       } catch (e) {
         lastReason = (String((e && e.name) || '') === 'TimeoutError' || String((e && e.message) || '').indexOf('timeout') > -1) ? 'timeout' : 'error';
         await logServerError('gemini code', model + ': ' + String((e && e.message) || e).slice(0, 120));
+        // محاولة تانية سريعة لو فيه وقت: الموديل بيرجع 503 أو يتأخر مرة ويفتح مرة
+        const left2 = deadline - Date.now();
+        if (left2 > 9000) {
+          try {
+            const r2 = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+              body: JSON.stringify({
+                contents: [{ role: 'user', parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.4, maxOutputTokens: GEMINI_CODE_MAX_TOKENS }
+              }),
+              signal: AbortSignal.timeout(Math.min(left2, 20000))
+            });
+            const j2 = await r2.json().catch(function () { return {}; });
+            if (r2.ok) {
+              const c2 = (j2.candidates && j2.candidates[0]) || null;
+              const t2 = (c2 && c2.content && Array.isArray(c2.content.parts)) ? c2.content.parts.map(function (x) { return x && x.text ? x.text : ''; }).join('') : '';
+              let h2 = extractHtmlDoc(t2) || String(t2 || '').replace(/^```html\s*/i, '').replace(/```\s*$/, '').trim();
+              if (h2 && /<\/html>/i.test(h2) && /<style[\s>]/i.test(h2) && !/lorem ipsum|TODO/i.test(h2)) return { ok: true, html: h2, model: model };
+              lastReason = 'incomplete';
+            }
+          } catch (e2) {
+            await logServerError('gemini code retry', model + ': ' + String((e2 && e2.message) || e2).slice(0, 120));
+          }
+        }
       }
     }
   }
