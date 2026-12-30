@@ -6306,7 +6306,7 @@ function cairoStamp(iso){
 function syncMemGate(plan){
   const p=String(plan||'').toUpperCase();
   if(!p) return; // مش عارفين الباقة؟ نسيب الحالة زي ما هي
-  const locked=(p==='FREE');
+  const locked=(p==='FREE'||p==='GO'); // الذاكرة بتبدأ من PRO، فـ GO زي FREE بالظبط في النقطة دي
   const row=$('#prefMemWriteRow'), lock=$('#prefMemLocked'), hint=$('#prefMemHint');
   if(row) row.style.display=locked?'none':'';
   if(lock) lock.style.display=locked?'':'none';
