@@ -2309,11 +2309,11 @@ async function codeFileViaGroq(brief) {
   }
 }
 
-async function geminiCodeFile(brief) {
+async function geminiCodeFile(brief, budgetMs) {
   const keys = geminiKeys();
   if (!keys.length) return { ok: false, reason: 'no_key' };
   const b = String(brief || '').slice(0, 1200);
-  const deadline = Date.now() + GEMINI_CODE_BUDGET_MS;
+  const deadline = Date.now() + (budgetMs || GEMINI_CODE_BUDGET_MS);
   const key = keys[0];
   const model = GEMINI_CODE_MODELS[0];
 
@@ -5082,14 +5082,14 @@ module.exports = async function handler(req, res) {
           reply = CODE_ASK;
         } else {
           uiStep('site');
-          // الأول Groq (سريع)، ولو فشل أو رجّع كود ناقص → جيميناي
-          let built = await codeFileViaGroq(intentText);
-          if (!built || !built.ok) built = await geminiCodeFile(intentText);
+          // جيميناي الأول بميزانية قصيرة، ولو رجع 429 (كوتا) أو 503 أو تايم أوت → Groq في نفس الطلب
+          let built = await geminiCodeFile(intentText, 18000);
+          if (!built || !built.ok) built = await codeFileViaGroq(intentText);
           if (built.ok && built.html) {
             const title = ('موقع ' + String(intentText).replace(/\s+/g, ' ').trim().slice(0, 40)).trim();
             artifacts.push({ type: 'file', kind: 'html', title: title, content: built.html, sheets: [], group: 'code_' + crypto.randomBytes(3).toString('hex') });
             reply = 'تم ✅ الموقع جاهز كملف HTML واحد كامل (تصميم + أكواد شغالة) — ده الكود:\n\n```html\n' + built.html + '\n```';
-            providerUsed = 'gemini:' + built.model;
+            providerUsed = String(built.model || 'code');
           } else if (userId) {
             // مش بنضيّع الطلب: بنحفظه في الطابور والـ worker بيكمّل في الخلفية
             await codeJobWrite(userId, { id: crypto.randomBytes(6).toString('hex'), brief: String(intentText).slice(0, 1200), status: 'queued', at: Date.now(), attempts: 0, last_reason: built.reason || 'error' });
