@@ -1696,7 +1696,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 <div id="studioView" hidden>
   <div class="st-wrap">
     <div class="st-top"><h2>استوديو</h2><button class="st-back" id="stClose" type="button">← المحادثة</button></div>
-    <p class="st-sub">اكتب عايز إيه، ويوفيا تعمله ملف حقيقي تنزّله — PDF أو Word أو Excel. الملف بيتبني من المحتوى اللي بتكتبه يوفيا، مش قالب فاضي.</p>
+    <p class="st-sub">اكتب عايز إيه، ويوفيا تعمله ملف حقيقي تنزّله — PDF أو Word أو Excel. الملف بيتبني من كلامك ومن معلومات حسابك، وأي حاجة مش معروفة بتتحط بين قوسين [] تملأها إنت — مش هيسألك قبل ما يسلّم.</p>
     <div class="st-kinds" id="stKinds">
       <button class="st-chip on" data-kind="تقرير" type="button">تقرير</button>
       <button class="st-chip" data-kind="سيرة ذاتية" type="button">سيرة ذاتية</button>
@@ -1707,8 +1707,8 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
       <button class="st-chip" data-kind="جدول بيانات" type="button">جدول بيانات</button>
       <button class="st-chip" data-kind="من غير قالب" type="button">من غير قالب</button>
     </div>
-    <input id="stTitle" placeholder="العنوان — مثال: تقرير مبيعات نوفمبر" autocomplete="off">
-    <textarea id="stBody" placeholder="التفاصيل: لمين الملف، لازم يظهر فيه إيه، أي أرقام أو نقاط مهمة…"></textarea>
+    <input id="stTitle" placeholder="العنوان (اختياري) — مثال: تقرير مبيعات نوفمبر" autocomplete="off">
+    <textarea id="stBody" placeholder="التفاصيل (اختياري): لمين الملف، لازم يظهر فيه إيه… ولو سيبتها فاضية يوفيا يبني من طلبك اللي كتبته بره"></textarea>
     <div class="st-fmt">
       <label><input type="radio" name="stFmt" value="pdf" checked> PDF</label>
       <label><input type="radio" name="stFmt" value="docx"> Word</label>

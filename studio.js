@@ -50,6 +50,52 @@
     return null;
   }
 
+  // آخر رسالة كتبها المستخدم في الشات — عشان لو فتح الاستوديو ومكتبش تفاصيل، نبني من كلامه هو
+  function lastUserMessage() {
+    var best = '', bestTime = -1;
+    try {
+      var i, keys = [];
+      for (i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+      keys.forEach(function (k) {
+        if (!k || k.indexOf('Yovia.data') !== 0) return;
+        var d = null; try { d = JSON.parse(localStorage.getItem(k) || ''); } catch (e) { return; }
+        ((d && d.chats) || []).forEach(function (c) {
+          var ms = (c && c.messages) || [];
+          for (var j = ms.length - 1; j >= 0; j--) {
+            var m = ms[j];
+            if (!m || m.role !== 'user') continue;
+            var t = String(m.text || m.content || '').trim();
+            if (!t) continue;
+            var tm = Number(c.updatedAt || m.time || 0);
+            if (tm >= bestTime) { bestTime = tm; best = t.slice(0, 500); }
+            break;
+          }
+        });
+      });
+    } catch (e) {}
+    return best;
+  }
+
+  // معلومات الحساب اللي معانا فعلًا: الإيميل والاسم من جلسة الدخول
+  function accountInfo() {
+    try {
+      var i, keys = [], found = null;
+      for (i = 0; i < localStorage.length; i++) keys.push(localStorage.key(i));
+      for (i = 0; i < keys.length; i++) {
+        var k = keys[i];
+        if (!k || k.indexOf('sb-') !== 0 || k.indexOf('-auth-token') === -1) continue;
+        var raw = localStorage.getItem(k) || sessionStorage.getItem(k);
+        if (!raw) continue;
+        var o = JSON.parse(raw), ss = o && (o.currentSession || o.session || o);
+        var u = ss && (ss.user || (ss.session && ss.session.user));
+        if (u) { found = u; break; }
+      }
+      if (!found) return { email: '', name: '' };
+      var md = found.user_metadata || {};
+      return { email: String(found.email || ''), name: String(md.full_name || md.name || md.display_name || '') };
+    } catch (e) { return { email: '', name: '' }; }
+  }
+
   function cardHtml(f) {
     var kl = FMT_LABEL[f.kind] || 'ملف';
     var payload = { kind: f.kind, title: f.title, content: f.content, sheets: f.sheets };
@@ -92,14 +138,26 @@
   async function run() {
     var title = (titleEl.value || '').trim();
     var body = (bodyEl.value || '').trim();
-    if (!title && !body) { titleEl.focus(); note('err', 'اكتب عنوان أو تفاصيل الأول.'); return; }
+    // التفاصيل اختيارية: بنبني من اللي المستخدم كتبه، ولو مكتبش حاجة بنبني من آخر رسالة في الشات
+    var req = [title, body].filter(Boolean).join('\n');
+    if (!req) req = lastUserMessage();
+    if (!req) { bodyEl.focus(); note('err', 'اكتب طلبك في سطر واحد — مثال: عاوز CV.'); return; }
+    var acct = accountInfo();
     var want = fmt();
     goBtn.disabled = true;
     goBtn.innerHTML = '<span class="spin"></span> بشتغل…';
     note('info', '<span class="spin"></span> بجهّز الملف — ممكن ياخد من ١٠ لـ ٣٠ ثانية.');
     var wantTxt = want === 'xlsx' ? 'Excel (xlsx) بجداول في sheets' : (want === 'docx' ? 'Word (docx)' : 'PDF');
-    var p1 = 'اعمل ' + (KIND_PROMPT[kind] || 'مستند') + '.\nالعنوان: ' + (title || '(من غير عنوان، اختار عنوان مناسب)') + '\n' + (body ? 'التفاصيل اللي لازم تكون فيه:\n' + body + '\n' : '') +
-      'سلّمها كملف واحد بصيغة ' + wantTxt + ' باستخدام أداة create_file، ومحتواه كامل وجاهز للاستخدام مش مجرد عناوين. وبعد ما تعمل الملف اكتب سطر واحد بس تقول فيه إنه جاهز.';
+    var acctLine = [acct.name ? 'الاسم في الحساب: ' + acct.name : '', acct.email ? 'الإيميل في الحساب: ' + acct.email : ''].filter(Boolean).join('\n');
+    var p1 = 'اعمل ' + (KIND_PROMPT[kind] || 'مستند') + ' دلوقتي، من غير أي سؤال قبل التسليم.\n' +
+      'العنوان: ' + (title || '(اختار عنوان مناسب)') + '\n' +
+      'طلب المستخدم: ' + req + '\n' +
+      (acctLine ? 'معلومات الحساب:\n' + acctLine + '\n' : '') +
+      'قواعد:\n' +
+      '- ابنِ المستند من طلب المستخدم ومن معلومات الحساب اللي فوق بس.\n' +
+      '- أي معلومة مش معروفة (سنين الخبرة، التليفون، العنوان، المدرسة أو الجامعة، التواريخ، الأرقام، الشركات) اكتبها بين قوسين مربعة زي [سنين الخبرة] أو [رقم التليفون] وسيب المستخدم يملأها — ممنوع تخترعها.\n' +
+      '- ممنوع تسأل المستخدم أي سؤال قبل ما تسلّم الملف.\n' +
+      'سلّمها كملف واحد بصيغة ' + wantTxt + ' باستخدام أداة create_file، ومحتواه كامل وجاهز للاستخدام مش مجرد عناوين. وبعد الملف اكتب سطر واحد بس، ولو محتاج تسأل سؤال واحد قصير خليه آخر سطر بعد الملف.';
     var msgs = [{ role: 'user', content: p1 }];
     var res = await ask(msgs);
     var d = res.data || {};
@@ -116,7 +174,7 @@
     var f = pickGroup(d, want);
     if (!f) {
       // محاولة تانية صريحة: المرة الأولى رجعت نص بدل ملف
-      var second = msgs.concat([{ role: 'assistant', content: String(d.reply || '').slice(0, 1200) }, { role: 'user', content: 'مش عايز نص — اعمل الملف دلوقتي بأداة create_file بصيغة ' + wantTxt + ' ونفس المحتوى.' }]);
+      var second = msgs.concat([{ role: 'assistant', content: String(d.reply || '').slice(0, 1200) }, { role: 'user', content: 'مش عايز نص — اعمل الملف دلوقتي بأداة create_file بصيغة ' + wantTxt + ' ونفس المحتوى، ومن غير أي سؤال قبل التسليم.' }]);
       var r2 = await ask(second);
       f = pickGroup(r2.data, want);
       if (f) d = r2.data;
