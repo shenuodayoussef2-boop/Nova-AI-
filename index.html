@@ -3885,6 +3885,11 @@ function updateSendState(){
   btn.title='إرسال';
   const has=$('#input').value.trim().length>0||pendingFiles.length>0;
   btn.disabled=!has;
+  // سويتش «محادثة/مهمة» بيختفي مع الترحيب والشرايط أول ما الخانة يبقى فيها كلام، ويرجع لما تفضل فاضية
+  try{
+    const sw=document.getElementById('modeSwitch');
+    if(sw) sw.style.display = has ? 'none' : '';
+  }catch(e){}
 }
 function autoResize(el){el.style.height='auto';el.style.height=Math.min(el.scrollHeight,200)+'px';}
 
