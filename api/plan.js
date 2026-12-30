@@ -1028,6 +1028,17 @@ async function handleAdmin(req, res) {
       lastSeen: u.last_sign_in_at
     }));
 
+  // 3.5) طلبات التفعيل المستنية (عشان إعادة الإرسال بزرار القبول/الرفض)
+  let requests = [];
+  {
+    const r = await sbRest('/yovia_activation_requests?status=eq.pending&select=id,user_id,plan,days,amount,wallet_number,created_at&order=created_at.desc&limit=20');
+    if (r.ok && Array.isArray(r.data)) {
+      const byId = {};
+      for (const u of users) byId[u.id] = u.email;
+      requests = r.data.map(x => ({ id: x.id, email: byId[x.user_id] || '', plan: x.plan, amount: x.amount, wallet: x.wallet_number, at: x.created_at }));
+    }
+  }
+
   // 4) رسايل النهارده: من جدول الاستخدام اليومي لو موجود
   let messagesToday = null;
   let usageFound = false;
@@ -1123,6 +1134,7 @@ async function handleAdmin(req, res) {
     activity: activityOut,
     errors: errors,
     feedback: feedback,
+    requests: requests,
     notes: notes
   });
 }
@@ -3834,7 +3846,10 @@ module.exports = async function handler(req, res) {
 
     // setup وtgcheck محميين بالسر: لازم ?secret= في اللينك
     if (req.method === 'GET' && req.query && (req.query.action === 'setup' || req.query.action === 'tgcheck')) {
-      if (!setupAuthorized(req)) return res.status(401).send('غير مصرّح');
+      // السر في اللينك، أو باسورد الأدمن في الهيدر — عشان صاحب الموقع يقدر يسجل الويب هوك
+      // على بوت جديد من غير ما يفتح اللينك السري.
+      const adminHere = req.headers['x-admin-key'] ? await adminOk(req) : false;
+      if (!setupAuthorized(req) && !adminHere) return res.status(401).send('غير مصرّح');
       if (req.query.action === 'setup') return await handleSetup(req, res);
       return await handleTgCheck(req, res);
     }
