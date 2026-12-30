@@ -1078,7 +1078,9 @@ async function handleAdminLogCheck(req, res) {
 // مفيش أي إيميل تاني ممكن يتمسح من هنا، عشان ما يبقاش فيه مسار لمسح حساب مستخدم حقيقي.
 const ADMIN_DELETABLE_EMAILS = ['yoviaaicompany3+studenttest@gmail.com', 'yoviaaicompany3+studenttest2@gmail.com', 'yoviaaicompany3+studenttest3@gmail.com',
   // حسابات تجربة اتعملت في ٢٨ ديسمبر بموافقة صاحب المشروع (إيميلات وهمية بحتة)
-  'dq498l@mail.instinct.com', 'dq498l+owner@mail.instinct.com', 'yoviaaicompany3+netqa1@gmail.com', 'yoviaaicompany3+netqa2@gmail.com'];
+  'dq498l@mail.instinct.com', 'dq498l+owner@mail.instinct.com', 'yoviaaicompany3+netqa1@gmail.com', 'yoviaaicompany3+netqa2@gmail.com',
+  // حسابات تجربة صور (٣٠ ديسمبر) — بتتمسح بعد كل اختبار
+  'yoviaaicompany3+img1@gmail.com', 'yoviaaicompany3+img2@gmail.com', 'yoviaaicompany3+img3@gmail.com', 'yoviaaicompany3+img4@gmail.com', 'yoviaaicompany3+img5@gmail.com', 'yoviaaicompany3+img6@gmail.com', 'yoviaaicompany3+img7@gmail.com', 'yoviaaicompany3+img8@gmail.com', 'yoviaaicompany3+img9@gmail.com', 'yoviaaicompany3+img10@gmail.com', 'yoviaaicompany3+img11@gmail.com', 'yoviaaicompany3+img12@gmail.com', 'yoviaaicompany3+img13@gmail.com', 'yoviaaicompany3+imgqa@gmail.com'];
 async function handleAdminUserDelete(req, res) {
   if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
