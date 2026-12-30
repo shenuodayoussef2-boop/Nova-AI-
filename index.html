@@ -2089,9 +2089,13 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
           <div class="field">
             <label class="field-label">ذاكرة شخصية</label>
             <p class="field-desc" id="prefMemHint">أي حاجة تكتبها هنا يوفيا يفتكرها عنك.</p>
-            <div class="ref-row">
+            <div class="ref-row" id="prefMemWriteRow">
               <input type="text" class="input-text" id="prefMemInput" placeholder="مثال: بحب الردود القصيرة" maxlength="300" autocomplete="off" />
               <button class="btn" id="prefMemAdd" type="button">إضافة</button>
+            </div>
+            <div id="prefMemLocked" style="display:none">
+              <p class="field-desc" id="prefMemLockedTxt">ذاكرة يوفيا متاحة من باقة PRO</p>
+              <button class="btn primary" id="prefMemUpgrade" type="button">الاشتراكات والباقات</button>
             </div>
             <div class="mini-list" id="prefMemList"></div>
             <button class="btn" id="memOpenBtn2" type="button" style="margin-top:10px">مركز الذاكرة الكامل</button>
@@ -6063,6 +6067,7 @@ const LANG_DICT = {
   'طول الرد':'Answer length','موجز':'Brief','متوازن':'Balanced','مفصل':'Detailed',
   'طريقة التفكير':'Thinking mode','عميق':'Deep','بحث':'Search',
   'ذاكرة شخصية':'Personal memory','إضافة':'Add','مركز الذاكرة الكامل':'Open full memory center',
+  'ذاكرة يوفيا متاحة من باقة PRO':'Yovia memory is available from the PRO plan','الاشتراكات والباقات':'Plans and billing',
   'مركز الذاكرة':'Memory center','افتح شاشة الذاكرة':'Open memory screen','تنزيل بياناتك':'Download your data',
   'تنزيل نسخة':'Download a copy','المهام المجدولة':'Scheduled tasks','تحديث':'Refresh',
   'هدف تنفذه يوفيا':'A goal for Yovia','أضف الهدف':'Add the goal','منطقة الخطر':'Danger zone','حذف الحساب':'Delete account',
@@ -6297,6 +6302,15 @@ function cairoStamp(iso){
     return f.format(d)+' (القاهرة)';
   }catch(e){ return String(iso||'').replace('T',' ').slice(0,16); }
 }
+/* الذاكرة ميزة PRO وأعلى: على باقة FREE بنقفل خانة الكتابة ونقول للمستخدم يرقّي بدل ما يكتب وياخد خطأ من السيرفر */
+function syncMemGate(plan){
+  const p=String(plan||'').toUpperCase();
+  if(!p) return; // مش عارفين الباقة؟ نسيب الحالة زي ما هي
+  const locked=(p==='FREE');
+  const row=$('#prefMemWriteRow'), lock=$('#prefMemLocked');
+  if(row) row.style.display=locked?'none':'';
+  if(lock) lock.style.display=locked?'':'none';
+}
 async function loadPlanBox(){
   const box=$('#setPlanBox'); if(!box) return;
   box.innerHTML='<div class="line">بتحمّل…</div>';
@@ -6304,6 +6318,7 @@ async function loadPlanBox(){
     const j=await setApi({action:'quota'});
     const q=(j&&j.quota)||j||{};
     const plan=String(q.plan||'FREE').toUpperCase();
+    try{syncMemGate(plan);}catch(e){}
     const lim=(q.lim===null||q.lim===undefined)?null:Number(q.lim);
     const rem=(q.remaining===null||q.remaining===undefined)?null:Number(q.remaining);
     const used=(q.used!==undefined&&q.used!==null)?Number(q.used):(lim!==null&&rem!==null?Math.max(0,lim-rem):null);
@@ -7042,6 +7057,7 @@ function init(){
   const mAdd=$('#prefMemAdd'); if(mAdd) mAdd.addEventListener('click',addPrefMem);
   ['#memOpenBtn2','#memOpenBtn3'].forEach(function(sel){ const b=$(sel); if(b) b.addEventListener('click',function(){ closeSettings(); openMemScreen(); }); });
   const planBtn=$('#setPlanBtn'); if(planBtn) planBtn.addEventListener('click',function(){ closeSettings(); openSubscriptions(); });
+  const memUp=$('#prefMemUpgrade'); if(memUp) memUp.addEventListener('click',function(){ closeSettings(); openSubscriptions(); });
   const permBtn=$('#notifPermBtn'); if(permBtn) permBtn.addEventListener('click',async function(){
     try{
       if(!window.Notification){ toast('المتصفح ده مش بيدعم الإشعارات',true); return; }
