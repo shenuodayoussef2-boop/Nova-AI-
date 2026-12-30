@@ -2143,11 +2143,13 @@ function siteTidyHtml(html, brief, photos, keepIdentity) {
 function geminiKeys() {
   return String(process.env.GEMINI_API_KEY || '').split(',').map(function (k) { return k.trim(); }).filter(Boolean);
 }
-const GEMINI_SITE_MODELS = ['gemini-3.6-flash', 'gemini-flash-latest']; // موديلين بس: كل محاولة ليها سقف وقت
+// جيميني فلاش هو الأسرع في كتابة صفحة كاملة. السجل أثبت إن gemini-3.6-flash
+// بيعدي الـ٣٠ ثانية، فبقى آخر اختيار مش أول واحد.
+const GEMINI_SITE_MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-3.6-flash'];
 async function geminiSiteHtml(brief, rules) {
   const keys = geminiKeys();
   if (!keys.length) return '';
-  const prompt = 'اكتب صفحة ويب كاملة عن النشاط ده بالظبط، بالعربي المصري، ومحتوى حقيقي مش نصوص تجريبية:\n«' + brief + '»\n\n' + rules +
+  const prompt = 'اكتب صفحة ويب كاملة ومختصرة عن النشاط ده بالظبط، بالعربي المصري، ومحتوى حقيقي مش نصوص تجريبية. خليها مركّزة: ٤ أقسام بس وكل قسم فقرة قصيرة، عشان الصفحة تخلص بسرعة:\n«' + brief + '»\n\n' + rules +
     '\n\nرجّع ملف HTML واحد كامل بس (من <!DOCTYPE html> لـ </html>)، من غير أي شرح أو علامات ماركداون حواليه.';
   for (const key of keys) {
     for (const model of GEMINI_SITE_MODELS) {
@@ -2157,10 +2159,11 @@ async function geminiSiteHtml(brief, rules) {
           headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
           body: JSON.stringify({
             contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.7, maxOutputTokens: 6000 }
+            generationConfig: { temperature: 0.7, maxOutputTokens: 4500 }
           }),
-          // سقف ٣٠ ثانية: الدالة كلها ٦٠، ولازم نسيب وقت للمسار القديم لو جيميني اتأخر
-          signal: AbortSignal.timeout(30000)
+          // سقف ٤٠ ثانية: الدالة كلها ٦٠ والمسار القديم شغال معاه في نفس الوقت،
+          // فمفيش وقت بيتضاعف — وبنسيب هامش للنشر بعد ما الصفحة ترجع.
+          signal: AbortSignal.timeout(40000)
         });
         const j = await r.json().catch(function () { return {}; });
         if (!r.ok) {
