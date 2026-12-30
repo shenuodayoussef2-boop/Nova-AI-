@@ -1344,7 +1344,26 @@ async function runTool(name, args, artifacts, userId, ctx) {
         '\nالمصدر: ' + (row.source_url || row.author || '') + (row.license ? '\nالترخيص: ' + row.license : '') +
         '\nالكود:\n```' + (row.lang || 'html') + '\n' + String(row.code).slice(0, 14000) + '\n```';
     }
-    if (name === 'web_search') return await webSearch(String(args.query || '').slice(0, 200));
+    if (name === 'web_search') {
+      const sr = await webSearch(String(args.query || '').slice(0, 200));
+      // بنجمّع روابط البحث اللي رجعت فعلًا عشان تتعرض تحت الرد كمصادر (روابط حقيقية بس، مفيش اختراع)
+      try {
+        const hits = (sr && Array.isArray(sr.results)) ? sr.results : [];
+        if (ctx && Array.isArray(ctx.sources)) {
+          hits.forEach(function (h) {
+            const u = String((h && h.url) || '').trim();
+            if (!/^https?:\/\//i.test(u)) return;
+            if (ctx.sources.some(function (x) { return x.url === u; })) return;
+            if (ctx.sources.length >= 12) return;
+            let dom = '';
+            try { dom = new URL(u).hostname.replace(/^www\./i, ''); } catch (e) { dom = ''; }
+            if (!dom) return;
+            ctx.sources.push({ url: u, title: String((h && h.title) || '').replace(/\s+/g, ' ').slice(0, 110), domain: dom });
+          });
+        }
+      } catch (e) {}
+      return sr;
+    }
     if (name === 'read_page') return await readPage(args.url);
     if (name === 'exchange_rate') return await exchangeRate(args.base, args.target);
     if (name === 'calculate') return calc(args.expression);
@@ -4552,7 +4571,7 @@ module.exports = async function handler(req, res) {
     // العرض على إرسال ملاحظة لازم يكون اتقال في رد سابق، والموافقة لازم تكون في رسالة المستخدم نفسها
     const feedbackOffered = history.some(m => m && m.role === 'assistant' && /تحب أبعت|أبعت الملاحظ|ابعتها للموقع|أبعت ملاحظة/.test(String(m.content || '')));
     // باقة المستخدم (userPlan و userFeatures) اتحسبت فوق قبل الذاكرة، مش بنقراها تاني هنا
-    const toolCtx = { plan: userPlan, features: userFeatures, memoryOn: memoryOn, links: [], ip: String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'anon').split(',')[0].trim(), auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: intentText, workText: workFactsText, styleText: workStyleText, email: userEmail || '', offered: feedbackOffered, images: userImages };
+    const toolCtx = { plan: userPlan, features: userFeatures, memoryOn: memoryOn, links: [], ip: String(req.headers['x-forwarded-for'] || req.headers['x-real-ip'] || 'anon').split(',')[0].trim(), auth: req.headers.authorization || '', host: req.headers['x-forwarded-host'] || req.headers.host, userText: intentText, workText: workFactsText, styleText: workStyleText, email: userEmail || '', offered: feedbackOffered, images: userImages, sources: [] };
 
     // بناء موقع: الصفحة بتتكتب في بلوك HTML واحد والسيرفر بينشرها،
     // لأن تمرير صفحة كاملة جوه tool call بيرجّع JSON ناقص عند الموديل.
@@ -4950,6 +4969,16 @@ module.exports = async function handler(req, res) {
         .trim();
     }
     const out = { reply, artifacts, provider: providerUsed };
+    // المصادر: بس اللي البحث رجّعه في الرد ده، ولو المستخدم ذكر دومين منها بنعرض اللي اتذكر بس
+    try {
+      const all = (toolCtx && Array.isArray(toolCtx.sources)) ? toolCtx.sources.slice() : [];
+      if (all.length) {
+        const low = String(reply || '').toLowerCase();
+        const mentioned = all.filter(function (x) { return low.indexOf(String(x.domain || '').toLowerCase()) !== -1; });
+        const pick = (mentioned.length ? mentioned : all).slice(0, 6);
+        if (pick.length) out.sources = pick;
+      }
+    } catch (e) {}
     if (body.debug_edit) out.edit_debug = { imgs: userImages.length, editIntent: !!editIntent, tools: (finalTools || []).map(function (t) { return t.function.name; }), editErr: IMG_DEBUG.err || '', editTried: !!IMG_DEBUG.tried };
     if (userId && body.debug_memory) out.memory_debug = { user: userId.slice(0, 8), loaded: facts.length, saved: savedKeys, scope: MEM_DEBUG.scope || null, errors: MEM_DEBUG.errors };
     return res.status(200).json(out);

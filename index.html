@@ -322,6 +322,19 @@ a{color:var(--brand-a);text-decoration:none}
 .mem-btns{display:flex;gap:8px}
 .mem-btns .btn{padding:6px 14px;font-size:calc(var(--fs)*13px)}
 .yfile-card{display:flex;align-items:center;gap:12px;margin:.9em 0;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--border);background:rgba(255,255,255,.04)}
+/* المصادر المستخدمة تحت الرد: دومين + عنوان، دوسة واحدة تفتح الصفحة في تاب جديد */
+.yv-src{margin:.7em 0 .2em;padding-top:10px;border-top:1px solid var(--border)}
+.yv-src-head{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.yv-src-h{font-size:calc(var(--fs)*12.5px);font-weight:700;color:var(--text)}
+.yv-src-n{font-size:calc(var(--fs)*11.5px);color:var(--text-dim);background:var(--surface-3);border:1px solid var(--border);border-radius:999px;padding:1px 9px}
+.yv-src-list{display:flex;flex-wrap:wrap;gap:6px}
+.yv-src-chip{display:inline-flex;flex-direction:column;gap:1px;max-width:240px;padding:6px 10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2);text-decoration:none;color:inherit;line-height:1.35}
+.yv-src-chip:hover{border-color:var(--brand-a)}
+.yv-src-dom{font-size:calc(var(--fs)*11.5px);font-weight:700;color:var(--brand-a);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yv-src-t{font-size:calc(var(--fs)*11.5px);color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.yv-src-hid{display:none}
+.yv-src-more{margin-top:8px;background:none;border:1px solid var(--border);border-radius:999px;color:var(--text-dim);padding:3px 10px;font-size:calc(var(--fs)*11.5px);cursor:pointer}
+.yv-src-more:hover{color:var(--text);border-color:var(--brand-a)}
 .yfile-ic{font-size:calc(var(--fs)*28px)}.yfile-name{flex:1;font-weight:600;word-break:break-word}.yfile-name small{display:block;font-weight:400;opacity:.6;font-size:calc(var(--fs)*12px)}
 .yfile-btn{padding:8px 14px;border-radius:8px;background:var(--brand-a);color:#fff;font-weight:600;font-size:calc(var(--fs)*13px);cursor:pointer;border:0}
 .yfile-btn[disabled]{opacity:.6}
@@ -3306,6 +3319,28 @@ function renderMarkdown(src){
         }else out+='<p class="ypost-note">⚠️ تعذّر عرض المهام.</p>';
         continue;
       }
+      if(lang==='yovia-sources'){
+        let sl=null;try{sl=JSON.parse(buf.join('\n'));}catch(e){}
+        const list=Array.isArray(sl)?sl.filter(function(x){return x&&/^https?:\/\//i.test(String(x.u||''));}):[];
+        if(list.length){
+          const en=(state.settings&&state.settings.lang)==='en';
+          const num=function(n){ return en?String(n):String(n).replace(/\d/g,function(d){return '٠١٢٣٤٥٦٧٨٩'[d];}); };
+          const n=list.length, show=3;
+          const cnt=en?(n===1?'1 source':n+' sources'):(n===1?'مصدر واحد':(n===2?'مصدرين':num(n)+' مصادر'));
+          out+='<div class="yv-src">'
+            +'<div class="yv-src-head"><span class="yv-src-h">'+esc(en?'Sources used':'المصادر المستخدمة')+'</span><span class="yv-src-n">'+esc(cnt)+'</span></div>'
+            +'<div class="yv-src-list">'
+            +list.map(function(x,i){
+               const dom=esc(String(x.d||'').replace(/^www\./i,''));
+               const tt=esc(String(x.t||x.d||''));
+               return '<a class="yv-src-chip'+(i>=show?' yv-src-hid':'')+'" href="'+esc(String(x.u))+'" target="_blank" rel="noopener noreferrer nofollow" title="'+tt+'"><span class="yv-src-dom">'+dom+'</span><span class="yv-src-t">'+tt+'</span></a>';
+             }).join('')
+            +'</div>'
+            +(n>show?('<button class="yv-src-more" type="button">+'+esc(num(n-show))+' '+esc(en?'more':'كمان')+'</button>'):'')
+            +'</div>';
+        }
+        continue;
+      }
       if(lang==='yovia-docs'){
         let da=null;try{da=JSON.parse(buf.join('\n'));}catch(e){}
         if(Array.isArray(da)&&da.length){
@@ -4430,6 +4465,11 @@ async function agentChat(messages,handlers){
         out+='\n\n```yovia-file\n'+JSON.stringify({kind:arr[0].kind,title:arr[0].title,content:arr[0].content,sheets:arr[0].sheets})+'\n```';
       }
     });
+  })();
+  (function(){
+    const src=Array.isArray(data.sources)?data.sources.filter(x=>x&&/^https?:\/\//i.test(String(x.url||''))):[];
+    if(!src.length)return;
+    out+='\n\n```yovia-sources\n'+JSON.stringify(src.map(x=>({u:String(x.url),t:String(x.title||''),d:String(x.domain||'')})))+'\n```';
   })();
   handlers.onToken(out);
   handlers.onDone();
@@ -6710,6 +6750,14 @@ function init(){
     const old=b.textContent;b.disabled=true;b.textContent='جاري التجهيز...';
     try{await yfBuild(f);}catch(err){toast('تعذّر إنشاء الملف، جرب تاني');}
     b.disabled=false;b.textContent=old;
+  });
+
+  /* المصادر: زرار «+N كمان» بيفتح باقي المصادر */
+  document.addEventListener('click',function(e){
+    const m=e.target.closest('.yv-src-more'); if(!m) return;
+    const wrap=m.closest('.yv-src'); if(!wrap) return;
+    wrap.querySelectorAll('.yv-src-hid').forEach(function(el){ el.classList.remove('yv-src-hid'); });
+    m.remove();
   });
 
   /* Message actions */
