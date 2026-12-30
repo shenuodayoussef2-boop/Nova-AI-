@@ -222,7 +222,8 @@ async function cfEdit(prompt, imageDataUrl) {
 // توليد صورة على Cloudflare (flux-1-schnell) — نضيفة من غير علامة مائية
 async function cfGenerate(prompt, seed) {
   if (!CF_ON) return '';
-  const j = await cfRun('@cf/black-forest-labs/flux-1-schnell', { prompt: prompt, steps: 4, seed: (seed % 1000000) });
+  // flux-1-schnell بيرفض باراميتر seed (400) — بنبعت الوصف والخطوات بس
+  const j = await cfRun('@cf/black-forest-labs/flux-1-schnell', { prompt: prompt, steps: 4 });
   if (j && j.result && j.result.image) return Buffer.from(j.result.image, 'base64');
   return '';
 }
@@ -312,15 +313,8 @@ async function edit(prompt, imageDataUrl) {
       if (hosted) return { url: hosted, model: model, edited: true };
     } catch (e) {}
   }
-  // ٣) Cloudflare (مجاني) لو Pollinations رفض أو الرصيد خلص
-  try {
-    const cfBuf = await cfEdit(p, img);
-    if (cfBuf && cfBuf.length) {
-      const cfName = 'edit_' + crypto.createHash('sha1').update(cfBuf.slice(0, 200) + Date.now()).digest('hex').slice(0, 20) + '.jpg';
-      const cfHosted = await upload(cfName, cfBuf, 'image/jpeg');
-      if (cfHosted) return { url: cfHosted, model: 'cloudflare/flux-2-klein-4b', edited: true };
-    }
-  } catch (e) {}
+  // ملاحظة: Cloudflare (flux klein) مش بيحافظ على وش الشخص — بيرسم شخص تاني،
+  // فمش بنستخدمه في تعديل صور الناس. التعديل محتاج رصيد Pollinations.
   return { url: '', error: 'failed' };
 }
 
