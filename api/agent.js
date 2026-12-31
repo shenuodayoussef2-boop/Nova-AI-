@@ -2318,7 +2318,8 @@ async function codeJobTick(userId) {
   if (!job || job.status !== 'queued') return { ran: false };
   const attempts = Number(job.attempts || 0);
   if (attempts >= 8) { job.status = 'failed'; job.why = 'timeout'; await codeJobWrite(userId, job); return { ran: true, failed: true }; }
-  const built = await geminiCodeFile(job.brief || '');
+  let built = await geminiCodeFile(job.brief || '', 45000);
+  if (!built || !built.ok) { await logServerError('code fallback', 'worker gemini ' + String((built && built.reason) || 'fail') + ' → groq'); built = await codeFileViaGroq(job.brief || ''); }
   if (built.ok && built.html) {
     job.status = 'done'; job.html = built.html; job.model = built.model; job.done_at = Date.now(); job.attempts = attempts + 1;
     await codeJobWrite(userId, job);
@@ -5189,13 +5190,17 @@ module.exports = async function handler(req, res) {
         } else {
           uiStep('site');
           // جيميناي الأول بميزانية قصيرة، ولو رجع 429 (كوتا) أو 503 أو تايم أوت → Groq في نفس الطلب
-          let built = await geminiCodeFile(intentText, 18000);
-          if (!built || !built.ok) built = await codeFileViaGroq(intentText);
+          // جيميناي الأول بمهلة أطول (٤٠ ثانية) — أقصى حاجة مسموحة على Vercel هنا ٦٠ ثانية للطلب كله
+          let built = await geminiCodeFile(intentText, 40000);
+          if (!built || !built.ok) {
+            await logServerError('code fallback', 'gemini ' + String((built && built.reason) || 'fail') + ' → groq');
+            built = await codeFileViaGroq(intentText);
+          }
           if (built.ok && built.html) {
             const title = ('موقع ' + String(intentText).replace(/\s+/g, ' ').trim().slice(0, 40)).trim();
             artifacts.push({ type: 'file', kind: 'html', title: title, content: built.html, sheets: [], group: 'code_' + crypto.randomBytes(3).toString('hex') });
             reply = 'تم ✅ الموقع جاهز كملف HTML واحد كامل (تصميم + أكواد شغالة) — ده الكود:\n\n```html\n' + built.html + '\n```';
-            providerUsed = String(built.model || 'code');
+            providerUsed = /gemini/i.test(String(built.model || '')) ? 'gemini' : String(built.model || 'code');
           } else if (userId) {
             // مش بنضيّع الطلب: بنحفظه في الطابور والـ worker بيكمّل في الخلفية
             await codeJobWrite(userId, { id: crypto.randomBytes(6).toString('hex'), brief: String(intentText).slice(0, 1200), status: 'queued', at: Date.now(), attempts: 0, last_reason: built.reason || 'error' });
