@@ -699,6 +699,16 @@ function wantsBackgroundWork(text) {
 
 // ===== سكرين شوت لموقع: خدمة خارجية مجانية من غير مفتاح ولا كارت =====
 // microlink الأول (بيرجّع JSON فيه لينك صورة حقيقية + سبب واضح للفشل)، وبعده thum.io كخطة ب.
+function extractShotUrl(text) {
+  const t = String(text || '');
+  const m = t.match(/((?:https?:\/\/)?(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?::\d+)?(?:\/[^\s"'<>()]*)?)/i);
+  if (!m) return null;
+  if (m.index > 0 && t[m.index - 1] === '@') return null; // إيميل مش لينك
+  let u = m[1].replace(/[.,;:!?]+$/, '');
+  if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+  return u;
+}
+
 function shotUrlSafe(raw) {
   let u;
   try { u = new URL(String(raw || '').trim()); } catch (e) { return { ok: false, error: 'اللينك مش صحيح. ابعته بالشكل https://example.com' }; }
@@ -5017,13 +5027,13 @@ module.exports = async function handler(req, res) {
     let providerUsed = '';
     let savedNotice = '';
     // ===== سكرين شوت من لينك: بتتنفّذ من السيرفر على طول (مش مستنية الموديل) =====
-    const shotRe = /(سكرين\s*شوت|سكرينشوت|لقطة\s*شاشة|لقطه\s*شاشه|screenshot)/i;
-    const shotUrlM = String(intentText).match(/https?:\/\/[^\s"'<>()]+/i);
-    if (shotRe.test(intentText) && shotUrlM) {
-      const shot = await siteScreenshot(shotUrlM[0]);
+    const shotRe = /(سكرين|اسكرين|إسكرين|سكرين\s*شوت|سكرينشوت|لقطة\s*شاشة|لقطه\s*شاشه|شاشة\s*الموقع|screenshot|screen\s*shot|صورة\s*(?:لل|من|عن)\s*(?:موقع|صفحه|صفحة|لينك|رابط|الموقع|الصفحة))/i;
+    const shotUrl = extractShotUrl(intentText);
+    if (shotRe.test(intentText) && shotUrl) {
+      const shot = await siteScreenshot(shotUrl);
       if (shot.ok) {
         artifacts.push({ type: 'image', url: shot.url, title: shot.title });
-        const hostTxt = shotUrlM[0].replace(/^https?:\/\//, '').split('/')[0];
+        const hostTxt = shotUrl.replace(/^https?:\/\//, '').split('/')[0];
         return res.status(200).json({ reply: 'تم ✓ دي سكرين شوت من ' + hostTxt + ' زي ما هي دلوقتي.', artifacts: artifacts });
       }
       return res.status(200).json({ reply: 'مقدرتش أصوّر الموقع ده: ' + shot.error, artifacts: [] });
