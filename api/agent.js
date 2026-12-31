@@ -2455,7 +2455,7 @@ async function geminiCodeFile(brief, budgetMs) {
     + '(مثال: عن النشاط، المنيو أو الخدمات بأسعار، آراء أو مزايا، تواصل/حجز بفورم)، وبعده <footer>. '
     + 'استخدم كلاسات واضحة (nav, brand, menu, hero, section, card, grid, footer...). '
     + 'رجّع HTML بس من غير <html> أو <head> أو <style> أو <script> ومن غير أي شرح.',
-    1400, 14000
+    1400, 20000
   );
   if (!bodyHtml) return { ok: false, reason: 'timeout' };
 
@@ -2465,7 +2465,7 @@ async function geminiCodeFile(brief, budgetMs) {
     + 'و@media للموبايل). استخدم الألوان اللي المستخدم طلبها ولو مكتبش استخدم أبيض/رمادي/لمسة واحدة.\n'
     + 'الهيكل: \n' + bodyHtml.slice(0, 4000) + '\n'
     + 'رجّع CSS بس من غير <style> ومن غير أي شرح.',
-    1200, 14000
+    1200, 18000
   );
 
   // ٣) الجافاسكريبت (تمرير ناعم + قائمة موبايل + فورم)
@@ -2473,7 +2473,7 @@ async function geminiCodeFile(brief, budgetMs) {
     'اكتب JavaScript بسيط (ES5) لصفحة HTML فيها هيدر وأقسام وفورم. المطلوب: تمرير ناعم للينكات اللي بتبدأ بـ#، '
     + 'زرار قائمة يفتح ويقفل على الموبايل (لو موجود زرار بـclass menu-btn أو burger)، وفورم يمنع الإرسال ويظهر رسالة نجاح، '
     + 'وسنة الفوتر لو فيه عنصر #year. رجّع JS بس من غير <script> ومن غير أي شرح.',
-    700, 10000
+    700, 11000
   );
 
   if (!css) return { ok: false, reason: 'timeout' };
