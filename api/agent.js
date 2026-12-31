@@ -5016,6 +5016,18 @@ module.exports = async function handler(req, res) {
     let reply = '';
     let providerUsed = '';
     let savedNotice = '';
+    // ===== سكرين شوت من لينك: بتتنفّذ من السيرفر على طول (مش مستنية الموديل) =====
+    const shotRe = /(سكرين\s*شوت|سكرينشوت|لقطة\s*شاشة|لقطه\s*شاشه|screenshot)/i;
+    const shotUrlM = String(intentText).match(/https?:\/\/[^\s"'<>()]+/i);
+    if (shotRe.test(intentText) && shotUrlM) {
+      const shot = await siteScreenshot(shotUrlM[0]);
+      if (shot.ok) {
+        artifacts.push({ type: 'image', url: shot.url, title: shot.title });
+        const hostTxt = shotUrlM[0].replace(/^https?:\/\//, '').split('/')[0];
+        return res.status(200).json({ reply: 'تم ✓ دي سكرين شوت من ' + hostTxt + ' زي ما هي دلوقتي.', artifacts: artifacts });
+      }
+      return res.status(200).json({ reply: 'مقدرتش أصوّر الموقع ده: ' + shot.error, artifacts: [] });
+    }
     // سؤال "آخر الأخبار": الرد بيتكتب من العناوين الحقيقية اللي رجعت من البحث (عنوان + مصدر
     // + تاريخ) بدل ما الموديل يعيد صياغتها. الموديل كان بيحرف الخبر (كتب "مقتل" بدل "وفاة")
     // ويزوّد أخبار مش موجودة، والرد المباشر أسرع وأأمن.
