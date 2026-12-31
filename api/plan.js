@@ -1251,7 +1251,9 @@ const ADMIN_DELETABLE_EMAILS = ['yoviaaicompany3+studenttest@gmail.com', 'yoviaa
   // حسابات تجربة صور (٣٠ ديسمبر) — بتتمسح بعد كل اختبار
   'yoviaaicompany3+img1@gmail.com', 'yoviaaicompany3+img2@gmail.com', 'yoviaaicompany3+img3@gmail.com', 'yoviaaicompany3+img4@gmail.com', 'yoviaaicompany3+img5@gmail.com', 'yoviaaicompany3+img6@gmail.com', 'yoviaaicompany3+img7@gmail.com', 'yoviaaicompany3+img8@gmail.com', 'yoviaaicompany3+img9@gmail.com', 'yoviaaicompany3+img10@gmail.com', 'yoviaaicompany3+img11@gmail.com', 'yoviaaicompany3+img12@gmail.com', 'yoviaaicompany3+img13@gmail.com', 'yoviaaicompany3+imgqa@gmail.com',
   // حساب تجربة سجل التحويلات (٣٠ ديسمبر) — بيتعمل ويتشال في نفس الاختبار
-  'payment-log-test@yovia.test'];
+  'payment-log-test@yovia.test',
+  // حساب تجربة ربط GitHub/Vercel (٣١ ديسمبر) — بيتعمل ويتشال في نفس اليوم
+  'github-qa-test@yovia.test'];
 async function handleAdminUserDelete(req, res) {
   if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
