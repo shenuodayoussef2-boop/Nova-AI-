@@ -484,6 +484,21 @@ body.yv-home .home-chips{position:static;padding:18px 0 0;max-width:760px;margin
 .ytask-cta{margin:8px 0 2px}
 .ytask-go{font:inherit;font-size:calc(var(--fs)*13px);font-weight:700;padding:9px 16px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-2);color:var(--text);cursor:pointer}
 .ytask-go:hover{background:var(--accent-soft)}
+.yconfirm-card{border:1px solid var(--border-strong);border-radius:14px;padding:12px 14px;background:var(--surface-2);margin:10px 0;max-width:560px}
+.yconfirm-head{display:flex;gap:10px;align-items:flex-start}
+.yconfirm-ic{font-size:calc(var(--fs)*18px);line-height:1.2}
+.yconfirm-title{font-weight:700;font-size:calc(var(--fs)*14px);display:flex;flex-direction:column;gap:3px}
+.yconfirm-title small{font-weight:400;color:var(--text-dim);font-size:calc(var(--fs)*12px);word-break:break-word}
+.yconfirm-btns{display:flex;gap:8px;margin-top:10px}
+.yconfirm-go,.yconfirm-no{font:inherit;font-size:calc(var(--fs)*13px);font-weight:700;padding:9px 18px;border-radius:999px;cursor:pointer}
+.yconfirm-go{background:var(--brand-a);color:#fff;border:0}
+.yconfirm-no{background:transparent;color:var(--text);border:1px solid var(--border-strong)}
+.yconfirm-go[disabled],.yconfirm-no[disabled]{opacity:.55;cursor:default}
+.yconfirm-note{margin:8px 0 0;font-size:calc(var(--fs)*11px);color:var(--text-dim)}
+.yconfirm-done{margin:10px 0 0;font-size:calc(var(--fs)*12px);font-weight:700}
+.yconfirm-done.ok{color:#2e9e5b}
+.yconfirm-done.err{color:#d9534f}
+
 [data-theme="dark"] .ms-btn.on{background:var(--text);color:#0d0e12}
 @media (max-width:900px){.home-chips{padding:8px 10px 0;gap:6px}.home-chip{font-size:calc(var(--fs)*12px);padding:6px 10px}}
 .msg-error{margin-top:8px;padding:10px 14px;border-radius:var(--r-sm);background:rgba(201,96,96,.10);border:1px solid rgba(201,96,96,.30);color:#e8a5a5;font-size:calc(var(--fs)*13px);line-height:1.5}
@@ -3351,6 +3366,13 @@ function renderMarkdown(src){
         out+='<div class="ytask-cta"><button class="ytask-go" type="button" data-ytask="'+esc(encodeURIComponent((to&&to.text)||''))+'">حوّلها لوضع مهمة ←</button></div>';
         continue;
       }
+      if(lang==='yovia-confirm'){
+        let cf=null;try{cf=JSON.parse(buf.join('\n'));}catch(e){}
+        if(cf&&cf.op_id){
+          out+='<div class="yconfirm-card" data-yconfirm="'+esc(encodeURIComponent(JSON.stringify(cf)))+'"><div class="yconfirm-head"><span class="yconfirm-ic">⚠️</span><span class="yconfirm-title">'+esc(cf.title||'تأكيد تنفيذ')+'<small>'+esc(cf.summary||'')+'</small></span></div><div class="yconfirm-btns"><button class="yconfirm-go" type="button" data-yconfirm-go="'+esc(cf.op_id)+'">نفّذ</button><button class="yconfirm-no" type="button" data-yconfirm-no="'+esc(cf.op_id)+'">إلغاء</button></div><p class="yconfirm-note">مش هيتنفّذ أي حاجة على حسابك غير لما تضغط «نفّذ».</p></div>';
+        }else out+='<p class="ypost-note">⚠️ تعذّر تجهيز طلب التنفيذ، جرّب تاني.</p>';
+        continue;
+      }
       if(lang==='yovia-file'){
         let fo=null;try{fo=JSON.parse(buf.join('\n'));}catch(e){}
         if(fo){
@@ -4617,6 +4639,7 @@ async function agentChat(messages,handlers){
     if(a.type==='html'&&!a.url)out+='\n\n```html\n'+a.html+'\n```'; // المنشور بياخد كارته من السيرفر جوه الرد
     /* الملفات بتتجمّع تحت بعضها تحت كارطة واحدة (نفس المستند بـ PDF وWord وExcel) */
     if(a.type==='draft')out+='\n\n```yovia-draft\n'+JSON.stringify({to:a.to,text:a.text})+'\n```';
+    if(a.type==='confirm')out+='\n\n```yovia-confirm\n'+JSON.stringify({op_id:a.op_id,kind:a.kind,title:a.title,summary:a.summary})+'\n```';
   });
   (function(){
     const files=(data.artifacts||[]).filter(a=>a.type==='file');
@@ -7003,6 +7026,57 @@ function init(){
       if(!w){toast('اسمح بالنوافذ المنبثقة عشان الصفحة تتفتح');return;}
       try{w.document.open();w.document.write(src);w.document.close();}
       catch(err){const url=URL.createObjectURL(new Blob([src],{type:'text/html;charset=utf-8'}));w.location.href=url;setTimeout(()=>URL.revokeObjectURL(url),60000);}
+      return;
+    }
+    const cGo=e.target.closest('[data-yconfirm-go]');
+    const cNo=e.target.closest('[data-yconfirm-no]');
+    if(cGo||cNo){
+      const btn=cGo||cNo;
+      const card=btn.closest('.yconfirm-card');
+      const id=btn.getAttribute(cGo?'data-yconfirm-go':'data-yconfirm-no');
+      const go=!!cGo;
+      const goB=card&&card.querySelector('.yconfirm-go');
+      const noB=card&&card.querySelector('.yconfirm-no');
+      if(!id||!card)return;
+      if(goB)goB.disabled=true;
+      if(noB)noB.disabled=true;
+      const oldTxt=btn.textContent;
+      btn.textContent=go?'بينفّذ…':'بيلغي…';
+      (async function(){
+        let d=null;
+        try{
+          const t=await getYoviaAccessToken();
+          const r=await fetch('/api/plan?action='+(go?'apps_op_run':'apps_op_cancel'),{method:'POST',headers:Object.assign({'Content-Type':'application/json'},t?{'Authorization':'Bearer '+t}:{}),body:JSON.stringify({id:id})});
+          d=await r.json().catch(()=>null);
+          if(!d)d={ok:false,error:'مفيش رد من السيرفر ('+r.status+')'};
+        }catch(err){ d={ok:false,error:'حصلت مشكلة في الاتصال، جرّب تاني'}; }
+        const note=card.querySelector('.yconfirm-note');
+        const done=document.createElement('p');
+        if(!go){
+          done.className='yconfirm-done';
+          done.textContent='اتلغى، مفيش حاجة اتنفّذت.';
+          if(note)note.replaceWith(done);else card.appendChild(done);
+          return;
+        }
+        if(d&&d.ok){
+          done.className='yconfirm-done ok';
+          done.textContent='تم ✓ '+(d.detail||'');
+          if(d.url){
+            const a=document.createElement('a');
+            a.href=d.url;a.target='_blank';a.rel='noopener';a.textContent='فتح';
+            a.style.marginInlineStart='8px';done.appendChild(a);
+          }
+          if(note)note.replaceWith(done);else card.appendChild(done);
+          toast('تم التنفيذ ✓');
+        }else{
+          done.className='yconfirm-done err';
+          done.textContent='ما اتنفّذش: '+((d&&d.error)||'سبب غير معروف');
+          if(note)note.replaceWith(done);else card.appendChild(done);
+          if(goB)goB.disabled=false;
+          if(noB)noB.disabled=false;
+          btn.textContent=oldTxt;
+        }
+      })();
       return;
     }
     const jobBtn=e.target.closest('[data-job-pause],[data-job-resume],[data-job-del]');
