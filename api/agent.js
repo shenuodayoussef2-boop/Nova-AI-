@@ -3376,6 +3376,236 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     return res.status(200).json({ task: agOut(loaded.task, loaded.steps) });
   }
 
+  // ===== أدوات يوفيا التلاتة: بنك الغلط / خط الزمن / ساعة المذاكرة =====
+  if (String(action).indexOf('yf_') === 0) {
+    const YF_MIS = 'sys_yf_mistakes', YF_TIME = 'sys_yf_timeline', YF_STUDY = 'sys_yf_study';
+    const yfId = () => crypto.randomBytes(6).toString('hex');
+    const yfNow = () => Date.now();
+    async function yfLoad(key, def) {
+      const rows = await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.' + encodeURIComponent(key) + '&select=value&limit=1');
+      if (!rows || !rows.length) return def;
+      try { const o = JSON.parse(String(rows[0].value || '')); return (o && typeof o === 'object') ? o : def; } catch (e) { return def; }
+    }
+    // بنكتب على طول في user_memory (مش memSave) لأن الأدوات دي طلب صريح من المستخدم مش ذاكرة خلفية
+    async function yfSave(key, obj) {
+      try {
+        const r = await fetch(SUPABASE_URL + '/rest/v1/user_memory?on_conflict=user_id,key', {
+          method: 'POST',
+          headers: memHeaders({ 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' }),
+          body: JSON.stringify({ user_id: userId, key: key, value: JSON.stringify(obj), updated_at: new Date().toISOString() })
+        });
+        if (!r.ok) { await memErr('yf save ' + key, r); return false; }
+        return true;
+      } catch (e) { return false; }
+    }
+    async function yfGroq(sys, usr, maxTok, temp) {
+      if (!GROQ_API_KEY) return '';
+      try {
+        const r = await fetch(GROQ_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_API_KEY },
+          body: JSON.stringify({ model: GROQ_MODEL, messages: [{ role: 'system', content: sys }, { role: 'user', content: usr }], temperature: (temp == null ? 0.4 : temp), max_tokens: maxTok || 500 }),
+          signal: AbortSignal.timeout(20000)
+        });
+        if (!r.ok) return '';
+        const j = await r.json().catch(() => ({}));
+        return String((j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || '').trim();
+      } catch (e) { return ''; }
+    }
+    // مقارنة احتياطية لو الموديل وقع: تشابه الكلمات
+    function yfSimilar(a, b) {
+      const norm = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ').split(/\s+/).filter(Boolean);
+      const A = norm(a), B = norm(b);
+      if (!A.length || !B.length) return 0;
+      let hit = 0;
+      const pool = B.slice();
+      A.forEach(w => { const i = pool.indexOf(w); if (i > -1) { hit++; pool.splice(i, 1); } });
+      return hit / Math.max(A.length, B.length);
+    }
+    async function yfJudge(q, right, answer) {
+      const txt = await yfGroq(
+        'أنت مصحح دقيق. هتاخد سؤال والإجابة النموذجية وإجابة الطالب. رد في سطر واحد بالشكل ده بالظبط: صح | ملاحظة قصيرة  أو  غلط | تصحيح قصير. مفيش أي كلام تاني.',
+        'السؤال: ' + String(q).slice(0, 500) + '\nالإجابة النموذجية: ' + String(right).slice(0, 800) + '\nإجابة الطالب: ' + String(answer).slice(0, 800),
+        160, 0.1
+      );
+      const line = String(txt || '').split('\n').map(s => s.trim()).filter(Boolean)[0] || '';
+      let ok = null, note = '';
+      if (/^صح/.test(line)) ok = true;
+      else if (/^غلط/.test(line)) ok = false;
+      if (line.indexOf('|') > -1) note = line.split('|').slice(1).join('|').trim().slice(0, 220);
+      if (ok === null) ok = yfSimilar(answer, right) >= 0.6;
+      return { ok: ok, note: note };
+    }
+    async function yfLog(title, detail, kind) {
+      const st = await yfLoad(YF_TIME, { events: [] });
+      const ev = Array.isArray(st.events) ? st.events : [];
+      const t = String(title || '').trim().slice(0, 120);
+      if (!t) return false;
+      const last = ev[0];
+      if (last && last.title === t && (yfNow() - Number(last.at || 0)) < 10 * 60 * 1000) {
+        last.at = yfNow();
+        if (detail) last.detail = String(detail).slice(0, 400);
+      } else {
+        ev.unshift({ id: yfId(), at: yfNow(), title: t, detail: String(detail || '').slice(0, 400), kind: String(kind || 'عمل').slice(0, 20) });
+      }
+      st.events = ev.slice(0, 400);
+      return await yfSave(YF_TIME, st);
+    }
+
+    if (action === 'yf_mis_list') {
+      const st = await yfLoad(YF_MIS, { items: [] });
+      const items = (Array.isArray(st.items) ? st.items : []).slice();
+      items.sort((a, b) => (a.closed === b.closed ? Number(b.at || 0) - Number(a.at || 0) : (a.closed ? 1 : -1)));
+      return res.status(200).json({
+        items: items,
+        stats: { total: items.length, open: items.filter(i => !i.closed).length, closed: items.filter(i => i.closed).length }
+      });
+    }
+
+    if (action === 'yf_mis_add') {
+      const q = String(body.q || '').trim().slice(0, 600);
+      const a = String(body.a || '').trim().slice(0, 600);
+      const topic = String(body.topic || '').trim().slice(0, 40);
+      if (!q || !a) return res.status(400).json({ error: 'اكتب السؤال والإجابة الصح.' });
+      const st = await yfLoad(YF_MIS, { items: [] });
+      const items = Array.isArray(st.items) ? st.items : [];
+      items.unshift({ id: yfId(), q: q, a: a, topic: topic || 'عام', right: 0, wrong: 0, streak: 0, closed: false, at: yfNow() });
+      st.items = items.slice(0, 300);
+      if (!(await yfSave(YF_MIS, st))) return res.status(500).json({ error: 'مقدرتش أحفظ الغلطة دلوقتي. جرّب تاني.' });
+      await yfLog('أضفت غلطة لبنك الغلط: ' + q.slice(0, 60), topic, 'بنك الغلط');
+      return res.status(200).json({ ok: true, items: st.items });
+    }
+
+    if (action === 'yf_mis_check') {
+      const st = await yfLoad(YF_MIS, { items: [] });
+      const items = Array.isArray(st.items) ? st.items : [];
+      const it = items.filter(i => i.id === String(body.id || ''))[0];
+      if (!it) return res.status(404).json({ error: 'الغلطة دي مش موجودة.' });
+      const answer = String(body.answer || '').trim().slice(0, 800);
+      if (!answer) return res.status(400).json({ error: 'اكتب إجابتك الأول.' });
+      const j = await yfJudge(it.q, it.a, answer);
+      if (j.ok) {
+        it.right = Number(it.right || 0) + 1;
+        it.streak = Number(it.streak || 0) + 1;
+        it.lastAt = yfNow();
+        if (it.streak >= 3) { it.closed = true; it.closedAt = yfNow(); }
+      } else {
+        it.wrong = Number(it.wrong || 0) + 1;
+        it.streak = 0;
+        it.lastAt = yfNow();
+      }
+      st.items = items;
+      await yfSave(YF_MIS, st);
+      return res.status(200).json({ ok: j.ok, note: j.note, item: it, stats: { total: items.length, open: items.filter(i => !i.closed).length, closed: items.filter(i => i.closed).length } });
+    }
+
+    if (action === 'yf_mis_del') {
+      const st = await yfLoad(YF_MIS, { items: [] });
+      const items = (Array.isArray(st.items) ? st.items : []).filter(i => i.id !== String(body.id || ''));
+      st.items = items;
+      await yfSave(YF_MIS, st);
+      return res.status(200).json({ ok: true, items: items });
+    }
+
+    if (action === 'yf_time_list') {
+      const st = await yfLoad(YF_TIME, { events: [] });
+      const events = (Array.isArray(st.events) ? st.events : []).slice().sort((a, b) => Number(b.at || 0) - Number(a.at || 0));
+      return res.status(200).json({ events: events });
+    }
+
+    if (action === 'yf_time_add') {
+      const title = String(body.title || '').trim().slice(0, 120);
+      if (!title) return res.status(400).json({ error: 'اكتب اللي حصل.' });
+      const st = await yfLoad(YF_TIME, { events: [] });
+      const events = Array.isArray(st.events) ? st.events : [];
+      const at = Number(body.at || 0) > 0 ? Number(body.at) : yfNow();
+      events.unshift({ id: yfId(), at: at, title: title, detail: String(body.detail || '').slice(0, 400), kind: String(body.kind || 'حاجة عملتها').slice(0, 20) });
+      st.events = events.slice(0, 400);
+      if (!(await yfSave(YF_TIME, st))) return res.status(500).json({ error: 'مقدرتش أسجّلها دلوقتي. جرّب تاني.' });
+      return res.status(200).json({ ok: true, events: st.events });
+    }
+
+    if (action === 'yf_time_log') {
+      await yfLog(body.title, body.detail, body.kind);
+      return res.status(200).json({ ok: true });
+    }
+
+    if (action === 'yf_time_del') {
+      const st = await yfLoad(YF_TIME, { events: [] });
+      st.events = (Array.isArray(st.events) ? st.events : []).filter(e => e.id !== String(body.id || ''));
+      await yfSave(YF_TIME, st);
+      return res.status(200).json({ ok: true, events: st.events });
+    }
+
+    if (action === 'yf_study_get') {
+      const st = await yfLoad(YF_STUDY, { active: null, sessions: [], minutes: 0 });
+      return res.status(200).json({ active: st.active || null, minutes: Number(st.minutes || 0), sessions: (Array.isArray(st.sessions) ? st.sessions : []).slice(-20).reverse() });
+    }
+
+    if (action === 'yf_study_start') {
+      const topic = String(body.topic || '').trim().slice(0, 2500);
+      const minutes = Math.max(5, Math.min(240, Number(body.minutes || 25)));
+      if (!topic) return res.status(400).json({ error: 'اكتب المادة اللي بتذاكرها الأول (أو الصق جزء منها).' });
+      const raw = await yfGroq(
+        'أنت مدرّس بيعمل أسئلة مراجعة قصيرة من المادة اللي هتوصلك. رجّع 5 أسئلة مع الإجابة الصح لكل سؤال، في JSON بس بالشكل ده: {"qs":[{"q":"...","a":"..."}]}. الأسئلة قصيرة، من المادة نفسها، ومفيش أي كلام قبل أو بعد الـJSON.',
+        'المادة:\n' + topic,
+        900, 0.3
+      );
+      let qs = [];
+      try {
+        const m = raw.match(/\{[\s\S]*\}/);
+        const obj = JSON.parse(m ? m[0] : raw);
+        qs = (obj && Array.isArray(obj.qs) ? obj.qs : []).filter(x => x && x.q && x.a).map(x => ({ q: String(x.q).slice(0, 300), a: String(x.a).slice(0, 400) }));
+      } catch (e) { qs = []; }
+      if (qs.length < 3) return res.status(502).json({ error: 'مقدرتش أجهّز أسئلة من المادة دي دلوقتي. جرّب تاني بعد شوية.' });
+      const st = await yfLoad(YF_STUDY, { active: null, sessions: [], minutes: 0 });
+      st.active = { topic: topic.slice(0, 120), minutes: minutes, startedAt: yfNow(), qs: qs, idx: 0, right: 0, wrong: 0, answered: [] };
+      if (!(await yfSave(YF_STUDY, st))) return res.status(500).json({ error: 'مقدرتش أبدأ الساعة دلوقتي. جرّب تاني.' });
+      await yfLog('بدأت ساعة مذاكرة: ' + st.active.topic, 'المدة ' + minutes + ' دقيقة', 'ساعة المذاكرة');
+      return res.status(200).json({ ok: true, active: st.active, minutes: Number(st.minutes || 0), total: qs.length });
+    }
+
+    if (action === 'yf_study_ask') {
+      const st = await yfLoad(YF_STUDY, { active: null });
+      const a = st.active;
+      if (!a || !Array.isArray(a.qs) || !a.qs.length) return res.status(404).json({ error: 'مفيش ساعة شغالة.' });
+      const idx = Math.min(Number(a.idx || 0), a.qs.length - 1);
+      return res.status(200).json({ q: a.qs[idx].q, idx: idx, total: a.qs.length });
+    }
+
+    if (action === 'yf_study_answer') {
+      const st = await yfLoad(YF_STUDY, { active: null });
+      const a = st.active;
+      if (!a || !Array.isArray(a.qs) || !a.qs.length) return res.status(404).json({ error: 'مفيش ساعة شغالة.' });
+      const answer = String(body.answer || '').trim().slice(0, 800);
+      if (!answer) return res.status(400).json({ error: 'اكتب إجابتك الأول.' });
+      const idx = Math.min(Number(a.idx || 0), a.qs.length - 1);
+      const cur = a.qs[idx];
+      const j = await yfJudge(cur.q, cur.a, answer);
+      if (j.ok) a.right = Number(a.right || 0) + 1; else a.wrong = Number(a.wrong || 0) + 1;
+      a.answered = (Array.isArray(a.answered) ? a.answered : []).concat([{ idx: idx, ok: j.ok }]);
+      a.idx = idx + 1;
+      st.active = a;
+      await yfSave(YF_STUDY, st);
+      return res.status(200).json({ ok: j.ok, note: j.note, right: a.right, wrong: a.wrong, total: a.qs.length, done: a.idx >= a.qs.length });
+    }
+
+    if (action === 'yf_study_stop') {
+      const st = await yfLoad(YF_STUDY, { active: null, sessions: [], minutes: 0 });
+      const a = st.active;
+      const mins = Math.max(0, Math.min(600, Number(body.minutes || 0)));
+      if (a) {
+        st.sessions = (Array.isArray(st.sessions) ? st.sessions : []).concat([{ at: yfNow(), topic: a.topic, minutes: mins, right: Number(a.right || 0), wrong: Number(a.wrong || 0) }]).slice(-100);
+        st.minutes = Number(st.minutes || 0) + mins;
+      }
+      st.active = null;
+      await yfSave(YF_STUDY, st);
+      return res.status(200).json({ ok: true, minutes: Number(st.minutes || 0), sessions: st.sessions.slice(-20).reverse() });
+    }
+
+    return res.status(400).json({ error: 'إجراء غير معروف.' });
+  }
+
   if (action === 'tone') {
     // أسلوب المستخدم في السوشيال ميديا: يتقرأ ويتحفظ في user_memory (مفتاح social_tone)
     if (body.get) {
@@ -4932,7 +5162,8 @@ module.exports = async function handler(req, res) {
       // check_message_limit بيخصم رسالة كل نداء، فبنعدّي القراءة من غير خصم ولا حجب.
       const readOnly = body && body.mode === 'agent' &&
         (['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'build', 'feedback', 'share_list', 'share_revoke', 'share_create', 'live_start', 'live_stop', 'live_info', 'live_room', 'live_owner_send', 'prefs_get', 'prefs_save', 'jobs', 'account_delete'].indexOf(String(body.action || 'list')) !== -1
-          || String(body.action || '').indexOf('t5_') === 0);
+          || String(body.action || '').indexOf('t5_') === 0
+          || String(body.action || '').indexOf('yf_') === 0);
       if (!readOnly) {
         const lim = await planLimitCheck(userId, auth);
         if (lim && lim.ok === false) {

@@ -27,6 +27,9 @@
     { id: 'network', name: 'الشبكة', open: 'network', icon: ic('<circle cx="12" cy="6" r="2.4"/><circle cx="6" cy="17" r="2.4"/><circle cx="18" cy="17" r="2.4"/><path d="M12 8.4v3.2M10.4 13.6 7.6 15.4M13.6 13.6l2.8 1.8"/>') },
     { id: 'student', name: 'وضع الطالب', open: 'student', icon: ic('<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/>') },
     { id: 'liveshare', name: 'شارك المحادثة', open: 'liveshare', icon: ic('<circle cx="9" cy="7.5" r="3.2"/><path d="M3 20v-1a5 5 0 0 1 5-5h2a5 5 0 0 1 5 5v1"/><path d="M16.4 4.6a3.2 3.2 0 0 1 0 5.8"/><path d="M17.6 14.2A5 5 0 0 1 21 19v1"/>') },
+    { id: 'mistakes', name: 'بنك الغلط', open: 'mistakes', icon: ic('<path d="M4 5.5h16v3.5H4zM5.5 9v9.5h13V9"/><path d="m9.5 13 5 4M14.5 13l-5 4"/>') },
+    { id: 'timeline', name: 'خط الزمن', open: 'timeline', icon: ic('<path d="M4 6h16M4 12h16M4 18h16"/><circle cx="8" cy="6" r="1.7" fill="#e0b25a" stroke="none"/><circle cx="14" cy="12" r="1.7" fill="#e0b25a" stroke="none"/><circle cx="10" cy="18" r="1.7" fill="#e0b25a" stroke="none"/>') },
+    { id: 'studyclock', name: 'ساعة المذاكرة', open: 'studyclock', icon: ic('<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5V13.5l2.6 1.6"/><path d="M9 3.5h6"/>') },
     { id: 'plans', name: 'الخطط', open: 'plans', icon: ic('<path d="M4 18V7l4 2.5V7l4 2.5V6l4 2.5V5l4 2.5V18z"/>') }
   ];
 
@@ -92,6 +95,9 @@
       if (t.open === 'spaces') { if (window.openSpaces) window.openSpaces(); return; }
       if (t.open === 'network') { if (window.openNet) window.openNet(); return; }
       if (t.open === 'liveshare') { if (window.openLiveShare) window.openLiveShare(); return; }
+      if (t.open === 'mistakes') { if (window.openYfMistakes) window.openYfMistakes(); return; }
+      if (t.open === 'timeline') { if (window.openYfTimeline) window.openYfTimeline(); return; }
+      if (t.open === 'studyclock') { if (window.openYfStudy) window.openYfStudy(); return; }
       if (t.open === 'student') {
         var on = false;
         try { on = window.yvToggleStudent ? window.yvToggleStudent() : false; } catch (e) {}
