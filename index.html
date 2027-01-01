@@ -2431,6 +2431,13 @@ Content-Type: application/json
   </div>
 </div>
 
+<div class="modal-backdrop" id="liveShareModal">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-head"><h3>شارك المحادثة</h3><button class="icon-btn" id="liveShareClose" type="button">✕</button></div>
+    <div class="modal-body share-body" id="liveShareBody"></div>
+  </div>
+</div>
+
 <div class="modal-backdrop" id="shareModal">
   <div class="modal" style="max-width:520px">
     <div class="modal-head"><h3>مشاركة المحادثة</h3><button class="icon-btn" id="shareClose" type="button">✕</button></div>
@@ -4342,6 +4349,76 @@ function shareFit(msgs){
 function shareMessagesOf(chat){
   return (chat&&chat.messages||[]).filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.text==='string'&&m.text.trim()).map(m=>({role:m.role,text:m.text}));
 }
+/* ---------- شات مشترك لايف مع صاحبك (مختلف عن مشاركة اللقطة القديمة) ---------- */
+function liveShareKey(){ try{ return 'yovia_live_share_' + (currentChat()||{}).id; }catch(e){ return null; } }
+function liveOwnerName(){
+  try{
+    var n = (window.state && state.profile && (state.profile.name || state.profile.full_name)) || '';
+    if(!n){ var u = localStorage.getItem('yovia_user_name') || ''; n = u; }
+    return String(n || 'صاحب المحادثة').slice(0,40);
+  }catch(e){ return 'صاحب المحادثة'; }
+}
+function openLiveShare(){
+  var chat = currentChat();
+  var box = $('#liveShareBody'), modal = $('#liveShareModal');
+  if(!modal) return;
+  if(!chat){ toast('افتح محادثة الأول', true); return; }
+  var saved = null;
+  try{ saved = localStorage.getItem(liveShareKey() || ''); }catch(e){}
+  var intro = '<p class="share-warn">🔗 ده شات <b>لايف</b> — صاحبك يفتح اللينك، يكتب اسمه، ويبقى معاك في نفس المحادثة، ويقدر يبعت ويستقبل، ويوفيا ترد عليه باسمه.</p>'
+    + '<p class="share-note">مش زي «مشاركة المحادثة» التانية اللي بتعمل نسخة قراءة بس — دي محادثة حقيقية بينكم.</p>';
+  if(saved){
+    box.innerHTML = intro
+      + '<div class="share-link"><input class="input-text" id="liveUrl" readonly value="'+esc(saved)+'"><button class="btn" id="liveCopy" type="button">نسخ</button></div>'
+      + '<p class="share-note">اللينك شغال لحد ما توقفه.</p>'
+      + '<button class="btn danger" id="liveStop" type="button">إيقاف المشاركة</button>'
+      + '<button class="btn" id="liveNew" type="button" style="margin-top:8px">لينك جديد بدل القديم</button>';
+    modal.classList.add('show');
+    $('#liveCopy').onclick = function(){ try{ navigator.clipboard.writeText(saved); toast('اتنسخ اللينك'); }catch(e){ toast('انسخه يدوي', true); } };
+    $('#liveStop').onclick = async function(){
+      var btn = $('#liveStop'); btn.disabled = true; btn.textContent = 'بيوقف…';
+      try{
+        var tk = null; try{ tk = (saved.split('id=')[1]||'').slice(0,32); }catch(e){}
+        await liveApi({ action:'live_stop', token: tk });
+        try{ localStorage.removeItem(liveShareKey()); }catch(e){}
+        toast('المشاركة اتوقفت — اللينك مش هيفتح لحد');
+        modal.classList.remove('show');
+      }catch(e){ btn.disabled = false; btn.textContent = 'إيقاف المشاركة'; toast((e&&e.message)||'مقدرتش أوقف المشاركة', true); }
+    };
+    $('#liveNew').onclick = function(){ try{ localStorage.removeItem(liveShareKey()); }catch(e){} openLiveShare(); };
+    return;
+  }
+  box.innerHTML = intro
+    + '<p class="share-note">هيتشارك آخر رسايل المحادثة دي عشان صاحبك يبقى فاهم انتوا بتتكلموا في إيه.</p>'
+    + '<p id="liveErr" style="display:none;font-size:calc(var(--fs)*13px);color:#ff9b9b;margin:6px 0 0"></p>'
+    + '<button class="btn primary" id="liveCreate" type="button">اعمل لينك المشاركة</button>';
+  modal.classList.add('show');
+  $('#liveCreate').onclick = async function(){
+    var btn = $('#liveCreate'); btn.disabled = true; btn.textContent = 'بجهّز اللينك…';
+    try{
+      var msgs = shareMessagesOf(chat).slice(-60);
+      var j = await liveApi({ action:'live_start', title: chat.title || 'محادثة', owner_name: liveOwnerName(), messages: msgs });
+      if(!j || !j.url) throw new Error('مفيش لينك رجع');
+      try{ localStorage.setItem(liveShareKey(), j.url); }catch(e){}
+      openLiveShare();
+      toast('اللينك جاهز — ابعته لصاحبك');
+    }catch(e){
+      btn.disabled = false; btn.textContent = 'اعمل لينك المشاركة';
+      var er = $('#liveErr'); if(er){ er.textContent = (e&&e.message)||'مقدرتش أعمل اللينك'; er.style.display = 'block'; }
+    }
+  };
+}
+window.openLiveShare = function(){ try{ openLiveShare(); }catch(e){ try{ toast('مقدرتش أفتح المشاركة', true); }catch(x){} } };
+async function liveApi(payload){
+  var token = null;
+  try{ token = await getYoviaAccessToken(); }catch(e){}
+  if(!token) throw new Error('سجّل الدخول الأول عشان تشارك المحادثة.');
+  var r = await fetch('/api/agent',{ method:'POST', headers:{ 'Content-Type':'application/json', 'Authorization':'Bearer '+token }, body: JSON.stringify(Object.assign({mode:'agent'}, payload)) });
+  var j = null; try{ j = await r.json(); }catch(e){}
+  if(!r.ok) throw new Error((j&&j.error)||'مقدرتش أنفّذ الطلب دلوقتي.');
+  return j || {};
+}
+
 function openShareModal(){
   try{ openShareModalInner(); }
   catch(err){
@@ -4496,6 +4573,8 @@ window.openShareModal=openShareModal;
   setInterval(()=>{ if(document.visibilityState==='visible') check(); }, 300000);
 })();
 if($('#shareClose')) $('#shareClose').addEventListener('click',()=>{ $('#shareModal').classList.remove('show'); });
+if($('#liveShareClose')) $('#liveShareClose').addEventListener('click',()=>{ $('#liveShareModal').classList.remove('show'); });
+if($('#liveShareModal')) $('#liveShareModal').addEventListener('click',e=>{ if(e.target===$('#liveShareModal')) $('#liveShareModal').classList.remove('show'); });
 if($('#shareModal')) $('#shareModal').addEventListener('click',e=>{ if(e.target===$('#shareModal')) $('#shareModal').classList.remove('show'); });
 
 /* وضع القراءة: ?s=توكن — بيستبدل التطبيق كله بعرض للقراءة بس */

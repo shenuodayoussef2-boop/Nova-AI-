@@ -631,6 +631,85 @@ const GOV_GUIDE = `
 أي ورقة تانية: قول إنها لسه مش مغطاة وحوّل لـ digital.gov.eg أو khadamatmisr.gov.eg.
 `;
 
+// ===== شات مشترك لايف (صاحب المحادثة + صاحبه) =====
+const LIVE_MAX_MSGS = 400;
+function liveTokenOk(t) { return /^[a-f0-9]{32}$/i.test(String(t || '')); }
+async function liveLoad(token) {
+  const rows = await agSelect('user_memory?key=eq.' + encodeURIComponent('live_' + token) + '&select=user_id,value&limit=1');
+  if (!rows || !rows.length) return null;
+  let room = null;
+  try { room = JSON.parse(String(rows[0].value || '')); } catch (e) { return null; }
+  if (!room || typeof room !== 'object') return null;
+  room.__owner = rows[0].user_id;
+  return room;
+}
+async function liveSave(room) {
+  const copy = Object.assign({}, room);
+  delete copy.__owner;
+  return await memSave(room.__owner, 'live_' + room.token, JSON.stringify(copy), 240000);
+}
+function livePush(room, who, name, text) {
+  room.msgs = Array.isArray(room.msgs) ? room.msgs : [];
+  room.msgs.push({ i: room.msgs.length + 1, who: who, name: String(name || '').slice(0, 40), text: String(text || '').slice(0, 1500), at: Date.now() });
+  if (room.msgs.length > LIVE_MAX_MSGS) room.msgs = room.msgs.slice(-LIVE_MAX_MSGS);
+}
+async function liveYoviaReply(room) {
+  const last = (room.msgs || []).slice(-12).map(function (m) { return m.name + ': ' + m.text; }).join('\n');
+  const guests = (room.members || []).map(function (m) { return m.name; }).filter(Boolean);
+  const sys = 'انت يوفيا، مساعد ذكي بالعربي المصري. في محادثة مشتركة بين ' + (room.owner_name || 'صاحب المحادثة')
+    + (guests.length ? (' و ' + guests.join(' و ')) : '') + '. '
+    + 'رد على آخر رسالة، وخاطب اللي كتبها باسمه، وخلي الرد قصير ومفيد (سطرين أو تلاتة). متقولش انك موديل ولا تذكر تفاصيل تقنية.';
+  try {
+    const r = await fetch(GROQ_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + GROQ_API_KEY },
+      body: JSON.stringify({ model: GROQ_MODEL, messages: [{ role: 'system', content: sys }, { role: 'user', content: last }], temperature: 0.5, max_tokens: 400 }),
+      signal: AbortSignal.timeout(20000)
+    });
+    const j = await r.json().catch(function () { return {}; });
+    const t = (j && j.choices && j.choices[0] && j.choices[0].message) ? String(j.choices[0].message.content || '') : '';
+    return t.trim().slice(0, 1200);
+  } catch (e) { return ''; }
+}
+async function handleLivePublic(req, res, body) {
+  const action = String(body.action || '');
+  const token = String(body.token || '');
+  if (!liveTokenOk(token)) return res.status(400).json({ error: 'لينك غير صالح.' });
+  const room = await liveLoad(token);
+  if (!room) return res.status(404).json({ error: 'المحادثة دي مش موجودة أو اتلغت.', gone: true });
+  if (room.active === false) return res.status(410).json({ error: 'صاحب المحادثة وقف المشاركة.', stopped: true });
+  if (action === 'live_join') {
+    const name = String(body.name || '').trim().slice(0, 40);
+    if (!name) return res.status(400).json({ error: 'اكتب اسمك الأول.' });
+    room.members = Array.isArray(room.members) ? room.members : [];
+    const mid = crypto.randomBytes(12).toString('hex');
+    room.members.push({ mid: mid, name: name, at: Date.now() });
+    if (room.members.length > 12) room.members = room.members.slice(-12);
+    livePush(room, 'system', 'يوفيا', name + ' دخل المحادثة');
+    await liveSave(room);
+    return res.status(200).json({ ok: true, mid: mid, name: name, title: room.title || 'محادثة', owner_name: room.owner_name || 'صاحب المحادثة', msgs: room.msgs || [], active: true });
+  }
+  if (action === 'live_poll') {
+    const since = Number(body.since || 0);
+    const msgs = (room.msgs || []).filter(function (m) { return m.i > since; });
+    return res.status(200).json({ ok: true, msgs: msgs, active: room.active !== false, members: (room.members || []).map(function (m) { return m.name; }) });
+  }
+  if (action === 'live_send') {
+    const text = String(body.text || '').trim().slice(0, 1500);
+    if (!text) return res.status(400).json({ error: 'الرسالة فاضية.' });
+    const mid = String(body.mid || '');
+    const mem = (room.members || []).filter(function (m) { return m.mid === mid; })[0];
+    const name = mem ? mem.name : (String(body.name || '').trim().slice(0, 40) || 'ضيف');
+    const since = Number(body.since || 0);
+    livePush(room, 'guest', name, text);
+    await liveSave(room);
+    const reply = await liveYoviaReply(room);
+    if (reply) { livePush(room, 'yovia', 'يوفيا', reply); await liveSave(room); }
+    return res.status(200).json({ ok: true, msgs: (room.msgs || []).filter(function (m) { return m.i > since; }), active: true });
+  }
+  return res.status(400).json({ error: 'طلب غير معروف.' });
+}
+
 const TOOLS = [
   { type: 'function', function: { name: 'web_search', description: 'Search the web and news. Returns titles, urls, snippets.', parameters: { type: 'object', properties: { query: { type: 'string' } }, required: ['query'] } } },
   { type: 'function', function: { name: 'read_page', description: 'Fetch a public web page and return its text.', parameters: { type: 'object', properties: { url: { type: 'string' } }, required: ['url'] } } },
@@ -3302,6 +3381,50 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     return res.status(200).json({ ok: saved === 'saved', tone: tone, saved: saved });
   }
 
+  // ===== شات مشترك لايف: صاحب المحادثة + صاحبه في نفس الغرفة =====
+  if (action === 'live_start') {
+    const raw = Array.isArray(body.messages) ? body.messages : [];
+    const seed = raw
+      .filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.text === 'string' && m.text.trim())
+      .slice(-60)
+      .map(m => ({ who: m.role === 'user' ? 'owner' : 'yovia', name: m.role === 'user' ? String(body.owner_name || 'أنا').slice(0, 40) : 'يوفيا', text: String(m.text).slice(0, 1500), at: Date.now() }));
+    const token = crypto.randomBytes(16).toString('hex');
+    const room = {
+      token: token,
+      title: String(body.title || 'محادثة').slice(0, 120),
+      owner_name: String(body.owner_name || 'صاحب المحادثة').slice(0, 40),
+      active: true,
+      created_at: new Date().toISOString(),
+      members: [],
+      msgs: seed.map(function (m, i) { return Object.assign({ i: i + 1 }, m); })
+    };
+    room.__owner = userId;
+    const saved = await liveSave(room);
+    if (saved !== 'saved') return res.status(500).json({ error: 'مقدرتش أفتح المشاركة دلوقتي. جرّب تاني.' });
+    const host = req.headers['x-forwarded-host'] || req.headers.host;
+    return res.status(200).json({ ok: true, token: token, count: room.msgs.length, url: 'https://' + host + '/share-live.html?id=' + token });
+  }
+
+  if (action === 'live_stop') {
+    const token = String(body.token || '');
+    if (!liveTokenOk(token)) return res.status(400).json({ error: 'رابط غير صالح.' });
+    const room = await liveLoad(token);
+    if (!room) return res.status(404).json({ error: 'المحادثة دي مش موجودة.' });
+    if (String(room.__owner) !== String(userId)) return res.status(403).json({ error: 'المحادثة دي مش بتاعتك.' });
+    room.active = false;
+    await liveSave(room);
+    return res.status(200).json({ ok: true, stopped: true });
+  }
+
+  if (action === 'live_info') {
+    const token = String(body.token || '');
+    if (!liveTokenOk(token)) return res.status(400).json({ error: 'رابط غير صالح.' });
+    const room = await liveLoad(token);
+    if (!room) return res.status(404).json({ error: 'المحادثة دي مش موجودة.' });
+    if (String(room.__owner) !== String(userId)) return res.status(403).json({ error: 'المحادثة دي مش بتاعتك.' });
+    return res.status(200).json({ ok: true, active: room.active !== false, url: 'https://' + (req.headers['x-forwarded-host'] || req.headers.host) + '/share-live.html?id=' + token, count: (room.msgs || []).length, members: (room.members || []).map(m => m.name) });
+  }
+
   if (action === 'share_create') {
     // لقطة من المحادثة زي ما هي: نص بس، بدون ملفات ولا ذاكرة ولا نتائج أدوات
     const raw = Array.isArray(body.messages) ? body.messages : [];
@@ -4764,12 +4887,16 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    // الشات المشترك: الضيف بيدخل ويبعت ويستقبل من غير حساب
+    if (body && ['live_join', 'live_send', 'live_poll'].indexOf(String(body.action || '')) !== -1) {
+      return await handleLivePublic(req, res, body);
+    }
     // فحص حد الباقة للمسجلين (الضيوف لهم منطقهم فوق)
     if (userId) {
       // القراءة بس (شاشة الاستخدام وقائمة المهام) ممنوعة تخصم رسالة وممنوعة تتقفل عند الحد:
       // check_message_limit بيخصم رسالة كل نداء، فبنعدّي القراءة من غير خصم ولا حجب.
       const readOnly = body && body.mode === 'agent' &&
-        (['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'build', 'feedback', 'share_list', 'share_revoke', 'share_create', 'prefs_get', 'prefs_save', 'jobs', 'account_delete'].indexOf(String(body.action || 'list')) !== -1
+        (['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'build', 'feedback', 'share_list', 'share_revoke', 'share_create', 'live_start', 'live_stop', 'live_info', 'prefs_get', 'prefs_save', 'jobs', 'account_delete'].indexOf(String(body.action || 'list')) !== -1
           || String(body.action || '').indexOf('t5_') === 0);
       if (!readOnly) {
         const lim = await planLimitCheck(userId, auth);
