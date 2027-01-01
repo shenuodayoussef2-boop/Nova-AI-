@@ -668,7 +668,14 @@ async function liveYoviaReply(room) {
     });
     const j = await r.json().catch(function () { return {}; });
     const t = (j && j.choices && j.choices[0] && j.choices[0].message) ? String(j.choices[0].message.content || '') : '';
-    return t.trim().slice(0, 1200);
+    let out = t.trim();
+    // لو الموديل رجّع الرد مبدوء باسم اللي سأل ("سارة: ...") نشيله
+    const who = (room.members || []).map(function (m) { return m.name; }).concat([room.owner_name]).filter(Boolean);
+    for (const n of who) {
+      const re = new RegExp('^\\s*' + String(n).replace(/[.*+?^${}()|[\\]\\]/g, '\\$&') + '\\s*:\\s*');
+      if (re.test(out)) { out = out.replace(re, ''); break; }
+    }
+    return out.slice(0, 1200);
   } catch (e) { return ''; }
 }
 async function handleLivePublic(req, res, body) {

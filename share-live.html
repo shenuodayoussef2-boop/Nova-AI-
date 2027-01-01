@@ -17,6 +17,7 @@
       --text:#16181f; --dim:#565b6a; --mine:#e6e9f2; --bubble:#fff; }
   }
   *{box-sizing:border-box}
+  [hidden]{display:none!important}
   html,body{margin:0;padding:0;background:var(--bg);color:var(--text);
     font-family:Tahoma,"Segoe UI",Arial,sans-serif;-webkit-text-size-adjust:100%}
   .wrap{max-width:720px;margin:0 auto;min-height:100vh;display:flex;flex-direction:column}
@@ -96,13 +97,21 @@
     return fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})
       .then(function(r){ return r.json().catch(function(){return null;}).then(function(j){ return {status:r.status, j:j||{}}; }); });
   }
+  function dropLocal(text){
+    var nodes = msgsEl.querySelectorAll('.m.local');
+    for(var k=0;k<nodes.length;k++){
+      if(nodes[k].getAttribute('data-t') === String(text||'')){ nodes[k].parentNode.removeChild(nodes[k]); return; }
+    }
+  }
   function render(m){
     if(!m || state.seen[m.i]) return;
+    if(m.who==='guest' && m.text) dropLocal(m.text);
     state.seen[m.i] = 1;
     if(m.i > state.since) state.since = m.i;
     var cls = m.who==='system' ? 'm sys' : (m.who==='owner' ? 'm' : (m.who==='yovia' ? 'm yovia' : 'm mine'));
     var d = document.createElement('div');
-    d.className = cls;
+    d.className = cls + (m.i < 0 ? ' local' : '');
+    if(m.i < 0) d.setAttribute('data-t', String(m.text||''));
     d.innerHTML = (m.who==='system' ? '' : '<div class="who">'+esc(m.name||'')+'</div>') + '<div class="b">'+esc(m.text||'')+'</div>';
     msgsEl.appendChild(d);
     msgsEl.scrollTop = msgsEl.scrollHeight;
@@ -119,7 +128,11 @@
       if(r.status===410 || (r.j && r.j.stopped)) { stopUi('صاحب المحادثة وقف المشاركة'); return; }
       if(r.status===404) { stopUi('المحادثة دي مش موجودة'); return; }
       (r.j && r.j.msgs || []).forEach(render);
-      if(r.j && r.j.members && r.j.members.length) $('#hSub').textContent = 'مع: ' + r.j.members.join(' · ');
+      if(!state.owner && r.j && r.j.members && r.j.members.length){
+        var others = r.j.members.filter(function(n){ return n && n !== state.name; });
+        if(others.length) state.owner = others.join(' · ');
+      }
+      if(state.owner) $('#hSub').textContent = 'مع ' + state.owner;
     }).catch(function(){});
   }
   function startPolling(){ if(state.timer) clearInterval(state.timer); state.timer = setInterval(poll, 3000); }
@@ -141,7 +154,7 @@
       if(r.status===410 || (r.j && r.j.stopped)) { stopUi('صاحب المحادثة وقف المشاركة'); gate.hidden = true; return; }
       if(r.status===404) { $('#gateErr').textContent = 'المحادثة دي مش موجودة أو اتلغت.'; return; }
       if(!r.j || !r.j.ok){ $('#gateErr').textContent = (r.j && r.j.error) || 'مقدرتش أدخل، جرّب تاني.'; return; }
-      state.mid = r.j.mid; state.name = r.j.name;
+      state.mid = r.j.mid; state.name = r.j.name; state.owner = r.j.owner_name || '';
       try{ localStorage.setItem('yovia_live_name_' + token, state.name); }catch(e){}
       $('#hTitle').textContent = r.j.title || 'محادثة مشتركة';
       $('#hSub').textContent = 'مع ' + (r.j.owner_name || 'صاحب المحادثة');
