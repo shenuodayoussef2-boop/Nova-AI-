@@ -4894,6 +4894,11 @@ module.exports = async function handler(req, res) {
   try {
     const auth = req.headers.authorization || '';
     const body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {});
+    // الشات المشترك: الضيف بيدخل ويبعت ويستقبل من غير حساب، ومن غير ما يتحسب على حد الضيوف
+    // (الصفحة بتسأل كل ٣ ثواني فحد الـ١٥ طلب كان بيقفل المحادثة في أول دقيقة)
+    if (body && ['live_join', 'live_send', 'live_poll'].indexOf(String(body.action || '')) !== -1) {
+      return await handleLivePublic(req, res, body);
+    }
     let userId = '';
     let userEmail = '';
     if (auth) {
@@ -4921,10 +4926,6 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // الشات المشترك: الضيف بيدخل ويبعت ويستقبل من غير حساب
-    if (body && ['live_join', 'live_send', 'live_poll'].indexOf(String(body.action || '')) !== -1) {
-      return await handleLivePublic(req, res, body);
-    }
     // فحص حد الباقة للمسجلين (الضيوف لهم منطقهم فوق)
     if (userId) {
       // القراءة بس (شاشة الاستخدام وقائمة المهام) ممنوعة تخصم رسالة وممنوعة تتقفل عند الحد:
