@@ -3416,6 +3416,33 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     return res.status(200).json({ ok: true, stopped: true });
   }
 
+  if (action === 'live_room') {
+    const token = String(body.token || '');
+    if (!liveTokenOk(token)) return res.status(400).json({ error: 'رابط غير صالح.' });
+    const room = await liveLoad(token);
+    if (!room) return res.status(404).json({ error: 'المحادثة دي مش موجودة.' });
+    if (String(room.__owner) !== String(userId)) return res.status(403).json({ error: 'المحادثة دي مش بتاعتك.' });
+    const since = Number(body.since || 0);
+    return res.status(200).json({ ok: true, active: room.active !== false, msgs: (room.msgs || []).filter(function (m) { return m.i > since; }), members: (room.members || []).map(function (m) { return m.name; }) });
+  }
+
+  if (action === 'live_owner_send') {
+    const token = String(body.token || '');
+    if (!liveTokenOk(token)) return res.status(400).json({ error: 'رابط غير صالح.' });
+    const room = await liveLoad(token);
+    if (!room) return res.status(404).json({ error: 'المحادثة دي مش موجودة.' });
+    if (String(room.__owner) !== String(userId)) return res.status(403).json({ error: 'المحادثة دي مش بتاعتك.' });
+    if (room.active === false) return res.status(410).json({ error: 'المشاركة موقوفة.', stopped: true });
+    const text = String(body.text || '').trim().slice(0, 1500);
+    if (!text) return res.status(400).json({ error: 'الرسالة فاضية.' });
+    const since = Number(body.since || 0);
+    livePush(room, 'owner', room.owner_name || 'صاحب المحادثة', text);
+    await liveSave(room);
+    const reply = await liveYoviaReply(room);
+    if (reply) { livePush(room, 'yovia', 'يوفيا', reply); await liveSave(room); }
+    return res.status(200).json({ ok: true, msgs: (room.msgs || []).filter(function (m) { return m.i > since; }), active: true });
+  }
+
   if (action === 'live_info') {
     const token = String(body.token || '');
     if (!liveTokenOk(token)) return res.status(400).json({ error: 'رابط غير صالح.' });
@@ -4896,7 +4923,7 @@ module.exports = async function handler(req, res) {
       // القراءة بس (شاشة الاستخدام وقائمة المهام) ممنوعة تخصم رسالة وممنوعة تتقفل عند الحد:
       // check_message_limit بيخصم رسالة كل نداء، فبنعدّي القراءة من غير خصم ولا حجب.
       const readOnly = body && body.mode === 'agent' &&
-        (['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'build', 'feedback', 'share_list', 'share_revoke', 'share_create', 'live_start', 'live_stop', 'live_info', 'prefs_get', 'prefs_save', 'jobs', 'account_delete'].indexOf(String(body.action || 'list')) !== -1
+        (['usage', 'list', 'get', 'tasks', 'tone', 'memory', 'quota', 'health', 'build', 'feedback', 'share_list', 'share_revoke', 'share_create', 'live_start', 'live_stop', 'live_info', 'live_room', 'live_owner_send', 'prefs_get', 'prefs_save', 'jobs', 'account_delete'].indexOf(String(body.action || 'list')) !== -1
           || String(body.action || '').indexOf('t5_') === 0);
       if (!readOnly) {
         const lim = await planLimitCheck(userId, auth);

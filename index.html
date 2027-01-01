@@ -495,6 +495,16 @@ body.yv-home .home-chips{position:static;padding:18px 0 0;max-width:760px;margin
 .yconfirm-no{background:transparent;color:var(--text);border:1px solid var(--border-strong)}
 .yconfirm-go[disabled],.yconfirm-no[disabled]{opacity:.55;cursor:default}
 .yconfirm-note{margin:8px 0 0;font-size:calc(var(--fs)*11px);color:var(--text-dim)}
+.live-room{max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:12px;padding:10px;margin:10px 0;display:flex;flex-direction:column;gap:8px;background:var(--surface-2)}
+.live-room .lr-m{max-width:85%;font-size:calc(var(--fs)*13px)}
+.live-room .lr-m .who{font-size:calc(var(--fs)*10.5px);color:var(--text-dim);margin-bottom:2px}
+.live-room .lr-m .b{padding:7px 11px;border-radius:12px;background:var(--surface);border:1px solid var(--border);line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.live-room .lr-m.mine{align-self:flex-start}
+.live-room .lr-m.yovia .b{border-color:rgba(224,178,90,.45)}
+.live-room-form{display:flex;gap:8px;margin-top:8px}
+.live-room-form input{flex:1;padding:11px 12px;border-radius:11px;border:1px solid var(--border);background:var(--surface-2);color:var(--text);font:inherit;font-size:calc(var(--fs)*13px)}
+.live-room-form button{width:44px;border-radius:11px;border:0;background:var(--brand-a);color:#fff;font-weight:800;font-size:calc(var(--fs)*16px)}
+
 .yconfirm-done{margin:10px 0 0;font-size:calc(var(--fs)*12px);font-weight:700}
 .yconfirm-done.ok{color:#2e9e5b}
 .yconfirm-done.err{color:#d9534f}
@@ -4370,8 +4380,10 @@ function openLiveShare(){
   if(saved){
     box.innerHTML = intro
       + '<div class="share-link"><input class="input-text" id="liveUrl" readonly value="'+esc(saved)+'"><button class="btn" id="liveCopy" type="button">نسخ</button></div>'
-      + '<p class="share-note">اللينك شغال لحد ما توقفه.</p>'
-      + '<button class="btn danger" id="liveStop" type="button">إيقاف المشاركة</button>'
+      + '<p class="share-note">اللينك شغال لحد ما توقفه. اللي يفتحه بيكتب اسمه ويبقى معاك هنا.</p>'
+      + '<div class="live-room" id="liveRoom"></div>'
+      + '<form class="live-room-form" id="liveRoomForm"><input id="liveRoomIn" type="text" placeholder="اكتب رسالة في المحادثة المشتركة…" maxlength="1500" autocomplete="off"><button type="submit" aria-label="إرسال">↑</button></form>'
+      + '<button class="btn danger" id="liveStop" type="button" style="margin-top:10px">إيقاف المشاركة</button>'
       + '<button class="btn" id="liveNew" type="button" style="margin-top:8px">لينك جديد بدل القديم</button>';
     modal.classList.add('show');
     $('#liveCopy').onclick = function(){ try{ navigator.clipboard.writeText(saved); toast('اتنسخ اللينك'); }catch(e){ toast('انسخه يدوي', true); } };
@@ -4385,7 +4397,8 @@ function openLiveShare(){
         modal.classList.remove('show');
       }catch(e){ btn.disabled = false; btn.textContent = 'إيقاف المشاركة'; toast((e&&e.message)||'مقدرتش أوقف المشاركة', true); }
     };
-    $('#liveNew').onclick = function(){ try{ localStorage.removeItem(liveShareKey()); }catch(e){} openLiveShare(); };
+    $('#liveNew').onclick = function(){ stopLivePoll(); try{ localStorage.removeItem(liveShareKey()); }catch(e){} openLiveShare(); };
+    startLiveRoom((saved.split('id=')[1]||'').slice(0,32));
     return;
   }
   box.innerHTML = intro
@@ -4407,6 +4420,48 @@ function openLiveShare(){
       var er = $('#liveErr'); if(er){ er.textContent = (e&&e.message)||'مقدرتش أعمل اللينك'; er.style.display = 'block'; }
     }
   };
+}
+/* غرفة المحادثة المشتركة جوه نافذة المشاركة (ناحية صاحب المحادثة) */
+var LIVE_ROOM = { token:null, since:0, timer:null, seen:{} };
+function stopLivePoll(){ if(LIVE_ROOM.timer){ clearInterval(LIVE_ROOM.timer); LIVE_ROOM.timer=null; } }
+function liveRender(m){
+  var box = $('#liveRoom'); if(!box || !m || LIVE_ROOM.seen[m.i]) return;
+  LIVE_ROOM.seen[m.i] = 1;
+  if(m.i > LIVE_ROOM.since) LIVE_ROOM.since = m.i;
+  var cls = m.who==='owner' ? 'lr-m mine' : (m.who==='yovia' ? 'lr-m yovia' : 'lr-m');
+  var d = document.createElement('div');
+  d.className = cls;
+  d.innerHTML = '<div class="who">'+esc(m.name||'')+'</div><div class="b">'+esc(m.text||'')+'</div>';
+  box.appendChild(d);
+  box.scrollTop = box.scrollHeight;
+}
+function startLiveRoom(token){
+  stopLivePoll();
+  LIVE_ROOM = { token: token, since: 0, timer: null, seen: {} };
+  var box = $('#liveRoom'); if(box) box.innerHTML = '';
+  var pull = async function(){
+    try{
+      var j = await liveApi({ action:'live_room', token: token, since: LIVE_ROOM.since });
+      if(j && j.active === false){ stopLivePoll(); }
+      (j && j.msgs || []).forEach(liveRender);
+    }catch(e){}
+  };
+  pull();
+  LIVE_ROOM.timer = setInterval(pull, 3000);
+  var form = $('#liveRoomForm');
+  if(form && !form.__bound){
+    form.__bound = true;
+    form.addEventListener('submit', async function(e){
+      e.preventDefault();
+      var inp = $('#liveRoomIn'); var t = String(inp && inp.value || '').trim();
+      if(!t || !LIVE_ROOM.token) return;
+      inp.value = '';
+      try{
+        var j = await liveApi({ action:'live_owner_send', token: LIVE_ROOM.token, text: t, since: LIVE_ROOM.since });
+        (j && j.msgs || []).forEach(liveRender);
+      }catch(err){ toast((err&&err.message)||'الرسالة مبعتتش', true); }
+    });
+  }
 }
 window.openLiveShare = function(){ try{ openLiveShare(); }catch(e){ try{ toast('مقدرتش أفتح المشاركة', true); }catch(x){} } };
 async function liveApi(payload){
@@ -4573,7 +4628,7 @@ window.openShareModal=openShareModal;
   setInterval(()=>{ if(document.visibilityState==='visible') check(); }, 300000);
 })();
 if($('#shareClose')) $('#shareClose').addEventListener('click',()=>{ $('#shareModal').classList.remove('show'); });
-if($('#liveShareClose')) $('#liveShareClose').addEventListener('click',()=>{ $('#liveShareModal').classList.remove('show'); });
+if($('#liveShareClose')) $('#liveShareClose').addEventListener('click',()=>{ stopLivePoll(); $('#liveShareModal').classList.remove('show'); });
 if($('#liveShareModal')) $('#liveShareModal').addEventListener('click',e=>{ if(e.target===$('#liveShareModal')) $('#liveShareModal').classList.remove('show'); });
 if($('#shareModal')) $('#shareModal').addEventListener('click',e=>{ if(e.target===$('#shareModal')) $('#shareModal').classList.remove('show'); });
 
