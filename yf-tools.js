@@ -16,14 +16,24 @@
   function loading(txt) { body().innerHTML = '<div class="yf-empty">' + esc(txt || 'لحظة…') + '</div>'; }
   function fail(e) { body().innerHTML = '<div class="yf-empty yf-err">' + esc((e && e.message) || 'حصلت مشكلة. جرّب تاني.') + '</div>'; }
   function api(p) {
-    var u = null;
-    try { u = (typeof yoviaUser !== 'undefined') ? yoviaUser : null; } catch (e) { u = null; }
-    if (!u) {
-      try { if (window.showAuth) window.showAuth(); } catch (e) {}
-      return Promise.reject(new Error('سجّل الدخول الأول عشان تستخدم الأدوات دي.'));
-    }
-    if (window.liveApi) return window.liveApi(p);
-    return Promise.reject(new Error('حدّث الصفحة وجرّب تاني.'));
+    return Promise.resolve().then(function () {
+      return window.getYoviaAccessToken ? window.getYoviaAccessToken() : null;
+    }).then(function (tok) {
+      if (!tok) {
+        try { if (window.showAuth) window.showAuth(); else location.href = '/login.html'; } catch (e) {}
+        throw new Error('سجّل الدخول الأول عشان تستخدم الأدوات دي.');
+      }
+      return fetch('/api/agent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + tok },
+        body: JSON.stringify(Object.assign({ mode: 'agent' }, p))
+      }).then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          if (!r.ok) throw new Error((j && j.error) || 'مقدرتش أنفّذ الطلب دلوقتي.');
+          return j || {};
+        });
+      });
+    });
   }
   function toastM(msg, isErr) { try { if (window.toast) window.toast(msg, isErr); } catch (e) {} }
 
