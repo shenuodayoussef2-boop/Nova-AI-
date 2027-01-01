@@ -1253,7 +1253,9 @@ const ADMIN_DELETABLE_EMAILS = ['yoviaaicompany3+studenttest@gmail.com', 'yoviaa
   // حساب تجربة سجل التحويلات (٣٠ ديسمبر) — بيتعمل ويتشال في نفس الاختبار
   'payment-log-test@yovia.test',
   // حساب تجربة ربط GitHub/Vercel (٣١ ديسمبر) — بيتعمل ويتشال في نفس اليوم
-  'github-qa-test@yovia.test'];
+  'github-qa-test@yovia.test',
+  // حسابات تجربة أدوات يوفيا التلاتة (١ يناير) — بتتعمل وتتشال في نفس اليوم
+  'yfqa-tools1@yovia.test', 'yfqa-tools2@yovia.test'];
 async function handleAdminUserDelete(req, res) {
   if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
