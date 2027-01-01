@@ -4360,6 +4360,7 @@ function liveOwnerName(){
   try{
     var n = (window.state && state.profile && (state.profile.name || state.profile.full_name)) || '';
     if(!n){ var u = localStorage.getItem('yovia_user_name') || ''; n = u; }
+    if(!n){ var el = document.querySelector('.user-name'); if(el) n = (el.textContent||'').trim(); }
     return String(n || 'صاحب المحادثة').slice(0,40);
   }catch(e){ return 'صاحب المحادثة'; }
 }
