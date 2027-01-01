@@ -3434,6 +3434,15 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
       else if (/^غلط/.test(line)) ok = false;
       if (line.indexOf('|') > -1) note = line.split('|').slice(1).join('|').trim().slice(0, 220);
       if (ok === null) ok = yfSimilar(answer, right) >= 0.6;
+      // لو اتقال غلط بس الإجابة قريبة من الصح، بنسأل مرة تانية سؤال مباشر عشان الصياغة المختلفة متتحسبش غلط
+      if (ok === false && yfSimilar(answer, right) >= 0.4) {
+        const again = await yfGroq(
+          'قارن الإجابتين من ناحية المعنى. لو الطالب قال نفس الفكرة بكلمات أو بصيغة مختصرة أو رياضية، رد بكلمة واحدة: نعم. لو فيه خطأ أو نقص جوهري، رد بكلمة واحدة: لا.',
+          'الإجابة النموذجية: ' + String(right).slice(0, 800) + '\nإجابة الطالب: ' + String(answer).slice(0, 800),
+          12, 0
+        );
+        if (/نعم/.test(again)) { ok = true; note = ''; }
+      }
       return { ok: ok, note: note };
     }
     async function yfLog(title, detail, kind) {
