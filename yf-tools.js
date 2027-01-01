@@ -6,6 +6,14 @@
   function $(s, r) { return (r || document).querySelector(s); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
+  function mins(n) {
+    n = Math.max(0, Math.round(Number(n) || 0));
+    if (n === 0) return 'أقل من دقيقة';
+    if (n === 1) return 'دقيقة واحدة';
+    if (n === 2) return 'دقيقتين';
+    if (n <= 10) return n + ' دقايق';
+    return n + ' دقيقة';
+  }
   function el(id) { return document.getElementById(id); }
 
   function modal() { return el('yfModal'); }
@@ -222,7 +230,7 @@
         + '<textarea id="yfStTopic" class="yf-in" rows="3" maxlength="2500" placeholder="المادة… (مثال: فصل الكهربية الساكنة — قانون كولوم والمجال الكهربي)"></textarea>'
         + '<div class="yf-row"><select id="yfStMin" class="yf-in"><option value="25">٢٥ دقيقة</option><option value="50">٥٠ دقيقة</option><option value="90">٩٠ دقيقة</option><option value="15">١٥ دقيقة</option></select>'
         + '<button class="yf-btn" id="yfStStart" type="button">ابدأ المذاكرة</button></div>'
-        + '<div class="yf-meta" style="margin-top:6px">إجمالي مذاكرتك: ' + ST.minutes + ' دقيقة</div>'
+        + '<div class="yf-meta" style="margin-top:6px">إجمالي مذاكرتك: ' + (ST.minutes ? mins(ST.minutes) : 'لسه مفيش مذاكرة') + '</div>'
         + '</div>';
       el('yfStStart').onclick = function () {
         var tp = el('yfStTopic').value.trim();
@@ -322,7 +330,7 @@
     api({ action: 'yf_study_stop', minutes: mins }).then(function (r) { ST.minutes = Number(r.minutes || 0); ST.sessions = r.sessions || []; }).catch(function () {});
     body().innerHTML = '<div class="yf-stopcard"><div class="yf-stop-title">الساعة وقفت</div>'
       + '<div class="yf-stop-why">' + esc(reason || '') + '</div>'
-      + '<div class="yf-meta">مذاكرة ' + mins + ' دقيقة · صح ' + (a.right || 0) + ' · غلط ' + (a.wrong || 0) + '</div>'
+      + '<div class="yf-meta">مذاكرة ' + mins(mins) + ' · صح ' + (a.right || 0) + ' · غلط ' + (a.wrong || 0) + '</div>'
       + '<div class="yf-hint">ارجع كمّل لما تكون جاهز — المادة والأسئلة محفوظة.</div>'
       + '<button class="yf-btn" id="yfAgain" type="button">ابدأ من جديد</button></div>';
     el('yfAgain').onclick = function () { ST.active = null; renderStudy(); };

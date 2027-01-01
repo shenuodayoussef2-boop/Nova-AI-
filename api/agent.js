@@ -3381,6 +3381,7 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
     const YF_MIS = 'sys_yf_mistakes', YF_TIME = 'sys_yf_timeline', YF_STUDY = 'sys_yf_study';
     const yfId = () => crypto.randomBytes(6).toString('hex');
     const yfNow = () => Date.now();
+    const yfMins = (n) => { n = Math.max(0, Math.round(Number(n) || 0)); return n === 0 ? 'أقل من دقيقة' : n === 1 ? 'دقيقة واحدة' : n === 2 ? 'دقيقتين' : (n <= 10 ? n + ' دقايق' : n + ' دقيقة'); };
     async function yfLoad(key, def) {
       const rows = await agSelect('user_memory?user_id=eq.' + encodeURIComponent(userId) + '&key=eq.' + encodeURIComponent(key) + '&select=value&limit=1');
       if (!rows || !rows.length) return def;
@@ -3570,7 +3571,7 @@ async function runAgentMode(req, res, body, userId, auth, userEmail) {
       const st = await yfLoad(YF_STUDY, { active: null, sessions: [], minutes: 0 });
       st.active = { topic: topic.slice(0, 120), minutes: minutes, startedAt: yfNow(), qs: qs, idx: 0, right: 0, wrong: 0, answered: [] };
       if (!(await yfSave(YF_STUDY, st))) return res.status(500).json({ error: 'مقدرتش أبدأ الساعة دلوقتي. جرّب تاني.' });
-      await yfLog('بدأت ساعة مذاكرة: ' + st.active.topic, 'المدة ' + minutes + ' دقيقة', 'ساعة المذاكرة');
+      await yfLog('بدأت ساعة مذاكرة: ' + st.active.topic, 'المدة ' + yfMins(minutes), 'ساعة المذاكرة');
       return res.status(200).json({ ok: true, active: st.active, minutes: Number(st.minutes || 0), total: qs.length });
     }
 
