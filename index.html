@@ -4370,6 +4370,7 @@ function liveOwnerName(){
 }
 function openLiveShare(){
   var chat = currentChat();
+  if(!chat){ try{ chat = createChat(); }catch(e){} }
   var box = $('#liveShareBody'), modal = $('#liveShareModal');
   if(!modal) return;
   if(!chat){ toast('افتح محادثة الأول', true); return; }
