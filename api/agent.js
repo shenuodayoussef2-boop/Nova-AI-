@@ -684,7 +684,7 @@ async function handleLivePublic(req, res, body) {
   if (!liveTokenOk(token)) return res.status(400).json({ error: 'لينك غير صالح.' });
   const room = await liveLoad(token);
   if (!room) return res.status(404).json({ error: 'المحادثة دي مش موجودة أو اتلغت.', gone: true });
-  if (room.active === false) return res.status(410).json({ error: 'صاحب المحادثة وقف المشاركة.', stopped: true });
+  if (room.active === false) return res.status(410).json({ error: 'صاحب المحادثة وقف المشاركة.', stopped: true, msgs: room.msgs || [] });
   if (action === 'live_join') {
     const name = String(body.name || '').trim().slice(0, 40);
     if (!name) return res.status(400).json({ error: 'اكتب اسمك الأول.' });

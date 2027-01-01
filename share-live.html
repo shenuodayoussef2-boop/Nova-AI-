@@ -125,7 +125,7 @@
   }
   function poll(){
     call({ action:'live_poll', token:token, since:state.since }).then(function(r){
-      if(r.status===410 || (r.j && r.j.stopped)) { stopUi('صاحب المحادثة وقف المشاركة'); return; }
+      if(r.status===410 || (r.j && r.j.stopped)) { (r.j && r.j.msgs || []).forEach(render); stopUi('صاحب المحادثة وقف المشاركة'); return; }
       if(r.status===404) { stopUi('المحادثة دي مش موجودة'); return; }
       (r.j && r.j.msgs || []).forEach(render);
       if(!state.owner && r.j && r.j.members && r.j.members.length){
@@ -151,7 +151,7 @@
     $('#joinBtn').disabled = true; $('#gateErr').textContent = '';
     call({ action:'live_join', token:token, name:name }).then(function(r){
       $('#joinBtn').disabled = false;
-      if(r.status===410 || (r.j && r.j.stopped)) { stopUi('صاحب المحادثة وقف المشاركة'); gate.hidden = true; return; }
+      if(r.status===410 || (r.j && r.j.stopped)) { (r.j && r.j.msgs || []).forEach(render); stopUi('صاحب المحادثة وقف المشاركة'); gate.hidden = true; return; }
       if(r.status===404) { $('#gateErr').textContent = 'المحادثة دي مش موجودة أو اتلغت.'; return; }
       if(!r.j || !r.j.ok){ $('#gateErr').textContent = (r.j && r.j.error) || 'مقدرتش أدخل، جرّب تاني.'; return; }
       state.mid = r.j.mid; state.name = r.j.name; state.owner = r.j.owner_name || '';
