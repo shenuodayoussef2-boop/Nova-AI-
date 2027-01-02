@@ -694,6 +694,11 @@ input[type="range"]::-moz-range-thumb{width:19px;height:19px;border-radius:50%;b
 .subs-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 18px;border-top:1px solid var(--border)}
 .subs-total{font-size:calc(var(--fs)*13px);color:var(--text-dim)}
 .subs-total strong{color:var(--text);font-size:calc(var(--fs)*17px)}
+/* الخصم السنوي: السعر الشهري×12 مشطوب + شارة التوفير + شارة التوصية على «سنوي» */
+.subs-was{font-size:calc(var(--fs)*12px);color:var(--text-mute);text-decoration:line-through;font-weight:400;margin-inline-end:6px}
+.subs-save{display:inline-block;font-size:calc(var(--fs)*10.5px);font-weight:700;color:#1a1408;background:linear-gradient(135deg,#e0b25a,#c99a45);border-radius:99px;padding:2px 8px;margin-inline-start:6px;vertical-align:middle;white-space:nowrap}
+.subs-rec{display:inline-block;font-size:calc(var(--fs)*10px);font-weight:700;color:#1a1408;background:linear-gradient(135deg,#e0b25a,#c99a45);border-radius:99px;padding:1px 7px;margin-inline-start:6px;vertical-align:middle;white-space:nowrap}
+.subs-total s{color:var(--text-mute);font-weight:400;margin-inline-start:6px;font-size:calc(var(--fs)*12.5px)}
 @media(max-width:760px){.subs-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:430px){.subs-grid{grid-template-columns:1fr}.subs-card{padding:13px}.subs-card.selected{padding:12px}}
 
@@ -1997,7 +2002,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
     <p class="subs-current" id="vipNote" style="display:none">حساب VIP: اختار أي باقة وبدّل بينها وقت ما تحب — من غير دفع ومن غير انتظار موافقة.</p>
     <div class="subs-period" aria-label="مدة الاشتراك">
       <button type="button" class="active" data-period="monthly">شهري</button>
-      <button type="button" data-period="yearly">سنوي</button>
+      <button type="button" data-period="yearly">سنوي <span class="subs-rec">موصى بيها</span></button>
     </div>
     <div class="subs-grid">
       <article class="subs-card selected" data-plan="FREE">
@@ -6035,7 +6040,14 @@ function updateSubscriptionUI(){
     const price=subscriptionPrices[plan][selectedSubscriptionPeriod];
     card.classList.toggle('selected',plan===selectedSubscriptionPlan);
     const priceEl=card.querySelector('.subs-price');
-    priceEl.innerHTML=`${price} <small>جنيه${plan==='FREE'?'':selectedSubscriptionPeriod==='monthly'?' / شهر':' / سنة'}</small>`;
+    const mPrice=subscriptionPrices[plan].monthly, yPrice=subscriptionPrices[plan].yearly;
+    if(plan!=='FREE' && selectedSubscriptionPeriod==='yearly' && mPrice>0 && yPrice<mPrice*12){
+      // الخصم بيتحسب من نفس أرقام الكود — مفيش رقم مكتوب بالإيد
+      const full=mPrice*12, save=full-yPrice, pct=Math.round(save/full*100);
+      priceEl.innerHTML=`<s class="subs-was">${full}</s>${yPrice} <small>جنيه / سنة</small><span class="subs-save">وفّر ${pct}٪</span>`;
+    }else{
+      priceEl.innerHTML=`${price} <small>جنيه${plan==='FREE'?'':selectedSubscriptionPeriod==='monthly'?' / شهر':' / سنة'}</small>`;
+    }
     const limitEl=card.querySelector('.subs-limit');
     if(limitEl)limitEl.textContent=subscriptionLimits[plan][selectedSubscriptionPeriod];
     const button=card.querySelector('.subs-select');
@@ -6046,7 +6058,14 @@ function updateSubscriptionUI(){
     else button.textContent=plan===selectedSubscriptionPlan?'تم الاختيار':`اختيار ${plan}`;
   });
   const total=subscriptionPrices[selectedSubscriptionPlan][selectedSubscriptionPeriod];
-  $('#subsTotal').textContent=`${total} جنيه`;
+  const _m=subscriptionPrices[selectedSubscriptionPlan].monthly;
+  const _y=subscriptionPrices[selectedSubscriptionPlan].yearly;
+  if(selectedSubscriptionPeriod==='yearly' && _m>0 && _y<_m*12){
+    const _full=_m*12, _pct=Math.round((_full-_y)/_full*100);
+    $('#subsTotal').innerHTML=`<strong>${total} جنيه</strong> <s>${_full}</s> <span class="subs-save">وفّر ${_pct}٪</span>`;
+  }else{
+    $('#subsTotal').textContent=`${total} جنيه`;
+  }
   $$('.subs-period button').forEach(b=>b.classList.toggle('active',b.dataset.period===selectedSubscriptionPeriod));
   $$('.subs-methods button').forEach(b=>b.classList.toggle('active',b.dataset.method===selectedSubscriptionMethod));
 }
