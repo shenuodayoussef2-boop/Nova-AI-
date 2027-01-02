@@ -1,6 +1,6 @@
 
-const CACHE_NAME = "yovia-ai-pwa-v8";
-const SW_VERSION = "yovia-sw-8";
+const CACHE_NAME = "yovia-ai-pwa-v9";
+const SW_VERSION = "yovia-sw-9";
 
 const APP_SHELL = [
   "/manifest.webmanifest"
@@ -64,19 +64,30 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Network-first for page navigation
-  if (request.mode === "navigate") {
+  // «no-store» عشان التطبيق المثبت ما يفضلش شايل نسخة HTML قديمة من كاش المتصفح
+  // (زر «المطور» كان لسه ظاهر في PWA على الموبايل بعد ما اتشال من الكود).
+  const isHtmlNav = request.mode === "navigate" || url.pathname === "/" || url.pathname === "/index.html";
+  if (isHtmlNav) {
     event.respondWith(
-      fetch(request).catch(() =>
-        new Response(
-          "أنت غير متصل بالإنترنت. اتصل بالشبكة لاستخدام YOVIA AI.",
-          {
-            status: 503,
-            headers: {
-              "Content-Type": "text/plain; charset=utf-8"
-            }
+      fetch(request, { cache: "no-store" })
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE_NAME).then((cache) => { cache.put(request, copy); }).catch(() => {});
           }
-        )
-      )
+          return response;
+        })
+        .catch(async () => {
+          // أوفلاين: بنعرض آخر نسخة اتخزنت من الصفحة، ولو مفيش بنقول للمستخدم
+          const cached = await caches.match(request).catch(() => null);
+          if (cached) return cached;
+          const shell = await caches.match("/index.html").catch(() => null);
+          if (shell) return shell;
+          return new Response(
+            "أنت غير متصل بالإنترنت. اتصل بالشبكة لاستخدام YOVIA AI.",
+            { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } }
+          );
+        })
     );
 
     return;
