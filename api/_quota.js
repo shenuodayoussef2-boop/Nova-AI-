@@ -143,8 +143,9 @@ async function gateBlocksApi(req) {
 // ومفيش "غير محدود" في أي باقة.
 const PLAN_LIMITS = {
   free: { monthly: 20, yearly: 20 },
-  go: { monthly: 50, yearly: 400 },
-  pro: { monthly: 150, yearly: 608 },
+  // السنوي = نفس الحد اليومي بتاع الشهري (كان ٤٠٠/٦٠٨ في السنة وده كان أقل من الشهري)
+  go: { monthly: 50, yearly: 50 },
+  pro: { monthly: 150, yearly: 150 },
   ultra: { monthly: 400, yearly: null } // null = مفيش حد يومي خالص (مش رقم كبير)
 };
 function limitFor(plan, period) {

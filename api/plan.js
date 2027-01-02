@@ -1256,6 +1256,29 @@ const ADMIN_DELETABLE_EMAILS = ['yoviaaicompany3+studenttest@gmail.com', 'yoviaa
   'github-qa-test@yovia.test',
   // حسابات تجربة أدوات يوفيا التلاتة (١ يناير) — بتتعمل وتتشال في نفس اليوم
   'yfqa-tools1@yovia.test', 'yfqa-tools2@yovia.test'];
+// تحديث أسعار الباقات في جدول yovia_plans_cfg (محمي بمفتاح الأدمن).
+// السيرفر بياخد السعر اللي بيتسجل في طلب التحويل من الجدول ده، فلازم يتطابق مع اللي في الواجهة.
+async function handleAdminSetPlanPrices(req, res) {
+  if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
+  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
+  const body = req.body || {};
+  const rows = Array.isArray(body.prices) ? body.prices : [];
+  if (!rows.length) return res.status(400).json({ ok: false, error: 'مفيش أسعار' });
+  const out = [];
+  for (const r of rows) {
+    const id = String(r.id || '').toUpperCase();
+    if (['GO', 'PRO', 'ULTRA', 'FREE'].indexOf(id) === -1) return res.status(400).json({ ok: false, error: 'باقة غير معروفة: ' + id });
+    const patch = {};
+    if (r.monthly != null) patch.monthly_price = Number(r.monthly);
+    if (r.yearly != null) patch.yearly_price = Number(r.yearly);
+    if (!Object.keys(patch).length) continue;
+    const up = await sbRest('/yovia_plans_cfg?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(patch) });
+    out.push({ id: id, ok: up.ok, status: up.status, patch: patch, data: up.data });
+  }
+  const after = await sbRest('/yovia_plans_cfg?select=id,monthly_price,yearly_price');
+  return res.status(200).json({ ok: true, updated: out, prices: after.data || [] });
+}
+
 async function handleAdminUserDelete(req, res) {
   if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
@@ -4118,6 +4141,7 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && req.query && req.query.action === 'admin_log_delete') return await handleAdminLogDelete(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_log_check') return await handleAdminLogCheck(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_user_delete') return await handleAdminUserDelete(req, res);
+    if (req.method === 'POST' && req.query && req.query.action === 'admin_set_plan_prices') return await handleAdminSetPlanPrices(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'gemini_probe') return await handleGeminiProbe(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'tg_probe') return await handleTgProbe(req, res);

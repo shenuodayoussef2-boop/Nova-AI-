@@ -5991,17 +5991,17 @@ let selectedSubscriptionMethod='vodafone';
 
 const subscriptionPrices={
   FREE:{monthly:0,yearly:0},
-  GO:{monthly:29,yearly:300},
-  PRO:{monthly:59,yearly:600},
-  ULTRA:{monthly:100,yearly:1000}
+  GO:{monthly:35,yearly:300},
+  PRO:{monthly:69,yearly:600},
+  ULTRA:{monthly:119,yearly:1000}
 };
 
 /* حدود الرسائل: بتتجاب من السيرفر (api/_quota.js) عشان الكروت والعدّاد ما يختلفوش أبدًا.
    القيم اللي تحت احتياطية بس لو الطلب فشل، وبتتكتب بنفس أرقام السيرفر. */
 const subscriptionLimits={
   FREE:{monthly:'مجانًا دائمًا',yearly:'مجانًا دائمًا'},
-  GO:{monthly:'50 رسالة يوميًا',yearly:'400 رسالة في السنة'},
-  PRO:{monthly:'150 رسالة يوميًا',yearly:'608 رسالة في السنة'},
+  GO:{monthly:'50 رسالة يوميًا',yearly:'50 رسالة يوميًا'},
+  PRO:{monthly:'150 رسالة يوميًا',yearly:'150 رسالة يوميًا'},
   ULTRA:{monthly:'400 رسالة يوميًا',yearly:'رسائل غير محدودة'}
 };
 async function loadPlanLimits(){
