@@ -11,6 +11,7 @@ const GROQ_MODEL = process.env.GROQ_MODEL || 'openai/gpt-oss-120b';
 // سلسلة موديلات للمفتاح العام: لو موديل وقع أو وصل لحده بنجرب اللي بعده (زي /api/agent بالظبط)
 const V1_MODEL_CHAIN = Array.from(new Set([GROQ_MODEL, 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'qwen/qwen3.8-27b'].filter(Boolean)));
 const crypto = require('crypto');
+const PRICES = require('./_prices');
 
 async function getUser(req) {
   const auth = req.headers.authorization || '';
@@ -132,8 +133,8 @@ async function logPaymentRow(o) {
 async function paymentPeriodFromCfg(plan, amount) {
   const fallback = { period: 'monthly', price: (amount === 0 || amount) ? amount : null };
   try {
-    const r = await sbRest('/yovia_plans_cfg?id=eq.' + encodeURIComponent(plan) + '&select=monthly_price,yearly_price');
-    const c = Array.isArray(r.data) ? r.data[0] : null;
+    const t = PRICES.table()[String(plan || '').toUpperCase()];
+    const c = t ? { monthly_price: t.monthly, yearly_price: t.yearly } : null;
     if (!c) return fallback;
     const mp = c.monthly_price, yp = c.yearly_price;
     const hasY = (yp === 0 || yp), hasM = (mp === 0 || mp);
@@ -367,10 +368,9 @@ async function handleRequest(req, res, user) {
     }
   } catch (e) {}
 
-  const cfg = await sbRest('/yovia_plans_cfg?id=eq.' + plan + '&select=monthly_price,yearly_price');
-  const cfgRow = cfg.data && cfg.data[0];
-  // السعر بيدفع عن المدة الجديدة بس، مش عن الأيام المضافة
-  const amount = cfgRow ? (wantYearly ? cfgRow.yearly_price : cfgRow.monthly_price) : null;
+  // السعر بيدفع عن المدة الجديدة بس، مش عن الأيام المضافة.
+  // بييجي من الجدول المجدول في الكود عشان يتغير لوحده ساعة التحويل من غير تدخل يدوي.
+  const amount = PRICES.priceFor(plan, wantYearly ? 'yearly' : 'monthly');
 
   // الترتيب: فحص الصورة الأول عشان المستخدم يعرف السبب الحقيقي (صورة غلط/مستخدمة قبل كده)
   // بدل ما يتقاله "عندك طلب مستني" وهو أصلاً باعت صورة مرفوضة.
@@ -1256,29 +1256,6 @@ const ADMIN_DELETABLE_EMAILS = ['yoviaaicompany3+studenttest@gmail.com', 'yoviaa
   'github-qa-test@yovia.test',
   // حسابات تجربة أدوات يوفيا التلاتة (١ يناير) — بتتعمل وتتشال في نفس اليوم
   'yfqa-tools1@yovia.test', 'yfqa-tools2@yovia.test'];
-// تحديث أسعار الباقات في جدول yovia_plans_cfg (محمي بمفتاح الأدمن).
-// السيرفر بياخد السعر اللي بيتسجل في طلب التحويل من الجدول ده، فلازم يتطابق مع اللي في الواجهة.
-async function handleAdminSetPlanPrices(req, res) {
-  if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
-  if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
-  const body = req.body || {};
-  const rows = Array.isArray(body.prices) ? body.prices : [];
-  if (!rows.length) return res.status(400).json({ ok: false, error: 'مفيش أسعار' });
-  const out = [];
-  for (const r of rows) {
-    const id = String(r.id || '').toUpperCase();
-    if (['GO', 'PRO', 'ULTRA', 'FREE'].indexOf(id) === -1) return res.status(400).json({ ok: false, error: 'باقة غير معروفة: ' + id });
-    const patch = {};
-    if (r.monthly != null) patch.monthly_price = Number(r.monthly);
-    if (r.yearly != null) patch.yearly_price = Number(r.yearly);
-    if (!Object.keys(patch).length) continue;
-    const up = await sbRest('/yovia_plans_cfg?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: JSON.stringify(patch) });
-    out.push({ id: id, ok: up.ok, status: up.status, patch: patch, data: up.data });
-  }
-  const after = await sbRest('/yovia_plans_cfg?select=id,monthly_price,yearly_price');
-  return res.status(200).json({ ok: true, updated: out, prices: after.data || [] });
-}
-
 async function handleAdminUserDelete(req, res) {
   if (!_rl.limit(req, res, { name: 'admin', limit: 12, windowMs: 60000 })) return;
   if (!(await adminOk(req))) return res.status(401).json({ ok: false, error: 'unauthorized' });
@@ -4117,15 +4094,10 @@ module.exports = async function handler(req, res) {
       const q = require('./_quota');
       res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300');
       // مصدر واحد لكل الأرقام والمميزات: الكروت، نافذة المقارنة، ومتجر الباقات
-      const prices = {};
-      try {
-        const rows = await sbRest('/yovia_plans_cfg?select=id,monthly_price,yearly_price');
-        for (const r of (Array.isArray(rows.data) ? rows.data : [])) {
-          prices[String(r.id || '').toUpperCase()] = { monthly: r.monthly_price, yearly: r.yearly_price };
-        }
-      } catch (e) {}
+      // الأسعار بقت مجدولة في الكود (api/_prices.js): قبل وقت التحويل القديمة، وبعده الجديدة
+      const prices = PRICES.table();
       const wallet = process.env.WALLET_NUMBER || '01229010082';
-      return res.status(200).json({ limits: q.limitsMap(), features: q.PLAN_FEATURES, prices: prices, pay: { wallet: wallet, instant: true } });
+      return res.status(200).json({ limits: q.limitsMap(), features: q.PLAN_FEATURES, prices: prices, prices_cutover_at: PRICES.CUTOVER_AT, pay: { wallet: wallet, instant: true } });
     }
     if (req.method === 'POST' && req.query && req.query.action === 'oauth_start') return await handleOauthStart(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'oauth_callback') return await handleOauthCallback(req, res);
@@ -4141,7 +4113,6 @@ module.exports = async function handler(req, res) {
     if (req.method === 'POST' && req.query && req.query.action === 'admin_log_delete') return await handleAdminLogDelete(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_log_check') return await handleAdminLogCheck(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'admin_user_delete') return await handleAdminUserDelete(req, res);
-    if (req.method === 'POST' && req.query && req.query.action === 'admin_set_plan_prices') return await handleAdminSetPlanPrices(req, res);
     if (req.method === 'POST' && req.query && req.query.action === 'vision_probe') return await handleVisionProbe(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'gemini_probe') return await handleGeminiProbe(req, res);
     if (req.method === 'GET' && req.query && req.query.action === 'tg_probe') return await handleTgProbe(req, res);
