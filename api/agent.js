@@ -998,44 +998,10 @@ function yearsIn(text) {
   return out;
 }
 
-// بلوكات الماكينة (مصادر/ملفات/مسودات) بتتخزن في نص الرد للواجهة، ولو اتبعتت زي ما هي
-// على قناة نصية زي تليجرام المستخدم بيشوف JSON خام. الدالة دي بتحولها لنص مقروء.
-function machineBlockText(lang, body) {
-  try {
-    // قرار صاحب المشروع (٢ يناير): بلوك المصادر يتشال خالص — المصدر يفضل مذكور في نص الكلام بس
-    if (lang === 'yovia-sources') return '';
-    if (lang === 'yovia-file' || lang === 'yovia-docs') {
-      const o = JSON.parse(body);
-      const arr = Array.isArray(o) ? o : [o];
-      const kinds = arr.map(function (f) { return ({ pdf: 'PDF', docx: 'Word', xlsx: 'Excel' })[f && f.kind] || 'ملف'; }).filter(Boolean);
-      const ttl = (arr[0] && arr[0].title) || 'ملف';
-      return '\n\n📄 ' + ttl + (kinds.length ? ' (' + kinds.join(' / ') + ')' : '') + ' — جاهز في يوفيا على الموقع.';
-    }
-    if (lang === 'yovia-draft') {
-      const o = JSON.parse(body);
-      return o && o.text ? '\n\n📝 مسودة:\n' + String(o.text) : '';
-    }
-    if (lang === 'yovia-confirm') {
-      const o = JSON.parse(body);
-      return o && o.title ? '\n\n⚠️ محتاج موافقتك: ' + o.title + (o.summary ? '\n' + o.summary : '') : '';
-    }
-  } catch (e) {}
-  return '';
-}
-function stripMachineBlocks(text) {
-  let t = String(text || '');
-  t = t.replace(/```(yovia-(?:sources|file|docs|draft|confirm|jobs|site|post))\s*([\s\S]*?)```/gi, function (m, lang, body) {
-    return machineBlockText(String(lang || '').toLowerCase(), body);
-  });
-  // شبكة أمان: مصفوفة JSON خام زي [{"u":"https://…","t":"…","d":"…","h":"…"}] اتسرّبت في آخر النص
-  t = t.replace(/\n*\[\s*\{\s*"u"\s*:\s*"https?:[\s\S]{0,6000}?\}\s*\]\s*$/g, '');
-  t = t.replace(/\n{3,}/g, '\n\n');
-  return t.trim();
-}
-
 async function webSearch(query, opts) {
   const key = process.env.TAVILY_API_KEY || '';
   const isNews = !!((opts && opts.news) || /اخبار|أخبار|خبر|النهارده|النهاردة|امس|أمس|حادث|اليوم|عاجل|news|today|latest|yesterday/i.test(query));
+  const isDateQ = /(امتى|إمتى|متى|تاريخ|سنة|عام|افتتح|اتفتح|when|date|year)/i.test(String(query || ''));
   if (key) {
     try {
       const r = await fetch('https://api.tavily.com/search', {
@@ -1046,7 +1012,7 @@ async function webSearch(query, opts) {
       });
       const j = await r.json().catch(() => ({}));
       if (r.ok && Array.isArray(j.results) && j.results.length) {
-        return { answer: j.answer || '', results: j.results.map(x => ({ title: x.title, url: x.url, date: x.published_date || '', snippet: String(x.content || '').slice(0, 380) })) };
+        return { answer: j.answer || '', results: j.results.map(x => ({ title: x.title, url: x.url, date: x.published_date || '', snippet: String(x.content || '').slice(0, isDateQ ? 900 : 380) })) };
       }
     } catch {}
   }
@@ -1244,10 +1210,29 @@ async function searchContext(history, sink) {
       lines.push((n + 1) + '. ' + (x.title || '') + (host ? ' (' + host + ')' : '') + (x.date ? ' [' + String(x.date).slice(0, 16) + ']' : '') + ': ' + (x.snippet || ''));
     });
     if (!lines.length) return '';
+    // الجُمل اللي فيها تواريخ بتتنقل للموديل زي ما هي — السبب الحقيقي لغلطة «٤ نوفمبر ٢٠٢٣»:
+    // المقتطف كان فيه اليوم من غير السنة، والموديل كمّل السنة من معرفته القديمة.
+    const dateSentences = [];
+    (res.results || []).slice(0, 5).forEach(function (x) {
+      const txt = String((x.title || '') + '. ' + (x.snippet || ''));
+      const parts = txt.split(/(?<=[.!؟।])\s+|\n/);
+      parts.forEach(function (p) {
+        if (/\b(19[5-9]\d|20[0-4]\d)\b/.test(p) || /\b\d{1,2}\s*(يناير|فبراير|مارس|أبريل|ابريل|مايو|يونيو|يوليو|أغسطس|اغسطس|سبتمبر|أكتوبر|اكتوبر|نوفمبر|ديسمبر|january|february|march|april|may|june|july|august|september|october|november|december)\b/i.test(p)) {
+          const q = p.trim();
+          if (q.length > 12 && dateSentences.indexOf(q) === -1) dateSentences.push(q.slice(0, 260));
+        }
+      });
+    });
     const yrs = yearsIn((res.answer || '') + ' ' + (res.results || []).map(function (x) { return (x.title || '') + ' ' + (x.date || '') + ' ' + (x.snippet || ''); }).join(' '));
-    const yearRule = yrs.length
-      ? '\nالسنوات اللي ظهرت فعلاً في النتائج دي: ' + yrs.join('، ') + '. لو السؤال عن تاريخ حصول حاجة، السنة لازم تكون واحدة من دول بالظبط. ممنوع تستخدم سنة من معرفتك القديمة لو مش موجودة في النتائج، وممنوع تخلط تاريخين (زي سنة الافتتاح الرسمي وسنة فتح الجمهور).'
+    let yearRule = yrs.length
+      ? '\nالسنوات اللي ظهرت فعلاً في النتائج دي: ' + yrs.join('، ') + '. أي سنة تكتبها في ردك لازم تكون واحدة من دول حرفيًا. ممنوع تستخدم سنة من معرفتك القديمة، وممنوع تكمّل سنة من عندك لما المقتطف بيقول اليوم والشهر بس.'
       : '';
+    if (dateSentences.length) {
+      yearRule += '\nجُمل فيها تواريخ من النتائج (دي المرجع — انقل التاريخ منها زي ما هو، ومتغيّرش السنة):\n' + dateSentences.slice(0, 6).map(function (x, i) { return '  ' + (i + 1) + ') ' + x; }).join('\n');
+    }
+    if (/(امتى|إمتى|متى|تاريخ|سنة|عام|افتتح|اتفتح|انطلق|اتولّد|اتوفي|اتوفى|وقعت|حصل|when|date|year)/i.test(String(q || ''))) {
+      yearRule += '\nالسؤال ده عن تاريخ: لو النتائج فيها أكتر من تاريخ (افتتاح رسمي / فتح للجمهور / إعلان)، اذكر كل واحد بتاريفه الصح ومن غير ما تخلط بينهم. ولو مش لاقي السنة في النتائج، قول إنك مش متأكد من السنة بدل ما تجيبها من معرفتك.';
+    }
     return '\n\nنتائج بحث حي من الويب الآن (تاريخ اليوم: ' + cairoToday() + '). ' + (res.note || '') + '\n' + lines.join('\n') + yearRule;
   } catch { return ''; }
 }
@@ -4934,8 +4919,7 @@ async function tgCall(method, payload) {
   } catch (e) { return null; }
 }
 async function tgSendText(chatId, text) {
-  // بلوكات المصادر/الملفات بتتشال قبل الإرسال: تليجرام قناة نصية، والمستخدم كان بيشوف JSON خام
-  const t = stripMachineBlocks(text) || 'مفيش رد دلوقتي.';
+  const t = String(text || '').trim() || 'مفيش رد دلوقتي.';
   const chunks = [];
   let rest = t;
   while (rest.length > 3800) { chunks.push(rest.slice(0, 3800)); rest = rest.slice(3800); }

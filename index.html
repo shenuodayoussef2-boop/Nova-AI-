@@ -4786,8 +4786,11 @@ async function agentChat(messages,handlers){
       }
     });
   })();
-  /* قرار صاحب المشروع (٢ يناير): بلوك المصادر تحت الرد اتشال خالص —
-     كان بيطلع JSON خام للمستخدم. المصدر بيتذكر في نص الكلام نفسه. */
+  (function(){
+    const src=Array.isArray(data.sources)?data.sources.filter(x=>x&&/^https?:\/\//i.test(String(x.url||''))):[];
+    if(!src.length)return;
+    out+='\n\n```yovia-sources\n'+JSON.stringify(src.map(x=>({u:String(x.url),t:String(x.title||''),d:String(x.domain||''),h:String(x.host||'')})))+'\n```';
+  })();
   handlers.onToken(out);
   handlers.onDone();
 }
