@@ -106,6 +106,7 @@
   --shadow-sm:0 6px 24px -10px rgba(0,0,0,.7);
   --font-scale:1; --fs:1; --msg-gap:26px;
   --sat:env(safe-area-inset-top,0px); --sab:env(safe-area-inset-bottom,0px);
+  --bg-soft:#171922;
 }
 [data-theme="light"]{
   --bg:#f5f6f9; --bg-elev:#fff; --surface:#fff;
@@ -1219,6 +1220,7 @@ body.nw-open .chat-scroll,body.nw-open .composer-wrap,body.nw-open .student-bann
   --r-sm:12px; --r-md:16px; --r-lg:22px; --r-xl:26px;
   --shadow-lg:0 18px 50px -24px rgba(17,18,20,.28);
   --shadow-sm:0 2px 10px -6px rgba(17,18,20,.18);
+  --bg-soft:#f4f4f5;
 }
 [data-theme="dark"]{
   --bg:#0f1013; --bg-elev:#14161a;
@@ -1231,6 +1233,7 @@ body.nw-open .chat-scroll,body.nw-open .composer-wrap,body.nw-open .student-bann
   --ok:#3ecf8e; --warn:#e0b25a; --danger:#e8736a;
   --shadow-lg:0 18px 50px -24px rgba(0,0,0,.75);
   --shadow-sm:0 2px 10px -6px rgba(0,0,0,.6);
+  --bg-soft:#141926;
 }
 body{background:var(--bg);color:var(--text);letter-spacing:0}
 
@@ -1943,7 +1946,7 @@ window.addEventListener('unhandledrejection',function(e){try{window.__bootErrs.p
 .pay-line b{color:var(--text,#e8edf8)}
 .pay-num-box{background:var(--bg-soft,#141926);border:1px solid var(--border,#252b3d);border-radius:14px;padding:14px;margin:10px 0;text-align:center}
 .pay-num-label{font-size:calc(var(--fs)*11.5px);color:var(--text-dim,#9aa3b8);margin-bottom:6px}
-.pay-num{font-size:calc(var(--fs)*26px);font-weight:700;letter-spacing:2px;direction:ltr;font-variant-numeric:tabular-nums}
+.pay-num{font-size:calc(var(--fs)*26px);font-weight:700;letter-spacing:2px;direction:ltr;font-variant-numeric:tabular-nums;color:var(--text)}
 /* الشاشة بتسكرول من جوه، والزرار ثابت تحت — عشان ما يختفيش على شاشة قصيرة أو موبايل */
 .pay-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 18px 10px}
 .pay-foot{flex:0 0 auto;padding:10px 18px 16px;border-top:1px solid var(--border);background:var(--surface)}
