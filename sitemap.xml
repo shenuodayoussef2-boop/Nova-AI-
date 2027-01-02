@@ -11,11 +11,6 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://yovia-ai-one-cyan.vercel.app/apps.html</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.7</priority>
-  </url>
-  <url>
     <loc>https://yovia-ai-one-cyan.vercel.app/files.html</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>

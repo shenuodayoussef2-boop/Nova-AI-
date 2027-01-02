@@ -951,7 +951,7 @@ async function newsSearch(query) {
       if (items.length) {
         const ts = (x) => { const t = Date.parse(String(x.date || '')); return isNaN(t) ? 0 : t; };
         items.sort((a, b) => ts(b) - ts(a));
-        return items.slice(0, 6);
+        return items;
       }
     } catch {}
   }
@@ -964,7 +964,7 @@ async function newsTopEgypt() {
     const r = await fetch('https://news.google.com/rss?hl=ar&gl=EG&ceid=EG:ar', { headers: { 'User-Agent': 'Mozilla/5.0 (compatible; YoviaBot/1.0)' }, signal: AbortSignal.timeout(4500) });
     if (!r.ok) return [];
     const items = parseRss(await r.text(), 8);
-    return items.slice(0, 6);
+    return items;
   } catch (e) { return []; }
 }
 
@@ -1528,7 +1528,7 @@ async function runDueJobs(userId, limit) {
           if (res && typeof res === 'object') {
             const lines = [];
             if (res.answer) lines.push('ملخص: ' + String(res.answer).slice(0, 400));
-            (res.results || []).slice(0, 6).forEach(function (x, n) {
+            (res.results || []).forEach(function (x, n) {
               let host = ''; try { host = new URL(x.url).hostname.replace(/^www\./, ''); } catch (e2) {}
               lines.push((n + 1) + '. ' + (x.title || '') + (host ? ' (' + host + ')' : '') + (x.date ? ' [' + String(x.date).slice(0, 16) + ']' : '') + ': ' + (x.snippet || ''));
             });
@@ -5505,7 +5505,7 @@ module.exports = async function handler(req, res) {
       const srcLine = function (x) { return String(x.source || x.url || '').replace(/^https?:\/\//, '').replace(/^www\./, '').split('/')[0]; };
       let used = [];
       if (generic) {
-        const top = (await newsTopEgypt()).slice(0, 6);
+        const top = await newsTopEgypt();
         used = top;
         heads = top.map(x => '- ' + String(x.title || '').replace(/\s*-\s*[^-]{2,40}$/, '') + ' (' + srcLine(x) + ') [' + fmtDate(x.date) + ']');
       }
