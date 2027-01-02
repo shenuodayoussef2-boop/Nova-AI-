@@ -1002,12 +1002,8 @@ function yearsIn(text) {
 // على قناة نصية زي تليجرام المستخدم بيشوف JSON خام. الدالة دي بتحولها لنص مقروء.
 function machineBlockText(lang, body) {
   try {
-    if (lang === 'yovia-sources') {
-      const arr = JSON.parse(body);
-      const list = (Array.isArray(arr) ? arr : []).filter(function (x) { return x && /^https?:\/\//i.test(String(x.u || '')); }).slice(0, 6);
-      if (!list.length) return '';
-      return '\n\n🔗 المصادر:\n' + list.map(function (x, i) { return (i + 1) + '. ' + (String(x.t || '').slice(0, 90) || x.u) + '\n' + x.u; }).join('\n');
-    }
+    // قرار صاحب المشروع (٢ يناير): بلوك المصادر يتشال خالص — المصدر يفضل مذكور في نص الكلام بس
+    if (lang === 'yovia-sources') return '';
     if (lang === 'yovia-file' || lang === 'yovia-docs') {
       const o = JSON.parse(body);
       const arr = Array.isArray(o) ? o : [o];
