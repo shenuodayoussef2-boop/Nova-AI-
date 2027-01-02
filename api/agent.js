@@ -1118,22 +1118,6 @@ function fileKind(q) {
 const RE_FACT = /(مين|من هو|من هي|متى|امتى|سعر|اسعار|أسعار|اخبار|أخبار|خبر|النهارده|النهاردة|اليوم|حاليا|حالياً|الحالي|الحالية|آخر|اخر|نتيجة|نتايج|ماتش|مباراة|فاز|كسب|بطل|رئيس|وزير|محافظ|عاصمة|عدد سكان|اين|أين|فين|الدولار|الذهب|الفضة|البورصة|الطقس|درجة الحرارة|who|when|where|price|news|latest|current|capital|score|weather|population|released|\b20[12]\d\b)/i;
 const RE_NOSEARCH = /(اكتب|اكتبلي|اشرح|اشرحلي|اعمل|اعملي|خطة|جدول|دالة|كود|برمج|بيت شعر|قصيدة|لغز|احسب|حل |ترجم|لخص|write|explain|code|poem|translate|summarize|solve)/i;
 const RE_FRESH = /(سعر|اسعار|أسعار|اخبار|أخبار|النهارده|النهاردة|اليوم|حاليا|الحالي|آخر|اخر|نتيجة|ماتش|مباراة|الدولار|الذهب|الطقس|price|news|latest|current|score|weather)/i;
-// هل السؤال ده فعلاً محتاج بحث؟ (شكوى صاحب المشروع ٢ يناير: البحث كان بيشتغل على كل سؤال)
-// القاعدة: بحث لو محتاج معلومة حديثة/متغيّرة، أو سؤال عن تاريخ حدث معيّن، أو منصب حالي.
-// غير كده (معرفة عامة، شرح، كود، تلخيص) بيتجاوب من الموديل من غير بحث.
-const RE_NAMED = /(المتحف|الجامعة|الشركة|البنك|المستشفى|المطار|الملعب|البرج|السد|القناة|المشروع|المدينة|الدولة|الحرب|المعركة|الاتفاقية|المعاهدة|المنتخب|الفريق|الفيلم|المسلسل|الكتاب|الرواية|الأغنية|الجهاز|الهاتف|السيارة|الطائرة|السفينة|القطار|المركبة|المنظمة|الحركة|الثورة|الانتخابات|الحكومة|البرلمان|المحكمة|متحف|جامعة|شركة|بنك|مستشفى|مطار|ملعب|برج|سد|قناة|مشروع|مدينة|دولة|حرب|معركة|اتفاقية|معاهدة|منتخب|فريق|فيلم|مسلسل|كتاب|رواية|أغنية|جهاز|هاتف|سيارة|طائرة|سفينة|قطار|منظمة|ثورة|انتخابات|حكومة|برلمان|محكمة)/i;
-const RE_CURRENT_ROLE = /(دلوقتي|دلوقتى|حاليا|حالياً|الحالي|الحالية|الآن|الان|رئيس|وزير|محافظ|مدير|سفير|بطل|أسعار|اسعار|سعر|نتيجة|نتايج)/i;
-const RE_FRESH_Q = /(اخبار|أخبار|خبر|عاجل|النهارده|النهاردة|امبارح|أمس|امس|آخر|اخر|أحدث|احدث|جديد|حديث|الطقس|درجة الحرارة|الدولار|اليورو|الذهب|الفضة|البورصة|مباراة|ماتش|news|today|latest|current|weather|price|score)/i;
-function needsSearch(q) {
-  const t = String(q || '').trim();
-  if (skipSearch(t)) return false;
-  if (RE_FRESH_Q.test(t)) return true;
-  if (/\b20(2[3-9]|3\d)\b/.test(t)) return true;
-  if (/(امتى|إمتى|متى|when)/i.test(t) && (RE_NAMED.test(t) || RE_CURRENT_ROLE.test(t))) return true;
-  if (/(مين|من هو|من هي|who)/i.test(t) && RE_CURRENT_ROLE.test(t)) return true;
-  return false;
-}
-
 function skipSearch(q) {
   q = String(q || '').trim();
   if (q.length < 6) return true;
@@ -1193,7 +1177,7 @@ async function searchContext(history, sink) {
     const lastU = [...history].reverse().find(m => m.role === 'user');
     if (!lastU) return '';
     let q = String(lastU.content || '').trim();
-    if (!needsSearch(q)) return '';
+    if (skipSearch(q)) return '';
     const prevU = [...history].reverse().filter(m => m.role === 'user')[1];
     let query = q.slice(0, 220);
     if (q.length < 28 && prevU) query = (String(prevU.content).slice(0, 120) + ' ' + q).trim();
@@ -5307,7 +5291,7 @@ module.exports = async function handler(req, res) {
     const reqSources = [];
     // «بحث في الويب…» بس لما فيه بحث فعلي: أسئلة الأخبار أو سؤال محتاج معلومة حديثة
     const _q0 = String((lastU && lastU.content) || '');
-    if (/(اخبار|أخبار|خبر|عاجل|\bnews\b)/i.test(_q0) || needsSearch(_q0)) uiStep('search');
+    if (/(اخبار|أخبار|خبر|عاجل|\bnews\b)/i.test(_q0) || !skipSearch(_q0)) uiStep('search');
     const [kb, web, livePrices] = await Promise.all([kbLookup(lastU ? lastU.content : ''), searchContext(history, reqSources), livePriceBlock(lastU ? lastU.content : '')]);
     let memBlock = '';
     let workBlock = '';
