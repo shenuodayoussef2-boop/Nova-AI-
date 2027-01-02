@@ -988,6 +988,55 @@ async function wikiSummaries(query) {
   return out;
 }
 
+// السنوات اللي بتظهر فعلاً في نتائج البحث — عشان الموديل مايجيبش سنة من معرفته القديمة
+function yearsIn(text) {
+  const out = [];
+  const re = /\b(19[5-9]\d|20[0-4]\d)\b/g;
+  let m;
+  const s2 = String(text || '');
+  while ((m = re.exec(s2))) { if (out.indexOf(m[1]) === -1) out.push(m[1]); }
+  return out;
+}
+
+// بلوكات الماكينة (مصادر/ملفات/مسودات) بتتخزن في نص الرد للواجهة، ولو اتبعتت زي ما هي
+// على قناة نصية زي تليجرام المستخدم بيشوف JSON خام. الدالة دي بتحولها لنص مقروء.
+function machineBlockText(lang, body) {
+  try {
+    if (lang === 'yovia-sources') {
+      const arr = JSON.parse(body);
+      const list = (Array.isArray(arr) ? arr : []).filter(function (x) { return x && /^https?:\/\//i.test(String(x.u || '')); }).slice(0, 6);
+      if (!list.length) return '';
+      return '\n\n🔗 المصادر:\n' + list.map(function (x, i) { return (i + 1) + '. ' + (String(x.t || '').slice(0, 90) || x.u) + '\n' + x.u; }).join('\n');
+    }
+    if (lang === 'yovia-file' || lang === 'yovia-docs') {
+      const o = JSON.parse(body);
+      const arr = Array.isArray(o) ? o : [o];
+      const kinds = arr.map(function (f) { return ({ pdf: 'PDF', docx: 'Word', xlsx: 'Excel' })[f && f.kind] || 'ملف'; }).filter(Boolean);
+      const ttl = (arr[0] && arr[0].title) || 'ملف';
+      return '\n\n📄 ' + ttl + (kinds.length ? ' (' + kinds.join(' / ') + ')' : '') + ' — جاهز في يوفيا على الموقع.';
+    }
+    if (lang === 'yovia-draft') {
+      const o = JSON.parse(body);
+      return o && o.text ? '\n\n📝 مسودة:\n' + String(o.text) : '';
+    }
+    if (lang === 'yovia-confirm') {
+      const o = JSON.parse(body);
+      return o && o.title ? '\n\n⚠️ محتاج موافقتك: ' + o.title + (o.summary ? '\n' + o.summary : '') : '';
+    }
+  } catch (e) {}
+  return '';
+}
+function stripMachineBlocks(text) {
+  let t = String(text || '');
+  t = t.replace(/```(yovia-(?:sources|file|docs|draft|confirm|jobs|site|post))\s*([\s\S]*?)```/gi, function (m, lang, body) {
+    return machineBlockText(String(lang || '').toLowerCase(), body);
+  });
+  // شبكة أمان: مصفوفة JSON خام زي [{"u":"https://…","t":"…","d":"…","h":"…"}] اتسرّبت في آخر النص
+  t = t.replace(/\n*\[\s*\{\s*"u"\s*:\s*"https?:[\s\S]{0,6000}?\}\s*\]\s*$/g, '');
+  t = t.replace(/\n{3,}/g, '\n\n');
+  return t.trim();
+}
+
 async function webSearch(query, opts) {
   const key = process.env.TAVILY_API_KEY || '';
   const isNews = !!((opts && opts.news) || /اخبار|أخبار|خبر|النهارده|النهاردة|امس|أمس|حادث|اليوم|عاجل|news|today|latest|yesterday/i.test(query));
@@ -1199,7 +1248,11 @@ async function searchContext(history, sink) {
       lines.push((n + 1) + '. ' + (x.title || '') + (host ? ' (' + host + ')' : '') + (x.date ? ' [' + String(x.date).slice(0, 16) + ']' : '') + ': ' + (x.snippet || ''));
     });
     if (!lines.length) return '';
-    return '\n\nنتائج بحث حي من الويب الآن (تاريخ اليوم: ' + cairoToday() + '). ' + (res.note || '') + '\n' + lines.join('\n');
+    const yrs = yearsIn((res.answer || '') + ' ' + (res.results || []).map(function (x) { return (x.title || '') + ' ' + (x.date || '') + ' ' + (x.snippet || ''); }).join(' '));
+    const yearRule = yrs.length
+      ? '\nالسنوات اللي ظهرت فعلاً في النتائج دي: ' + yrs.join('، ') + '. لو السؤال عن تاريخ حصول حاجة، السنة لازم تكون واحدة من دول بالظبط. ممنوع تستخدم سنة من معرفتك القديمة لو مش موجودة في النتائج، وممنوع تخلط تاريخين (زي سنة الافتتاح الرسمي وسنة فتح الجمهور).'
+      : '';
+    return '\n\nنتائج بحث حي من الويب الآن (تاريخ اليوم: ' + cairoToday() + '). ' + (res.note || '') + '\n' + lines.join('\n') + yearRule;
   } catch { return ''; }
 }
 
@@ -1608,6 +1661,16 @@ async function runTool(name, args, artifacts, userId, ctx) {
         const hits = (sr && Array.isArray(sr.results)) ? sr.results : [];
         if (ctx && Array.isArray(ctx.sources)) hits.forEach(function (h) { addSource(ctx.sources, h && h.url, h && h.title, 'tool'); });
       } catch (e) {}
+      // الموديل بياخد النتائج + تعليمة صريحة إن التواريخ منها مش من معرفته، وممنوع يلزق JSON في الرد
+      if (sr && typeof sr === 'object' && Array.isArray(sr.results) && sr.results.length) {
+        const yrs = yearsIn(JSON.stringify(sr));
+        return Object.assign({}, sr, {
+          years: yrs,
+          guidance: 'التواريخ والأرقام في النتائج دي تُنقل حرفيًا منها.'
+            + (yrs.length ? ' السنوات الموجودة فيها: ' + yrs.join(' / ') + ' — لو السؤال عن تاريخ، السنة لازم تكون واحدة من دول، وممنوع سنة من الذاكرة.' : '')
+            + ' ومتكتبش JSON النتائج ولا أي جزء منه في ردك للمستخدم.'
+        });
+      }
       return sr;
     }
     if (name === 'read_page') return await readPage(args.url);
@@ -4875,7 +4938,8 @@ async function tgCall(method, payload) {
   } catch (e) { return null; }
 }
 async function tgSendText(chatId, text) {
-  const t = String(text || '').trim() || 'مفيش رد دلوقتي.';
+  // بلوكات المصادر/الملفات بتتشال قبل الإرسال: تليجرام قناة نصية، والمستخدم كان بيشوف JSON خام
+  const t = stripMachineBlocks(text) || 'مفيش رد دلوقتي.';
   const chunks = [];
   let rest = t;
   while (rest.length > 3800) { chunks.push(rest.slice(0, 3800)); rest = rest.slice(3800); }
